@@ -359,6 +359,9 @@ export const messages = {
   "provider.settings.codexKeyInUse":
     "ChatGPT 使用該金鑰，而不是你的 ChatGPT 方案。OpenAI 按該金鑰對每個請求計費。方案的用量不會顯示。",
   "provider.settings.codexKeyAlternative": "或者使用 OpenAI API 金鑰登入。OpenAI 按該金鑰對每個請求計費。",
+  "provider.settings.claudeKeyAlternative":
+    "或使用 Anthropic API 金鑰。沒有 Claude 方案也能用，Anthropic 按金鑰對每個請求計費。",
+  "provider.settings.claudePlanHint": "登入 Claude 需要包含 Claude Code 的 Claude 方案。",
   "provider.settings.museKeyInUse": "Muse 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
   "provider.settings.addKey": "新增金鑰",
   "provider.settings.changeKey": "更改金鑰",
