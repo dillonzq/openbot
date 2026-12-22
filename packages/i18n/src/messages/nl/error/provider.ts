@@ -22,6 +22,8 @@ export const messages = {
     "{provider} heeft de tools van OpenBot niet geladen, dus deze agent kan ze niet gebruiken en zijn teamgenoten niet bereiken. Een teambeleid van {provider} kan lokale MCP-servers blokkeren. Vraag je teambeheerder om ze toe te staan en probeer het opnieuw.",
   "error.provider.acpToolsNotLoaded":
     "{provider} heeft dit bericht zonder de tools van OpenBot uitgevoerd, dus de agent kon zijn teamgenoten niet bereiken, de browser niet gebruiken en geen bestanden bijvoegen. Probeer het opnieuw.",
+  "error.provider.acpToolsMissingInChat":
+    "{provider} heeft de tools van OpenBot in deze chat niet geladen, dus de agent kan hier zijn teamgenoten niet bereiken, de browser niet gebruiken en geen bestanden bijvoegen. Start een nieuwe chat om ze opnieuw te laden.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} kon de MCP-server {name} niet starten, dus het antwoord is gestopt. Deze server staat in je eigen {provider}-instellingen, niet in OpenBot. Verwijder of herstel de server daar en start dan een nieuwe chat.",
   "error.provider.endpointsReadOnly":
@@ -495,6 +497,10 @@ export const messages = {
     "De Anthropic-API-sleutel heeft geen API-tegoed. Een Claude-abonnement betaalt geen verzoeken met een API-sleutel. Voeg tegoed toe in de Anthropic Console, of log bij Instellingen in bij Claude en kies het Claude-account in het modelmenu van de agent.",
   "error.provider.claudeAccountNoCredit":
     "Het tegoed van je Claude-account is te laag. Sommige verzoeken, zoals de snelle modus, gebruiken gebruikstegoed, ook als je Claude-abonnement nog gebruik over heeft. Voeg gebruikstegoed toe in je Claude-account, of kies een ander model in het modelmenu van de agent.",
+  "error.provider.claudeEnvTokenRefused":
+    "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele in de omgeving of de Claude Code-instellingen van de computer waarop OpenBot draait, en start OpenBot opnieuw.",
+  "error.provider.claudeEnvTokenRefusedSetting":
+    "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN, in de sectie Omgeving van de Claude-instellingen, geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele daar en stuur je bericht opnieuw.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
   "error.provider.claudeCustomEndpointBilling":
@@ -541,6 +547,8 @@ export const messages = {
     "Het model accepteerde deze chat opnieuw niet: de chat bevat te veel afbeeldingen. Een taak opent meer afbeeldingen dan dit model accepteert, dus een nieuwe sessie helpt niet. Kies Nieuwe chat en vraag de agent per stap minder afbeeldingen te openen, of kies een model voor meer afbeeldingen.",
   "error.provider.imageUnreadable":
     "Het model kon een afbeelding in deze chat niet lezen. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Stuurde je een afbeelding, stuur dan een andere.",
+  "error.provider.mediaUnreadable":
+    "Het model kon een bestand in deze chat niet lezen. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Stuurde je een afbeelding of een bestand, stuur dan een ander bestand. Blijft de fout, kies dan een ander model.",
   "error.provider.requestTooLarge":
     "Deze chat is te groot geworden om naar het model te sturen. Afbeeldingen in de chat zijn vaak de oorzaak. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
   "error.provider.opencodeSessionRejected":

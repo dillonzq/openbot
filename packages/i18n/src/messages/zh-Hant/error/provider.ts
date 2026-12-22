@@ -19,6 +19,8 @@ export const messages = {
     "{provider} 沒有載入 OpenBot 的工具，因此此智慧體無法使用這些工具，也無法聯絡隊友。{provider} 的團隊策略可能會阻止本機 MCP 伺服器。請讓團隊管理員允許它們，然後重試。",
   "error.provider.acpToolsNotLoaded":
     "{provider} 在沒有 OpenBot 工具的情況下處理了這條訊息，因此智慧體無法聯絡隊友、使用瀏覽器或附加檔案。請重試。",
+  "error.provider.acpToolsMissingInChat":
+    "{provider} 未在此聊天中載入 OpenBot 工具，因此智慧體在這裡無法聯絡隊友、使用瀏覽器或附加檔案。開始新的聊天即可重新載入。",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} 無法啟動 MCP 伺服器 {name}，因此回覆已停止。此伺服器位於你自己的 {provider} 設定中，而不在 OpenBot 中。請在那裡移除或修復該伺服器，然後開始新的聊天。",
   "error.provider.endpointsReadOnly":
@@ -437,6 +439,10 @@ export const messages = {
     "該 Anthropic API 金鑰沒有 API 額度。Claude 方案不支付使用 API 金鑰的請求。請在 Anthropic Console 中儲值，或在設定中登入 Claude，並在智慧體的模型選單中選擇 Claude 帳號。",
   "error.provider.claudeAccountNoCredit":
     "你的 Claude 帳戶額度餘額不足。部分請求（例如快速模式）即使在 Claude 方案仍有用量時也會使用用量額度。請在你的 Claude 帳戶中新增用量額度，或在智慧體的模型選單中選擇其他模型。",
+  "error.provider.claudeEnvTokenRefused":
+    "Claude 拒絕了 CLAUDE_CODE_OAUTH_TOKEN 中的登入令牌。重新登入不會替換它。請在執行 OpenBot 的電腦的環境或 Claude Code 設定中刪除或替換該變數，然後重新啟動 OpenBot。",
+  "error.provider.claudeEnvTokenRefusedSetting":
+    "Claude 拒絕了 Claude 設定「環境」部分中 CLAUDE_CODE_OAUTH_TOKEN 的登入令牌。重新登入不會替換它。請在那裡刪除或替換該變數，然後重新發送訊息。",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code 正在使用一個無效的 Anthropic API 金鑰，而不是你的 Claude 方案。請從 Claude Code 設定或環境變數中移除該金鑰，然後重新啟動 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
@@ -483,6 +489,8 @@ export const messages = {
     "此聊天中的圖片太多，模型再次未接受此聊天。一個任務開啟的圖片超過此模型接受的數量，因此新會話也無法解決。請選擇「新對話」，並讓智慧體在每一步開啟更少的圖片，或者選擇一個可以接受更多圖片的模型。",
   "error.provider.imageUnreadable":
     "模型無法讀取此聊天中的一張圖片。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。如果你傳送了圖片，請換一張圖片。",
+  "error.provider.mediaUnreadable":
+    "模型無法讀取該對話中的一個檔案。OpenBot 已帶著對話歷史開始新的 {provider} 會話。請重試。如果你傳送了圖片或檔案，請換一個檔案。如果錯誤仍然出現，請選擇其他模型。",
   "error.provider.requestTooLarge":
     "此聊天太大，無法傳送給模型。這通常是聊天中的圖片導致的。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。",
   "error.provider.opencodeSessionRejected":

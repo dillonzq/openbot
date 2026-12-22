@@ -66,6 +66,8 @@ const LOAD_ERRORS = [
   ["model-refused-alias", REFUSED_TWICE],
   ["model-list-failed", ALL_KEPT],
   ["damaged-store", ALL_REPLACED],
+  ["damaged-store-bare", { omp: ["kept", 1], "other-agent": ["replaced", 1], fx: ["replaced", 1] }],
+  ["internal-classified", ALL_KEPT],
   ["unreadable-store", ALL_REPLACED],
   ["other-31002", ALL_KEPT],
   ["invalid-id", CUSTOM_AGENT_ONLY],
