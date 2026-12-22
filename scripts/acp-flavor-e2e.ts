@@ -17,32 +17,86 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
 const COMMANDS = ["omp", "other-agent", "fx"] as const;
 type Command = (typeof COMMANDS)[number];
-const CUSTOM_AGENT_ONLY: Readonly<Record<Command, boolean>> = { omp: false, "other-agent": true, fx: false };
-const FX_ONLY: Readonly<Record<Command, boolean>> = { omp: false, "other-agent": false, fx: true };
+type Outcome = "replaced" | "kept" | "restored";
+type Expected = readonly [Outcome, number];
+const ALL_REPLACED: Readonly<Record<Command, Expected>> = {
+  omp: ["replaced", 1],
+  "other-agent": ["replaced", 1],
+  fx: ["replaced", 1],
+};
+const ALL_KEPT: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["kept", 1], fx: ["kept", 1] };
+const CUSTOM_AGENT_ONLY: Readonly<Record<Command, Expected>> = {
+  omp: ["kept", 1],
+  "other-agent": ["replaced", 1],
+  fx: ["kept", 1],
+};
+const FX_ONLY: Readonly<Record<Command, Expected>> = {
+  omp: ["kept", 1],
+  "other-agent": ["kept", 1],
+  fx: ["replaced", 1],
+};
+const REFUSED_TWICE: Readonly<Record<Command, Expected>> = {
+  omp: ["kept", 1],
+  "other-agent": ["replaced", 2],
+  fx: ["replaced", 2],
+};
 const LOAD_ERRORS = [
-  ["unsupported", { omp: true, "other-agent": true, fx: false }],
-  ["unsupported-other", false],
-  ["not-found", true],
-  ["session-not-found", true],
-  ["session-not-found-other", false],
-  ["internal", false],
-  ["damaged-store", true],
-  ["unreadable-store", true],
-  ["other-31002", false],
+  ["unsupported", { omp: ["replaced", 1], "other-agent": ["replaced", 1], fx: ["kept", 1] }],
+  ["unsupported-other", ALL_KEPT],
+  ["not-found", ALL_REPLACED],
+  ["session-not-found", ALL_REPLACED],
+  ["session-not-found-other", ALL_KEPT],
+  ["internal", ALL_KEPT],
+  ["model-refused", REFUSED_TWICE],
+  ["model-refused-once", { omp: ["kept", 1], "other-agent": ["restored", 2], fx: ["restored", 2] }],
+  ["model-refused-then-not-found", { omp: ["kept", 1], "other-agent": ["replaced", 2], fx: ["replaced", 2] }],
+  ["model-refused-sign-in", ALL_KEPT],
+  ["model-refused-unavailable", ALL_KEPT],
+  ["model-refused-usage-limit", ALL_KEPT],
+  ["model-refused-locked", ALL_KEPT],
+  ["model-refused-disk", ALL_KEPT],
+  ["model-refused-mcp", ALL_KEPT],
+  ["session-refused-locked", ALL_KEPT],
+  ["model-refused-disk-full", ALL_KEPT],
+  ["model-refused-mcp-connect", ALL_KEPT],
+  ["model-refused-tagged", REFUSED_TWICE],
+  ["model-refused-because", ALL_KEPT],
+  ["model-refused-parenthesis", ALL_KEPT],
+  ["model-refused-in-message", REFUSED_TWICE],
+  ["model-refused-alias", REFUSED_TWICE],
+  ["model-list-failed", ALL_KEPT],
+  ["damaged-store", ALL_REPLACED],
+  ["unreadable-store", ALL_REPLACED],
+  ["other-31002", ALL_KEPT],
   ["invalid-id", CUSTOM_AGENT_ONLY],
-  ["invalid-id-other", false],
+  ["invalid-id-other", ALL_KEPT],
   ["unknown-id", CUSTOM_AGENT_ONLY],
-  ["unknown-id-other", false],
+  ["unknown-id-other", ALL_KEPT],
   ["not-found-without-id", FX_ONLY],
-  ["invalid-params", false],
-] as const;
+  ["invalid-params", ALL_KEPT],
+] as const satisfies readonly (readonly [string, Readonly<Record<Command, Expected>>])[];
 type LoadError = (typeof LOAD_ERRORS)[number][0];
+
+const BUDGET_NOTICE =
+  "No response was returned because static system messages and tool definitions exceed this model's context budget.";
+const CHECK_NOTICE =
+  "That content did not pass our automated check. Try asking again - a small rephrase usually helps.";
+const NO_WORK_FLAVORS = ["hermes", "copilot", "other-agent"] as const;
+const RESENT_NOTICE = "BUDGET_RESENT";
+const NO_WORK_CASES = [
+  ["BUDGET", "context_too_long", BUDGET_NOTICE],
+  ["CHECK", "content_blocked", CHECK_NOTICE],
+  ["CHECK_USAGE", "content_blocked", CHECK_NOTICE],
+  ["BUDGET_QUOTED", null, null],
+  ["TEXT_ONLY", null, null],
+] as const;
 
 interface CaseResult {
   command: (typeof COMMANDS)[number];
   loadError: LoadError;
-  loaded: boolean;
-  missingSession: boolean;
+  loads: number;
+  outcome: Outcome;
+  diagnostics: string[];
 }
 
 const HERMES_FLAVORS: readonly { name: string; provider: "hermes" | "acp"; flavor: AcpFlavor }[] = [
@@ -173,6 +227,7 @@ interface Report {
   fxThreads: { turns: FxThreadCase[]; promptProcesses: number; resumes: number; lostSessionMissing: boolean };
   hermesEmptyReply: HermesCase[];
   hermesFailures: { flavor: string; reason: string; cause: string | null }[];
+  noWorkNotices: { flavor: string; reply: string; status: string | null; cause: string | null; error: string | null }[];
   hermesReasoningBlocks: HermesBlockCase[];
 }
 
@@ -184,6 +239,7 @@ const report: Report = {
   hermesEmptyReply: [],
   hermesFailures: [],
   hermesReasoningBlocks: [],
+  noWorkNotices: [],
 };
 const clients: AgentClient[] = [];
 
@@ -195,21 +251,27 @@ try {
     id: string;
     command: (typeof COMMANDS)[number];
     loadError: LoadError;
-    missingSession: boolean;
+    outcome: Outcome;
+    loads: number;
     log: string;
   }[] = [];
   for (const command of COMMANDS) {
     const executable = join(root, "bin", command);
     await installFakeAgent(executable, "session-errors");
-    const store = new CustomAgentStore({ path: join(root, `${command}-agents.json`), cipher: xorCipher });
-    await runCauseEffect(store.load());
-    stores.push(store);
     for (const [loadError, expected] of LOAD_ERRORS) {
+      const [outcome, loads] = expected[command];
+      const store = new CustomAgentStore({
+        path: join(root, `${command}-${loadError}-agents.json`),
+        cipher: xorCipher,
+      });
+      await runCauseEffect(store.load());
+      stores.push(store);
       const agent = {
         id: `${command}-${loadError}`,
         command,
         loadError,
-        missingSession: typeof expected === "boolean" ? expected : expected[command],
+        outcome,
+        loads,
         log: join(root, `${command}-${loadError}.jsonl`),
       };
       agents.push(agent);
@@ -251,8 +313,11 @@ try {
   }
   await runCauseEffect(client.stop());
   client = open();
+  const diagnostics: string[] = [];
+  client.on("diagnostic", (message) => diagnostics.push(message));
   for (const agent of agents) {
     const threadId = threads.get(agent.id);
+    const before = diagnostics.length;
     const resumed = await runCauseEffect(
       client.request("thread/resume", { threadId, model: `${agent.id}/default`, cwd: workspace }, (v) => v),
     ).then(
@@ -263,17 +328,17 @@ try {
     const result: CaseResult = {
       command: agent.command,
       loadError: agent.loadError,
-      loaded: requests.some((request) => request.method === "session/load"),
-      missingSession: isMissingProviderSessionError(resumed, "acp"),
+      loads: requests.filter((request) => request.method === "session/load").length,
+      outcome: resumed === null ? "restored" : isMissingProviderSessionError(resumed, "acp") ? "replaced" : "kept",
+      diagnostics: diagnostics.slice(before),
     };
     report.cases.push(result);
-    assert.ok(resumed instanceof Error, `${agent.id}: the failed session/load fails thread/resume.`);
-    assert.equal(result.loaded, true, `${agent.id}: the new process loads the saved session.`);
-    assert.equal(
-      result.missingSession,
-      agent.missingSession,
-      `${agent.id}: the ${agent.loadError} error ${agent.missingSession ? "replaces" : "keeps"} the session.`,
-    );
+    assert.ok(resumed === null || resumed instanceof Error, `${agent.id}: thread/resume works or fails with an error.`);
+    assert.equal(result.loads, agent.loads, `${agent.id}: the new process loads the saved session ${agent.loads}x.`);
+    assert.equal(result.outcome, agent.outcome, `${agent.id}: the ${agent.loadError} error.`);
+    if (agent.outcome !== "kept") {
+      assert.deepEqual(result.diagnostics, [], `${agent.id}: a recovered load reports no diagnostic.`);
+    }
   }
 
   const fx = join(root, "fx", "bin", "fx");
@@ -420,6 +485,44 @@ try {
     const lost = await runTurn(hermesClient, threadId, { text: "FAIL:GATEWAY", timeoutMs: 10_000 });
     assert.equal(lost.error, sourceText("error.provider.hermesConnectionLost"));
     assert.equal(cause, "network");
+  }
+
+  for (const flavor of NO_WORK_FLAVORS) {
+    const client = new AcpAgentClient({ executable: hermes, version: "0.23.3", source: "managed" }, 20_000, {
+      provider: "acp",
+      flavor: customAgentFlavor(flavor),
+      argv: ["acp"],
+      env: {},
+      label: "Custom agent",
+      signInMessage: "Sign in to the fake agent.",
+      redactValues: () => ["test-secret-value"],
+    });
+    clients.push(client);
+    client.start();
+    const threadId = await startThread(client, { cwd: workspace });
+    let cause: string | null = null;
+    client.on("notification", (n) => {
+      if (n.method === "error") cause = getString(n.params, "causeCode");
+    });
+    if (flavor === "hermes") {
+      cause = null;
+      const resent = await runTurn(client, threadId, { text: `NOWORK:${RESENT_NOTICE}`, timeoutMs: 10_000 });
+      report.noWorkNotices.push({ flavor, reply: RESENT_NOTICE, status: resent.status, cause, error: resent.error });
+      assert.equal(resent.status, "failed", "custom hermes: a notice that is streamed and then sent again fails.");
+      assert.equal(cause, "context_too_long", "custom hermes: the cause of the resent notice.");
+      assert.equal(resent.error, BUDGET_NOTICE, "custom hermes: the resent notice is the turn error once.");
+    }
+    for (const [reply, expectedCause, expectedError] of NO_WORK_CASES) {
+      cause = null;
+      const result = await runTurn(client, threadId, { text: `NOWORK:${reply}`, timeoutMs: 10_000 });
+      report.noWorkNotices.push({ flavor, reply, status: result.status, cause, error: result.error });
+      const name = `custom ${flavor}, ${reply}`;
+      assert.equal(result.status, expectedCause ? "failed" : "completed", `${name}: the turn status.`);
+      assert.equal(cause, expectedCause, `${name}: the failure cause.`);
+      assert.equal(result.error, expectedError, `${name}: the turn error is the provider notice.`);
+      if (expectedCause) assert.equal(result.reply, "", `${name}: the notice is not the agent's reply.`);
+      else assert.ok(result.reply.length > 0, `${name}: the answer stays the agent's reply.`);
+    }
   }
 
   report.passed = true;
