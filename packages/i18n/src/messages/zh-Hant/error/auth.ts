@@ -40,4 +40,6 @@ export const messages = {
   "error.auth.companySignInProviderUnreachable": "公司登入的身份供應商沒有響應。",
   "error.auth.companySignInDomainTaken": "這些域名中有一個已透過另一台伺服器登入。",
   "error.auth.companySignInNoServer": "設定公司登入前，請先啟動該伺服器。",
+  "error.auth.browserExtensionNotListed":
+    "OpenBot 無法識別該擴充功能。請點選「取消」，然後從 Chrome 應用商店安裝 OpenBot。只有當你是從 OpenBot 的 GitHub 儲存庫取得該擴充功能時，才使用電子郵件驗證碼。",
 } as const satisfies PartialTranslation<typeof source>;

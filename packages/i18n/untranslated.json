@@ -817,8 +817,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.auth.companySignInAccountDisabled": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.auth.companySignInCancelled": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
