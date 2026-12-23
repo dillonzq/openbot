@@ -35,6 +35,10 @@ export const messages = {
     "{provider} gagal memulai server MCP {name} sehingga balasan terhenti. Server ini ada di pengaturan {provider} Anda sendiri, bukan di OpenBot. Hapus atau perbaiki server di sana, lalu mulai obrolan baru.",
   "error.provider.endpointsReadOnly":
     "Endpoint tersimpan ditulis oleh versi OpenBot yang lebih baru atau filenya tidak dapat dibaca. Perbarui OpenBot untuk mengubahnya.",
+  "error.provider.endpointsNewer":
+    "Versi OpenBot yang lebih baru menulis endpoint tersimpan. Perbarui OpenBot untuk mengubahnya.",
+  "error.provider.endpointsUnreadable":
+    "OpenBot tidak dapat membaca endpoint tersimpan, sehingga perubahan tidak disimpan. Di Pengaturan server → Penyedia → Penyedia khusus, mulai daftar baru. Lalu coba lagi.",
   "error.provider.endpointNoSecureStorage":
     "Komputer ini tidak memiliki penyimpanan aman sehingga kunci API atau header tidak dapat disimpan. Hapus keduanya atau gunakan endpoint yang tidak memerlukan kredensial.",
   "error.provider.endpointDuplicate":
@@ -152,6 +156,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "Nama header terlalu panjang.",
   "error.provider.headerNameDuplicate": "Dua header memiliki nama yang sama.",
   "error.provider.headerValueInvalid": "Nilai header tidak ada atau terlalu panjang.",
+  "error.provider.headerValueCharacter": "Nilai header berisi karakter yang tidak diizinkan HTTP.",
   "error.provider.headerValueMissing": "Header {name} memerlukan nilai.",
   "error.provider.apiKeyTooLong": "Kunci API terlalu panjang.",
   "error.provider.localOnly": "Penyedia hanya dapat diubah di komputer yang menjalankan agen.",
@@ -278,6 +283,8 @@ export const messages = {
     "Endpoint “{provider}” di {host} tidak menerima koneksi atau menutupnya. Pastikan servernya berjalan dan firewall atau proksi tidak memblokirnya. Lalu coba lagi.\n{detail}",
   "error.provider.customEndpointCertificate":
     "Sertifikat keamanan endpoint “{provider}” di {host} tidak dipercaya oleh komputer yang menjalankan OpenBot. Di Pengaturan server → Penyedia, gunakan alamat dengan sertifikat tepercaya atau tambahkan sertifikat ke komputer itu. Lalu coba lagi.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "Endpoint “{provider}” di {host} tidak dapat menemukan model ini atau alamat permintaan. Di Pengaturan server → Penyedia, periksa URL dasar dan ID model “{provider}”. Atau pilih model lain. Lalu coba lagi.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot gagal terhubung ke endpoint “{provider}” di {host}. Periksa URL dasar di Pengaturan server → Penyedia dan koneksi jaringan komputer yang menjalankan OpenBot. Lalu coba lagi.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -317,6 +324,8 @@ export const messages = {
     "Terjadi kegagalan di pihak penyedia model. Penyebabnya bukan koneksi Anda. Coba lagi nanti atau pilih model lain.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Model ini tidak tersedia untuk Anda. Pilih model lain untuk agen ini.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "Penyedia model tidak dapat menemukan model ini atau alamat permintaan. Pilih model lain, lalu kirim pesan Anda lagi.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "Balasan model terpotong atau tidak valid. Kirim ulang pesan Anda atau pilih model lain.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -385,6 +394,8 @@ export const messages = {
     "{provider} berhenti saat memori server ini hampir habis. Kurangi jumlah agen yang bekerja bersamaan, lalu kirim ulang pesan.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} berhenti saat memori server ini hampir habis. Kurangi jumlah agen yang bekerja bersamaan, lalu kirim ulang pesan. Paket yang lebih besar menyediakan lebih banyak memori untuk server.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} berhenti saat memori komputer ini hampir habis. Kurangi jumlah agen yang bekerja bersamaan, lalu kirim ulang pesan.",
   "error.provider.chatgptPageFailed": "OpenBot gagal membuka halaman koneksi ChatGPT.",
   "error.provider.noneReady": "Belum ada penyedia agen yang siap.",
   "error.provider.claudeTurnActive": "Tunggu hingga giliran aktif Claude selesai sebelum menyegarkan konteksnya.",
@@ -596,6 +607,8 @@ export const messages = {
     "Ukuran obrolan ini terlalu besar untuk dikirim ke model. Penyebabnya sering kali gambar di obrolan. OpenBot memulai sesi {provider} baru dengan riwayat obrolan. Coba lagi.",
   "error.provider.opencodeSessionRejected":
     "OpenCode menolak permintaan tanpa memberikan alasan. Ini dapat terjadi pada obrolan panjang atau setelah pergantian model. OpenBot memulai sesi OpenCode baru dengan riwayat obrolan. Coba lagi. Jika kesalahan berlanjut, pilih model lain atau tingkat upaya lebih rendah.",
+  "error.provider.opencodeRequestRefused":
+    "Penyedia model menolak obrolan ini. OpenBot memulai sesi OpenCode baru dengan riwayat obrolan. Jika kesalahan ini muncul lagi, kirim pesan di utas baru atau pilih model lain.\n{detail}",
   "error.provider.opencodeInputRefused":
     "Model menolak isi obrolan ini tanpa memberikan alasan. Penyebabnya mungkin file dalam obrolan, seperti PDF atau gambar. OpenBot memulai sesi OpenCode baru dengan riwayat obrolan. Kirim ulang pesan tanpa file atau pilih model lain.",
   "error.provider.opencodeImageRequestCancelled":

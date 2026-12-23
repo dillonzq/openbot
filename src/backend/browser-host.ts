@@ -69,6 +69,7 @@ import { writeJsonFileAtomically } from "./atomic-json-file";
 import type { BrowserCardFillResult } from "./browser-card-fill";
 import {
   BrowserCdpEngine,
+  type BrowserFileChooserReport,
   type BrowserScreencastFrame,
   type BrowserUploadAssignment,
   type BrowserViewportInput,
@@ -231,7 +232,7 @@ import { isWebProtocol, websiteMatchesOrigin } from "./password-vault";
 import { allowPinchZoom, blockPinchZoom } from "./pinch-zoom";
 import { openSessionPages, PrivateSessionPool } from "./private-session-pool";
 import type { DynamicToolCallParams, DynamicToolResult } from "./protocol";
-import { isRecord } from "./protocol";
+import { isRecord, TEXT_ONLY_MODEL_IMAGE_NOTE } from "./protocol";
 import { stepPlace, stepText, type UserBrowsingStep } from "./user-browsing-log";
 import type { VaultCardSecret } from "./vault-items";
 
@@ -280,6 +281,14 @@ const AGENT_OPEN_SETTLE_MS = 5_000;
 const SIGN_IN_STORAGE_WRITE_TIMEOUT_MS = 5_000;
 const SIGN_IN_STORAGE_WORLD = 1_021;
 const SERVICE_WORKER_CLEAR_WAIT_MS = 10_000;
+const SITE_DATA_STORAGES = [
+  "cookies",
+  "filesystem",
+  "indexdb",
+  "localstorage",
+  "serviceworkers",
+  "cachestorage",
+] satisfies NonNullable<Parameters<Session["clearStorageData"]>[0]>["storages"];
 const OPEN_REDIRECT_READS = 2;
 const TOOL_QUEUE_WAIT_MS = 120_000;
 const CLOSE_QUEUE_WAIT_MS = 10_000;
@@ -541,6 +550,20 @@ function markWorkerExposedOrigin(tab: BrowserHostTab, origin: string): void {
 
 function urlOrigin(value: string): string | null {
   return URL.canParse(value) ? new URL(value).origin : null;
+}
+
+function webPageOrigin(value: string): string | null {
+  const url = URL.parse(value);
+  return url && isWebProtocol(url) ? url.origin : null;
+}
+
+function cookieSentToHost(cookie: Electron.Cookie, host: string): boolean {
+  const domain = (cookie.domain ?? "").replace(/^\./u, "").toLowerCase();
+  return domain === host || (!cookie.hostOnly && domain.includes(".") && host.endsWith(`.${domain}`));
+}
+
+function cookieUrl(cookie: Electron.Cookie, host: string): string {
+  return `${cookie.secure ? "https" : "http"}://${host}${cookie.path ?? "/"}`;
 }
 
 function urlCarriesSecret(url: string, secret: string): boolean {
@@ -1815,6 +1838,38 @@ export class BrowserHost {
     if (!tab.contents.isLoading()) return;
     tab.loadGeneration += 1;
     yield* browserSync(() => tab.contents.stop());
+  }).bind(this);
+
+  readonly clearSiteData = Effect.fn("BrowserHost.clearSiteData")(function* (
+    this: BrowserHost,
+    tabId: string,
+    expectedOrigin: string,
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    const tab = yield* this.#requireTab(tabId);
+    const origin = webPageOrigin(currentTabUrl(tab));
+    if (origin === null)
+      return yield* browserFailure(new Error(sourceText("error.backend.browserSiteDataUnavailable")));
+    if (origin !== expectedOrigin)
+      return yield* browserFailure(new Error(sourceText("error.backend.browserSiteDataMoved")));
+    const target = this.#tabSession(tab);
+    yield* browserCall(() => target.clearStorageData({ origin, storages: SITE_DATA_STORAGES }));
+    const host = new URL(origin).hostname.toLowerCase();
+    const cookies = yield* browserCall(() => target.cookies.get({}));
+    yield* Effect.forEach(
+      cookies.filter((cookie) => cookieSentToHost(cookie, host)),
+      (cookie) => browserCall(() => target.cookies.remove(cookieUrl(cookie, host), cookie.name)),
+      { discard: true },
+    );
+    yield* browserCall(() => target.cookies.flushStore());
+    const shown = this.#sessionTabs(target).filter(
+      (other) =>
+        !other.closing &&
+        !other.pendingRestore &&
+        !other.contents.isDestroyed() &&
+        webPageOrigin(currentTabUrl(other)) === origin,
+    );
+    for (const other of shown)
+      yield* Effect.forkIn(this.reload(other.id).pipe(Effect.ignore), other.scope, { startImmediately: true });
   }).bind(this);
 
   readonly answerPermission = Effect.fn("BrowserHost.answerPermission")(function* (
@@ -3259,12 +3314,25 @@ export class BrowserHost {
     yield* tab.engine.answerPersonDialog(id, accept);
   }).bind(this);
 
+  readonly answerViewFileChooser = Effect.fn("BrowserHost.answerViewFileChooser")(function* (
+    this: BrowserHost,
+    tabId: string,
+    id: string,
+    paths: readonly string[],
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    const tab = yield* this.#requireTab(tabId);
+    if (tab.secret?.submitted)
+      return yield* browserFailure(new Error(sourceText("error.backend.browserInputProtected")));
+    yield* tab.engine.answerFileChooser(id, paths);
+  }).bind(this);
+
   readonly dispatchViewInput = Effect.fn("BrowserHost.dispatchViewInput")(function* (
     this: BrowserHost,
     tabId: string,
     input: BrowserViewportInput,
     onContextMenu?: (menu: BrowserViewContextMenu) => void,
     personSeesDialogs = false,
+    onFileChooser?: BrowserFileChooserReport,
   ): Effect.fn.Return<void, BrowserOperationError> {
     const tab = yield* this.#requireTab(tabId);
     if (tab.secret?.submitted)
@@ -3281,7 +3349,7 @@ export class BrowserHost {
           ? { deliver: onContextMenu, until: Date.now() + VIEW_CONTEXT_MENU_MS }
           : null;
     }
-    yield* tab.engine.dispatchViewportInput(input);
+    yield* tab.engine.dispatchViewportInput(input, onFileChooser);
   }).bind(this);
 
   readonly copyViewSelection = Effect.fn("BrowserHost.copyViewSelection")(function* (
@@ -3344,14 +3412,15 @@ export class BrowserHost {
         };
         return textResult({ ...this.#toolTabs(params), control });
       }),
-    snapshot: ({ args }, params) =>
+    snapshot: ({ args }, params, hooks) =>
       Effect.gen({ self: this }, function* () {
         const tabId = args.tabId;
         yield* browserSync(() => this.#requireToolTab(params, tabId));
         const mode = args.image ?? "auto";
+        const readsOnlyText = hooks.readsOnlyText === true;
         const capture = yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
           Effect.gen({ self: this }, function* () {
-            if (mode === "always") {
+            if (mode === "always" && !readsOnlyText) {
               yield* browserSync(() => this.#requireNoFilledCard(tab, "A snapshot image"));
               yield* browserSync(() =>
                 this.#requireNoKeptPassword(
@@ -3372,6 +3441,17 @@ export class BrowserHost {
                 Effect.gen({ self: this }, function* () {
                   const recommended =
                     mode === "auto" && read.recommendImage && !tab.filledCard && !tab.secretShown && !tab.keptSecrets;
+                  if (readsOnlyText) {
+                    if (mode === "always" || recommended) {
+                      read.snapshot.image = {
+                        included: false,
+                        reason: TEXT_ONLY_MODEL_IMAGE_NOTE,
+                        width: read.snapshot.viewport.width,
+                        height: read.snapshot.viewport.height,
+                      };
+                    }
+                    return;
+                  }
                   const imageCurrent = hasCurrentImage(tab);
                   if (mode !== "always" && (!recommended || imageCurrent)) {
                     if (imageCurrent) passImageOn(tab);

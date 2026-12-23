@@ -30,6 +30,9 @@ export const messages = {
     "{provider} 無法啟動 MCP 伺服器 {name}，因此回覆已停止。此伺服器位於你自己的 {provider} 設定中，而不在 OpenBot 中。請在那裡移除或修復該伺服器，然後開始新的聊天。",
   "error.provider.endpointsReadOnly":
     "已儲存的端點由更新版本的 OpenBot 寫入，或者檔案無法讀取。請更新 OpenBot 以更改它們。",
+  "error.provider.endpointsNewer": "已儲存的端點由更新版本的 OpenBot 寫入。請更新 OpenBot 以更改它們。",
+  "error.provider.endpointsUnreadable":
+    "OpenBot 無法讀取已儲存的端點，因此沒有儲存更改。請在伺服器設定 → 供應商 → 自建供應商中新建清單，然後重試。",
   "error.provider.endpointNoSecureStorage":
     "這台電腦沒有安全儲存，因此無法儲存 API 金鑰或請求標頭。請移除它們，或使用不需要憑據的端點。",
   "error.provider.endpointDuplicate": "已儲存具有此供應商 ID 的端點。請先移除它，或使用其他 ID。",
@@ -135,12 +138,13 @@ export const messages = {
   "error.provider.headerNameTooLong": "請求標頭名稱太長。",
   "error.provider.headerNameDuplicate": "有兩個請求標頭使用了相同的名稱。",
   "error.provider.headerValueInvalid": "請求標頭的值缺失或太長。",
+  "error.provider.headerValueCharacter": "請求標頭的值含有 HTTP 不允許的字元。",
   "error.provider.headerValueMissing": "請填寫請求標頭 {name} 的值。",
   "error.provider.apiKeyTooLong": "API 金鑰太長。",
   "error.provider.localOnly": "供應商只能在執行這些助手的電腦上更改。",
-  "error.provider.keyRequired": "需要供應商標識。",
-  "error.provider.keyTooLong": "供應商標識太長。",
-  "error.provider.keyInvalidCharacters": "供應商標識包含空格或標識中不能出現的字元。",
+  "error.provider.keyRequired": "需要供應商金鑰。",
+  "error.provider.keyTooLong": "供應商金鑰太長。",
+  "error.provider.keyInvalidCharacters": "供應商金鑰包含空格或金鑰中不能出現的字元。",
   "error.provider.noModel": "所選供應商沒有可用的模型。",
   "error.provider.noModelNamed": "{provider} 沒有可用的模型。",
   "error.provider.acpModelsNotLoaded": "{provider} 無法載入其模型。請重新發送訊息。",
@@ -240,6 +244,8 @@ export const messages = {
     "{host} 上的端點「{provider}」沒有接受連線，或關閉了連線。請確認它的伺服器正在執行，且沒有防火牆或代理阻止它。然後重試。\n{detail}",
   "error.provider.customEndpointCertificate":
     "執行 OpenBot 的電腦不信任 {host} 上的端點「{provider}」的安全證書。請在「伺服器設定 → 供應商」中使用帶有受信任證書的地址，或將該證書新增到這台電腦。然後重試。\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "{host} 上的端點「{provider}」找不到此模型或請求的地址。請在「伺服器設定 → 供應商」中檢查「{provider}」的基礎 URL 和模型 ID。或選擇其他模型。然後重試。\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot 無法連線到 {host} 上的端點「{provider}」。請在「伺服器設定 → 供應商」中檢查它的基礎 URL，並檢查執行 OpenBot 的電腦的網路連線。然後重試。\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -278,6 +284,8 @@ export const messages = {
   "error.provider.opencodeProviderFailed":
     "模型供應商自身出現故障，與你的連線無關。請稍後重試或選擇其他模型。\n{detail}",
   "error.provider.opencodeModelUnavailable": "你無法使用此模型。請為該助手改用其他模型。\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "模型供應商找不到此模型或請求的地址。請選擇其他模型，然後重新發送訊息。\n{detail}",
   "error.provider.opencodeIncompleteReply": "模型的回覆中斷了或無效。請重新發送訊息，或改用其他模型。\n{detail}",
   "error.provider.opencodeOutputLimit":
     "模型的回覆三次超出了輸出上限，因此本輪已停止。請選擇更低的強度或其他模型，然後重新發送訊息。",
@@ -337,6 +345,8 @@ export const messages = {
     "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。更大的方案可為伺服器提供更多記憶體。",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} 在這台電腦記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。",
   "error.provider.chatgptPageFailed": "OpenBot 沒能開啟 ChatGPT 的連線頁面。",
   "error.provider.noneReady": "沒有就緒的助手供應商。",
   "error.provider.claudeTurnActive": "請等目前的 Claude 輪次結束後，再重新整理它的上下文。",
@@ -532,6 +542,8 @@ export const messages = {
     "此聊天太大，無法傳送給模型。這通常是聊天中的圖片導致的。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。",
   "error.provider.opencodeSessionRejected":
     "OpenCode 拒絕了該請求，但沒有說明原因。長對話中或更換模型後可能出現這種情況。OpenBot 已帶著對話歷史開啟了新的 OpenCode 會話。請重試。如果錯誤仍然出現，請選擇其他模型或降低強度。",
+  "error.provider.opencodeRequestRefused":
+    "模型提供方拒絕了這個對話。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話。如果這個錯誤再次出現，請在新討論串中傳送訊息，或換一個模型。\n{detail}",
   "error.provider.opencodeInputRefused":
     "模型拒絕了這個聊天的內容，但沒有給出原因。聊天中的檔案（例如 PDF 或圖片）可能導致這種情況。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話。請去掉該檔案後重新發送訊息，或換一個模型。",
   "error.provider.opencodeImageRequestCancelled":

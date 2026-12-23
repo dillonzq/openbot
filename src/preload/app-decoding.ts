@@ -129,6 +129,7 @@ import {
   type MobileConnectedDevice,
   type MobileConnectLink,
   type MobileConnectTicket,
+  type NavigationSwipeDirection,
   type NearDepositAddress,
   type NearWalletStatus,
   type NotificationOpenedEvent,
@@ -146,10 +147,13 @@ import {
   type RemoteDesktopTestStatus,
   type RemoteNetworkRouteState,
   type RemoteSessionReusePreference,
+  SETUP_AGENT_LIMITS,
+  SETUP_AGENT_ROLES,
   SETUP_HISTORY_LIMIT,
   SETUP_HISTORY_ROLES,
   SETUP_HISTORY_TOOLS,
   type SentMessageStats,
+  type SetupAgentSuggestions,
   type SetupHistorySummary,
   type SpeechAudio,
   type SpeechModelStatus,
@@ -286,6 +290,39 @@ export function decodeSetupHistory(value: unknown): SetupHistorySummary | null {
   return { requests, matches };
 }
 
+function setupAgentText(agent: DynamicRecord, field: "name" | "job" | "intro" | "instruction") {
+  const text = requiredString(agent, field);
+  if (!text.trim() || text.length > SETUP_AGENT_LIMITS[field]) throw new Error(`Invalid setup agent ${field}.`);
+  return text;
+}
+
+export function decodeSetupAgents(value: unknown): SetupAgentSuggestions | null {
+  if (value === null) return null;
+  const result = decodeRecord(value, "setup agents");
+  const requests = requiredNumber(result, "requests");
+  if (!Number.isInteger(requests) || requests < 0 || requests > SETUP_HISTORY_LIMIT)
+    throw new Error("Invalid setup agent request count.");
+  if (!isValueArray(result.agents) || result.agents.length > SETUP_AGENT_LIMITS.agents)
+    throw new Error("Invalid setup agents.");
+  const agents = decodeList(result.agents, "setup agents", (agent) => {
+    const { role } = agent;
+    const count = requiredNumber(agent, "count");
+    if (!isOneOf(SETUP_AGENT_ROLES, role) || !Number.isInteger(count) || count < 1 || count > requests)
+      throw new Error("Invalid setup agent.");
+    return {
+      role,
+      name: setupAgentText(agent, "name"),
+      job: setupAgentText(agent, "job"),
+      intro: setupAgentText(agent, "intro"),
+      instruction: setupAgentText(agent, "instruction"),
+      count,
+    };
+  });
+  if (new Set(agents.map((agent) => agent.name.toLowerCase())).size !== agents.length)
+    throw new Error("Duplicate setup agent.");
+  return { requests, agents };
+}
+
 export function decodeAnalyticsPreference(value: unknown): AnalyticsPreference {
   return { enabled: requiredBoolean(decodeRecord(value, "analytics preference"), "enabled") };
 }
@@ -387,6 +424,11 @@ export function decodeChatWindowTargets(value: unknown): ChatWindowTarget[] {
     if (!isString(target.serverId) || !isString(target.agentId)) throw new Error("Invalid chat window.");
     return { serverId: target.serverId, agentId: target.agentId };
   });
+}
+
+export function decodeNavigationSwipe(value: unknown): NavigationSwipeDirection {
+  if (!isOneOf(["back", "forward"] as const, value)) throw new Error("Invalid navigation swipe.");
+  return value;
 }
 
 export function decodeCentralAuthState(value: unknown): CentralAuthState {

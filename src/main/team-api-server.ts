@@ -166,6 +166,7 @@ import {
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
   BROWSING_MEMORY_CAPABILITY,
+  CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY,
   CHANNEL_BROWSER_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
   CHANNEL_ISOLATION_CAPABILITY,
@@ -338,6 +339,7 @@ import {
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
+import { FOLLOW_UP_CONTROLS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import { FOLLOW_UPS_CAPABILITY, type FollowUpsEvent } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { GEMINI_LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
@@ -373,7 +375,7 @@ import {
   MACHINE_RESOURCES_CAPABILITY,
   type MachineAlertEvent,
 } from "@openbot/contracts/team-protocol/machine-resources-v1";
-import { MCP_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-access-v1";
+import { GITHUB_AGENT_ACCESS_CAPABILITY, MCP_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-access-v1";
 import { MCP_MANY_SERVERS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-many-servers-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -392,6 +394,10 @@ import { type OptionalTeamEvent, optionalTeamEvent } from "@openbot/contracts/te
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PLUGIN_CATALOG_CAPABILITY } from "@openbot/contracts/team-protocol/plugin-catalog-v1";
 import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import {
+  TEAM_PROMPT_ANSWERED_BY_CAPABILITY,
+  withPromptAnsweringAgents,
+} from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
 import {
   TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
   withPromptCloseReasons,
@@ -494,6 +500,10 @@ import {
   TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
   withUiBlockAdminActions,
 } from "@openbot/contracts/team-protocol/ui-block-admin-actions-v1";
+import {
+  TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY,
+  withUiBlockArchiveThreads,
+} from "@openbot/contracts/team-protocol/ui-block-archive-threads-v1";
 import {
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
   withUiBlockAutoAnswers,
@@ -733,6 +743,7 @@ import { routeMcpSignInApp } from "./team-api/route-mcp-sign-in-app";
 import { routeMediaApprovalChoice } from "./team-api/route-media-approval-choice";
 import { routeMediaApprovalCredits } from "./team-api/route-media-approval-credits";
 import { routeMeetModel } from "./team-api/route-meet-model";
+import { routeMemberAccountUsage } from "./team-api/route-member-account-usage";
 import { routeMemberMessageStats } from "./team-api/route-member-message-stats";
 import { routeMemoryReview } from "./team-api/route-memory-review";
 import { routeMessageDelete } from "./team-api/route-message-delete";
@@ -1878,6 +1889,11 @@ export class TeamApiServer {
       if ((await routeProviderUsageReset(context, this.#options.providerUsageResets)) === "handled") return;
       if ((await routeUsageCredits(context, this.#options.agents, this.#options.providerAccounts)) === "handled")
         return;
+      if (
+        (await routeMemberAccountUsage(context, this.#options.agents, this.#options.providerAccounts, hidden)) ===
+        "handled"
+      )
+        return;
       if ((await routeProviderSignOut(context, this.#options.providerSignOut)) === "handled") return;
       if (
         (await routeStorage(
@@ -2325,6 +2341,7 @@ export class TeamApiServer {
   #routeAgents(context: TeamApiRequestContext, hiddenAgentIds: ReadonlySet<string>): Promise<RouteOutcome> {
     return routeAgents(context, {
       hiddenAgentIds,
+      channels: this.#options.channels,
       agents: this.#options.agents,
       skills: this.#options.skills,
       sidebarLayout: this.#options.sidebarLayout,
@@ -2493,9 +2510,12 @@ export class TeamApiServer {
     const withAdminActions = capabilities.has(TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY)
       ? withUiBlockAdminActions(withHealth, source)
       : withHealth;
-    const withPayments = capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)
-      ? withNearPayments(withAdminActions, source)
+    const withArchiveThreads = capabilities.has(TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY)
+      ? withUiBlockArchiveThreads(withAdminActions, source)
       : withAdminActions;
+    const withPayments = capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)
+      ? withNearPayments(withArchiveThreads, source)
+      : withArchiveThreads;
     const withSkills = capabilities.has(SKILL_LEARNING_CAPABILITY)
       ? withSkillSuggestionNames(withPayments, source)
       : withPayments;
@@ -2505,9 +2525,12 @@ export class TeamApiServer {
     const withCloseReasons = capabilities.has(TEAM_PROMPT_CLOSE_REASON_CAPABILITY)
       ? withPromptCloseReasons(withDetails, source)
       : withDetails;
-    const withVoice = capabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY)
-      ? withVoiceRecordings(withCloseReasons, source)
+    const withAnsweringAgents = capabilities.has(TEAM_PROMPT_ANSWERED_BY_CAPABILITY)
+      ? withPromptAnsweringAgents(withCloseReasons, source)
       : withCloseReasons;
+    const withVoice = capabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY)
+      ? withVoiceRecordings(withAnsweringAgents, source)
+      : withAnsweringAgents;
     const withDimensions = capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)
       ? withAttachmentDimensions(withVoice, source, this.#attachmentSizes, this.#thumbhashesFor(capabilities))
       : withVoice;
@@ -2901,7 +2924,7 @@ export class TeamApiServer {
           !connection.capabilities.has("hosted-site-event-markers") ||
           event.snapshot.messages.some((message) => !markerSupported(message.itemType, connection.capabilities)))
       ) {
-        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(DASHBOARD_PAGES_CAPABILITY)}:${connection.capabilities.has(CUSTOM_WIDGETS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY)}:${connection.capabilities.has(TEAM_REPLY_STEPS_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_CLOSE_REASON_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${connection.capabilities.has(STOPPED_NOTICE_TURN_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
+        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(DASHBOARD_PAGES_CAPABILITY)}:${connection.capabilities.has(CUSTOM_WIDGETS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY)}:${connection.capabilities.has(TEAM_REPLY_STEPS_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_CLOSE_REASON_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_ANSWERED_BY_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${connection.capabilities.has(STOPPED_NOTICE_TURN_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
         let filtered = filteredConversationPayloads.get(key);
         if (!filtered) {
           filtered = encodeEvent(
@@ -3649,6 +3672,7 @@ export class TeamApiServer {
       channelBrowser: route.capabilities.has(CHANNEL_BROWSER_CAPABILITY),
       channelTaskRetry: route.capabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
       channelParallelLimit: route.capabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
+      channelAssignmentLimit: route.capabilities.has(CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY),
       channelSeenSubtasks: route.capabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY),
       channelTaskWaits: route.capabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
       channelTaskWaitsV2: route.capabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
@@ -4076,6 +4100,7 @@ export class TeamApiServer {
           capability === CHANNEL_TASK_CANCEL_CAPABILITY ||
           capability === CHANNEL_TASK_RETRY_CAPABILITY ||
           capability === CHANNEL_PARALLEL_LIMIT_CAPABILITY ||
+          capability === CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY ||
           capability === CHANNEL_ISOLATION_CAPABILITY ||
           capability === CHANNEL_PICTURE_CAPABILITY ||
           capability === CHANNEL_BROWSER_CAPABILITY ||
@@ -4111,7 +4136,7 @@ export class TeamApiServer {
           return this.#options.mcpServers !== undefined && this.#options.mcpServerOwners !== undefined;
         if (capability === OPENBOT_MCP_CAPABILITY || capability === MCP_LINK_CHECK_CAPABILITY)
           return this.#options.openbotMcp !== undefined;
-        if (capability === MCP_ACCESS_CAPABILITY)
+        if (capability === MCP_ACCESS_CAPABILITY || capability === GITHUB_AGENT_ACCESS_CAPABILITY)
           return this.#options.mcpServers !== undefined && this.#options.mcpAccess !== undefined;
         if (capability === MCP_SIGN_IN_APP_CAPABILITY)
           return this.#options.mcpServers !== undefined && this.#options.mcpSignIns !== undefined;
@@ -4424,6 +4449,7 @@ export class TeamApiServer {
         if (capability === SIDEBAR_PINS_CAPABILITY || capability === SIDEBAR_FOLDER_PINS_CAPABILITY)
           return this.#options.sidebarPins !== undefined;
         if (capability === ASSISTANCE_CAPABILITY) return this.#options.agents.followUps?.assistance !== undefined;
+        if (capability === FOLLOW_UP_CONTROLS_CAPABILITY) return this.#options.agents.followUps?.controls !== undefined;
         if (capability === FOLLOW_UPS_CAPABILITY) return this.#options.agents.followUps !== undefined;
         if (capability === NOTIFICATION_RULES_CAPABILITY || capability === NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY)
           return this.#options.notificationRules !== undefined;
@@ -4729,11 +4755,13 @@ const EVENT_ENCODING_CAPABILITIES = [
   TEAM_UI_BLOCK_LOCATION_CAPABILITY,
   TEAM_UI_BLOCK_HEALTH_CAPABILITY,
   TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
+  TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY,
   TEAM_REPLY_STEPS_CAPABILITY,
   TEAM_NEAR_PAYMENT_CAPABILITY,
   SKILL_LEARNING_CAPABILITY,
   TEAM_PROMPT_DETAIL_CAPABILITY,
   TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
+  TEAM_PROMPT_ANSWERED_BY_CAPABILITY,
   QUEUE_HOLD_CAPABILITY,
   QUEUE_HOLD_SIGN_IN_CAPABILITY,
   QUEUE_WELCOME_CAPABILITY,

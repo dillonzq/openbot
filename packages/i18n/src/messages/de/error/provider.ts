@@ -36,6 +36,10 @@ export const messages = {
     "{provider} konnte den MCP-Server {name} nicht starten, daher wurde die Antwort beendet. Dieser Server ist in deinen eigenen {provider}-Einstellungen, nicht in OpenBot. Entferne oder repariere ihn dort und starte dann einen neuen Chat.",
   "error.provider.endpointsReadOnly":
     "Die gespeicherten Endpunkte wurden mit einer neueren OpenBot-Version geschrieben oder die Datei kann nicht gelesen werden. Aktualisiere OpenBot, um sie zu ändern.",
+  "error.provider.endpointsNewer":
+    "Eine neuere OpenBot-Version hat die gespeicherten Endpunkte geschrieben. Aktualisiere OpenBot, um sie zu ändern.",
+  "error.provider.endpointsUnreadable":
+    "OpenBot kann die gespeicherten Endpunkte nicht lesen und hat die Änderung daher nicht gespeichert. Beginne unter Servereinstellungen → Anbieter → Eigener Anbieter eine neue Liste. Versuche es dann erneut.",
   "error.provider.endpointNoSecureStorage":
     "Dieser Computer hat keinen sicheren Speicher. Ein API-Schlüssel oder Header kann daher nicht gespeichert werden. Entferne sie oder verwende einen Endpunkt ohne Zugangsdaten.",
   "error.provider.endpointDuplicate":
@@ -155,6 +159,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "Ein Headername ist zu lang.",
   "error.provider.headerNameDuplicate": "Zwei Header haben denselben Namen.",
   "error.provider.headerValueInvalid": "Ein Headerwert fehlt oder ist zu lang.",
+  "error.provider.headerValueCharacter": "Ein Headerwert enthält ein Zeichen, das HTTP nicht erlaubt.",
   "error.provider.headerValueMissing": "Gib einen Wert für den Header {name} ein.",
   "error.provider.apiKeyTooLong": "Der API-Schlüssel ist zu lang.",
   "error.provider.localOnly": "Anbieter können nur auf dem Computer geändert werden, auf dem die Agenten laufen.",
@@ -286,6 +291,8 @@ export const messages = {
     "Der Endpunkt „{provider}“ unter {host} hat die Verbindung nicht angenommen oder geschlossen. Stelle sicher, dass sein Server läuft und keine Firewall und kein Proxy ihn blockiert. Versuche es dann erneut.\n{detail}",
   "error.provider.customEndpointCertificate":
     "Dem Sicherheitszertifikat des Endpunkts „{provider}“ unter {host} vertraut der Computer, auf dem OpenBot läuft, nicht. Verwende in Servereinstellungen → Anbieter eine Adresse mit einem vertrauenswürdigen Zertifikat, oder füge das Zertifikat diesem Computer hinzu. Versuche es dann erneut.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "Der Endpunkt „{provider}“ unter {host} findet dieses Modell oder die Adresse der Anfrage nicht. Prüfe in Servereinstellungen → Anbieter die Basis-URL und die Modell-ID von „{provider}“. Oder wähle ein anderes Modell. Versuche es dann erneut.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot konnte keine Verbindung zum Endpunkt „{provider}“ unter {host} herstellen. Prüfe seine Basis-URL in Servereinstellungen → Anbieter und die Netzwerkverbindung des Computers, auf dem OpenBot läuft. Versuche es dann erneut.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -326,6 +333,8 @@ export const messages = {
     "Beim Modellanbieter ist ein Fehler aufgetreten. Deine Verbindung ist nicht die Ursache. Versuche es später erneut oder wähle ein anderes Modell.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Dieses Modell ist für dich nicht verfügbar. Wähle ein anderes Modell für diesen Agenten.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "Der Modellanbieter findet dieses Modell oder die Adresse der Anfrage nicht. Wähle ein anderes Modell und sende deine Nachricht dann erneut.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "Die Antwort des Modells wurde abgebrochen oder war ungültig. Sende deine Nachricht erneut oder wähle ein anderes Modell.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -396,6 +405,8 @@ export const messages = {
     "{provider} wurde beendet, als dieser Server wenig freien Arbeitsspeicher hatte. Lass weniger Agenten gleichzeitig arbeiten und sende die Nachricht dann erneut.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} wurde beendet, als dieser Server wenig freien Arbeitsspeicher hatte. Lass weniger Agenten gleichzeitig arbeiten und sende die Nachricht dann erneut. Ein größerer Tarif gibt dem Server mehr Arbeitsspeicher.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} wurde beendet, als dieser Computer wenig freien Arbeitsspeicher hatte. Lass weniger Agenten gleichzeitig arbeiten und sende die Nachricht dann erneut.",
   "error.provider.chatgptPageFailed": "OpenBot konnte die ChatGPT-Verbindungsseite nicht öffnen.",
   "error.provider.noneReady": "Kein Agentenanbieter ist bereit.",
   "error.provider.claudeTurnActive":
@@ -610,6 +621,8 @@ export const messages = {
     "Dieser Chat ist zu groß geworden, um ihn an das Modell zu senden. Oft sind Bilder im Chat die Ursache. OpenBot hat eine neue {provider}-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut.",
   "error.provider.opencodeSessionRejected":
     "OpenCode hat die Anfrage abgelehnt und keinen Grund genannt. Das kann in einem langen Chat oder nach einem Modellwechsel passieren. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut. Wenn der Fehler bleibt, wähle ein anderes Modell oder einen niedrigeren Aufwand.",
+  "error.provider.opencodeRequestRefused":
+    "Der Modellanbieter hat diesen Chat abgelehnt. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Wenn dieser Fehler wieder erscheint, sende deine Nachricht in einem neuen Thread oder wähle ein anderes Modell.\n{detail}",
   "error.provider.opencodeInputRefused":
     "Das Modell hat den Inhalt dieses Chats abgelehnt und keinen Grund genannt. Eine Datei im Chat, etwa ein PDF oder ein Bild, kann die Ursache sein. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Sende deine Nachricht ohne die Datei erneut oder wähle ein anderes Modell.",
   "error.provider.opencodeImageRequestCancelled":

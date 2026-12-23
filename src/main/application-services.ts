@@ -35,6 +35,7 @@ import {
   decodeChannel,
   defaultVoiceSettings,
   type EmailErrorCode,
+  GITHUB_CONNECTOR_MCP_SERVER_ID,
   type HostVoiceModelChange,
   IPC_ENDPOINTS,
   isAvatarColor,
@@ -151,6 +152,7 @@ import {
   routineResultNoticeEvent,
 } from "../backend/routine-results/routine-results";
 import { SidebarLayoutStore } from "../backend/sidebar-layout-store";
+import { firstSkillsOfEachFolder } from "../backend/skill-list-limit";
 import { StorageUsageScanner, StorageUsageService } from "../backend/storage-usage";
 import { TeamChatStore } from "../backend/team-chat-store";
 import { UserBrowsingLog } from "../backend/user-browsing-log";
@@ -314,8 +316,10 @@ import { DashboardPagesService } from "./dashboard-pages-service";
 import { DashboardService } from "./dashboard-service";
 import { whileDatabaseCheckWindowShows } from "./database-check-window";
 import { MCP_OAUTH_REDIRECT_URL } from "./deep-link-router";
+import { DesktopMemory } from "./desktop-memory";
 import { desktopRulesAgentEventLevel, desktopShowsAgentEvent, showRetainedNotification } from "./desktop-notifications";
 import { DetachedBrowserWindow } from "./detached-browser-window";
+import { markDevelopmentActivity } from "./development-activity";
 import { shouldAutoStartHost } from "./development-profile";
 import {
   applyDevelopmentRemoteAccount,
@@ -389,6 +393,7 @@ import { IdleRestart } from "./idle-restart";
 import { loadIngressQueueKey } from "./ingress-queue-key";
 import { InstanceTransferService } from "./instance-transfer-service";
 import { InterfaceSizeService } from "./interface-size-service";
+import { uploadRemoteImports } from "./ipc/attachment-handlers";
 import { prepareToolRuntimeForTest } from "./ipc/mcp-server-handlers";
 import { LanguageService } from "./language-service";
 import { LibraryFoldersService } from "./library-folders-service";
@@ -577,14 +582,10 @@ import { ServerSetupPage } from "./server-setup-page";
 import { ServerSharedInstructionsPreferenceStore } from "./server-shared-instructions-preference-store";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
 import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
-import {
-  configureApplicationProtocol,
-  configureAttachmentProtocol,
-  configureServerLogoProtocols,
-} from "./session-configuration";
+import { configureAttachmentProtocol, configureServerLogoProtocols } from "./session-configuration";
 import { sessionFetch } from "./session-fetch";
 import { readSetupState, startupDatabaseState, writeSetupState } from "./setup-store";
-import { OWNER_PIN_KEY, SidebarPinStore } from "./sidebar-pin-store";
+import { OWNER_PIN_KEY, SidebarPinStore, sidebarPinKeyForPerson } from "./sidebar-pin-store";
 import { SignInRelayClient } from "./sign-in-relay-client";
 import { agentPrintedLink, SignInRelayHost } from "./sign-in-relay-host";
 import { type GitHubRouteIssue, SignalIngress } from "./signal-ingress";
@@ -680,6 +681,7 @@ import { WorkflowFoldersService } from "./workflow-folders-service";
 import { sizeWorkflowPicture } from "./workflow-picture-size";
 
 const logger = createOpenBotLogger("application-services");
+const REVIEWED_SKILLS_PER_FOLDER = 200;
 const SETUP_FILE = "openbot-setup-v2.json";
 const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
@@ -765,6 +767,7 @@ const TEARDOWN_ORDER = {
   hostedServerStartRetry: 14,
   launchPublishRetry: 14.5,
   hostedServerActivity: 15,
+  developmentActivity: 15.5,
   serverMemory: 16,
   serverMode: 17,
   computerUseHighlight: 18,
@@ -1683,6 +1686,13 @@ export async function createApplicationServices({
     mainWindow.removeListener("blur", stopProfileTimer);
     centralAuth.stopProfileRefresh();
   });
+  const bundledPluginServers = Effect.runPromise(
+    loadCatalogPluginServers(
+      app.isPackaged
+        ? join(process.resourcesPath, "plugin-catalog")
+        : resolve(__dirname, "../../resources/plugin-catalog"),
+    ),
+  );
   const agentDefaults = createAgentDefaultsPreferenceStore(
     join(app.getPath("userData"), AGENT_DEFAULTS_PREFERENCE_FILE),
   );
@@ -1857,7 +1867,6 @@ export async function createApplicationServices({
   await runCauseEffect(workflowFolders.initialize());
   const mailbox = new MailboxStore(workspaceData, store.sharedRoot, store.database);
   await runCauseEffect(mailbox.initialize());
-  configureApplicationProtocol();
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
   const teamWebRtcBridge = new TeamWebRtcBridge({
     developmentUrl: developmentUrl ?? null,
@@ -1908,6 +1917,16 @@ export async function createApplicationServices({
   if (hostMemory) {
     hostMemory.start();
     teardown.push(TEARDOWN_ORDER.serverMemory, "the server memory reading", () => Effect.runPromise(hostMemory.stop()));
+  }
+  const computerMemory =
+    hostMemory === null && process.platform === "darwin"
+      ? new DesktopMemory({ onError: (message, error) => logger.warn(message, toLogValue(error)) })
+      : null;
+  if (computerMemory) {
+    computerMemory.start();
+    teardown.push(TEARDOWN_ORDER.serverMemory, "the computer memory reading", () =>
+      Effect.runPromise(computerMemory.stop()),
+    );
   }
   const browserProfileStore = new BrowserProfileStore(store.database);
   const browserProxyStore = new BrowserProxyStore(store.database);
@@ -2741,16 +2760,7 @@ export async function createApplicationServices({
   await Effect.runPromise(agentApiKeys.syncVault().pipe(Effect.ignore));
   let workflowTriggers: WorkflowTriggers | null = null;
   const pluginCatalog = new PluginCatalogService({
-    bundled: [
-      ...(await Effect.runPromise(
-        loadCatalogPluginServers(
-          app.isPackaged
-            ? join(process.resourcesPath, "plugin-catalog")
-            : resolve(__dirname, "../../resources/plugin-catalog"),
-        ),
-      )),
-      ...catalogPluginServersOf(OUTLOOK_MCP_PLUGINS),
-    ],
+    bundled: [...(await bundledPluginServers), ...catalogPluginServersOf(OUTLOOK_MCP_PLUGINS)],
     resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
   });
   const pluginCatalogRefresh = Effect.runFork(pluginCatalog.refreshLoop());
@@ -2939,7 +2949,7 @@ export async function createApplicationServices({
         toolRuntimes: () => providerRuntimes.mcpToolRuntimes(),
       }),
     screenCapture: hasSeparateAgentDisplay(process.platform) ? null : screenCapturer,
-    hostMemory,
+    hostMemory: hostMemory ?? computerMemory,
     hostTurnLimits,
     hostedStorageGb: () => hostedStorageGb,
     agentCursorDrawn: computerUseCursorShows,
@@ -2977,6 +2987,11 @@ export async function createApplicationServices({
       delete: (siteId) => hostedSites.delete(siteId).pipe(toHostedSiteOperationFailed),
     },
     sidebarLayout,
+    sidebarUnpin: (personId, chat) =>
+      sidebarPins.unpin(
+        sidebarPinKeyForPerson(personId, teamStore.configured ? teamStore.getOwnerMemberId() : null),
+        chat,
+      ),
     libraryFolders: libraryFoldersService.forAgents(),
     dashboard: dashboardService.forAgents(),
     dashboardPages: dashboardPagesService.forAgents(),
@@ -3006,9 +3021,11 @@ export async function createApplicationServices({
       ...(process.platform === "win32" ? { providerTempDirectory } : {}),
       ...(processLauncher ? { launchProcess: processLauncher.launch } : {}),
       serverEnvironment,
-      agentEnvironment: (inherited, gitConfig) => ({
+      agentEnvironment: (inherited, gitConfig, agentId) => ({
         ...agentDisplayEnvironment(process.platform),
-        ...githubConnector.agentEnvironment(inherited, gitConfig),
+        ...(agentId === undefined || mcpAccessStore.allowsAgent(GITHUB_CONNECTOR_MCP_SERVER_ID, agentId)
+          ? githubConnector.agentEnvironment(inherited, gitConfig)
+          : {}),
       }),
     },
     computerUseMcpServer: (agentId) => cuaDriver.mcpServerForProviders(agentId),
@@ -3054,7 +3071,7 @@ export async function createApplicationServices({
         .listInstalledForChatTags(agentId)
         .pipe(
           Effect.flatMap((installed) =>
-            Effect.forEach(installed, (skill) =>
+            Effect.forEach(firstSkillsOfEachFolder(installed, REVIEWED_SKILLS_PER_FOLDER), (skill) =>
               skills.inLocalLibrary(skill.skillId).pipe(Effect.map((updatable) => ({ ...skill, updatable }))),
             ),
           ),
@@ -3091,6 +3108,7 @@ export async function createApplicationServices({
       owner: (memberId) =>
         teamStore.configured ? memberId === teamStore.getOwnerMemberId() : memberId === host.channelActor().id,
       memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
+      memberFormerIds: (memberId) => teamStore.getMemberFormerIds(memberId),
       active: (memberId) => {
         if (memberId === host.channelActor().id) return true;
         const member = teamStore.configured ? teamStore.getMember(memberId) : null;
@@ -3374,15 +3392,16 @@ export async function createApplicationServices({
       ? service.interrupt(agentId, found.turnId)
       : service.cancelQueuedMessage(agentId, deliveryId);
   };
+  const flowRoutineStore = new AgentRoutineStore(store.database);
   const routineFlowRuntime = await Effect.runPromise(
     createRoutineFlows({
       store: new RoutineFlowStore({ database: store.database }),
-      routines: routineFlowRoutines(new AgentRoutineStore(store.database)),
+      routines: routineFlowRoutines(flowRoutineStore),
       delivery: (deliveryId) => {
         const found = lookupDelivery(deliveryId);
         return found ? { status: found.status, turnId: found.turnId, error: found.error } : null;
       },
-      ...turnHistory,
+      turnAnswer: (agentId, turnId) => flowRoutineStore.answerToHandOn(agentId, turnId),
       agentName: (agentId) => store.list().find((agent) => agent.id === agentId)?.name ?? agentId,
       sendHandoff: (input) => service.enqueueRoutineHandoff(input),
       stopRoutineRun: (input) => service.stopRoutineRun(input),
@@ -4133,7 +4152,11 @@ export async function createApplicationServices({
   const instanceTransfer = new InstanceTransferService({
     agents: service,
     userDataPath: workspaceData,
-    skills: { library: () => skills.requireLocalLibrary(), installLocal: (input) => skills.installLocal(input) },
+    skills: {
+      library: () => skills.requireLocalLibrary(),
+      installLocal: (input) => skills.installLocal(input),
+      restoreCatalogSkill: (input) => skills.restoreCatalogSkill(input),
+    },
     sharedRoot: store.sharedRoot,
     channelActor: () => host.channelActor(),
     webhookRoutines: {
@@ -4402,17 +4425,14 @@ export async function createApplicationServices({
     set: (change, existing) =>
       Effect.suspend(() => {
         const before = mcpAccessStore.get(change.mcpServerId).agents;
+        const timing = mcpAgentsOnlyAdded(before, change.access.agents) ? "after-background-work" : "now";
+        const refresh = () =>
+          change.mcpServerId === GITHUB_CONNECTOR_MCP_SERVER_ID
+            ? service.refreshAfterGitHubAccessChange(before, timing)
+            : service.refreshAllAgentRuntimes(timing);
         return mcpAccessStore
           .set(change, existing)
-          .pipe(
-            Effect.andThen(
-              sameMcpAgents(before, change.access.agents)
-                ? Effect.void
-                : service.refreshAllAgentRuntimes(
-                    mcpAgentsOnlyAdded(before, change.access.agents) ? "after-background-work" : "now",
-                  ),
-            ),
-          );
+          .pipe(Effect.andThen(sameMcpAgents(before, change.access.agents) ? Effect.void : Effect.suspend(refresh)));
       }),
     remove: (mcpServerId) => mcpAccessStore.remove(mcpServerId),
     limitNewServer: (mcpServerId, agents) => mcpAccessStore.limitNewServer(mcpServerId, agents),
@@ -4617,6 +4637,11 @@ export async function createApplicationServices({
     notificationRules,
     sidebarPins,
     agentAccess,
+    moveOwnerData: (memberId, nextMemberId) =>
+      customWidgets.addOwner(memberId, nextMemberId).pipe(
+        Effect.andThen(browserProfiles.moveComputer(memberId, nextMemberId)),
+        Effect.mapError((cause) => new RemoteWorkflowError({ cause })),
+      ),
     serverAudit,
     agentTasks: service,
     workflowBuilder: service,
@@ -4779,6 +4804,25 @@ export async function createApplicationServices({
     handOverRemoteHostKey: (hostId, handover) =>
       centralAuth.handOverRemoteHostKey(hostId, handover).pipe(toRemoteWorkflowError),
     onKeyRotated: () => remoteServers.requestDirectoryRefresh(),
+    requireReplaceableServer: () => {
+      if (nearWallet.connectedToServer()) throw new Error(sourceText("error.team.newServerHasWallet"));
+    },
+    onServerReplaced: () => {
+      signalIngress.reconnect();
+      Effect.runFork(openbotMcp.resumePublicAddress());
+      Effect.runFork(nearWallet.forgetUnfinishedServerWallet());
+      Effect.runFork(
+        dashboardPagePublisher
+          .forgetPublications()
+          .pipe(
+            Effect.catch(({ cause }) =>
+              Effect.sync(() =>
+                logger.warn("The published pages of the old server were not cleared.", toLogValue(cause)),
+              ),
+            ),
+          ),
+      );
+    },
     issueRemoteHostTicket: (hostId, home) =>
       centralAuth
         .issueRemoteHostTicket(hostId, home && { ...home, preferredSignalHome: hostSignalHome.preferred() })
@@ -5532,6 +5576,7 @@ export async function createApplicationServices({
       sendToRenderer(contents && BrowserWindow.fromWebContents(contents), IPC_ENDPOINTS.browser.liveViewEvent, event);
     },
     writeClipboard: (text) => clipboard.writeText(text),
+    uploadFiles: (serverId, data) => uploadRemoteImports(remoteServers, serverId, { paths: [], data }),
     frameSize: (owner) => {
       const contents = webContents.fromId(owner);
       const window = contents && BrowserWindow.fromWebContents(contents);
@@ -5923,6 +5968,21 @@ export async function createApplicationServices({
       Effect.runPromise(requiredUpdate.dispose()),
     );
   }
+  const hostInUse = () =>
+    service.hasActiveWork().length > 0 ||
+    (messaging.hasLiveConnection() && !signalIngress.queueReady()) ||
+    host.describeRestartBlockers().some((reason) => reason !== "browser-view") ||
+    clientInUse();
+  const developmentActivityFile = app.isPackaged ? undefined : process.env.OPENBOT_DEV_ACTIVITY_FILE;
+  if (developmentActivityFile) {
+    const stopMarking = markDevelopmentActivity({
+      activityFile: developmentActivityFile,
+      inUse: (sampleSeconds) =>
+        hostInUse() || (BrowserWindow.getFocusedWindow() !== null && computerIdle.seconds() < sampleSeconds),
+      onError: (message, error) => logger.warn(message, toLogValue(error)),
+    });
+    teardown.push(TEARDOWN_ORDER.developmentActivity, "the development activity mark", stopMarking);
+  }
   if (hostedServer) {
     const hostedServerStartRetry = new HostedServerStartRetry({
       hostPhase: () => host.phase(),
@@ -5940,11 +6000,7 @@ export async function createApplicationServices({
     );
     const hostedServerActivity = new HostedServerActivity({
       hostId: hostedServer.hostId,
-      inUse: () =>
-        service.hasActiveWork().length > 0 ||
-        (messaging.hasLiveConnection() && !signalIngress.queueReady()) ||
-        host.describeRestartBlockers().some((reason) => reason !== "browser-view") ||
-        clientInUse(),
+      inUse: hostInUse,
       nextRunAt: () => {
         const dueAt = service.nextRoutineDueAt();
         return dueAt ? Date.parse(dueAt) : null;

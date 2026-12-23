@@ -81,6 +81,12 @@ export const messages = {
     "Wybrany model agenta „{model}” jest niedostępny: {provider} nie ma go na liście. Użyj jednej z wartości, które {provider} podaje dla tego modelu: {models}.",
   "error.agent.modelProviderMismatch": "Wybrany model nie należy do tego dostawcy.",
   "error.agent.modelNotListed": "Model „{model}” jest niedostępny. Dostępne modele: {models}.",
+  "error.agent.modelEndpointLoading": "Model „{model}” nie jest jeszcze dostępny. {reason} Potem spróbuj ponownie.",
+  "error.agent.endpointLoading": "{runner} odczyta ostatnią zmianę tego endpointu, gdy skończy bieżące zadanie.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} ma jeszcze pracę w tle (polecenie w tle lub subagenta) w czatach {agents}. {runner} odczyta ostatnią zmianę tego endpointu, gdy ta praca się skończy, do 30 minut od jej ucichnięcia. Ponowne uruchomienie {runner} w {settings} odczyta ją od razu i zatrzyma tę pracę.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} ma jeszcze pracę w tle (polecenie w tle lub subagenta) w swoich czatach. {runner} odczyta ostatnią zmianę tego endpointu, gdy ta praca się skończy, do 30 minut od jej ucichnięcia. Ponowne uruchomienie {runner} w {settings} odczyta ją od razu i zatrzyma tę pracę.",
   "error.agent.providerNotListed":
     "Żaden model {provider} nie jest teraz dostępny. Wywołaj list_models, aby zobaczyć dostępne modele.",
   "error.agent.providerNotReady": "{provider} nie może teraz działać: {reason} Użytkownik naprawia to w {settings}.",
@@ -132,6 +138,10 @@ export const messages = {
     "{provider} wciąż pisał ten sam tekst, więc OpenBot zatrzymał tę turę. Wyślij wiadomość ponownie lub wybierz inny model.",
   "error.agent.answerCutOff":
     "Agent zatrzymał się przed ukończeniem odpowiedzi, więc odpowiedź jest niepełna. Wyślij wiadomość ponownie.",
+  "error.agent.routineProviderStopped":
+    "Ta rutyna zatrzymała się, ponieważ {provider} nieoczekiwanie przestał działać. Jej praca może być niedokończona. Poproś agenta o jej dokończenie lub uruchom rutynę ponownie.",
+  "error.agent.routineRestarted":
+    "Ta rutyna zatrzymała się, ponieważ OpenBot uruchomił się ponownie. Jej praca może być niedokończona. Poproś agenta o jej dokończenie lub uruchom rutynę ponownie.",
   "error.agent.compactionConnectionLost":
     "Połączenie przerwało się, gdy agent kompaktował kontekst, więc zadanie się zatrzymało. Sprawdź połączenie z internetem, a potem wyślij wiadomość, aby kontynuować.",
   "error.agent.compactionConnectionLostAddress":
@@ -209,6 +219,8 @@ export const messages = {
     "Na tym serwerze brakuje pamięci. Twoja wiadomość czeka w kolejce i ruszy, gdy pamięć się zwolni. Większy plan daje serwerowi więcej pamięci.",
   "error.agent.lowMemoryServer":
     "Na tym serwerze brakuje pamięci. Twoja wiadomość czeka w kolejce i ruszy, gdy pamięć się zwolni.",
+  "error.agent.lowMemoryComputer":
+    "Na tym komputerze brakuje pamięci. Twoja wiadomość czeka w kolejce i ruszy, gdy pamięć się zwolni. Zamknij nieużywane aplikacje, aby zwolnić pamięć.",
   "error.agent.workspaceOnlyToolMissing":
     "Tryb „Tylko obszar roboczy” wymaga narzędzia {tool}, którego OpenBot nie znalazł. Zainstaluj je lub wybierz pełny dostęp w ustawieniach agenta.",
   "error.agent.codexSandboxUnavailable":

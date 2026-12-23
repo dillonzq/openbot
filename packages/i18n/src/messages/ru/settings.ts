@@ -156,6 +156,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Применить",
   "settings.externalLinks.fallback.title": "Не удалось открыть {name}",
   "settings.externalLinks.fallback.description": "Ссылка открылась в основном браузере.",
+  "settings.linkSource.title": "Сообщать сайтам, что вы перешли из OpenBot",
+  "settings.linkSource.description": "Добавляет utm_source=openbot к веб-ссылкам, которые вы открываете из чата.",
   "settings.sendShortcut.title": "Клавиши отправки",
   "settings.sendShortcut.description": "Выберите клавиши для отправки сообщения на этом устройстве и в этом браузере.",
   "settings.chatOrder.description":
@@ -427,11 +429,14 @@ export const messages = {
   "settings.notch.xwayland.title": "Нужен перезапуск",
   "settings.notch.xwayland.description":
     "В Wayland OpenBot должен использовать XWayland, чтобы показать Dynamic Island поверх других приложений. До этого остров не показан.",
+  "settings.notch.xwayland.unsupportedTitle": "Не показывается на этом рабочем столе",
   "settings.notch.xwayland.unsupported":
     "На этом рабочем столе Wayland Dynamic Island не может быть поверх других приложений.",
   "settings.notch.xwayland.restart": "Перезапустить",
   "settings.notch.idle.title": "Показывать остров в покое",
   "settings.notch.idle.description": "Когда нет активного статуса, показывать логотип OpenBot и приветствие.",
+  "settings.notch.idle.descriptionNotch":
+    "Когда нет активного статуса, показывать логотип OpenBot и приветствие. На экране с вырезом подведите указатель к вырезу, чтобы увидеть их.",
   "settings.notch.displays.title": "Показывать на других экранах",
   "settings.notch.displays.description": "Показывать Dynamic Island на подключённых внешних экранах.",
   "settings.notch.haptics.title": "Вибрация",

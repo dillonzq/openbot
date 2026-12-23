@@ -18,6 +18,7 @@ import type { PlanUpdateStep } from "./agent/plan-updates";
 import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { hermesFailureMessage, hermesFailureReport, hermesReplyFailure } from "./hermes-turn-failure";
+import { type InventedPromptMatch, matchAntigravityPrompt } from "./invented-prompt";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
@@ -127,6 +128,8 @@ export interface AcpFlavor {
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
   planLimit?(error: unknown): boolean;
   continuesAfterWork?(error: unknown): boolean;
+  refusedRequest?(error: unknown, message: string, detail: string): boolean;
+  keepsFailureCause?(error: RequestError, textCause: CauseCode): boolean;
   failureReport?: RegExp;
   failureFromReply?(
     answer: string,
@@ -163,8 +166,10 @@ export interface AcpFlavor {
   setsConfigOnlyOnChange?: true;
   modelSetUnsaved?(error: RequestError): boolean;
   modelNotOffered?(error: RequestError): boolean;
+  unlistedModelReloadsListSince?: string;
   loadingRefusalMs?: number;
   listedModelRefused?(error: RequestError): boolean;
+  confirmsUnlistedModel?(model: string): boolean;
   modelConfigId?: string;
   configSetUnsaved?(error: RequestError): boolean;
   closeKeepsSession?: true;
@@ -263,6 +268,7 @@ export interface AcpFlavor {
   toolCallRunsHiddenMcpTools?: true;
   quietAnswerMarker?: true;
   trailingAnswerMarkers?: readonly string[];
+  inventedPrompt?(text: string): InventedPromptMatch;
   openCodeExecute?: true;
   contextCompaction?: "handoff" | "events";
   compactsItself?: true;
@@ -275,6 +281,7 @@ export interface AcpFlavor {
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
   emptyReplyChunk?: RegExp;
+  stallCancelNotice?: RegExp;
   replyReasoningBlock?: RegExp;
   modelLimitChunk?: RegExp;
   approvedEditSweep?: RegExp;
@@ -627,11 +634,29 @@ function hermesModelUnresolved(error: RequestError): boolean {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "model_resolution_failed";
 }
 
+const HERMES_ACCOUNT_CHECKED_MODEL = /^openai(?:-codex|-api)?:/u;
+
+function hermesHidesUntilAccountCheck(model: string): boolean {
+  return HERMES_ACCOUNT_CHECKED_MODEL.test(model);
+}
+
+const HERMES_UNLISTED_MODEL_REFUSALS: ReadonlySet<unknown> = new Set([
+  "model_resolution_failed",
+  "provider_reauth_required",
+  "model_switch_cancelled",
+]);
+
+function hermesUnlistedModelRefused(error: RequestError): boolean {
+  return error.code === -32603 && isRecord(error.data) && HERMES_UNLISTED_MODEL_REFUSALS.has(error.data.details);
+}
+
 function hermesSessionNotFound(error: RequestError): boolean | null {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "not_found" ? true : null;
 }
 
 const HERMES_EMPTY_REPLY_NOTICE = /^\s*⚠[^\n]*`continue`[^\n]*\/model[^\n]*\s*$/u;
+
+const HERMES_INTERRUPTED_NOTICE = /^\s*⚠[^\n]*\/stop[^\n]*\s*$/u;
 
 const HERMES_REPLY_REASONING_BLOCK =
   /^(?:💭 \*\*[^\n]*\*\*\n```\n[\s\S]*?\n```|> 💭 \*\*[^\n]*\*\*(?:\n>(?: [^\n]*)?)*|-# 💭 [^\n]*(?:\n-#(?: [^\n]*)?)*)\n\n(?=[ \t]*\S)/u;
@@ -655,7 +680,9 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   sessionBusy: hermesSessionBusy,
   restartsWhenStopStaysBusy: true,
   configConflict: hermesRevisionConflict,
+  modelNotOffered: hermesUnlistedModelRefused,
   listedModelRefused: hermesModelUnresolved,
+  confirmsUnlistedModel: hermesHidesUntilAccountCheck,
   mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
   mcpToolCallLimitMs: HERMES_EDITOR_MCP_CALL_LIMIT_MS,
   sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
@@ -669,15 +696,17 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   failureReport: HERMES_FAILURE_SUMMARY,
   failureFromReply: hermesReportedFailure,
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
+  stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
   replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
 };
 
 const CURSOR_CONNECTION_STALLED = String.raw`Connection stalled(?: repeatedly)?|HTTP/2 keepalive ping timed out after \d+ms`;
+const CURSOR_SSL_FAILURE = String.raw`\[internal\] [^\n]*:SSL routines:`;
 
 const CURSOR_STREAM_FAILURE = new RegExp(
-  String.raw`\bRetriableError: (?:\[(?:canceled|aborted|unavailable|deadline_exceeded)\] |(?:${CURSOR_CONNECTION_STALLED})\b)`,
+  String.raw`\bRetriableError: (?:\[(?:canceled|aborted|unavailable|deadline_exceeded)\] |${CURSOR_SSL_FAILURE}|(?:${CURSOR_CONNECTION_STALLED})\b)`,
   "u",
 );
 const CURSOR_MODEL_LIMIT = /\bRetriableError: \[resource_exhausted\] /u;
@@ -716,7 +745,7 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   noModelsAfterRetry: () => sourceText("error.provider.cursorNoModels"),
   planUsedUpChunk: /^(?:\n\nUpgrade your plan to continue|\s*Add a payment method to continue\.?\s*)$/u,
   connectionLostChunk: new RegExp(
-    String.raw`^\s*Error: RetriableError: (?:\[(?:canceled|aborted|unavailable|deadline_exceeded)\] [^\n]*|${CURSOR_CONNECTION_STALLED})\s*$`,
+    String.raw`^\s*Error: RetriableError: (?:\[(?:canceled|aborted|unavailable|deadline_exceeded)\] [^\n]*|${CURSOR_SSL_FAILURE}[^\n]*|${CURSOR_CONNECTION_STALLED})\s*$`,
     "u",
   ),
   modelLimitChunk: /^\s*Error: RetriableError: \[resource_exhausted\] [^\n]*\s*$/u,
@@ -930,6 +959,7 @@ const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
   promptUsage: antigravityUsageWithCachedInput,
   elicitationQuestionInTitle: true,
   trailingAnswerMarkers: ANTIGRAVITY_GOAL_MARKERS,
+  inventedPrompt: matchAntigravityPrompt,
 };
 
 const FX_ACP_FLAVOR: AcpFlavor = {
@@ -943,54 +973,60 @@ function startsKiroSubagent(update: SessionUpdate): boolean {
   return isRecord(mark) && (mark.toolName === "subagent" || mark.kind === "agent-subtask");
 }
 
+const CUSTOM_HERMES_FLAVOR: AcpFlavor = {
+  ...CUSTOM_ACP_FLAVOR,
+  turnStallMs: HERMES_TURN_STALL_MS,
+  reopenKeepsPrompts: true,
+  sessionNotFound: (error, sessionId) => hermesSessionNotFound(error) ?? ompSessionNotFound(error, sessionId),
+  lostTurns: HERMES_LOST_TURNS,
+  refusesUntilRestart: hermesRefusal,
+  lostServerUntilRestart: hermesGatewayLost,
+  sessionBusy: hermesSessionBusy,
+  restartsWhenStopStaysBusy: true,
+  configConflict: hermesRevisionConflict,
+  modelNotOffered: hermesUnlistedModelRefused,
+  listedModelRefused: hermesModelUnresolved,
+  confirmsUnlistedModel: hermesHidesUntilAccountCheck,
+  mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
+  mcpToolCallLimitMs: HERMES_EDITOR_MCP_CALL_LIMIT_MS,
+  sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
+  mcpListedBeforeOpenReply: true,
+  openWaitEnded: hermesOpenWaitEnded,
+  setsConfigOnlyOnChange: true,
+  resendsAnswer: true,
+  turnFailure: (
+    error,
+    detail,
+    redact,
+    _log,
+    _model,
+    _endpoint,
+    _savedKey,
+    _providerKeyStored,
+    label,
+    _refusal,
+    _savedKeyShadowed,
+    answer,
+  ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
+  failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
+  failureReport: HERMES_FAILURE_SUMMARY,
+  failureFromReply: (answer, response, redact) =>
+    customReportedFailure(answer, response, redact) ?? hermesReportedFailure(answer, response, redact),
+  emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
+  stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
+  replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
+  catalogAsMcpTools: true,
+  quietAnswerMarker: true,
+};
+
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,
   agy: CUSTOM_ANTIGRAVITY_FLAVOR,
   antigravity: CUSTOM_ANTIGRAVITY_FLAVOR,
   "antigravity-acp": CUSTOM_ANTIGRAVITY_FLAVOR,
   "agy-acp-server": CUSTOM_ANTIGRAVITY_FLAVOR,
-  hermes: {
-    ...CUSTOM_ACP_FLAVOR,
-    turnStallMs: HERMES_TURN_STALL_MS,
-    reopenKeepsPrompts: true,
-    sessionNotFound: (error, sessionId) => hermesSessionNotFound(error) ?? ompSessionNotFound(error, sessionId),
-    lostTurns: HERMES_LOST_TURNS,
-    refusesUntilRestart: hermesRefusal,
-    lostServerUntilRestart: hermesGatewayLost,
-    sessionBusy: hermesSessionBusy,
-    restartsWhenStopStaysBusy: true,
-    configConflict: hermesRevisionConflict,
-    listedModelRefused: hermesModelUnresolved,
-    mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
-    mcpToolCallLimitMs: HERMES_EDITOR_MCP_CALL_LIMIT_MS,
-    sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
-    mcpListedBeforeOpenReply: true,
-    openWaitEnded: hermesOpenWaitEnded,
-    setsConfigOnlyOnChange: true,
-    resendsAnswer: true,
-    turnFailure: (
-      error,
-      detail,
-      redact,
-      _log,
-      _model,
-      _endpoint,
-      _savedKey,
-      _providerKeyStored,
-      label,
-      _refusal,
-      _savedKeyShadowed,
-      answer,
-    ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
-    failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
-    failureReport: HERMES_FAILURE_SUMMARY,
-    failureFromReply: (answer, response, redact) =>
-      customReportedFailure(answer, response, redact) ?? hermesReportedFailure(answer, response, redact),
-    emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
-    replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
-    catalogAsMcpTools: true,
-    quietAnswerMarker: true,
-  },
+  hermes: CUSTOM_HERMES_FLAVOR,
+  "hermes-acp": CUSTOM_HERMES_FLAVOR,
   kimi: {
     ...CUSTOM_ACP_FLAVOR,
     mcpToolCheck: "kimi",
@@ -1001,7 +1037,12 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     messagePerId: true,
   },
   copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
-  devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true, turnStallMs: DEVIN_TURN_STALL_MS },
+  devin: {
+    ...CUSTOM_ACP_FLAVOR,
+    mcpToolCallLimitMs: 120_000,
+    compactsItself: true,
+    turnStallMs: DEVIN_TURN_STALL_MS,
+  },
   "kiro-cli": {
     ...CUSTOM_ACP_FLAVOR,
     mcpToolCallLimitMs: 120_000,

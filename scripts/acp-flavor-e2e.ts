@@ -12,7 +12,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat-messages";
 import { AcpAgentClient } from "../src/backend/acp-client";
-import { type AcpFlavor, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
+import { type AcpFlavor, CURSOR_ACP_FLAVOR, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
 import { turnAnswerOrAnnouncement } from "../src/backend/agent/next-step-note";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -122,6 +122,24 @@ const NO_WORK_CASES = [
   ["TEXT_ONLY", null, null],
 ] as const;
 
+const CURSOR_SSL_ERROR =
+  "RetriableError: [internal] 00D311FC01000000:error:0A000119:SSL routines:tls_get_more_records:decryption failed or bad record mac:../deps/openssl/openssl/ssl/record/methods/tls_common.c:874:";
+const CURSOR_LOST = sourceText("error.provider.acpServerLost", { provider: "Cursor" });
+const CURSOR_CONNECTION_CASES = [
+  ["SSL reply", `SAY:Error: ${CURSOR_SSL_ERROR}`, true],
+  ["SSL refusal", `REFUSE:${CURSOR_SSL_ERROR}`, true],
+  ["reset reply", "SAY:Error: RetriableError: [aborted] read ECONNRESET", true],
+  ["agent loop reply", "SAY:Error: RetriableError: [internal] Failed to run step, exceeded max retries", false],
+  ["quoted SSL error", `SAY:The last run stopped with Error: ${CURSOR_SSL_ERROR}`, false],
+  ["explained SSL error", `SAY:Error: ${CURSOR_SSL_ERROR}\nThis means that the connection broke.`, false],
+] as const;
+const {
+  mcpServersLoadWithSession: _waitsForMcpServers,
+  enableMcpServers: _changesCursorSettings,
+  trustFolder: _writesCursorTrust,
+  ...CURSOR_FAKE_FLAVOR
+} = CURSOR_ACP_FLAVOR;
+
 interface CaseResult {
   command: (typeof COMMANDS)[number];
   loadError: LoadError;
@@ -147,6 +165,15 @@ const HERMES_TURNS = [
   { prompt: "TOOL ANSWER", answerOptional: false, status: "completed", reply: "Done.", error: null },
   { prompt: "PARTIAL", answerOptional: false, status: "completed", reply: PARTIAL_WITH_NOTICE, error: null },
 ] as const;
+
+const HERMES_ACCEPTED_MODEL = "openai-codex:gpt-6.2-astra";
+const HERMES_REFUSED_MODELS = {
+  "openai-codex:gpt-6.2-luna": "a model that Hermes does not know",
+  "openai-codex:gpt-6.2-sol": "a provider whose sign-in expired",
+  "openai-codex:gpt-6.2-terra": "a model change that was not confirmed",
+  "custom:removed:qwen": "a model of an endpoint that Hermes no longer has",
+};
+const HERMES_NEVER_ASKED_MODEL = "custom:removed:qwen";
 
 const HERMES_FAILURES = [
   ["context_overflow", "context_too_long"],
@@ -245,11 +272,11 @@ interface HermesCase {
   error: string | null;
 }
 
-interface FxThreadCase {
-  thread: "first" | "second";
-  status: string | null;
-  reply: string;
-  error: string | null;
+interface HermesUnlistedModel {
+  flavor: string;
+  ranOn: string[];
+  sets: number;
+  refusals: Record<string, string | null>;
 }
 
 interface NextStepNotes {
@@ -285,6 +312,13 @@ const NOTHING_CONTINUED: RelayPlanContinuation = {
   chatAppAnswers: [],
 };
 
+interface FxThreadCase {
+  thread: "first" | "second";
+  status: string | null;
+  reply: string;
+  error: string | null;
+}
+
 interface Report {
   passed: boolean;
   cases: CaseResult[];
@@ -292,7 +326,15 @@ interface Report {
   hermesEmptyReply: HermesCase[];
   hermesFailures: { flavor: string; reason: string; cause: string | null }[];
   noWorkNotices: { flavor: string; reply: string; status: string | null; cause: string | null; error: string | null }[];
+  cursorConnection: {
+    name: string;
+    status: string | null;
+    cause: string | null;
+    reply: string;
+    error: string | null;
+  }[];
   hermesReasoningBlocks: HermesBlockCase[];
+  hermesUnlistedModels: HermesUnlistedModel[];
   relayPlanContinuation: RelayPlanContinuation | null;
   cursorPlanContinuation: RelayPlanContinuation | null;
   checkedRelay: RelayPlanContinuation | null;
@@ -550,7 +592,9 @@ const report: Report = {
   fxThreads: { turns: [], promptProcesses: 0, resumes: 0, lostSessionMissing: false },
   hermesEmptyReply: [],
   hermesFailures: [],
+  cursorConnection: [],
   hermesReasoningBlocks: [],
+  hermesUnlistedModels: [],
   noWorkNotices: [],
   relayPlanContinuation: null,
   cursorPlanContinuation: null,
@@ -713,6 +757,8 @@ try {
 
   const hermes = join(root, "hermes", "bin", "hermes");
   await installFakeAgent(hermes, "hermes-empty-reply", { FAKE_LOG: join(root, "hermes.jsonl") });
+  for (const command of ["/opt/hermes/bin/hermes-acp", "C:\\hermes\\bin\\hermes-acp.cmd"])
+    assert.equal(customAgentFlavor(command), customAgentFlavor("hermes"), `${command} gets the custom Hermes rules.`);
   for (const entry of HERMES_FLAVORS) {
     const hermesClient = new AcpAgentClient({ executable: hermes, version: "0.23.3", source: "managed" }, 20_000, {
       provider: entry.provider,
@@ -802,6 +848,60 @@ try {
     assert.equal(cause, "network");
   }
 
+  for (const entry of HERMES_FLAVORS) {
+    const executable = join(root, `hermes-unlisted-${entry.name}`, "bin", "hermes");
+    const log = join(root, `hermes-unlisted-${entry.name}.jsonl`);
+    await installFakeAgent(executable, "hermes-unlisted-model", { FAKE_LOG: log });
+    const client = new AcpAgentClient({ executable, version: "0.23.5", source: "managed" }, 20_000, {
+      provider: entry.provider,
+      flavor: entry.flavor,
+      argv: ["acp"],
+      env: {},
+      label: HERMES_LABEL,
+      signInMessage: "Sign in to the fake Hermes.",
+    });
+    clients.push(client);
+    client.start();
+    const accepted = await startThread(client, { cwd: workspace, model: HERMES_ACCEPTED_MODEL });
+    const turns = [
+      await runTurn(client, accepted, { model: HERMES_ACCEPTED_MODEL, timeoutMs: 10_000 }),
+      await runTurn(client, accepted, { model: HERMES_ACCEPTED_MODEL, timeoutMs: 10_000 }),
+    ];
+    const refusals: HermesUnlistedModel["refusals"] = {};
+    for (const model of Object.keys(HERMES_REFUSED_MODELS)) {
+      const refused = await startThread(client, { cwd: workspace, model });
+      refusals[model] = await runTurn(client, refused, { model, timeoutMs: 10_000 }).then(
+        () => null,
+        (error: unknown) => String(error),
+      );
+    }
+    const allSets = await readJsonl<{ sessionId: string; value: string }>(log);
+    const sets = allSets.filter(({ sessionId }) => sessionId === accepted);
+    const probeSession = allSets.find(({ sessionId }) => sessionId.endsWith("-1"))?.sessionId;
+    report.hermesUnlistedModels.push({
+      flavor: entry.name,
+      ranOn: turns.map(({ reply }) => reply),
+      sets: sets.length,
+      refusals,
+    });
+    assert.deepEqual(
+      turns.map(({ status, reply }) => ({ status, reply })),
+      Array(2).fill({ status: "completed", reply: HERMES_ACCEPTED_MODEL }),
+      `${entry.name} Hermes: a model that the session leaves out runs when Hermes accepts it.`,
+    );
+    assert.equal(sets.length, 1, `${entry.name} Hermes: the next turn does not set the same model again.`);
+    assert.ok(
+      !allSets.some(({ sessionId, value }) => sessionId !== probeSession && value === HERMES_NEVER_ASKED_MODEL),
+      `${entry.name} Hermes: OpenBot does not ask for a model that Hermes would send to its default endpoint.`,
+    );
+    for (const [model, reason] of Object.entries(HERMES_REFUSED_MODELS))
+      assert.equal(
+        refusals[model],
+        `ProviderModelNotOfferedError: ${sourceText("error.provider.acpModelNotOffered", { provider: HERMES_LABEL, model })}`,
+        `${entry.name} Hermes: ${reason} keeps the clear message and can move to the backup.`,
+      );
+  }
+
   for (const flavor of NO_WORK_FLAVORS) {
     const client = new AcpAgentClient({ executable: hermes, version: "0.23.3", source: "managed" }, 20_000, {
       provider: "acp",
@@ -838,6 +938,33 @@ try {
       if (expectedCause) assert.equal(result.reply, "", `${name}: the notice is not the agent's reply.`);
       else assert.ok(result.reply.length > 0, `${name}: the answer stays the agent's reply.`);
     }
+  }
+
+  const cursor = join(root, "cursor", "cursor-agent");
+  await installFakeAgent(cursor, "acp-plan-relay", { FAKE_LOG: join(root, "cursor.jsonl") });
+  const cursorClient = new AcpAgentClient({ executable: cursor, version: CURSOR_VERSION, source: "managed" }, 20_000, {
+    provider: "cursor",
+    flavor: CURSOR_FAKE_FLAVOR,
+    argv: ["acp"],
+    env: {},
+    label: "Cursor",
+    signInMessage: "Sign in to the fake Cursor.",
+  });
+  clients.push(cursorClient);
+  cursorClient.start();
+  const cursorThread = await startThread(cursorClient, { cwd: workspace });
+  let cursorCause: string | null = null;
+  cursorClient.on("notification", (n) => {
+    if (n.method === "error") cursorCause = getString(n.params, "causeCode");
+  });
+  for (const [name, text, lost] of CURSOR_CONNECTION_CASES) {
+    cursorCause = null;
+    const result = await runTurn(cursorClient, cursorThread, { text, timeoutMs: 10_000 });
+    report.cursorConnection.push({ name, cause: cursorCause, ...result });
+    assert.equal(result.status, lost ? "failed" : "completed", `Cursor ${name}: the turn status.`);
+    assert.equal(cursorCause, lost ? "network" : null, `Cursor ${name}: the failure cause.`);
+    assert.equal(result.error, lost ? CURSOR_LOST : null, `Cursor ${name}: the turn error.`);
+    assert.equal(result.reply.trim(), lost ? "" : text.slice("SAY:".length), `Cursor ${name}: the agent's reply.`);
   }
 
   report.relayPlanContinuation = await runRelayPlanContinuation(root, "acp", RELAY_MODEL);

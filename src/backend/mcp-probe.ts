@@ -34,6 +34,7 @@ import crossSpawn from "cross-spawn";
 import { Effect, Exit, Result, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { causeHelpers } from "./effect-boundary";
+import { asksForApproval } from "./mcp-approval-relay";
 import {
   type AuthorizationServerLookup,
   isLoopback,
@@ -84,6 +85,7 @@ export interface McpProbeOutcome extends McpProbeResult {
   tools: string[];
   needs: McpProbeNeed | null;
   scopeRefused?: true;
+  refusedUnsigned?: true;
 }
 
 class McpProbeFailure extends Schema.TaggedError<McpProbeFailure>()("McpProbeFailure", {
@@ -189,9 +191,9 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   return toolCallFailure(called.failure.cause, server, seen.challenge);
 });
 
-type McpToolCallOutcome =
+export type McpToolCallOutcome =
   | { result: McpToolCallResult }
-  | { error: string; refusedScope?: string | null; status?: number; answered?: true };
+  | { error: string; refusedScope?: string | null; status?: number; answered?: true; asksApproval?: true };
 
 function connectToolClient(client: Client, transport: Transport, timeoutMs: number) {
   return probeIo((signal) => client.connect(transport, { signal })).pipe(
@@ -223,6 +225,7 @@ function toolCallFailure(
     ...(scope === undefined ? {} : { refusedScope: scope }),
     ...(status === null ? {} : { status }),
     ...(answered ? { answered: true } : {}),
+    ...(cause instanceof Error && asksForApproval(cause.message) ? { asksApproval: true } : {}),
   };
 }
 
@@ -478,11 +481,14 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
     const accountRefused = refusesSignedInAccount(error, server, signIn, seen.challenge, signedIn);
     if (accountRefused && signedIn && seen.challenge?.refusedToken) onRefusedAccount?.(seen.challenge.refusedToken);
     const described = describeProbeFailure(error, config, signIn, seen.challenge, signInPlace, accountRefused);
+    const needs = signIn || accountRefused ? null : probeNeed(config, seen.challenge);
+    const refusedUnsigned = seen.challenge?.status === 401 && !server.authorization;
     return {
       toolCount: 0,
       error: boundedError(redactMcpValues(described, probeSecrets(server, signIn))),
       tools: [],
-      needs: signIn || accountRefused ? null : probeNeed(config, seen.challenge),
+      needs,
+      ...(refusedUnsigned ? { refusedUnsigned } : {}),
     };
   };
   const found = (listed: ListedTools): McpProbeOutcome => ({

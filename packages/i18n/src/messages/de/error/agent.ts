@@ -91,6 +91,14 @@ export const messages = {
     "Das gewählte Agentenmodell „{model}“ ist nicht verfügbar: {provider} führt es nicht auf. Nutze einen dieser Werte, die {provider} für dieses Modell aufführt: {models}.",
   "error.agent.modelProviderMismatch": "Das gewählte Modell gehört nicht zu diesem Anbieter.",
   "error.agent.modelNotListed": "Das Modell „{model}“ ist nicht verfügbar. Verfügbare Modelle: {models}.",
+  "error.agent.modelEndpointLoading":
+    "Das Modell „{model}“ ist noch nicht verfügbar. {reason} Versuche es dann noch einmal.",
+  "error.agent.endpointLoading":
+    "{runner} liest die letzte Änderung dieses Endpunkts, wenn die aktuelle Aufgabe endet.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} hat noch Hintergrundarbeit (einen Hintergrundbefehl oder Subagenten) in den Chats von {agents}. {runner} liest die letzte Änderung dieses Endpunkts, wenn diese Arbeit endet, bis zu 30 Minuten nachdem sie ruhig wird. Ein Neustart von {runner} unter {settings} liest sie sofort und beendet diese Arbeit.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} hat noch Hintergrundarbeit (einen Hintergrundbefehl oder Subagenten) in seinen Chats. {runner} liest die letzte Änderung dieses Endpunkts, wenn diese Arbeit endet, bis zu 30 Minuten nachdem sie ruhig wird. Ein Neustart von {runner} unter {settings} liest sie sofort und beendet diese Arbeit.",
   "error.agent.providerNotListed":
     "Derzeit ist kein Modell von {provider} verfügbar. Rufe list_models auf, um die verfügbaren Modelle zu sehen.",
   "error.agent.providerNotReady":
@@ -149,6 +157,10 @@ export const messages = {
     "{provider} hat denselben Text immer wieder geschrieben, daher hat OpenBot diesen Durchgang beendet. Sende die Nachricht erneut oder wähle ein anderes Modell.",
   "error.agent.answerCutOff":
     "Der Agent hat angehalten, bevor er seine Antwort beendet hat, daher ist die Antwort nicht vollständig. Sende die Nachricht erneut.",
+  "error.agent.routineProviderStopped":
+    "Diese Routine wurde angehalten, weil {provider} unerwartet beendet wurde. Ihre Arbeit ist eventuell nicht vollständig. Bitte den Agenten, sie fertigzustellen, oder führe die Routine erneut aus.",
+  "error.agent.routineRestarted":
+    "Diese Routine wurde angehalten, weil OpenBot neu gestartet wurde. Ihre Arbeit ist eventuell nicht vollständig. Bitte den Agenten, sie fertigzustellen, oder führe die Routine erneut aus.",
   "error.agent.compactionConnectionLost":
     "Die Verbindung brach ab, während der Agent seinen Kontext komprimierte. Daher wurde die Aufgabe angehalten. Prüfe deine Internetverbindung und sende dann eine Nachricht, um fortzufahren.",
   "error.agent.compactionConnectionLostAddress":
@@ -237,6 +249,8 @@ export const messages = {
     "Dieser Server hat wenig freien Arbeitsspeicher. Deine Nachricht wartet in der Warteschlange und startet, wenn Speicher frei ist. Ein größerer Tarif gibt dem Server mehr Arbeitsspeicher.",
   "error.agent.lowMemoryServer":
     "Dieser Server hat wenig freien Arbeitsspeicher. Deine Nachricht wartet in der Warteschlange und startet, wenn Speicher frei ist.",
+  "error.agent.lowMemoryComputer":
+    "Dieser Computer hat wenig freien Arbeitsspeicher. Deine Nachricht wartet in der Warteschlange und startet, wenn Speicher frei ist. Schließe Apps, die du nicht nutzt, um Speicher freizugeben.",
   "error.agent.workspaceOnlyToolMissing":
     "„Nur Arbeitsbereich“ benötigt {tool}, das OpenBot nicht gefunden hat. Installiere es oder wähle „Voller Zugriff“ in den Agenteneinstellungen.",
   "error.agent.codexSandboxUnavailable":

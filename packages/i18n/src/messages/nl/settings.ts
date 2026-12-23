@@ -160,6 +160,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Gebruik",
   "settings.externalLinks.fallback.title": "Kan {name} niet openen",
   "settings.externalLinks.fallback.description": "De link is in de standaardbrowser geopend.",
+  "settings.linkSource.title": "Sites laten weten dat je van OpenBot komt",
+  "settings.linkSource.description": "Voegt utm_source=openbot toe aan weblinks die je vanuit een chat opent.",
   "settings.sendShortcut.title": "Sneltoets voor verzenden",
   "settings.sendShortcut.description": "Kies de toetsen die een bericht verzenden op dit apparaat en in deze browser.",
   "settings.chatOrder.description":
@@ -402,10 +404,13 @@ export const messages = {
   "settings.notch.xwayland.title": "Herstart nodig",
   "settings.notch.xwayland.description":
     "Onder Wayland moet OpenBot XWayland gebruiken om het Dynamic Island boven andere apps te tonen. Tot dan is het eiland niet te zien.",
+  "settings.notch.xwayland.unsupportedTitle": "Niet zichtbaar op deze desktop",
   "settings.notch.xwayland.unsupported": "Op deze Wayland-desktop kan het Dynamic Island niet boven andere apps staan.",
   "settings.notch.xwayland.restart": "Herstarten",
   "settings.notch.idle.title": "Toon inactief eiland",
   "settings.notch.idle.description": "Toon het OpenBot-logo en een begroeting wanneer er geen status actief is.",
+  "settings.notch.idle.descriptionNotch":
+    "Toon het OpenBot-logo en een begroeting wanneer er geen status actief is. Op een scherm met een notch beweeg je de aanwijzer naar de notch om ze te zien.",
   "settings.notch.displays.title": "Toon op extra schermen",
   "settings.notch.displays.description": "Toon het Dynamic Island op aangesloten externe schermen.",
   "settings.notch.haptics.title": "Haptische feedback",

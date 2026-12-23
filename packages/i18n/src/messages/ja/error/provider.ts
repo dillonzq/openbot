@@ -36,6 +36,10 @@ export const messages = {
     "{provider} が MCP サーバー {name} を起動できなかったため、応答が止まりました。このサーバーは OpenBot ではなく、ご自身の {provider} の設定にあります。そこでサーバーを削除するか修復してから、新しいチャットを始めてください。",
   "error.provider.endpointsReadOnly":
     "保存されたエンドポイントは新しいバージョンの OpenBot で書き込まれたか、ファイルを読み取れません。変更するには OpenBot を更新してください。",
+  "error.provider.endpointsNewer":
+    "保存されたエンドポイントは新しいバージョンの OpenBot で書き込まれました。変更するには OpenBot を更新してください。",
+  "error.provider.endpointsUnreadable":
+    "OpenBot は保存済みエンドポイントを読み取れないため、変更を保存しませんでした。サーバー設定 → プロバイダー → カスタムプロバイダーで新しいリストを開始してから、もう一度お試しください。",
   "error.provider.endpointNoSecureStorage":
     "このコンピューターには安全なストレージがないため、API キーやヘッダーを保存できません。それらを削除するか、認証情報が不要なエンドポイントを使用してください。",
   "error.provider.endpointDuplicate":
@@ -155,6 +159,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "ヘッダー名が長すぎます。",
   "error.provider.headerNameDuplicate": "2 つのヘッダーの名前が同じです。",
   "error.provider.headerValueInvalid": "ヘッダーの値がないか、長すぎます。",
+  "error.provider.headerValueCharacter": "ヘッダーの値に HTTP で使用できない文字が含まれています。",
   "error.provider.headerValueMissing": "ヘッダー {name} の値を入力してください。",
   "error.provider.apiKeyTooLong": "API キーが長すぎます。",
   "error.provider.localOnly": "プロバイダーは、エージェントを実行しているコンピューターでのみ変更できます。",
@@ -285,6 +290,8 @@ export const messages = {
     "{host} のエンドポイント「{provider}」が接続を受け付けなかったか、接続を閉じました。そのサーバーが動作していること、ファイアウォールやプロキシがブロックしていないことを確認してください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.customEndpointCertificate":
     "OpenBot を実行しているコンピューターが、{host} のエンドポイント「{provider}」のセキュリティ証明書を信頼していません。サーバー設定 → プロバイダーで信頼された証明書のアドレスを使うか、そのコンピューターに証明書を追加してください。そのあと、もう一度お試しください。\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "{host} のエンドポイント「{provider}」が、このモデルまたはリクエストのアドレスを見つけられませんでした。サーバー設定 → プロバイダーで「{provider}」のベース URL とモデル ID を確認してください。または別のモデルを選んでください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot が {host} のエンドポイント「{provider}」に接続できませんでした。サーバー設定 → プロバイダーでベース URL を確認し、OpenBot を実行しているコンピューターのネットワーク接続も確認してください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -325,6 +332,8 @@ export const messages = {
     "モデルプロバイダー側で障害が発生しました。お使いの接続は原因ではありません。後でもう一度試すか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "このモデルは利用できません。このエージェントに別のモデルを選んでください。\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "モデルプロバイダーが、このモデルまたはリクエストのアドレスを見つけられませんでした。別のモデルを選んでから、もう一度メッセージを送ってください。\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "モデルの応答が途中で切れたか、無効でした。メッセージをもう一度送信するか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -395,6 +404,8 @@ export const messages = {
     "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。",
   "error.provider.lowMemoryStoppedHosted":
     "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。より大きいプランにすると、サーバーのメモリーが増えます。",
+  "error.provider.lowMemoryStoppedComputer":
+    "このコンピューターのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。",
   "error.provider.chatgptPageFailed": "OpenBot は ChatGPT の接続ページを開けませんでした。",
   "error.provider.noneReady": "準備ができているエージェントのプロバイダーがありません。",
   "error.provider.claudeTurnActive": "コンテキストを更新する前に、実行中の Claude のターンが終わるまでお待ちください。",
@@ -609,6 +620,8 @@ export const messages = {
     "このチャットは大きくなりすぎて、モデルに送信できません。多くの場合、チャット内の画像が原因です。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
   "error.provider.opencodeSessionRejected":
     "OpenCode がリクエストを拒否しましたが、原因は示されていません。長いチャットやモデルの変更後に起こることがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。エラーが続く場合は、別のモデルを選ぶか推論レベルを下げてください。",
+  "error.provider.opencodeRequestRefused":
+    "モデルのプロバイダーがこのチャットを拒否しました。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。このエラーがもう一度表示された場合は、新しいスレッドでメッセージを送信するか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeInputRefused":
     "モデルがこのチャットの内容を拒否しましたが、原因は示されていません。PDF や画像など、チャット内のファイルが原因のことがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。ファイルを外してもう一度メッセージを送るか、別のモデルを選んでください。",
   "error.provider.opencodeImageRequestCancelled":

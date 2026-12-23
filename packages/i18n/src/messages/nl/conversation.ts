@@ -101,6 +101,12 @@ export const messages = {
   "conversation.threads.toSide": "Naast de chat openen",
   "conversation.threads.toChat": "In de chat openen",
   "conversation.threads.archive": "Archiveren",
+  "conversation.threads.archiveCard.done": {
+    one: "{count} thread gearchiveerd",
+    other: "{count} threads gearchiveerd",
+  },
+  "conversation.threads.archiveCard.showAll": "Alle {count} tonen",
+  "conversation.threads.archiveCard.undone": "Ongedaan gemaakt",
   "conversation.threads.archived": "Gearchiveerd",
   "conversation.threads.archivedOlder": "Oudere threads tonen",
   "conversation.threads.restore": "Herstellen",
@@ -165,6 +171,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "Druk om te praten",
   "conversation.voice.holdToTalk": "Houd ingedrukt om te praten",
   "conversation.voice.downloading": "Voorbereiden {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Codex live spraak kan niet starten",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT is niet gedownload op de computer waarop deze agent draait. Dit gesprek gebruikt de stem van OpenBot.",
   "conversation.voice.spaceKey": "Spatiebalk",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

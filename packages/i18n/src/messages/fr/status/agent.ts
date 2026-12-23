@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "Corriger les vérifications de {pull}",
   "status.agent.followUpsFailedReason": "Une vérification GitHub a échoué sur le dernier commit.",
+  "status.agent.followUpsMeetingReason": "Avec {people}",
   "status.agent.mcpToolApproval": "Utiliser l’app {app} : {tool}",
   "status.agent.mcpConsentAllowOnce": "Autoriser une fois",
   "status.agent.mcpConsentAllowOnceDetail": "Autoriser cette demande de {name}.",
@@ -113,6 +114,9 @@ export const messages = {
     "Supprimer {agents} avec leurs discussions et leurs fichiers. Cette action est irréversible.",
   "status.agent.deleteAgentsWithProviderHistory":
     "Supprimer {agents} avec leurs discussions, leurs fichiers et l’historique du fournisseur. Codex archive seulement ses discussions, et une partie de l’historique du fournisseur peut rester. Cette action est irréversible.",
+  "status.agent.skillReplaceEdits":
+    "Remplacer la compétence {skill} par la v{version} ? Vos modifications dans {files} seront perdues.",
+  "status.agent.skillRemoveEdits": "Retirer la compétence {skill} ? Vos modifications dans {files} seront perdues.",
   "status.agent.nearSignatureReceived": "OpenBot a reçu la signature. Vous pouvez fermer cet onglet.",
   "status.agent.nearSignatureUnknown": "OpenBot n’attend pas cette signature. Recommencez depuis OpenBot.",
   "status.agent.nearPayment":
@@ -161,6 +165,7 @@ export const messages = {
   "status.agent.skillUsing": "Utilisation de la compétence {name}…",
   "status.agent.backdropSetting": "Changement de l’arrière-plan…",
   "status.agent.dashboardUpdating": "Mise à jour du Tableau de bord…",
+  "status.agent.followUpsUpdating": "Vérification de la Proactivité…",
   "status.agent.widgetUpdating": "Mise à jour d’un widget d’écran d’accueil…",
   "status.agent.skillReading": "Lecture d’une compétence…",
   "status.agent.toolStepFailed":
@@ -195,6 +200,7 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "Souvenirs : {saved} enregistrés, {updated} mis à jour, {forgotten} oubliés, {notChanged} non modifiés, car un autre fil les a modifiés avant.",
   "status.agent.mcpToolCall": "Exécuter l’outil {tool} du serveur MCP {name}.",
+  "status.agent.teammateAnswered": "{name} a répondu à cette question.",
   "status.agent.uiBlockClosedByMessage": "Fermé par un nouveau message",
   "status.agent.emailClosedByMessage": "L'e-mail n'a pas été envoyé. Fermé par un nouveau message.",
   "status.agent.apiKeyScope.label": "Enregistrer pour",
@@ -224,6 +230,12 @@ export const messages = {
     "La connexion s’est interrompue pendant que l’agent compactait son contexte. L’agent continue.",
   "status.agent.providerExitContinues": "L’agent s’est arrêté avant de finir sa réponse. L’agent continue.",
   "status.agent.branchTitle": "Chat dérivé",
+  "status.agent.archiveThreads.title": {
+    one: "Archiver {count} fil terminé ?",
+    other: "Archiver {count} fils terminés ?",
+  },
+  "status.agent.archiveThreads.archive": "Archiver",
+  "status.agent.archiveThreads.stillOpen": "Toujours ouverts, car ils sont de nouveau utilisés : {threads}",
   "status.agent.gmailSend.title": "Envoyer cet e-mail ?",
   "status.agent.gmailSend.from": "De",
   "status.agent.gmailSend.to": "À",

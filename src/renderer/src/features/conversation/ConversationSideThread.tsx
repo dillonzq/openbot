@@ -24,12 +24,13 @@ import { remoteAgentError } from "../agents/agent-error-text";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { useThreadVisualReplyCard } from "./ChatVisualReply";
 import { answerShownApproval, useCardPaymentApproval } from "./card-payment-approval";
+import { shownVisualReply } from "./chat-visual-url";
 import { latestVisibleAgentMessageId } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
 import type { SideThread } from "./conversation-types";
 import { useThreadDashboardPageCard } from "./DashboardPageChatCard";
-import { droppedFiles } from "./dropped-files";
+import { splitDroppedItems } from "./dropped-files";
 import { useThreadMarketplaceSuggestionCard } from "./MarketplaceSuggestionChatCard";
 import { useThreadMcpSignInCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction } from "./message-backdrop";
@@ -100,7 +101,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   });
   const thread = (): SideThread | undefined => view.threads?.side.thread(props.threadId);
   const item = () => view.threads?.side.tabs.find((tab) => tab.id === props.threadId);
-  const awaiting = createMemo(() => threadAwaitingReplies(thread()?.task, view.agents, view.agentWaits));
+  const awaiting = createMemo(() => threadAwaitingReplies(thread()?.task, view.agents, view.agentWaits, view.queue));
   const convertedMessages = createMemo(() => {
     const messages = thread()?.conversation?.messages.filter((message) => message.questionPrompt?.resolution !== null);
     return messages ? toAgentMessages(messages, view.agent?.id) : [];
@@ -121,6 +122,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
     messages: () => messages,
     lines: () => undefined,
     pagePlaced: (messageId) => placedPages().replyByPage.has(messageId),
+    drawnAsPage: (message) => shownVisualReply(message, conversationRuntime(view).visualPage) !== null,
     activeTurnId: () => thread()?.task.activeTurnId,
   });
   const turnTrace = useTurnTrace({
@@ -177,10 +179,12 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
       const rect = panel()?.getBoundingClientRect();
       if (!rect || event.clientX < rect.left || event.clientX > rect.right) return;
       if (event.clientY < rect.top || event.clientY > rect.bottom) return;
-      const files = droppedFiles(event.dataTransfer);
+      const { files, folderNames } = splitDroppedItems(event.dataTransfer);
       if (!files.length) return;
       event.preventDefault();
       event.stopPropagation();
+      if (folderNames.length > 0)
+        actionToast.warning(t("composer.error.folderNotAttached", { name: folderNames.join(", ") }));
       attachFiles(files);
     };
     conversation.addEventListener("drop", takeDrop, { capture: true });
@@ -211,6 +215,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
   const visualReplyCard = useThreadVisualReplyCard(draftKey, undefined, () => props.threadId);
   const questionCard = createThreadQuestionCard({
     agents: () => view.agents,
+    threads: () => view.threads,
     onSelectAgent: (agentId) => view.onSelectAgent(agentId),
     onOpenLink: (url) => void openExternalMessageUrl(url, { fromThread: true }),
     typedAnswers: typedPromptAnswersOf,
@@ -326,6 +331,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             }
             onSelectAgent={view.onSelectAgent}
             onOpenWaitingAgent={openWaitingAgent}
+            onOpenWaitingChannel={view.onOpenChannel}
             changeMarkerActions={changeMarkerActions}
             onPreview={(attachment) => fromThread(() => void previewAttachment(attachment))}
             onAttachmentAction={(attachment, action) => fromThread(() => attachmentAction(attachment, action))}

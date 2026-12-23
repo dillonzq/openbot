@@ -11,7 +11,6 @@ import {
   type AgentSummary,
   type AvatarImageInput,
   agentAccessRank,
-  CHANNEL_ASSIGNMENT_LIMIT,
   CHANNEL_ASSIGNMENT_LIMIT_ERROR,
   CHANNEL_CHANGE_ITEM_TYPE,
   CHANNEL_WAIT_FOLDER_NAME_LIMIT,
@@ -29,6 +28,7 @@ import {
   type ConversationMessage,
   type ConversationSnapshot,
   type CreateChannelMemoryInput,
+  channelAssignmentLimit,
   channelParallelLimit,
   channelRoutingConversationEventItemType,
   type DeleteChannelMemoryInput,
@@ -82,6 +82,7 @@ import {
   channelDraftChange,
   channelRequester,
   channelRoutineTool,
+  channelTaskLineage,
   channelWorkOwners,
   isChannelRoutineTool,
   PERSON_CANCEL_REQUIRED,
@@ -907,6 +908,13 @@ export class ChannelService {
       yield* this.wake(channel.id);
       return result;
     }
+    if (command.type === "set-assignment-limit") {
+      const result = yield* channelSync(() =>
+        this.store.update({ ...channel, assignmentLimit: command.limit }, {}, operationId),
+      );
+      this.publish(channel.id);
+      return result;
+    }
     if (command.type === "send") {
       const recipientAgentId = command.recipientAgentId;
       if (recipientAgentId) yield* channelSync(() => this.requireMember(channel, recipientAgentId));
@@ -1004,11 +1012,14 @@ export class ChannelService {
                         open.every((task) => roots.some((root) => root.id === task.rootTaskId))
                       ? openRoots
                       : [];
-        const continued = candidates.some((item) =>
+        const addressedWork = candidates.flatMap((item) =>
+          this.#waitsForRetry(item) ? [item] : workForRecipient(allTasks, item, recipients[0]),
+        );
+        const continued = addressedWork.some((item) =>
           [item, ...descendants(allTasks, item.id)].some((task) => unusableBy(actor, task.ownerAgentId)),
         )
           ? []
-          : candidates;
+          : addressedWork;
         const previous = continued[0];
         const author = previous || referenced?.taskId ? undefined : referenced?.author;
         const repliedMember = author?.kind === "agent" && eligible.includes(author.id) ? author.id : null;
@@ -1018,7 +1029,7 @@ export class ChannelService {
           (item, index): ChannelTask => ({
             ...item,
             retry: undefined,
-            dependencies: [],
+            dependencies: candidates.includes(item) ? [] : dependenciesOutside(allTasks, item),
             requestMessageId: heldReply(item) ? item.requestMessageId : id,
             expectedResult: isReplyTask(item) && !heldReply(item) ? TASK_EXPECTED_RESULT : item.expectedResult,
             sourceMessageIds: [...item.sourceMessageIds.slice(-30), id],
@@ -1741,7 +1752,15 @@ export class ChannelService {
           );
           const timedOut = Result.isFailure(generated) && routingTimedOut(generated.failure.cause);
           const usedTool = Result.isFailure(generated) && routingUsedTool(generated.failure.cause);
-          const response = timedOut || usedTool ? "" : channelResult(generated);
+          const leadNow = this.hooks.agents().find((agent) => agent.id === lead.id);
+          const unexplained =
+            Result.isFailure(generated) &&
+            routingUnexplained(generated.failure.cause) &&
+            leadNow !== undefined &&
+            sameAgentModelChoice(lead, leadNow) &&
+            !this.hooks.usageLimited?.(lead.id) &&
+            !this.hooks.failedOver?.(lead.id);
+          const response = timedOut || usedTool || unexplained ? "" : channelResult(generated);
           if (this.#deletedChannels.has(channelId)) return;
           if (this.routingState(channelId) !== revision) {
             this.#wakeAgain.add(channelId);
@@ -1759,6 +1778,14 @@ export class ChannelService {
             decision = { agentId: lead.id };
           } else if (usedTool) {
             logger.warn("A routing turn tried to use a tool, so the lead takes the request.", {
+              channelId,
+              provider: lead.provider,
+              model: lead.model,
+            });
+            decision = { agentId: lead.id };
+          } else if (unexplained && Result.isFailure(generated)) {
+            this.hooks.routingFailed?.({ channelId, taskId: task.id, lead, error: generated.failure.cause });
+            logger.warn("A routing turn failed with no known cause, so the lead takes the request.", {
               channelId,
               provider: lead.provider,
               model: lead.model,
@@ -2164,6 +2191,13 @@ export class ChannelService {
       });
   }
 
+  #waitsForRetry(task: ChannelTask): boolean {
+    if (task.state === "waiting") return task.retry?.at != null;
+    return (
+      task.state === "queued" && task.ownerAgentId !== null && this.hooks.usageLimited?.(task.ownerAgentId) === true
+    );
+  }
+
   #startWaitsForLimit(task: ChannelTask, waitsForLimitReset: (agentId: string) => boolean): boolean {
     if (task.ownerAgentId) return waitsForLimitReset(task.ownerAgentId);
     const channel = this.store.get(task.channelId);
@@ -2270,6 +2304,14 @@ export class ChannelService {
     if (this.#stopped || this.#deletedChannels.has(channelId) || !this.store.exists(channelId)) return;
     if (this.store.assignmentsInStates(channelId, ["starting"]).length === 0) return;
     this.#publishWaits(channelId);
+  }
+
+  runsRoutine(deliveryId: string): boolean {
+    const assignment = this.store.assignmentForDelivery(deliveryId);
+    const task = assignment && this.store.task(assignment.channelId, assignment.taskId);
+    const root = task && this.store.task(task.channelId, task.rootTaskId);
+    const request = root && this.store.message(root.channelId, root.requestMessageId);
+    return request ? isRoutineRequest(request) : false;
   }
 
   queueDeliveryStarted(deliveryId: string): void {
@@ -2450,9 +2492,7 @@ export class ChannelService {
     if (task?.state !== "running" || task.revision !== assignment.taskRevision) return false;
     if (task.dependencies.some((id) => !assignment.awaitedTaskIds.includes(id))) return false;
     if (this.store.message(channelId, channelResultId(assignment))) return false;
-    const root = this.store.task(channelId, task.rootTaskId);
-    const request = root ? this.store.message(channelId, root.requestMessageId) : null;
-    if (request && isRoutineRequest(request)) return false;
+    if (this.runsRoutine(deliveryId)) return false;
     return assignment.turnId === null || !this.#changedTurns.has(assignment.turnId);
   }
 
@@ -3631,15 +3671,14 @@ export class ChannelService {
       : channelRequester(task, tasks, (messageId) => this.store.message(channelId, messageId));
   }
 
-  readonly requestedByLocalPerson = Effect.fn("ChannelService.requestedByLocalPerson")(function* (
+  readonly requestedByPerson = Effect.fn("ChannelService.requestedByPerson")(function* (
     this: ChannelService,
     channelId: string,
     agentId: string,
     turnId: string,
   ) {
     const { task, tasks } = yield* this.#runningTask(channelId, agentId, turnId);
-    const person = this.#requester(channelId, task, tasks);
-    return person !== null && !(this.hooks.remotePerson?.(person.id) ?? false);
+    return this.#requester(channelId, task, tasks) !== null;
   });
 
   readonly remoteRequesterIds = Effect.fn("ChannelService.remoteRequesterIds")(function* (
@@ -3652,7 +3691,9 @@ export class ChannelService {
     const message = (messageId: string) => this.store.message(channelId, messageId);
     const people = [
       channelRequester(task, tasks, message),
-      ...[task.requestMessageId, ...task.sourceMessageIds].map((messageId) => requestPerson(message(messageId))),
+      ...channelTaskLineage(task, tasks)
+        .flatMap((item) => [item.requestMessageId, ...item.sourceMessageIds])
+        .map((messageId) => requestPerson(message(messageId))),
     ];
     return [
       ...new Set(
@@ -4050,7 +4091,7 @@ export class ChannelService {
         "The recipient already answered this request.",
       );
     }
-    if (root.assignmentCount >= CHANNEL_ASSIGNMENT_LIMIT) {
+    if (root.assignmentCount >= channelAssignmentLimit(channel)) {
       yield* channelSync(() =>
         this.store.update(
           channel,
@@ -4085,6 +4126,9 @@ export class ChannelService {
       return refuse(
         "Each dependency must be the id of another task in this channel that does not depend on this task.",
       );
+    const peopleMessageIds = task.sourceMessageIds.filter(
+      (id) => requestPerson(this.store.message(channelId, id)) !== null,
+    );
     const next =
       tool === "channel_transfer"
         ? {
@@ -4092,7 +4136,7 @@ export class ChannelService {
             ownerAgentId: args.recipientAgentId,
             instruction: args.task,
             expectedResult: args.expectedResult,
-            sourceMessageIds,
+            sourceMessageIds: [...new Set([...sourceMessageIds, ...peopleMessageIds])],
             resources,
             dependencies: [...new Set([...task.dependencies, ...dependencies])],
             state: "queued" as const,
@@ -4621,6 +4665,13 @@ function routingUsedTool(error: unknown): boolean {
   return error instanceof Error && error.message === sourceText("error.agent.profileToolUse");
 }
 
+function routingUnexplained(error: unknown): boolean {
+  return (
+    routingFailureText(error) === sourceText("error.backend.channelLeadFailed") &&
+    !(error instanceof Error && error.message === sourceText("error.agent.profileEndpointsChanged"))
+  );
+}
+
 const CHANNEL_LEAD_FAILURE_KEYS = [
   ["provider_unavailable", "error.backend.channelLeadBusy"],
   ["rate_limit", "error.backend.channelLeadBusy"],
@@ -4814,6 +4865,28 @@ function activeAssignment(assignment: ChannelAssignment): boolean {
 }
 function unusableBy(actor: ChannelActor, agentId: string | null): boolean {
   return agentId !== null && actor.unusableAgentIds?.has(agentId) === true;
+}
+
+function workForRecipient(
+  tasks: readonly ChannelTask[],
+  item: ChannelTask,
+  recipientAgentId: string | undefined,
+): ChannelTask[] {
+  const otherAgentWorks =
+    recipientAgentId !== undefined &&
+    item.ownerAgentId !== null &&
+    item.ownerAgentId !== recipientAgentId &&
+    !terminal(item) &&
+    !STOPPED_TASK_STATES.includes(item.state);
+  if (!otherAgentWorks) return [item];
+  const own = descendants(tasks, item.id).filter((task) => task.ownerAgentId === recipientAgentId);
+  const addressed = own.find((task) => task.state === "running") ?? own.at(-1);
+  return addressed ? [addressed] : [];
+}
+
+function dependenciesOutside(tasks: readonly ChannelTask[], item: ChannelTask): string[] {
+  const own = new Set(descendants(tasks, item.id).map((task) => task.id));
+  return item.dependencies.filter((id) => !own.has(id));
 }
 
 export function descendants(tasks: readonly ChannelTask[], id: string): ChannelTask[] {

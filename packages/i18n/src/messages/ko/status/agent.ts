@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "{pull} 검사 수정",
   "status.agent.followUpsFailedReason": "최근 커밋의 GitHub 검사가 실패했어요.",
+  "status.agent.followUpsMeetingReason": "참석자: {people}",
   "status.agent.mcpToolApproval": "{app} 앱 사용: {tool}",
   "status.agent.mcpConsentAllowOnce": "한 번만 허용",
   "status.agent.mcpConsentAllowOnceDetail": "이 {name} 요청을 허용해요.",
@@ -106,6 +107,8 @@ export const messages = {
   "status.agent.deleteAgents": "{agents}을(를) 채팅 및 파일과 함께 삭제합니다. 되돌릴 수 없습니다.",
   "status.agent.deleteAgentsWithProviderHistory":
     "{agents}을(를) 채팅, 파일, 제공자 기록과 함께 삭제합니다. Codex는 채팅을 보관만 하고, 제공자 기록 일부가 남을 수 있습니다. 되돌릴 수 없습니다.",
+  "status.agent.skillReplaceEdits": "{skill} 스킬을 v{version}(으)로 바꿀까요? {files}에서 편집한 내용이 사라집니다.",
+  "status.agent.skillRemoveEdits": "{skill} 스킬을 제거할까요? {files}에서 편집한 내용이 사라집니다.",
   "status.agent.nearSignatureReceived": "OpenBot이 서명을 받았습니다. 이 탭은 닫아도 됩니다.",
   "status.agent.nearSignatureUnknown": "OpenBot이 이 서명을 기다리고 있지 않습니다. OpenBot에서 다시 시작하세요.",
   "status.agent.nearPayment":
@@ -149,6 +152,7 @@ export const messages = {
   "status.agent.skillUsing": "스킬 {name}을(를) 사용하는 중…",
   "status.agent.backdropSetting": "배경을 변경하는 중…",
   "status.agent.dashboardUpdating": "대시보드를 업데이트하는 중…",
+  "status.agent.followUpsUpdating": "프로액티브를 확인하는 중…",
   "status.agent.widgetUpdating": "홈 화면 위젯 업데이트 중…",
   "status.agent.skillReading": "스킬을 읽는 중…",
   "status.agent.toolStepFailed": "도구 단계가 실패했어요. 결과를 살펴보고 다음에 무엇을 시도할지 정하고 있어요…",
@@ -192,6 +196,7 @@ export const messages = {
   "status.agent.mcpToolCall": "MCP 서버 {name}의 도구 {tool}을(를) 실행해요.",
   "status.agent.mcpSignInRequested":
     "MCP 서버 {name}에 로그인이 필요해요. 마켓플레이스, 앱, {name}에서 로그인해 주세요.",
+  "status.agent.teammateAnswered": "{name}님이 이 질문에 답했어요.",
   "status.agent.uiBlockClosedByMessage": "새 메시지로 종료되었어요",
   "status.agent.emailClosedByMessage": "이메일이 전송되지 않았어요. 새 메시지로 종료되었어요.",
   "status.agent.apiKeyScope.label": "저장 대상",
@@ -218,6 +223,9 @@ export const messages = {
   "status.agent.compactionContinues": "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겼어요. 에이전트가 계속해요.",
   "status.agent.providerExitContinues": "에이전트가 답변을 끝내기 전에 멈췄어요. 에이전트가 계속해요.",
   "status.agent.branchTitle": "분기된 채팅",
+  "status.agent.archiveThreads.title": { other: "완료된 스레드 {count}개를 보관할까요?" },
+  "status.agent.archiveThreads.archive": "보관",
+  "status.agent.archiveThreads.stillOpen": "다시 사용 중이어서 아직 열려 있음: {threads}",
   "status.agent.gmailSend.title": "이 이메일을 보낼까요?",
   "status.agent.gmailSend.from": "보낸 사람",
   "status.agent.gmailSend.to": "받는 사람",

@@ -101,6 +101,13 @@ export const messages = {
   "conversation.threads.toSide": "פתיחה לצד הצ'אט",
   "conversation.threads.toChat": "פתיחה בצ'אט",
   "conversation.threads.archive": "העברה לארכיון",
+  "conversation.threads.archiveCard.done": {
+    one: "שרשור אחד הועבר לארכיון",
+    two: "שני שרשורים הועברו לארכיון",
+    other: "{count} שרשורים הועברו לארכיון",
+  },
+  "conversation.threads.archiveCard.showAll": "הצגת כל ה-{count}",
+  "conversation.threads.archiveCard.undone": "הפעולה בוטלה",
   "conversation.threads.archived": "בארכיון",
   "conversation.threads.archivedOlder": "הצגת שרשורים ישנים יותר",
   "conversation.threads.restore": "שחזור",
@@ -165,6 +172,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "לחיצה כדי לדבר",
   "conversation.voice.holdToTalk": "להחזיק לחוץ כדי לדבר",
   "conversation.voice.downloading": "מתכונן {progress}%",
+  "conversation.voice.liveCodexMissing.title": "קול חי של Codex לא יכול להתחיל",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT לא הורד במחשב שמריץ את הסוכן הזה. השיחה הזו משתמשת בקול של OpenBot.",
   "conversation.voice.spaceKey": "מקש רווח",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

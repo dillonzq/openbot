@@ -108,6 +108,7 @@ const CODEX_TOOL_STALL_MS = 60 * 60_000;
 const CODEX_RETRY_STALL_MS = 25 * 60_000;
 const CODEX_PERSISTENT_TURN_STALL_MS = 25 * 60 * 60_000;
 const CODEX_STALL_CHECK_MS = 60_000;
+const APP_TOOLS_REFRESH_WAIT_MS = 30_000;
 const OUTPUT_ITEM_TYPES: ReadonlySet<unknown> = new Set(["agentMessage", "reasoning", "userMessage", "plan"]);
 
 const logger = createOpenBotLogger("codex-app-server");
@@ -185,6 +186,10 @@ function notificationTurnKey(params: unknown): string | null {
   return isString(turnId) ? JSON.stringify([params.threadId, turnId]) : null;
 }
 
+function isCodexThreadNotLoaded(error: unknown): boolean {
+  return error instanceof AppServerError && error.code === -32600 && error.message.startsWith("thread not found:");
+}
+
 export class AppServerError extends Error {
   constructor(
     message: string,
@@ -247,6 +252,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #nextId = 1;
   #stopping = false;
   #probing = false;
+  #chatgptSignIn = false;
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
@@ -286,6 +292,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
     this.#stopping = false;
     this.#linuxSandboxFailure = null;
+    this.#chatgptSignIn = false;
     this.#decoder = new JsonLineDecoder();
     this.#serverRequestIds.clear();
     const target = cliSpawnTarget(this.#executable, [
@@ -359,6 +366,20 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     child.stdin.end();
     yield* endCodexProcess(child);
   }, Effect.uninterruptible);
+
+  readonly refreshAppTools = Effect.fn("CodexAppServer.refreshAppTools")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    if (!this.#chatgptSignIn) return;
+    const refreshed = yield* Effect.result(
+      this.request("app/installed", { threadId, forceRefresh: true }, decodeRecordResponse, APP_TOOLS_REFRESH_WAIT_MS),
+    );
+    if (Result.isFailure(refreshed))
+      logger.warn("Codex did not refresh the ChatGPT app tools before a routine run.", {
+        timedOut: refreshed.failure.cause instanceof RequestTimeoutError,
+      });
+  });
 
   readonly releaseThread = Effect.fn("CodexAppServer.releaseThread")(function* (
     this: CodexAppServerClient,
@@ -516,6 +537,32 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     );
     return terminals.data.length > 0;
   });
+
+  readonly archiveEndsWork = Effect.fn("CodexAppServer.archiveEndsWork")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    if (this.#subtreeRunsTurn(threadId)) return true;
+    const subagents = [...this.#subagentParents.keys()].filter((child) => this.#isSubagentOf(child, threadId));
+    const checks = yield* Effect.forEach(
+      [threadId, ...subagents],
+      (thread) =>
+        this.holdsBackgroundWork(thread).pipe(
+          Effect.catch((failure) =>
+            isCodexThreadNotLoaded(failure.cause) ? Effect.succeed(false) : Effect.fail(failure),
+          ),
+        ),
+      { concurrency: "unbounded" },
+    );
+    return checks.some(Boolean) || this.#subtreeRunsTurn(threadId);
+  });
+
+  #subtreeRunsTurn(threadId: string): boolean {
+    return [...this.#liveTurns].some((key) => {
+      const [running] = JSON.parse(key);
+      return isString(running) && this.#isSubagentOf(running, threadId);
+    });
+  }
 
   readonly stopTurnCommands = Effect.fn("CodexAppServer.stopTurnCommands")(function* (
     this: CodexAppServerClient,
@@ -716,7 +763,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     yield* this.request("thread/archive", { threadId }, decodeRecordResponse);
   });
 
-  readonly newestTurnId = Effect.fn("CodexAppServer.newestTurnId")(function* (
+  readonly newestTurn = Effect.fn("CodexAppServer.newestTurn")(function* (
     this: CodexAppServerClient,
     threadId: string,
   ) {
@@ -725,7 +772,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       { threadId, limit: 1, sortDirection: "desc", itemsView: "notLoaded" },
       decodeTurnHistoryPage,
     );
-    return page.data[0]?.id ?? null;
+    const turn = page.data[0];
+    return turn ? { id: turn.id, startedAtMs: turn.startedAt === undefined ? null : turn.startedAt * 1000 } : null;
   });
 
   readonly nameThread = Effect.fn("CodexAppServer.nameThread")(function* (
@@ -958,6 +1006,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         resolve: (value) => {
           answered = true;
           if (!continuing) this.#trackTurnContext(method, params, value, sentAt);
+          if (method === "account/read")
+            this.#chatgptSignIn = getString(getRecord(value, "account"), "type") === "chatgpt";
           if (steer) {
             this.#acceptSteer(steer);
             if (

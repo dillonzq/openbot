@@ -170,6 +170,7 @@ import {
   decodeAssistanceFromMain,
   decodeAutomationRunCommand,
   decodeDuplicateAgentResultFromMain,
+  decodeFollowUpControlsFromMain,
   decodeFollowUpServerStatusFromMain,
   decodeFollowUpStatusFromMain,
   decodeFollowUpsFromMain,
@@ -269,6 +270,7 @@ import {
   decodeMobileConnectedDevices,
   decodeMobileConnectLink,
   decodeMobileConnectTicket,
+  decodeNavigationSwipe,
   decodeNearDepositAddress,
   decodeNearWalletStatus,
   decodeNotificationOpenedEvent,
@@ -289,6 +291,7 @@ import {
   decodeRemoteSessionReusePreference,
   decodeSentMessageStats,
   decodeServerClaim,
+  decodeSetupAgents,
   decodeSetupHistory,
   decodeSpeechAudio,
   decodeSpeechModelStatus,
@@ -715,6 +718,14 @@ async function runAttachmentImport(
   }
 }
 
+function droppedRegularFiles(transfer: DataTransfer | null): File[] {
+  return [...(transfer?.items ?? [])].flatMap((item) => {
+    if (item.kind !== "file" || item.webkitGetAsEntry()?.isDirectory === true) return [];
+    const file = item.getAsFile();
+    return file ? [file] : [];
+  });
+}
+
 function isConversationDropTarget(target: EventTarget | null): boolean {
   const conversation = document.querySelector(".conversation-panel");
   return target instanceof Node && Boolean(conversation?.contains(target));
@@ -728,7 +739,7 @@ window.addEventListener("dragover", (event) => {
 });
 window.addEventListener("drop", (event) => {
   if (!isConversationDropTarget(event.target)) return;
-  const files = [...(event.dataTransfer?.files ?? [])];
+  const files = droppedRegularFiles(event.dataTransfer);
   if (!files.length) return;
   event.preventDefault();
   void importFiles(files);
@@ -766,6 +777,8 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   followUpServer: decodeFollowUpServerStatusFromMain,
   proactiveAssistance: decodeAssistanceFromMain,
   changeProactiveAssistance: decodeAssistanceFromMain,
+  followUpControls: decodeFollowUpControlsFromMain,
+  changeFollowUpControls: decodeFollowUpControlsFromMain,
   followUps: decodeFollowUpsFromMain,
   changeFollowUps: decodeFollowUpsFromMain,
   listAgentNotificationLevels: decodeAgentNotificationLevelsFromMain,
@@ -921,6 +934,7 @@ const openbotApi: OpenBotDesktopApi = {
     getAppInfo: decodeAppInfo,
     getSetupState: decodeAppSetupState,
     analyzeSetupHistory: decodeSetupHistory,
+    generateSetupAgents: decodeSetupAgents,
     saveSetup: decodeAppSetupState,
     setupState: decodeAppSetupState,
     getAnalyticsPreference: decodeAnalyticsPreference,
@@ -971,6 +985,7 @@ const openbotApi: OpenBotDesktopApi = {
     openEmailWindow: decodeVoid,
     openDashboardWindow: decodeVoid,
     quitShortcutHint: decodeQuitShortcutHint,
+    navigationSwipe: decodeNavigationSwipe,
   }),
   ...bridgeGroup(IPC_ENDPOINTS.providers, {
     connectProvider: decodeAgentStatusFromMain,
@@ -1909,6 +1924,7 @@ const openbotApi: OpenBotDesktopApi = {
       navigate: decodeVoid,
       reload: decodeVoid,
       stop: decodeVoid,
+      clearSiteData: decodeVoid,
       answerPermission: decodeVoid,
       close: decodeVoid,
       takeControl: decodeVoid,
@@ -1943,6 +1959,7 @@ const openbotApi: OpenBotDesktopApi = {
       answerHttpSignIn: decodeVoid,
       changeElementNotes: decodeVoid,
       takeElementNotes: decodeBrowserElementNotes,
+      sendLiveViewFiles: decodeVoid,
     }),
     sendLiveViewInput: (input) =>
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),
@@ -2019,6 +2036,7 @@ const openbotApi: OpenBotDesktopApi = {
     configure: decodeHostStatus,
     updateIdentity: decodeHostStatus,
     rotateIdentityKey: decodeHostStatus,
+    startNewIdentity: decodeHostStatus,
     getPresence: decodeTeamPresenceSnapshot,
     start: decodeHostStatus,
     stop: decodeHostStatus,

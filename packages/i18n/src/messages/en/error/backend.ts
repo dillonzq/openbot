@@ -62,6 +62,10 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserSignInSitePrompt":
     "This site asks for its own username and password. OpenBot cannot send that kind of sign-in from this computer.",
   "error.backend.browserStopUnsupported": "This remote host cannot stop a page load.",
+  "error.backend.browserSiteDataUnsupported": "This remote host cannot clear site data.",
+  "error.backend.browserSiteDataUnavailable": "This tab does not show a website, so it has no site data to clear.",
+  "error.backend.browserSiteDataMoved":
+    "This tab now shows another site, so nothing was cleared. Open the menu of the tab again.",
   "error.backend.browserLocationFailed": "Could not set the location for the page.",
   "error.backend.browserPermissionsUnsupported": "This remote host cannot answer location requests.",
   "error.backend.browserLocationRequired": "Send the location of the device to allow the request.",
@@ -189,6 +193,7 @@ export const messages = defineMessages("error.backend", {
     "Provider requests failed in the last three scheduled runs of “{name}”. The schedule is still active. Check the run history and the agent’s model.",
   "error.backend.routineRunFailedNoReason":
     "The run stopped with an error, but no reason came with it. Open the run to see what the agent did.",
+  "error.backend.routineRunNotStarted": "OpenBot could not open the agent's folder, so this run did not start.",
   "error.backend.turnNotStarted": "The provider did not start this turn.",
   "error.backend.turnStartUnconfirmed":
     "{provider} did not confirm in time that it started this message. OpenBot does not send it again, so the work does not run twice. OpenBot waits up to 5 minutes for the agent to start.",
@@ -249,6 +254,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.videoGenerationFailed": "Video generation failed.",
   "error.backend.videoGenerationNoVideo": "Video generation did not return a video.",
   "error.backend.videoGenerationInterrupted": "Video generation was interrupted.",
+  "error.backend.imageGenerationNoReason": "The provider did not make the picture and did not say why. Try again.",
+  "error.backend.imageGenerationNoImage": "Image generation did not return an image.",
+  "error.backend.imageGenerationInterrupted": "Image generation was interrupted.",
   "error.backend.grokVideoNoQuota": "Your Grok account cannot make videos. Generate the video with credits instead.",
   "error.backend.attachmentNotRegularFile": "Only regular files can be attached: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot could not copy {name}.",
@@ -316,6 +324,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.messagePinNotFound": "The message to pin is not in this chat.",
   "error.backend.messagePinLimit": "This chat has 50 pinned messages. Unpin one before you pin another.",
   "error.backend.routineFlowHandoffFailed": "The routine could not pass the work on to this agent.",
+  "error.backend.routineFlowNoReport": "The agent before this one ended without a report, so this agent did not start.",
+  "error.backend.routineFlowEarlierAgentEnded":
+    "The agent before this one did not finish its work, so this agent did not start.",
   "error.backend.mcpServerLimit": "OpenBot keeps up to {limit} MCP servers.",
   "error.backend.mcpServerNameTaken": "An MCP server named {name} already exists.",
   "error.backend.mcpServerInvalid": "OpenBot cannot save this MCP server configuration.",
@@ -458,6 +469,8 @@ export const messages = defineMessages("error.backend", {
     "The approval for this action closed before the user answered, so the app did not do it. Ask the user before you try it again.",
   "error.backend.mcpApprovalNobodyAnswers":
     "This app asks for the user's approval for this action, but nobody can answer an approval in this conversation, for example in a chat-app conversation, or when OpenBot cannot tell which chat made the call. The app did not do it. Ask the user to do it in an OpenBot chat, or in the app itself.",
+  "error.backend.googleItemsWithheld":
+    "Google withheld one or more items from this result because of a data protection rule, and no approval released them. This does not mean that nothing matched. Tell the user that items are missing. Do not try again unless the user asks. In an OpenBot chat, Google can ask the user for approval, but it can still withhold items because of a rule of their organization. The user can open the items in the Google app.",
   "error.backend.mcpOAuthScopeUnavailable":
     "The MCP server needs more access for this request than the OpenBot Google sign-in can give. The sign-in is kept for the other tools, and a new sign-in cannot give this access. The user can do this action in the app itself, for example on its web page, or save their own sign-in app for this server in OpenBot.",
   "error.backend.mcpApprovalUnavailable":
@@ -646,6 +659,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpSignInAppNoServer": "Save this MCP server as a URL server before you add a sign-in app.",
   "error.backend.mcpSignInAppUnavailable": "This computer cannot keep a sign-in app.",
   "error.backend.taskMoveRefused": "Only a message that you sent to this agent alone can run as a task.",
+  "error.backend.archiveThreadsInUse": "These threads are in use again, so they stay open.",
   "error.backend.taskNotFound": "This task is not available.",
   "error.backend.taskClosed": "This task is closed. Open it again to send a message.",
   "error.backend.taskStillRunning": "This task still runs. Wait until it stops, then close it.",

@@ -62,6 +62,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "يطلب هذا الموقع اسم المستخدم وكلمة المرور الخاصين به. لا يستطيع OpenBot إرسال هذا النوع من تسجيل الدخول من هذا الكمبيوتر.",
   "error.backend.browserStopUnsupported": "لا يمكن لهذا المضيف البعيد إيقاف تحميل الصفحة.",
+  "error.backend.browserSiteDataUnsupported": "لا يمكن لهذا المضيف البعيد مسح بيانات الموقع.",
+  "error.backend.browserSiteDataUnavailable":
+    "لا تعرض علامة التبويب هذه موقعًا إلكترونيًا، لذا لا توجد بيانات موقع لمسحها.",
+  "error.backend.browserSiteDataMoved":
+    "تعرض علامة التبويب هذه الآن موقعًا آخر، لذا لم يُمسح أي شيء. افتح قائمة علامة التبويب مرة أخرى.",
   "error.backend.browserLocationFailed": "تعذر تعيين الموقع للصفحة.",
   "error.backend.browserPermissionsUnsupported": "لا يمكن لهذا المضيف البعيد الرد على طلبات الموقع.",
   "error.backend.browserLocationRequired": "أرسل موقع الجهاز للسماح بالطلب.",
@@ -182,6 +187,7 @@ export const messages = {
     "فشلت طلبات المزوّد في آخر ثلاث عمليات تشغيل مجدولة للروتين «{name}». لا يزال الجدول نشطًا. تحقق من سجل التشغيل ونموذج الوكيل.",
   "error.backend.routineRunFailedNoReason":
     "توقف التشغيل بسبب خطأ، لكن لم يصل معه أي سبب. افتح التشغيل لترى ما فعله الوكيل.",
+  "error.backend.routineRunNotStarted": "تعذّر على OpenBot فتح مجلد الوكيل، لذلك لم يبدأ هذا التشغيل.",
   "error.backend.turnNotStarted": "لم يبدأ المزوّد هذا الدور.",
   "error.backend.turnStartUnconfirmed":
     "لم يؤكد {provider} في الوقت المحدد أنه بدأ هذه الرسالة. لا يرسلها OpenBot مرة أخرى، حتى لا يتكرر العمل. ينتظر OpenBot حتى 5 دقائق ليبدأ الوكيل.",
@@ -238,6 +244,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "فشل إنشاء الفيديو.",
   "error.backend.videoGenerationNoVideo": "لم يُرجع إنشاء الفيديو أي فيديو.",
   "error.backend.videoGenerationInterrupted": "تمت مقاطعة إنشاء الفيديو.",
+  "error.backend.imageGenerationNoReason": "لم يُنشئ المزوّد الصورة ولم يذكر السبب. حاول مرة أخرى.",
+  "error.backend.imageGenerationNoImage": "لم يُرجع إنشاء الصورة أي صورة.",
+  "error.backend.imageGenerationInterrupted": "انقطع إنشاء الصورة.",
   "error.backend.grokVideoNoQuota":
     "لا يمكن لحساب Grok الخاص بك إنشاء مقاطع فيديو. أنشئ الفيديو باستخدام الأرصدة بدلًا من ذلك.",
   "error.backend.attachmentNotRegularFile": "يمكن إرفاق الملفات العادية فقط: {name}",
@@ -303,6 +312,8 @@ export const messages = {
   "error.backend.messagePinNotFound": "هذه الرسالة ليست في المحادثة.",
   "error.backend.messagePinLimit": "في هذه المحادثة 50 رسالة مثبتة. ألغِ تثبيت واحدة قبل تثبيت أخرى.",
   "error.backend.routineFlowHandoffFailed": "تعذّر على المهمة الدورية تمرير العمل إلى هذا الوكيل.",
+  "error.backend.routineFlowNoReport": "انتهى الوكيل السابق دون تقرير، لذلك لم يبدأ هذا الوكيل.",
+  "error.backend.routineFlowEarlierAgentEnded": "لم يُنهِ الوكيل السابق عمله، لذلك لم يبدأ هذا الوكيل.",
   "error.backend.mcpServerLimit": "يحتفظ OpenBot بـ {limit} خوادم MCP كحد أقصى.",
   "error.backend.mcpServerNameTaken": "يوجد بالفعل خادم MCP باسم {name}.",
   "error.backend.mcpServerInvalid": "لا يمكن لـ OpenBot حفظ إعداد خادم MCP هذا.",
@@ -597,6 +608,7 @@ export const messages = {
   "error.backend.mcpSignInAppNoServer": "احفظ خادم MCP هذا كخادم URL قبل إضافة تطبيق تسجيل دخول.",
   "error.backend.mcpSignInAppUnavailable": "لا يمكن لهذا الحاسوب الاحتفاظ بتطبيق تسجيل دخول.",
   "error.backend.taskMoveRefused": "يمكن تشغيل الرسالة التي أرسلتها إلى هذا الوكيل وحده فقط كمهمة.",
+  "error.backend.archiveThreadsInUse": "هذه السلاسل قيد الاستخدام مجددًا، لذا تبقى مفتوحة.",
   "error.backend.taskNotFound": "هذه المهمة غير متاحة.",
   "error.backend.taskClosed": "هذه المهمة مغلقة. افتحها مرة أخرى لإرسال رسالة.",
   "error.backend.taskStillRunning": "لا تزال هذه المهمة قيد التشغيل. انتظر حتى تتوقف، ثم أغلقها.",

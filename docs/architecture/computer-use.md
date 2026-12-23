@@ -278,9 +278,9 @@ the `screenshot_width` of that end read (`observation.state` in the answer) as o
 
 OpenBot draws no overlay when it runs as a native Wayland app (`--ozone-platform=wayland`), because
 Wayland does not let an app keep a window above other apps or out of the dock (#9655), or on niri
-(`x11OverlaysShow`). Then, when agents share the user's display and the driver uses its native
-Wayland routes, OpenBot asks the compositor for `zwlr_layer_shell_v1` at startup. When the
-compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
+and COSMIC (`x11OverlaysShow`), which show X11 overlay windows as framed app windows (#26384). Then,
+when agents share the user's display and the driver uses its native Wayland routes, OpenBot asks the
+compositor for `zwlr_layer_shell_v1` at startup. When the compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
 and the driver draws the cursor on a layer-shell surface on each output (#20933). The driver never
 starts its X11 overlay while `WAYLAND_DISPLAY` is set. This cursor has the driver's look, and no rim
 marks the window. The compositor draws it into the outputs, so desktop captures show it. The cursor
@@ -438,6 +438,18 @@ The driver lets one connection end the session of another. So the tap ends only 
 agent's own live proxies use: it forgets a name when the driver refuses it, because another agent can
 hold it, and when the proxy that used it closes, because another agent can take it over.
 A `session_begin` from another connection does not revive a session.
+
+A call with no `session` name uses the connection ID as its session. When that session is idle for 5
+minutes, drivers before 0.83.0 also end each Chrome permission of the connection, also one that a named
+session just got while Chrome showed its Allow prompt (#37115, upstream trycua/cua#9913).
+`browser_prepare` then answers `ok`, and the next `get_browser_state` asks for consent again. So, after a
+call with no name, the tap keeps the session of that connection in use: it calls `get_config` with no
+name on a separate connection when a named call starts, each 20 s while it runs, and when it ends. The
+session thus never ends before a named session of the same connection. `get_session` and
+`list_sessions` do not keep a session in use, and `start_session` starts one again that a stop ended. The tap does not add a name to
+the agent's calls: a recording that starts with no name keeps the actions of all sessions of its
+connection, and with a name it keeps only its own. Remove `#keepConnectionSession` when the pinned
+driver is 0.83.0 or newer.
 
 When the user turns off Computer Use in the agent's settings, `AgentService` sends the same stop
 (`stopComputerUse`), so a running turn loses Computer Use at once. The next turn starts without

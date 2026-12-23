@@ -68,6 +68,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Deze site vraagt om een eigen gebruikersnaam en wachtwoord. OpenBot kan dit soort aanmelding niet vanaf deze computer versturen.",
   "error.backend.browserStopUnsupported": "Deze externe host kan het laden van een pagina niet stoppen.",
+  "error.backend.browserSiteDataUnsupported": "Deze externe host kan geen sitegegevens wissen.",
+  "error.backend.browserSiteDataUnavailable":
+    "Dit tabblad toont geen website, dus er zijn geen sitegegevens om te wissen.",
+  "error.backend.browserSiteDataMoved":
+    "Dit tabblad toont nu een andere site, dus er is niets gewist. Open het menu van het tabblad opnieuw.",
   "error.backend.browserLocationFailed": "Kan de locatie voor de pagina niet instellen.",
   "error.backend.browserPermissionsUnsupported": "Deze externe host kan geen locatieverzoeken beantwoorden.",
   "error.backend.browserLocationRequired": "Stuur de locatie van het apparaat om het verzoek toe te staan.",
@@ -204,6 +209,7 @@ export const messages = {
     "Verzoeken aan de aanbieder zijn mislukt bij de laatste drie geplande uitvoeringen van ‘{name}’. Het schema is nog actief. Controleer de uitvoeringsgeschiedenis en het model van de agent.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",
+  "error.backend.routineRunNotStarted": "OpenBot kon de map van de agent niet openen, dus deze run is niet gestart.",
   "error.backend.turnNotStarted": "De aanbieder heeft deze beurt niet gestart.",
   "error.backend.turnStartUnconfirmed":
     "{provider} heeft niet op tijd bevestigd dat dit bericht is gestart. OpenBot stuurt het niet opnieuw, zodat het werk niet twee keer wordt uitgevoerd. OpenBot wacht tot 5 minuten tot de agent begint.",
@@ -267,6 +273,10 @@ export const messages = {
   "error.backend.videoGenerationFailed": "Het maken van de video is mislukt.",
   "error.backend.videoGenerationNoVideo": "Het maken van de video gaf geen video terug.",
   "error.backend.videoGenerationInterrupted": "Het maken van de video is onderbroken.",
+  "error.backend.imageGenerationNoReason":
+    "De provider heeft de afbeelding niet gemaakt en gaf geen reden. Probeer het opnieuw.",
+  "error.backend.imageGenerationNoImage": "Het genereren van de afbeelding gaf geen afbeelding terug.",
+  "error.backend.imageGenerationInterrupted": "Het genereren van de afbeelding is onderbroken.",
   "error.backend.grokVideoNoQuota":
     "Je Grok-account kan geen video's maken. Maak de video in plaats daarvan met credits.",
   "error.backend.attachmentNotRegularFile": "Alleen gewone bestanden kunnen worden bijgevoegd: {name}",
@@ -340,6 +350,9 @@ export const messages = {
   "error.backend.messagePinLimit":
     "Deze chat heeft 50 vastgemaakte berichten. Maak er één los voordat je een ander vastmaakt.",
   "error.backend.routineFlowHandoffFailed": "De routine kon het werk niet aan deze agent doorgeven.",
+  "error.backend.routineFlowNoReport": "De vorige agent eindigde zonder verslag, dus deze agent is niet gestart.",
+  "error.backend.routineFlowEarlierAgentEnded":
+    "De vorige agent heeft zijn werk niet afgemaakt, dus deze agent is niet gestart.",
   "error.backend.mcpServerLimit": "OpenBot bewaart maximaal {limit} MCP-servers.",
   "error.backend.mcpServerNameTaken": "Er bestaat al een MCP-server met de naam {name}.",
   "error.backend.mcpServerInvalid": "OpenBot kan deze MCP-serverconfiguratie niet opslaan.",
@@ -650,6 +663,7 @@ export const messages = {
   "error.backend.mcpSignInAppUnavailable": "Deze computer kan geen inlogapp bewaren.",
   "error.backend.taskMoveRefused":
     "Alleen een bericht dat je alleen naar deze agent hebt gestuurd, kan als taak draaien.",
+  "error.backend.archiveThreadsInUse": "Deze threads zijn weer in gebruik en blijven dus open.",
   "error.backend.taskNotFound": "Deze taak is niet beschikbaar.",
   "error.backend.taskClosed": "Deze taak is gesloten. Open de taak opnieuw om een bericht te sturen.",
   "error.backend.taskStillRunning": "Deze taak draait nog. Wacht tot de taak stopt en sluit hem dan.",

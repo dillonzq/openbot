@@ -15,6 +15,7 @@ import {
   type AppInfo,
   type AvatarColor,
   agentFastModeSettings,
+  CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
@@ -105,6 +106,7 @@ import {
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
+import { FOLLOW_UP_CONTROLS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_RELEASE_CAPABILITY } from "@openbot/contracts/team-protocol/host-release-v1";
@@ -128,6 +130,7 @@ import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/mess
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
+import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
@@ -160,7 +163,9 @@ import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
 import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import {
+  type FollowUpCapability,
   requestAssistance,
+  requestFollowUpControls,
   requestFollowUpServer,
   requestFollowUpStatus,
   requestFollowUps,
@@ -1629,7 +1634,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     request: () => hostRequest(),
     capabilities: () => workspace.state.capabilities,
     admin: () => canAdministerServer(workspace.state.host?.role),
-    hostName: () => server()?.name,
     onHostEvent: workspace.onHostEvent,
     setSpot: (input) => workspace.runtime.setWorkflowSpot(input),
     onReconnect(listener) {
@@ -2083,6 +2087,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const storageCalls: FilesPort = {
     agent: { listAgents: () => workspace.listShownAgents() },
     hostAdmin: machineCalls.hostAdmin,
+    onFileTransfer: runtime.agent.onAttachmentDownload,
     onLibraryFoldersChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
         if (event.type === "library-folders-changed") listener();
@@ -2105,7 +2110,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         runTeamEffect(clearStorage(hostRequest(serverId), input).pipe(Effect.mapError((error) => error.cause))),
       openFile: async (input, serverId) => {
         hostRequest(serverId);
-        saveFile(await workspace.runtime.download(input.fileId));
+        const { fileId: attachmentId, size } = input;
+        await runtime.agent.openAttachment({
+          attachmentId,
+          action: "download",
+          ...(size === undefined ? {} : { size }),
+        });
       },
     },
     retention: {
@@ -2680,6 +2690,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     taskCancelSupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
     taskRetrySupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
     parallelLimitSupported: () => workspace.state.capabilities.includes(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
+    assignmentLimitSupported: () => workspace.state.capabilities.includes(CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY),
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),
@@ -3686,16 +3697,27 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     open: openSidebarAgent,
     enabled: sidebarShown,
   });
-  const followUpRequest = (id: string, assistance = false) => {
-    const request = workspace.runtime.followUpRequest?.(id, assistance);
+  const followUpRequest = (id: string, capability?: FollowUpCapability) => {
+    const request = workspace.runtime.followUpRequest?.(id, capability);
     if (!request) throw new Error(t("webClient.error.connectionUnavailable"));
     return request;
   };
+  async function connectFollowUpHost(id: string) {
+    if (id !== workspace.state.host?.hostId) {
+      const host = workspace.state.hosts.find((item) => item.hostId === id);
+      if (host) await workspace.connect(host);
+    }
+    if (workspace.state.host?.hostId !== id) throw new Error(t("webClient.error.hostChanged"));
+    if (workspace.state.status !== "online") throw new Error(t("webClient.error.connectionUnavailable"));
+  }
   const followUps = createFollowUps({
     servers,
     supported: (server) => !!workspace.runtime.followUpRequest?.(server.id),
-    hasAssistance: (server) => !!workspace.runtime.followUpRequest?.(server.id, true),
-    assistance: (id, change) => requestAssistance(followUpRequest(id, true), change),
+    hasAssistance: (server) => !!workspace.runtime.followUpRequest?.(server.id, ASSISTANCE_CAPABILITY),
+    assistance: (id, change) => requestAssistance(followUpRequest(id, ASSISTANCE_CAPABILITY), change),
+    hasControls: (server) => !!workspace.runtime.followUpRequest?.(server.id, FOLLOW_UP_CONTROLS_CAPABILITY),
+    controls: (id, change) => requestFollowUpControls(followUpRequest(id, FOLLOW_UP_CONTROLS_CAPABILITY), change),
+    activeServerId: () => server()?.id,
     account: () => ({ id: props.accountId, followUpPreferences: props.followUpPreferences }),
     save: accountCalls.setFollowUpPreferences,
     syncPreferences: async (id, preferences) => {
@@ -3725,13 +3747,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         resync();
       };
     },
+    openApps: async (id) => {
+      await connectFollowUpHost(id);
+      openMarketplace();
+    },
     openMessage: async (id, agentId, messageId) => {
-      if (id !== workspace.state.host?.hostId) {
-        const host = workspace.state.hosts.find((item) => item.hostId === id);
-        if (host) await workspace.connect(host);
-      }
-      if (workspace.state.host?.hostId !== id) throw new Error(t("webClient.error.hostChanged"));
-      if (workspace.state.status !== "online") throw new Error(t("webClient.error.connectionUnavailable"));
+      await connectFollowUpHost(id);
       showAgentsPage();
       agentThreads()?.tabs.open(agentId, MAIN_THREAD_ID);
       await openMessage(agentId, messageId);
@@ -4462,6 +4483,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       userHiddenAgentsWork={hiddenAgentsWork()}
                       mutedAgentIds={muteSupported() ? mutedAgentIds(workspace.state.host?.hostId) : undefined}
                       onSetAgentMuted={muteSupported() ? setAgentMuted : undefined}
+                      primaryAgent={followUps.primary()}
                       onHideAgent={hideSupported() ? (agentId) => setAgentHidden(agentId, true) : undefined}
                       onRestoreAgent={hideSupported() ? (agentId) => setAgentHidden(agentId, false) : undefined}
                       compact={compact()}
@@ -5330,6 +5352,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}
                   sendToChannel={sendToChannel()}
+                  onOpenChannel={openChannel}
                   onDeleteMessage={agentDeleteMessageAction()}
                   canDeleteMessage={canDeleteAgentMessage}
                   retriesOnOtherModel={deletesAnyAgentMessage(workspace.state.selectedId ?? undefined)}

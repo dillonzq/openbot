@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "Prüfungen von {pull} beheben",
   "status.agent.followUpsFailedReason": "Eine GitHub-Prüfung für den letzten Commit ist fehlgeschlagen.",
+  "status.agent.followUpsMeetingReason": "Mit {people}",
   "status.agent.mcpToolApproval": "App {app} verwenden: {tool}",
   "status.agent.mcpConsentAllowOnce": "Einmal erlauben",
   "status.agent.mcpConsentAllowOnceDetail": "Diese Anfrage von {name} erlauben.",
@@ -114,6 +115,9 @@ export const messages = {
   "status.agent.deleteAgents": "{agents} mit ihren Chats und Dateien löschen. Das lässt sich nicht rückgängig machen.",
   "status.agent.deleteAgentsWithProviderHistory":
     "{agents} mit ihren Chats, Dateien und dem Anbieterverlauf löschen. Codex archiviert seine Chats nur, und ein Teil des Anbieterverlaufs kann bleiben. Das lässt sich nicht rückgängig machen.",
+  "status.agent.skillReplaceEdits":
+    "Fähigkeit {skill} durch v{version} ersetzen? Deine Änderungen in {files} gehen verloren.",
+  "status.agent.skillRemoveEdits": "Fähigkeit {skill} entfernen? Deine Änderungen in {files} gehen verloren.",
   "status.agent.nearSignatureReceived": "OpenBot hat die Signatur erhalten. Du kannst diesen Tab schließen.",
   "status.agent.nearSignatureUnknown": "OpenBot wartet nicht auf diese Signatur. Starte sie in OpenBot erneut.",
   "status.agent.nearPayment": "{amount} {symbol} aus der Krypto-Wallet an {recipient} zahlen, für {domain}: {reason}",
@@ -160,6 +164,7 @@ export const messages = {
   "status.agent.skillUsing": "Fähigkeit {name} wird verwendet…",
   "status.agent.backdropSetting": "Hintergrund wird geändert…",
   "status.agent.dashboardUpdating": "Dashboard wird aktualisiert…",
+  "status.agent.followUpsUpdating": "Proaktivität wird geprüft…",
   "status.agent.widgetUpdating": "Home-Bildschirm-Widget wird aktualisiert…",
   "status.agent.skillReading": "Fähigkeit wird gelesen…",
   "status.agent.toolStepFailed":
@@ -194,6 +199,7 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "Erinnerungen: {saved} gespeichert, {updated} aktualisiert, {forgotten} vergessen, {notChanged} nicht geändert, weil ein anderer Thread sie zuerst geändert hat.",
   "status.agent.mcpToolCall": "Das Tool {tool} des MCP-Servers {name} ausführen.",
+  "status.agent.teammateAnswered": "{name} hat diese Frage beantwortet.",
   "status.agent.uiBlockClosedByMessage": "Durch neue Nachricht geschlossen",
   "status.agent.emailClosedByMessage": "Die E-Mail wurde nicht gesendet. Durch neue Nachricht geschlossen.",
   "status.agent.apiKeyScope.label": "Speichern für",
@@ -225,6 +231,12 @@ export const messages = {
   "status.agent.providerExitContinues":
     "Der Agent hat aufgehört, bevor seine Antwort fertig war. Der Agent macht weiter.",
   "status.agent.branchTitle": "Abgezweigter Chat",
+  "status.agent.archiveThreads.title": {
+    one: "{count} fertigen Thread archivieren?",
+    other: "{count} fertige Threads archivieren?",
+  },
+  "status.agent.archiveThreads.archive": "Archivieren",
+  "status.agent.archiveThreads.stillOpen": "Noch offen, weil sie wieder verwendet werden: {threads}",
   "status.agent.gmailSend.title": "Diese E-Mail senden?",
   "status.agent.gmailSend.from": "Von",
   "status.agent.gmailSend.to": "An",

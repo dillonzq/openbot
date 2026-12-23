@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "Perbaiki pemeriksaan pada {pull}",
   "status.agent.followUpsFailedReason": "Salah satu pemeriksaan GitHub gagal pada commit terbaru.",
+  "status.agent.followUpsMeetingReason": "Bersama {people}",
   "status.agent.mcpSignInPage": "{name} meminta Anda masuk di `{address}`. [Masuk]({url}), lalu pilih Lanjutkan.",
   "status.agent.mcpSignInPageDoneDetail": "Agen mencoba lagi permintaan tersebut.",
   "status.agent.mcpSignInPageDecline": "Jangan masuk",
@@ -139,6 +140,8 @@ export const messages = {
   "status.agent.deleteAgents": "Hapus {agents} beserta obrolan dan filenya. Tindakan ini tidak dapat dibatalkan.",
   "status.agent.deleteAgentsWithProviderHistory":
     "Hapus {agents} beserta obrolan, file, dan riwayat penyedianya. Codex hanya mengarsipkan obrolannya, dan sebagian riwayat penyedia bisa tetap ada. Tindakan ini tidak dapat dibatalkan.",
+  "status.agent.skillReplaceEdits": "Ganti keahlian {skill} dengan v{version}? Editan Anda di {files} akan hilang.",
+  "status.agent.skillRemoveEdits": "Hapus keahlian {skill}? Editan Anda di {files} akan hilang.",
   "status.agent.vaultCardFillFrames": "Kolom kartu berada dalam bingkai dari {origins}.",
   "status.agent.linkCardFill":
     "Isi data kartu Link sekali pakai {card} di {site}. Anda menyetujui pembayaran ini di Link untuk {merchant}.",
@@ -262,6 +265,7 @@ export const messages = {
   "status.agent.skillUsing": "Menggunakan keahlian {name}…",
   "status.agent.backdropSetting": "Mengubah latar jendela…",
   "status.agent.dashboardUpdating": "Memperbarui Dasbor…",
+  "status.agent.followUpsUpdating": "Memeriksa Mode proaktif…",
   "status.agent.widgetUpdating": "Memperbarui widget Layar Utama…",
   "status.agent.skillReading": "Membaca keahlian…",
   "status.agent.toolStepFailed": "Salah satu langkah alat gagal. Meninjau hasil dan menentukan langkah berikutnya…",
@@ -305,6 +309,7 @@ export const messages = {
   "status.agent.mcpToolCall": "Jalankan alat {tool} dari server MCP {name}.",
   "status.agent.mcpSignInRequested":
     "Server MCP {name} meminta Anda masuk. Masuk dari Marketplace > Aplikasi > {name}.",
+  "status.agent.teammateAnswered": "{name} menjawab pertanyaan ini.",
   "status.agent.uiBlockClosedByMessage": "Ditutup oleh pesan baru",
   "status.agent.emailClosedByMessage": "Email tidak dikirim. Ditutup oleh pesan baru.",
   "status.agent.vaultAdded": "Disimpan ke Brankas: {name}",
@@ -356,6 +361,9 @@ export const messages = {
   "status.agent.compactionContinues": "Koneksi terputus saat agen memadatkan konteksnya. Agen melanjutkan pekerjaan.",
   "status.agent.providerExitContinues": "Agen berhenti sebelum menyelesaikan jawabannya. Agen melanjutkan pekerjaan.",
   "status.agent.branchTitle": "Cabang obrolan",
+  "status.agent.archiveThreads.title": { other: "Arsipkan {count} utas yang selesai?" },
+  "status.agent.archiveThreads.archive": "Arsipkan",
+  "status.agent.archiveThreads.stillOpen": "Masih terbuka karena sedang dipakai lagi: {threads}",
   "status.agent.gmailSend.title": "Kirim email ini?",
   "status.agent.gmailSend.from": "Dari",
   "status.agent.gmailSend.to": "Ke",

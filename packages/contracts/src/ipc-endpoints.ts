@@ -210,12 +210,14 @@ import type {
   MacAutomationResult,
   MacAutomationTarget,
   MacPermissionId,
+  NavigationSwipeDirection,
   ProviderRuntimeSnapshot,
   RendererTimingReport,
   SaveSetupInput,
   SentMessageStats,
   SetAnalyticsPreferenceInput,
   SetCompanySignInEnabledInput,
+  SetupAgentSuggestions,
   SetupHistoryProvider,
   SetupHistorySummary,
   TelemetryPreference,
@@ -270,6 +272,7 @@ import type {
   BrowserElementNotesChange,
   BrowserHttpSignInInput,
   BrowserLiveViewEvent,
+  BrowserLiveViewFilesInput,
   BrowserLocalSignInFinish,
   BrowserLocalSignInInput,
   BrowserLocalSignInResult,
@@ -879,7 +882,9 @@ import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
+import type { BrowserSiteDataClear } from "./team-protocol/browser-site-data-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
+import type { FollowUpControls, FollowUpControlsChange } from "./team-protocol/follow-up-controls-v1";
 import type {
   FollowUpChange,
   FollowUpInclusion,
@@ -963,6 +968,7 @@ export const IPC_ENDPOINTS = {
     getAppInfo: request<undefined, AppInfo>()("app:get-info"),
     getSetupState: request<undefined, AppSetupState>()("app:get-setup-state"),
     analyzeSetupHistory: request<SetupHistoryProvider, SetupHistorySummary | null>()("app:analyze-setup-history"),
+    generateSetupAgents: request<SetupHistoryProvider, SetupAgentSuggestions | null>()("app:generate-setup-agents"),
     saveSetup: request<SaveSetupInput, AppSetupState>()("app:save-setup"),
     setupState: event<AppSetupState>()("app:setup-state"),
     getAnalyticsPreference: request<undefined, AnalyticsPreference>()("app:get-analytics-preference"),
@@ -1031,6 +1037,7 @@ export const IPC_ENDPOINTS = {
     openEmailWindow: request<EmailWindowTarget, void>()("app:open-email-window"),
     openDashboardWindow: request<DashboardWindowTarget, void>()("app:open-dashboard-window"),
     quitShortcutHint: event<ClientAgentSummary[] | null>()("app:quit-shortcut-hint"),
+    navigationSwipe: event<NavigationSwipeDirection>()("app:navigation-swipe"),
   },
   maintenance: {
     exportData: request<undefined, ExportResult>()("maintenance:export-data"),
@@ -1927,6 +1934,10 @@ export const IPC_ENDPOINTS = {
     changeProactiveAssistance: scopedRequest<AssistanceChange, AssistanceSnapshot, "required">()(
       "agent:proactive-assistance:change",
     ),
+    followUpControls: scopedQuery<FollowUpControls, "required">()("agent:follow-up-controls:list"),
+    changeFollowUpControls: scopedRequest<FollowUpControlsChange, FollowUpControls, "required">()(
+      "agent:follow-up-controls:change",
+    ),
     followUps: scopedQuery<FollowUpSnapshot, "required">()("agent:follow-ups:list"),
     changeFollowUps: scopedRequest<FollowUpChange, FollowUpSnapshot, "required">()("agent:follow-ups:change"),
     listAgentNotificationLevels: scopedQuery<AgentNotificationLevelsSnapshot>()("agent:notification-levels:list"),
@@ -2250,6 +2261,7 @@ export const IPC_ENDPOINTS = {
     navigate: request<BrowserNavigateInput, void>()("browser:navigate"),
     reload: request<string, void>()("browser:reload"),
     stop: request<string, void>()("browser:stop"),
+    clearSiteData: request<BrowserSiteDataClear, void>()("browser:clear-site-data"),
     close: request<string, void>()("browser:close"),
     takeControl: request<string, void>()("browser:take-control"),
     releaseControl: request<string, void>()("browser:release-control"),
@@ -2286,6 +2298,7 @@ export const IPC_ENDPOINTS = {
     answerHttpSignIn: request<BrowserHttpSignInInput, void>()("browser:http-sign-in-answer"),
     changeElementNotes: request<BrowserElementNotesChange, void>()("browser:element-notes-change"),
     takeElementNotes: request<string, BrowserElementNote[]>()("browser:element-notes-take"),
+    sendLiveViewFiles: request<BrowserLiveViewFilesInput, void>()("browser:send-live-view-files"),
   },
   browserInput: {
     sendLiveViewInput: untypedRequest("browser:send-live-view-input"),
@@ -2520,6 +2533,7 @@ export const IPC_ENDPOINTS = {
     configure: request<ConfigureHostInput, HostStatus>()("host:configure"),
     updateIdentity: request<UpdateHostIdentityInput, HostStatus>()("host:update-identity"),
     rotateIdentityKey: request<undefined, HostStatus>()("host:rotate-identity-key"),
+    startNewIdentity: request<undefined, HostStatus>()("host:start-new-identity"),
     getPresence: request<undefined, TeamPresenceSnapshot>()("host:get-presence"),
     start: request<undefined, HostStatus>()("host:start"),
     stop: request<undefined, HostStatus>()("host:stop"),

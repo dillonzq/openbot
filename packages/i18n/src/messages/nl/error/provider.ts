@@ -36,6 +36,10 @@ export const messages = {
     "{provider} kon de MCP-server {name} niet starten, dus het antwoord is gestopt. Deze server staat in je eigen {provider}-instellingen, niet in OpenBot. Verwijder of herstel de server daar en start dan een nieuwe chat.",
   "error.provider.endpointsReadOnly":
     "De opgeslagen endpoints zijn geschreven door een nieuwere versie van OpenBot, of het bestand kan niet worden gelezen. Werk OpenBot bij om ze te wijzigen.",
+  "error.provider.endpointsNewer":
+    "Een nieuwere versie van OpenBot heeft de opgeslagen endpoints geschreven. Werk OpenBot bij om ze te wijzigen.",
+  "error.provider.endpointsUnreadable":
+    "OpenBot kan de opgeslagen endpoints niet lezen en heeft de wijziging daarom niet opgeslagen. Begin in Serverinstellingen → Aanbieders → Eigen aanbieder een nieuwe lijst. Probeer het daarna opnieuw.",
   "error.provider.endpointNoSecureStorage":
     "Deze computer heeft geen beveiligde opslag, dus een API-sleutel of header kan niet worden opgeslagen. Verwijder ze, of gebruik een endpoint dat geen inloggegevens nodig heeft.",
   "error.provider.endpointDuplicate":
@@ -150,6 +154,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "Een headernaam is te lang.",
   "error.provider.headerNameDuplicate": "Twee headers hebben dezelfde naam.",
   "error.provider.headerValueInvalid": "Een headerwaarde ontbreekt of is te lang.",
+  "error.provider.headerValueCharacter": "Een headerwaarde bevat een teken dat HTTP niet toestaat.",
   "error.provider.headerValueMissing": "De header {name} heeft een waarde nodig.",
   "error.provider.apiKeyTooLong": "De API-sleutel is te lang.",
   "error.provider.localOnly": "Aanbieders kun je alleen wijzigen op de computer waarop de agents draaien.",
@@ -277,6 +282,8 @@ export const messages = {
     "Het endpoint “{provider}” op {host} heeft de verbinding niet geaccepteerd, of heeft hem gesloten. Controleer dat de server draait en dat geen firewall of proxy hem blokkeert. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.customEndpointCertificate":
     "De computer waarop OpenBot draait, vertrouwt het beveiligingscertificaat van het endpoint “{provider}” op {host} niet. Gebruik bij Serverinstellingen → Aanbieders een adres met een vertrouwd certificaat, of voeg het certificaat toe aan die computer. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "Het endpoint “{provider}” op {host} kan dit model of het adres van het verzoek niet vinden. Controleer bij Serverinstellingen → Aanbieders de basis-URL en de model-ID van “{provider}”. Of kies een ander model. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot kon geen verbinding maken met het endpoint “{provider}” op {host}. Controleer de basis-URL bij Serverinstellingen → Aanbieders en de netwerkverbinding van de computer waarop OpenBot draait. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -316,6 +323,8 @@ export const messages = {
     "De modelaanbieder had een storing aan zijn kant. Het ligt niet aan je verbinding. Probeer het later opnieuw of kies een ander model.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Dit model is niet beschikbaar voor je. Kies een ander model voor deze agent.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "De modelaanbieder kan dit model of het adres van het verzoek niet vinden. Kies een ander model en stuur je bericht daarna opnieuw.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "Het antwoord van het model werd afgebroken of was ongeldig. Stuur je bericht opnieuw of kies een ander model.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -386,6 +395,8 @@ export const messages = {
     "{provider} stopte terwijl deze server weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} stopte terwijl deze server weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw. Met een groter abonnement krijgt de server meer geheugen.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} stopte terwijl deze computer weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw.",
   "error.provider.chatgptPageFailed": "OpenBot kon de verbindingspagina van ChatGPT niet openen.",
   "error.provider.noneReady": "Er is geen agentaanbieder klaar.",
   "error.provider.claudeTurnActive": "Wacht op de actieve Claude-beurt voordat je de context vernieuwt.",
@@ -594,6 +605,8 @@ export const messages = {
     "Deze chat is te groot geworden om naar het model te sturen. Afbeeldingen in de chat zijn vaak de oorzaak. OpenBot heeft een nieuwe {provider}-sessie gestart met de chatgeschiedenis. Probeer het opnieuw.",
   "error.provider.opencodeSessionRejected":
     "OpenCode heeft het verzoek geweigerd zonder de oorzaak te geven. Dit kan gebeuren in een lange chat of na een modelwijziging. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Blijft de fout, kies dan een ander model of een lager niveau.",
+  "error.provider.opencodeRequestRefused":
+    "De modelprovider heeft deze chat geweigerd. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Verschijnt deze fout opnieuw, stuur je bericht dan in een nieuwe thread of kies een ander model.\n{detail}",
   "error.provider.opencodeInputRefused":
     "Het model heeft de inhoud van deze chat geweigerd zonder de oorzaak te geven. Een bestand in de chat, zoals een pdf of een afbeelding, kan de oorzaak zijn. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Stuur je bericht opnieuw zonder het bestand, of kies een ander model.",
   "error.provider.opencodeImageRequestCancelled":

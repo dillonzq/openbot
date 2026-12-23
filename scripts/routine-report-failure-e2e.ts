@@ -51,6 +51,7 @@ const PROVIDER_ERROR = "The fake provider stopped.";
 const NO_ANSWER_ERROR = "The fake provider sent no answer.";
 const NOTICE_TEXT = "Before the check: I run one harmless command and report the result to my teammate.";
 const LINK_REASON = "The mirror is down.";
+const HANDOFF_START_ERROR = "The fake provider refused the turn.";
 
 interface FakeCall {
   tool:
@@ -60,7 +61,9 @@ interface FakeCall {
     | "send_message"
     | "update_routine"
     | "await_event"
-    | "dashboard_page";
+    | "interrupt_agent"
+    | "dashboard_page"
+    | "list_routine_flows";
   arguments: {
     reason?: string;
     routineId?: string;
@@ -75,6 +78,7 @@ interface FakeCall {
     pageId?: string;
     title?: string;
     markdown?: string;
+    forNextAgent?: string | { text: string } | null;
   };
 }
 
@@ -102,6 +106,7 @@ let threads = 0;
 let turns = 0;
 const limitsHit = new Set();
 let spent = false;
+let refusedThread = null;
 const limitResetsAt = Math.floor(Date.now() / 1000) + 3600;
 const waiting = new Map();
 const looping = new Map();
@@ -173,8 +178,14 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
+      const input = (params.input || []).map((item) => item.text || "").join("\\n");
+      const refuseStart = refusedThread === params.threadId || (input.includes("HANDOFF-START-FAIL") && !input.includes("<<CALLS"));
+      if (refuseStart) {
+        refusedThread = null;
+        return write({ id: message.id, error: { code: -32000, message: ${JSON.stringify(HANDOFF_START_ERROR)} } });
+      }
       const turnId = "turn-" + (++turns);
-      const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      const text = input;
       log({ method: "turn/start", threadId: params.threadId, turnId, text });
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
@@ -206,9 +217,10 @@ const answer = (message) => {
       if (task.includes("WRITE-PLAN"))
         write({ method: "turn/plan/updated", params: { threadId: params.threadId, turnId, explanation: null, plan: [{ step: "Check the feed", status: "completed" }] } });
       const limitName = /LIMIT-ONCE-[A-Z]+/.exec(task)?.[0];
-      const limit = limitName !== undefined && !limitsHit.has(limitName);
+      const limit = limitName !== undefined && !limitsHit.has(limitName) && !(named && limitName === "LIMIT-ONCE-HANDOFF");
       if (limit) {
         limitsHit.add(limitName);
+        if (limitName === "LIMIT-ONCE-HANDOFF") refusedThread = params.threadId;
         spent = true;
         turnCalls.length = 0;
       }
@@ -235,7 +247,7 @@ const answer = (message) => {
       }
       const answerOverride = answered ? null : /<<ANSWER([\\s\\S]*?)ANSWER>>/.exec(task);
       const reply = answerOverride ? answerOverride[1] : next ? "Relay report <<CALLS" + next[1] + "CALLS>>" : filler ? filler : textOnly ? "The result went to the teammate." : turnCalls.length ? ${JSON.stringify(FAILED_ANSWER)} : "All good.";
-      return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, holdReply: start < 0 && task.includes("SHOWN-ASK"), limit, providerFail: task.includes("PROVIDER-FAIL"), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG"), quietEmptyRetry: task.includes("QUIET-EMPTY-RETRY"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
+      return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, holdReply: start < 0 && task.includes("SHOWN-ASK"), limit, providerFail: task.includes("PROVIDER-FAIL") || (!named && task.includes("HANDOFF-TURN-FAIL")), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG") || (!named && task.includes("HANDOFF-HANG")), quietEmptyRetry: task.includes("QUIET-EMPTY-RETRY"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
     }
     case "turn/interrupt": {
       log({ method: "turn/interrupt", threadId: params.threadId, turnId: params.turnId });
@@ -358,19 +370,21 @@ const agents = new AgentService({
   browser,
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+  routineFlowTools: () => flows,
 });
+const flowRoutineStore = new AgentRoutineStore(store.database);
 const turnAnswer = (agentId: string, turnId: string): string | null =>
   latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
 const flowStore = new RoutineFlowStore({ database: store.database });
 const flows = await Effect.runPromise(
   createRoutineFlows({
     store: flowStore,
-    routines: routineFlowRoutines(new AgentRoutineStore(store.database)),
+    routines: routineFlowRoutines(flowRoutineStore),
     delivery: (deliveryId) => {
       const found = mailbox.getDelivery(deliveryId)?.delivery;
       return found ? { status: found.status, turnId: found.turnId, error: found.error } : null;
     },
-    turnAnswer,
+    turnAnswer: (agentId, turnId) => flowRoutineStore.answerToHandOn(agentId, turnId),
     agentName: (agentId) => store.list().find((agent) => agent.id === agentId)?.name ?? agentId,
     sendHandoff: (input) => agents.enqueueRoutineHandoff(input),
     stopRoutineRun: (input) => agents.stopRoutineRun(input),
@@ -560,8 +574,8 @@ try {
     )
     .run(destination.connectionId, since, since);
   for (const routine of [health, plain, broken]) results.setDestination(routine.id, destination, since);
-  const connect = (routineId: string, fromAgentId: string, toAgentId: string) =>
-    Effect.runPromise(flows.connect({ routineId, fromAgentId, toAgentId }));
+  const connect = (routineId: string, fromAgentId: string, toAgentId: string, instruction = "") =>
+    Effect.runPromise(flows.connect({ routineId, fromAgentId, toAgentId, instruction }));
   await connect(health.id, checker.id, responder.id);
   await connect(relayed.id, relay.id, responder.id);
   await connect(relayed.id, responder.id, finisher.id);
@@ -1472,6 +1486,50 @@ try {
     ),
     reports,
   );
+  const placeholderRuns = [];
+  for (const [runIn, started] of [
+    ["thread", "script"],
+    ["chat", "script"],
+    ["thread", "test"],
+  ] as const) {
+    const name = `Placeholder ${runIn} ${started}`;
+    const line = "No response requested.";
+    const { id: routineId } = createRoutine(checker.id, name, `Check quietly. ${finalAnswer(line)}`, runIn);
+    const linesInChat = async () =>
+      (await runCauseEffect(agents.readConversation(checker.id))).messages.filter(
+        ({ author, text }) => author === "assistant" && text === line,
+      ).length;
+    const before = await linesInChat();
+    const { run, delivery } = await settledRun(
+      name,
+      await runCauseEffect(
+        started === "test"
+          ? agents.testRoutine({ agentId: checker.id, routineId })
+          : agents.runRoutineFromAutomation({ agentId: checker.id, routineId, payload: "" }),
+      ),
+    );
+    placeholderRuns.push({
+      started,
+      status: run.status,
+      quiet: run.quiet === true,
+      answers: store.database.readTurnAssistantMessages(checker.id, delivery.turnId ?? "").map(({ text }) => text),
+      addedToChat: (await linesInChat()) - before,
+      routineTurns: routineTurns(delivery.turnId).length,
+    });
+  }
+  pass(
+    'An automatic run that answers only "No response requested." has nothing new, and a Test run keeps the answer',
+    placeholderRuns.every((outcome) =>
+      outcome.started === "test"
+        ? outcome.status === "succeeded" && !outcome.quiet && outcome.answers.includes("No response requested.")
+        : outcome.status === "succeeded" &&
+          outcome.quiet &&
+          !outcome.answers.includes("No response requested.") &&
+          outcome.addedToChat === 0 &&
+          outcome.routineTurns === 0,
+    ),
+    placeholderRuns,
+  );
   const sideTask = await runCauseEffect(agents.startTask({ agentId: checker.id, text: "Hello from a side thread." }));
   const sideTurn = await waitFor("the side thread turn", () =>
     events.find((event) => event.type === "thread-turn-completed" && event.taskId === sideTask.id),
@@ -1591,6 +1649,140 @@ try {
     "The agent after a quiet linked step is skipped",
     quietRelaySteps.find((step) => step.agentId === finisher.id)?.status === "skipped",
     report.flowSteps["Quiet relay"],
+  );
+
+  const quietFlow = async (name: string, linkInstruction: string, linkedCalls: FakeCall[], ownerPart = "") => {
+    const routine = createRoutine(
+      relay.id,
+      name,
+      ownerPart || `Report and hand on. <<NEXT${JSON.stringify(linkedCalls)}NEXT>>`,
+    );
+    await connect(routine.id, relay.id, responder.id, linkInstruction);
+    await connect(routine.id, responder.id, finisher.id);
+    const ran = await settledRun(
+      name,
+      await runCauseEffect(agents.runRoutineFromAutomation({ agentId: relay.id, routineId: routine.id, payload: "" })),
+    );
+    const found = await steps(name, ran.run.id, 3);
+    const linked = found.find((step) => step.agentId === responder.id);
+    return {
+      routine,
+      ownerTurnId: ran.delivery.turnId,
+      linked,
+      linkedTurnId: linked?.deliveryId ? (mailbox.getDelivery(linked.deliveryId)?.delivery.turnId ?? null) : null,
+      last: found.find((step) => step.agentId === finisher.id),
+    };
+  };
+  const passOn = (forNextAgent: string | { text: string } | null): FakeCall => ({
+    tool: "routine_no_update",
+    arguments: { forNextAgent },
+  });
+  const promptOf = (turnId: string | null | undefined) =>
+    fakeEntries().find((entry) => entry.method === "turn/start" && entry.turnId === turnId)?.text ?? "";
+  const NO_REPORT = sourceText("error.backend.routineFlowNoReport");
+  const EARLIER_ENDED = sourceText("error.backend.routineFlowEarlierAgentEnded");
+  const NEXT_AGENT_LINE = "Another agent continues this routine with your result.";
+
+  const passedOn = await quietFlow("Quiet, passes on", "NOTICE NO-FINAL", [
+    passOn({ text: "Wrong type." }),
+    passOn("First version."),
+    passOn(`The mirror is healthy. The key is ${SECRET}. Tell jane@example.com.`),
+  ]);
+  pass(
+    "The next agent gets the result that a quiet step gives it, and the last call counts (#22748)",
+    passedOn.last?.status === "succeeded" &&
+      passedOn.last.input.includes("Responder answered:\n\nThe mirror is healthy. The key is ") &&
+      passedOn.last.input.includes("Tell jane@example.com.") &&
+      !passedOn.last.input.includes("First version.") &&
+      !passedOn.last.input.includes(SECRET),
+    passedOn,
+  );
+  pass(
+    "A result for the next agent that is not text gives the agent an error (#22748)",
+    toolResults(passedOn.linkedTurnId, "routine_no_update")
+      .map((entry) => entry.result?.success)
+      .join() === "false,true,true",
+    toolResults(passedOn.linkedTurnId, "routine_no_update"),
+  );
+  const passedOnMessages = passedOn.linkedTurnId
+    ? store.database.readTurnAssistantMessages(responder.id, passedOn.linkedTurnId)
+    : [];
+  pass(
+    "The chat of the quiet step does not show the result for the next agent (#22748)",
+    passedOn.linkedTurnId !== null && passedOnMessages.every((message) => !message.text.includes("The mirror")),
+    passedOnMessages,
+  );
+  pass(
+    "Only a step with a next agent reads that another agent continues (#22748)",
+    promptOf(passedOn.linkedTurnId).includes(NEXT_AGENT_LINE) &&
+      promptOf(passedOn.ownerTurnId).includes(NEXT_AGENT_LINE) &&
+      !promptOf(
+        passedOn.last?.deliveryId ? mailbox.getDelivery(passedOn.last.deliveryId)?.delivery.turnId : null,
+      ).includes(NEXT_AGENT_LINE),
+  );
+  for (const text of ["Nothing to report.", "Brak nowych wiadomości.", "[NO_UPDATE]"]) {
+    const nothingNew = await quietFlow(`Quiet: ${text}`, finalAnswer(text), [
+      text.startsWith("Nothing") ? passOn(null) : noUpdate,
+    ]);
+    pass(
+      `A quiet linked step that only writes "${text}" skips the next agent and says why (#22748)`,
+      nothingNew.linked?.status === "succeeded" &&
+        nothingNew.linked.output === null &&
+        nothingNew.last?.status === "skipped" &&
+        nothingNew.last.error === NO_REPORT,
+      nothingNew,
+    );
+  }
+  const quietOwner = await quietFlow(
+    "Quiet owner",
+    "Check it.",
+    [],
+    `Check the mail. ${calls(noUpdate)} ${finalAnswer("No new mail.")}`,
+  );
+  pass(
+    "A quiet owner step that only writes that nothing is new skips the next agent (#5022)",
+    quietOwner.linked?.status === "skipped" && quietOwner.linked.error === NO_REPORT,
+    quietOwner,
+  );
+  const ownerPasses = await quietFlow(
+    "Quiet owner, passes on",
+    "Check it.",
+    [],
+    `Check the mail. ${calls(passOn("Two new mails."))} NO-FINAL`,
+  );
+  pass(
+    "A quiet owner step can give its result to the next agent (#22748)",
+    ownerPasses.linked?.status === "succeeded" && ownerPasses.linked.input.includes("Two new mails."),
+    ownerPasses,
+  );
+  const failedFlow = await quietFlow("Failed linked step", "Check it.", [reportFailure(LINK_REASON)]);
+  pass(
+    "The agent after a failed linked step says that the earlier agent did not finish (#22748)",
+    failedFlow.last?.status === "skipped" && failedFlow.last.error === EARLIER_ENDED,
+    failedFlow,
+  );
+  const inspector = await createAgent("Inspector");
+  const flowList = await runCauseEffect(
+    agents.sendMessage({
+      agentId: inspector.id,
+      text: `Why did it stop? ${calls({ tool: "list_routine_flows", arguments: { agentId: relay.id } })}`,
+    }),
+  );
+  const flowListing = await waitFor("the flow list", () => {
+    const deliveryId = flowList.deliveries[0]?.id;
+    const turnId = deliveryId ? mailbox.getDelivery(deliveryId)?.delivery.turnId : null;
+    return turnId ? toolResults(turnId, "list_routine_flows")[0]?.result : null;
+  });
+  const listedRoutine = JSON.parse(flowListing.contentItems[0]?.text ?? "{}").routines?.find(
+    (entry: { routineId: string }) => entry.routineId === quietRelay.id,
+  );
+  pass(
+    "list_routine_flows tells an agent why the last run skipped an agent (#22748)",
+    listedRoutine?.lastRunSteps.some(
+      (step: { agentId: string; status: string; reason?: string }) =>
+        step.agentId === finisher.id && step.status === "skipped" && step.reason === NO_REPORT,
+    ) === true,
+    listedRoutine,
   );
 
   const selfPausing = async (name: string, routineCalls: (routineId: string) => FakeCall[], answer = "") => {
@@ -1817,6 +2009,94 @@ try {
     { shownAnswerResult, testAnswers },
   );
 
+  const handoffSender = await createAgent("Handoffsender");
+  const handoffReceiver = await createAgent("Handoffreceiver");
+  const failedHandoff = async (label: string, marker: string, sender = handoffSender, receiver = handoffReceiver) => {
+    const text = `Take over the ${label} release notes. ${marker}`;
+    const handoff: FakeCall = {
+      tool: "send_message",
+      arguments: { recipientAgentIds: [receiver.id], text, expectsReply: false },
+    };
+    await runCauseEffect(agents.sendMessage({ agentId: sender.id, text: `Hand it over. ${calls(handoff)}` }));
+    const failed = await waitFor(`the ${label} handoff`, () =>
+      agents
+        .listQueue(receiver.id)
+        .deliveries.find((delivery) => delivery.text === text && delivery.status === "failed"),
+    );
+    const notes = await waitFor(`the ${label} handoff note`, () => {
+      const found = agents
+        .listQueue(sender.id)
+        .deliveries.filter(
+          (delivery) => delivery.sender.kind === "agent" && delivery.replyToMessageId === failed.messageId,
+        );
+      return found.length > 0 && found.every((delivery) => ended(delivery.status)) ? found : null;
+    });
+    await waitFor(`the ${label} queues`, () =>
+      [sender.id, receiver.id].every((id) => agents.listQueue(id).deliveries.every((item) => ended(item.status))),
+    );
+    const echoes = agents
+      .listQueue(receiver.id)
+      .deliveries.filter((delivery) => notes.some((note) => delivery.replyToMessageId === note.messageId));
+    return { failed, notes, echoes };
+  };
+  for (const [label, marker, reason, result] of [
+    ["turn", "HANDOFF-TURN-FAIL", PROVIDER_ERROR, "failed before it finished. Part of the work can be done."],
+    ["start", "HANDOFF-START-FAIL", HANDOFF_START_ERROR, "your message did not run"],
+  ] as const) {
+    const { failed, notes, echoes } = await failedHandoff(label, marker);
+    pass(
+      `A handoff that fails to ${label === "turn" ? "finish" : "start"} tells its sender once, with no note loop`,
+      failed.status === "failed" &&
+        notes.length === 1 &&
+        notes[0]?.text.startsWith("Status: blocked\n") === true &&
+        notes[0].text.includes(result) &&
+        notes[0].text.includes(reason) &&
+        echoes.length === 0,
+      { failed, notes, echoes },
+    );
+    if (failed.turnId === null) continue;
+    await runCauseEffect(agents.retryTurn({ agentId: handoffReceiver.id, turnId: failed.turnId }));
+    const retried = await waitFor("the retried handoff", () => {
+      const found = agents.listQueue(handoffReceiver.id).deliveries.find((delivery) => delivery.id === failed.id);
+      return found && found.turnId !== failed.turnId && ended(found.status) ? found : null;
+    });
+    pass("A retried handoff that fails again stays failed", retried.status === "failed", retried);
+  }
+
+  const receiverQueue = () => agents.listQueue(handoffReceiver.id).deliveries;
+  const stoppedText = "Take over the long release check. HANDOFF-HANG";
+  const stoppedHandoff: FakeCall = {
+    tool: "send_message",
+    arguments: { recipientAgentIds: [handoffReceiver.id], text: stoppedText, expectsReply: false },
+  };
+  await runCauseEffect(
+    agents.sendMessage({ agentId: handoffSender.id, text: `Hand it over. ${calls(stoppedHandoff)}` }),
+  );
+  await waitFor("the running handoff", () =>
+    receiverQueue().find((delivery) => delivery.text === stoppedText && delivery.status === "running"),
+  );
+  const interrupt: FakeCall = {
+    tool: "interrupt_agent",
+    arguments: { agentId: handoffReceiver.id, reason: "HANDOFF-TURN-FAIL" },
+  };
+  await runCauseEffect(agents.sendMessage({ agentId: handoffSender.id, text: `Stop it. ${calls(interrupt)}` }));
+  const notice = await waitFor("the failed interrupt notice", () =>
+    receiverQueue().find(
+      (delivery) => delivery.text.startsWith("I interrupted your turn") && delivery.status === "failed",
+    ),
+  );
+  const later = await runCauseEffect(agents.sendMessage({ agentId: handoffReceiver.id, text: "Anything else?" }));
+  await waitFor("the turn after the interrupt notice", () =>
+    receiverQueue().some((delivery) => delivery.messageId === later.messageId && ended(delivery.status)),
+  );
+  const noticeAnswers = agents
+    .listQueue(handoffSender.id)
+    .deliveries.filter((delivery) => delivery.replyToMessageId === notice.messageId);
+  pass("A failed interrupt notice does not ask its sender to send it again", noticeAnswers.length === 0, {
+    notice,
+    noticeAnswers,
+  });
+
   const pending = results.runsWithoutDelivery(since).map((run) => run.runId);
   report.resultRuns = pending;
   pass("A result destination gets a reported failure", pending.includes(healthRun.run.id));
@@ -1864,6 +2144,22 @@ try {
     "A run that showed an image before a usage limit and then ends with routine_no_update is not marked as nothing new",
     imagePastLimit.continued && imagePastLimit.run.status === "succeeded" && imagePastLimit.run.quiet === undefined,
     imagePastLimit,
+  );
+  const limitSender = await createAgent("Limitsender");
+  const limitReceiver = await createAgent("Limitreceiver");
+  const limitedHandoff = failedHandoff("limited", "RUN-STEP LIMIT-ONCE-HANDOFF", limitSender, limitReceiver);
+  await waitFor("the handoff usage limit", () =>
+    agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === limitReceiver.id),
+  );
+  await runCauseEffect(agents.resetProviderUsage("codex", DEFAULT_PROVIDER_ACCOUNT_ID));
+  const { failed: lateFailed, notes: lateNotes } = await limitedHandoff;
+  pass(
+    "A handoff that worked before a usage limit and then does not start again asks its sender to check the work",
+    lateFailed.turnId === null &&
+      lateNotes.length === 1 &&
+      lateNotes[0]?.text.includes("Part of the work can be done.") === true &&
+      lateNotes[0].text.includes("Check what the teammate already did"),
+    { lateFailed, lateNotes },
   );
   const awaitedRun = await automationRun("Waits for an event", awaitedQuiet.id);
   pass(

@@ -77,6 +77,7 @@ import { tintDevelopmentIcon } from "./development-worktree-icon";
 import { removeDevinDesktopShellEnvironment } from "./devin-desktop-environment";
 import { stopStuckExitAfterLimit } from "./exit-watchdog";
 import { filePreviewPages } from "./file-preview-pages";
+import { watchGpuInfo } from "./gpu-compositing";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
 import { hostedDiskRestoreProbe, takeHostedServerEnvironment } from "./hosted-server-bootstrap";
 import { takeHostingDeveloperKey } from "./hosted-server-service";
@@ -149,6 +150,7 @@ import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
 import { workflowIpcHandlers } from "./ipc/workflow-handlers";
 import { KeepAwake } from "./keep-awake";
+import { leaveUnusableWorkingDirectory, pinUserDataDirectory } from "./launch-working-directory";
 import { stopAppImageCrashpadHandlerAtExit } from "./linux-appimage-crashpad";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import { installLinuxDesktopEntry } from "./linux-desktop-entry";
@@ -186,6 +188,7 @@ import { flushMainLog, startMainLog } from "./provider-log";
 import { notifyRemoteControlStarted } from "./remote-control-question";
 import { watchRemoteHostDirectory } from "./remote-server-host-directory";
 import { predatesRemoteChatContent } from "./remote-server-summaries";
+import { holdRendererEntry } from "./renderer-entry-hold";
 import { createRendererForwarders } from "./renderer-forwarders";
 import { sendToRenderer } from "./renderer-ipc";
 import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
@@ -204,7 +207,12 @@ import {
   writeStartHalt,
 } from "./server-start-halt";
 import { applyServerTimezone, SERVER_TIMEZONE_PREFERENCE_FILE } from "./server-timezone-preference-store";
-import { configureContentSecurityPolicy, configureRendererPermissions } from "./session-configuration";
+import {
+  configureApplicationProtocol,
+  configureContentSecurityPolicy,
+  configureRendererPermissions,
+  RENDERER_ROOT,
+} from "./session-configuration";
 import { OWNER_PIN_KEY } from "./sidebar-pin-store";
 import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-instance-owner";
 import {
@@ -368,6 +376,13 @@ if (commandLineUserDataDirectory) {
     ),
   );
 }
+const launchWorkingDirectory = leaveUnusableWorkingDirectory();
+if (launchWorkingDirectory === "moved") {
+  if (commandLineUserDataDirectory) pinUserDataDirectory(app.commandLine, app.getPath("userData"));
+  logger.warn("OpenBot could not open its start folder, so it runs in the home folder or the temporary folder.");
+}
+if (launchWorkingDirectory === "unusable")
+  logger.warn("OpenBot could not open its start folder, the home folder or the temporary folder.");
 app.setName("OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
@@ -389,6 +404,7 @@ if (
 )
   process.exit(0);
 const startedOnXWayland = takeXWaylandRestartMarker(process.env, process.argv);
+const movedForSoftwareRendering = startedOnXWayland === "software-rendering";
 if (
   app.isPackaged &&
   !(serverMode || hostedServer || localServerChildEnvironment) &&
@@ -396,7 +412,7 @@ if (
     (await Effect.runPromise(
       restartOnXWaylandForSoftwareRendering(
         process.env,
-        !readLinuxGpuMode(app.getPath("userData"), false).hardwareAcceleration,
+        !readLinuxGpuMode(app.getPath("userData"), false, movedForSoftwareRendering).hardwareAcceleration,
       ),
     )) ||
     (await Effect.runPromise(restartOnXWaylandWithoutMonitor(process.env))))
@@ -463,14 +479,20 @@ if (hasSingleInstanceLock) {
     logger.warn("The Wayland session had no monitor, so OpenBot uses XWayland until the next start.");
   if (startedOnXWayland === "above-apps")
     logger.info("The agent dock or the Dynamic Island shows above other apps, so OpenBot uses XWayland.");
-  if (startedOnXWayland === "software-rendering")
-    logger.info("Software rendering is on, so OpenBot uses XWayland: on Wayland its window can stay empty.");
 }
-configureLinuxGpu({
+watchGpuInfo();
+const linuxGpuMode = configureLinuxGpu({
   userDataPath: app.getPath("userData"),
   ownsInstance: hasSingleInstanceLock,
   server: hostedServer !== null || serverMode !== null,
+  movedForSoftwareRendering,
 });
+if (hasSingleInstanceLock && movedForSoftwareRendering)
+  logger.info(
+    linuxGpuMode.hardwareAcceleration
+      ? "The GPU failed on Wayland, so OpenBot uses XWayland with the GPU."
+      : "Software rendering is on, so OpenBot uses XWayland: on Wayland its window can stay empty.",
+  );
 const windowsGpu = configureWindowsGpu({
   ownsInstance: hasSingleInstanceLock,
   userDataPath: app.getPath("userData"),
@@ -1316,7 +1338,7 @@ function registerIpcHandlers({
       messageLinks: new MessageLinkRelay({
         remoteServers,
         relay: signInRelayClient,
-        openUrl: (url) => openMessageLink(url, openLink),
+        openUrl: (url, showSource) => openMessageLink(url, showSource, openLink),
       }),
       openExternal: openLink,
       modelVisibility,
@@ -1749,6 +1771,11 @@ if (!hasSingleInstanceLock) {
         );
       const mainWindow = windows.openMainWindow();
       recovery?.close();
+      const loadsRendererEarly =
+        !localServerChild && !serverMode && !hostedServer && !process.env.ELECTRON_RENDERER_URL;
+      const rendererEntryHold = loadsRendererEarly ? await Effect.runPromise(holdRendererEntry(RENDERER_ROOT)) : null;
+      configureApplicationProtocol(rendererEntryHold);
+      const earlyRenderer = rendererEntryHold && windows.loadRendererEarly(mainWindow, rendererEntryHold);
 
       const built = await createApplicationServices({
         mainWindow,
@@ -1894,6 +1921,9 @@ if (!hasSingleInstanceLock) {
             status: "completed",
           });
       });
+      const stopProactivity = service.followUps.observe((memberId, activity) => {
+        if (memberId === host.channelActor().id) built.analytics.handleProactivity(activity);
+      });
       let webhookPrincipalId = built.webhookPrincipal();
       built.eventsRuntime.setAccountPrincipal(webhookPrincipalId);
       const refreshWebhookRoutes = (): void => {
@@ -1918,6 +1948,7 @@ if (!hasSingleInstanceLock) {
       };
       teardown.push(0, "event service listeners", () => {
         stopFollowUps();
+        stopProactivity();
         service.off("event", onAgentEvent);
         remoteServers.off("agent", forwardAgentEvent);
         remoteServers.off("changed", forwardServers);
@@ -2200,7 +2231,8 @@ if (!hasSingleInstanceLock) {
           logger.error("Unable to reconcile Dynamic Island displays:", toLogValue(error)),
         );
       reconcileDynamicIsland();
-      await windows.loadRenderer(mainWindow);
+      earlyRenderer?.release();
+      await (earlyRenderer ? earlyRenderer.loaded : windows.loadRenderer(mainWindow));
       performance.mark("openbot:renderer-loaded");
       startAttempts?.finished();
       built.startup?.rendererLoaded();

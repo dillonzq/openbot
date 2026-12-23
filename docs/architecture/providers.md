@@ -106,8 +106,13 @@ to the thinking group. The rule applies only when the model name in `message_sta
 `CLAUDE_THINKING_UPDATE_MODELS`; add each new model that sends these updates. It does not apply when a settings file
 that the query loads sets `showThinkingSummaries: true`, because private reasoning then also has text and looks the
 same. For this reason OpenBot does not request thinking summaries. The history import leaves out a thinking block that
-the chat already shows as a progress message. `scripts/claude-thinking-boundary-e2e.ts` tests this with a stand-in
-CLI.
+the chat already shows as a progress message. `bun --conditions=browser scripts/claude-thinking-boundary-e2e.ts`
+tests this with a stand-in CLI.
+
+Text before a hidden or redacted thinking block gets the id `<turn>:narration:<n>:aside` when more text follows. A
+Natural chat shows it only when the turn has a later note. The text above a waiting question card uses the same rule
+in both styles and in channels, so the user can read the explanation before the answer. The agent dock keeps its own
+rows for the Classic style and for channels.
 
 Claude can write one more message in the same turn after a reply that ended with `stop_reason: "end_turn"`, for
 example when a Stop hook returns `additionalContext`. Claude Code sends no message for that hook. When thinking or a
@@ -583,7 +588,8 @@ fixture measures the Ask first and Off line, which has the same length as the ge
 the skill (`installedRevision` is not null), so the chat shows one "Revised skill" line. Other agents
 keep their revision until an explicit install. When the installed copy has changes that are not in
 the lock file, the install is refused and the tool error says that the revision was saved and the
-copy was kept; the agent installs it with `install_local_skill` and does not revise again.
+copy was kept; the agent installs it with `install_local_skill`, which asks the owner on a card before
+it discards the changes, and does not revise again.
 
 There is no Undo control. Revisions are never deleted and a revision reaches only the agent that
 made it, so the user asks the agent to undo the change: the guidance tells it to read the revision
@@ -606,7 +612,9 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   that is not a daemon holds the session while it runs, also with no output, until Antigravity reports
   its end, a Stop, or 4 hours after it started (#23225). Its wake in the agent's own chat waits as long.
   When memory is low, `releaseQuietBackgroundThreads` closes a held session that did not change for
-  10 minutes.
+  10 minutes. On a Mac desktop only critical memory pressure does this (`src/main/desktop-memory.ts`), not a
+  macOS memory warning, which can last for hours. There, the next message of a Claude chat also tells the
+  agent which background work stopped (`lostBackgroundWorkNote`).
   When Antigravity loads a session again, it can tell the agent that a server restart stopped its
   subagents and background tasks, also when nothing ran (#15853). So when OpenBot stops a session
   with no turn and no held work, the next prompt to that session starts with a note
@@ -622,6 +630,14 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   default) with no activity. That unload ends the thread's unified exec processes and its MCP servers.
   An agent delete sends `thread/archive` after the unsubscribe: Codex ends the thread before it answers,
   so Windows can remove the workspace (#6266).
+- When an agent thread is archived (Archive, `close_task` or an automatic archive), OpenBot also archives its
+  Codex session (`ThreadLifecycle.archiveCodexSession`), so the session leaves the Codex list and its writer lock
+  ends (#37080). Work in the agent's other threads does not delay it. A Codex archive ends the subagents and
+  the background terminals of the thread. So a session with one of them stays open (`archiveEndsWork`), and the
+  idle release archives it after they end. `provider-archive-retries.json` keeps each archive with its time
+  until Codex does it: when Codex is not running or stops first, or another Codex app holds the session, the
+  next Codex session start or resume tries again. It drops the archive if the session has a turn that started
+  later. A restore also drops it, and the next turn sends `thread/unarchive`.
 - Codex keeps the commands of a turn after `turn/interrupt`. So the Stop of a chat turn (`AgentService.interrupt`:
   the Stop button, and a stop from a routine, channel or chat app) and "Stop all agents" also end the commands
   that the stopped turn started, and those of the subagent turns that this Stop interrupted
@@ -641,6 +657,9 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
   idle Codex app server 30 minutes after its last use, not after the 10 minutes of the other
   provider CLIs (#16388). A Workspace only Codex process still stops after 10 minutes.
+  `clientFor` and `clientForAgent` count as a use. A read of state, such as the runtime snapshot, must use
+  `runningAgentClient` or `lastCompactionMode`, so a client that connects does not keep an idle CLI
+  running (#37210).
 - Codex shortens the input schema of an MCP tool that is larger than 5,000 bytes, and its nested fields
   become `unknown` for the model. OpenBot raises this limit to 65,536 bytes
   (`tool_input_schema_max_bytes`) when Codex uses OpenAI models, because they load the tools only when
@@ -748,6 +767,12 @@ it, and the thread then compacts as before.
   after the cut to the copy with `forkedFrom`, and `ThreadLifecycle.adoptCompactedSession` binds the
   copy as the active provider session. The source transcript stays unchanged. The history reader maps
   `forkedFrom` entries back to their source ids, so items are not repeated.
+
+Claude Code keeps the skills that an agent opened in the memory of its process, and adds their text
+again after a compaction. A new process, after an idle release or for the background copy, does not
+know the skills that an earlier process opened. A `SessionStart` hook (`src/backend/claude-lost-skills.ts`)
+reads their names from the transcript after a compaction and tells the agent to open them again. It
+leaves out the skills that Claude Code restores itself.
 
 The design uses Hermes's on-demand discovery, stable instruction ordering, and bounded local
 history recall as references. OpenBot retains each native provider's session and compaction rules.
@@ -1230,6 +1255,8 @@ user saves or removes a key. The store writes a change to disk before it changes
 failed write changes neither. `ProviderRuntime.changeProviderCredential` applies a key change inside
 the provider's serialized connection command. It refuses a provider that is running a turn, holds
 deliveries while it writes, and reports success only after a new process runs with the new key.
+Claude is the exception: its key also changes during turns, with no hold
+([`claude-api-key-v1`](servers.md)).
 
 OpenCode reports OpenCode Zen and OpenCode Go as a single catalog, on the separate endpoints
 `opencode.ai/zen/v1` and `opencode.ai/zen/go/v1`, and OpenBot supports only Go. The saved key goes
@@ -1268,6 +1295,19 @@ text model or a DeepSeek or Anthropic key, does not keep the tools: OpenCode wou
 Zen image model, and the image job would fail with "Invalid credential" (#17402). Checked with the
 real OpenCode 2.4.2 and the catalogs of 2.4.2 and 2.2.5. `test:opencode-expired-key` checks the
 config with a seeded catalog and with no catalog.
+
+OpenCode replaces a picture for a model that reads only text with "ERROR: Cannot read image (this
+model does not support image input). Inform the user.", and the agent then reported that error
+(#25673). So `AcpAgentClient` replaces the pictures of an OpenBot tool result with a neutral note
+when the model of the thread reads only text, and a browser `snapshot` takes no picture.
+`openCodeModelReadsOnlyText` reads the inputs from the newest `models-dev:v<N>:catalog` row of
+`opencode.db` (a JSON `body` up to `v4`, a gzip and base64 `base` in later versions), or from
+`models.json` for OpenCode 1.x. The row is up to 16 MB, so a worker thread reads it, once for each
+catalog digest. An input such as `image/png` counts as an image. The picture stays when OpenBot does
+not know the inputs, when a global OpenCode config or the project's `opencode.json` sets the model,
+for a subagent, which can have its own model, and for LM Studio and Ollama models, whose inputs come
+from the local server. A failed read is tried again after 1 minute. A saved custom provider uses its own Accepts setting.
+`smoke:opencode-agent` checks a built-in text-only model with a real OpenCode.
 
 OpenCode first lists the models of a cached or built-in catalog and fetches the new catalog in the
 background, about 3 s later. A first start of OpenCode 2.2.5 listed 80 of 88 models. The OpenCode
@@ -1312,6 +1352,12 @@ there; OpenCode 2 copies it into the `credential` table once. A 401 or 403 tries
 answers 403 for a key with no Go subscription. The
 database is opened read-only with a 100 ms busy timeout, because Effect cannot interrupt a blocked
 SQLite call. `scripts/opencode-go-usage-e2e.ts` covers it.
+The OpenCode Go, Cursor and Kimi usage requests run in the OpenBot process, not in the CLI, and Node's
+`fetch` ignores the proxy variables that the CLI obeys. So behind a proxy chat worked and the usage row
+showed that it could not read usage (#26974). `withUsageFetch` (`src/backend/usage-fetch.ts`) sends them
+through the proxy of the app environment, with the dispatcher and the rules of the API key checks
+(`proxyDispatcher` in `src/backend/provider-api-key-checks.ts`). With no proxy for the request, it is the
+plain `fetch` as before.
 
 `PREFERRED_MODEL_ORDER` (in the same file) reorders that catalog, because a provider with no
 `defaultProviderModel` runs the first model of its list and OpenCode reports the third-party
@@ -1399,6 +1445,13 @@ plugin gives `opencode-go` an `integrationID` that has no row, so OpenCode uses 
 plugin has no key in it, and OpenBot does not change OpenCode's own row: an OpenCode in a terminal
 keeps its key, and that key works in OpenBot again after the user removes the saved key. OpenCode 1
 has no such row and gets no plugin. A custom provider with the ID `opencode-go` gets none either.
+
+When the user is signed in to an OpenCode account (a `credential` row for `opencode`), OpenCode takes
+the `opencode-go` provider from that account and ties it to the sign-in with `sourceConnection`. It
+hides a provider whose `sourceConnection` is not the active connection of its `integrationID`. So the
+plugin does not only change the `integrationID`: it adds the provider again with the same data and
+models and with no `sourceConnection`, and without the `x-org-id` header of the account, which names
+the workspace of the sign-in and not that of the saved key (#37284).
 `scripts/opencode-saved-go-key-e2e.ts` drives a real OpenCode (`OPENBOT_REAL_OPENCODE_PATH`), checked
 with 2.2.5, 2.4.5 and 2.6.7.
 
@@ -1954,6 +2007,13 @@ hover card lists the Cursor reading too, and the ring draws the reading with the
 The Grok reading comes from `_x.ai/billing`, the personal billing of the signed-in account. When
 `_x.ai/auth/info` gives a `teamName`, the team sets the limits and that billing does not apply, so the
 Grok client gives no reading, as the Grok CLI shows no usage for a team account.
+
+Grok 2.x (the `[unified]` build) has no `_x.ai/billing`. When that method is not found, the client
+asks `_x.ai/account/usage` on the same connection. `planUsage` gives the percentage, the period and
+the reset time, and `onDemand` says if pay-as-you-go continues after 100%. Then a full plan does not
+hold a Grok agent until the reset (`refusedWindowReset`), as for Claude extra usage. `managedByTeam`,
+`apiKey`, `modelEndpoint` and `noBillingData` have no plan percentage, so they give no reading. Each
+other answer, also `planUsage` with no percentage, is a failed read.
 
 Team API v1–v5 do not know `cursor`. The host hides Cursor agents, models, status, and sign-in
 state from peers on those versions, and the `providers-v1` to `providers-v3` routes omit it. A route
@@ -2704,6 +2764,21 @@ adds it. A limit from an event has no flag, so `keepUsageCredits` keeps the last
 a client's own quota changes, `ProviderRuntime.#noteCredits` sends `usage-credits-changed`, an event
 with no data that only `usage-credits-v1` peers get, and the client reads the usage again. A host
 without the capability gives no flag, and the client shows **Usage limit reached** as before.
+
+### Extra account usage for members
+
+The released usage route and `usage-changed` send a member only the usage of each provider's own
+sign-in. The account list and the usage of the other accounts stay on admin routes. The optional
+protocol 10 route `member-account-usage-v1` (`POST /v1/usage/accounts/list`,
+`src/main/team-api/route-member-account-usage.ts`) gives a member the usage of the other accounts
+that the agents visible to them can use: the account of each agent, its next account, and for a
+provider with a pool, each account that the pool does not leave out. It sends no account label or
+email. `provider-account-usage-v1` adds the usage groups, the third window and the read failure to it,
+as on the admin route. The desktop, the web client and the phone add these limits to the sign-in usage, and
+`usageLimitAccounts` names them "Account 1", "Account 2" in the order of the limits, the provider's own
+sign-in first. A client reads it each time it reads the sign-in usage: at start and at the usual
+interval. A member's agent list carries no account, so a moved agent shows its new account at the next
+read. A host without the capability gives the sign-in usage as before.
 
 ### How many accounts a provider keeps
 

@@ -150,6 +150,7 @@ export interface CustomProviderSummary {
 export interface UnreadableCustomProvider {
   key: string;
   name: string | null;
+  wholeList?: boolean;
 }
 
 export interface RemoveUnreadableCustomProviderInput {
@@ -199,7 +200,8 @@ export function isUnreadableCustomProvider(value: unknown): value is UnreadableC
   return (
     isDynamicRecord(value) &&
     isBoundedString(value.key, INPUT_LIMITS.identifier) &&
-    (value.name === null || isBoundedString(value.name, INPUT_LIMITS.agentName))
+    (value.name === null || isBoundedString(value.name, INPUT_LIMITS.agentName)) &&
+    (value.wholeList === undefined || typeof value.wholeList === "boolean")
   );
 }
 
@@ -289,4 +291,12 @@ export function customProviderOfModel<T extends { readonly id: string }>(
 
 export function isCustomProviderHeaderName(value: unknown): value is string {
   return isString(value) && value.length > 0 && CUSTOM_PROVIDER_HEADER_NAME_PATTERN.test(value);
+}
+
+export function isCustomProviderApiKeyText(value: string): boolean {
+  return /^[\x21-\x7e]+$/u.test(value);
+}
+
+export function isCustomProviderHeaderValueText(value: string): boolean {
+  return /^[\t\x20-\x7e\x80-\xff]*$/u.test(value);
 }

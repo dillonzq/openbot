@@ -949,6 +949,15 @@ host attaches again and sets the override again. A load of another origin clears
 remote Allow without a location gets HTTP 400, so a page on a server never gets the location of the
 server. If the host cannot set the override, the request gets Block.
 
+Electron can tell a page only `granted` or `denied`, so without help a page reads `denied` before a
+person answers. A site that checks first then turns its location button off and never asks. The tab
+preload (`src/preload/browser-page.ts`) makes `PermissionStatus.state` read `prompt` for `geolocation`
+until a location request of that page gets `PERMISSION_DENIED`. `granted`, the other permissions,
+pages with no secure context and frames that may not use the location keep the value from Electron.
+The preload has no IPC, so it does not know the answer of the host. After Block and a reload, and in
+a tab that always gets Block, the page reads `prompt` until it asks. The host then refuses at once
+and shows no question. `bun scripts/browser-fingerprint-e2e.ts` covers these states; CI does not run it.
+
 ### A press on the page takes control
 
 A click or a key press of a person on a page that an agent uses in the current turn starts user
@@ -1028,6 +1037,33 @@ A client hides the button when the host does not have the capability. The full v
 pickers that this client started, with the button or by opening a note, when it closes or when the
 active tab changes.
 
+### Clear site data
+
+The tab menu of the full browser view, and the menu of the phone's browser screen, have "Clear site
+data" for an `http` or `https` tab. After a confirmation, `BrowserHost.clearSiteData` calls
+`clearStorageData` on the session of the tab (the shared profile, a named profile, the agent's own
+profile or a private session) for the origin of the page. It clears file system, IndexedDB,
+localStorage, service workers and Cache Storage of the origin. `clearStorageData` removes only the
+cookies of the exact host, so the host also removes each cookie that the browser sends to that host,
+also one set for a parent domain (`.example.com`). Then it starts a reload of each open tab of that
+session that shows the same origin, and does not wait for it: a tab can be busy with an agent script.
+Other origins and other profiles keep their data. The client sends the
+origin that the confirmation named. When the tab shows another origin at that time (an agent or a
+redirect moved it), the host clears nothing and answers `error.backend.browserSiteDataMoved`.
+
+A script in the page cannot do this. `indexedDB.deleteDatabase` stays blocked while the page or its
+workers keep a connection to the database open, and a restart does not help, because the page opens
+the database again at load. The browser process closes those connections when it clears the
+origin. This is how a site with broken saved data recovers, for example WhatsApp Web that shows a
+spinner and no QR code after a logout that did not finish (#27579). The `site-data`
+scenario of `scripts/browser-smoke.ts` checks both behaviors in a real Electron process.
+
+A joined server has the same action through the `browser-site-data-v1` capability (protocol 10):
+`POST /v1/browser/site-data/clear` with `{ tabId, origin }`
+(`packages/contracts/src/team-protocol/browser-site-data-v1.ts`). A member can clear the data of a
+tab that they can see, as they can sign in or out on it. A client hides the action when the host
+does not have the capability.
+
 ### Page dialogs
 
 A page `alert` or `confirm` that an agent action opens goes to that agent. An `alert` that the page
@@ -1089,6 +1125,49 @@ tab ("openbot.run says"). It dims only the page: the tabs, the address and the c
 A click outside it does not answer it, and OK has the focus. Escape answers Cancel only when the focus
 is on the sheet or the page, not in the chat box or the address. Before the first
 frame, the page area says that the page waits for the answer. The phone shows it in `Alert.alert`.
+
+### Files that an agent uploads
+
+`upload_files` (`src/backend/agent/browser-uploads.ts`) makes a temporary copy of the files and gives the
+copy to the page, so a later change to the file does not break the upload. The copies count toward the
+limits of the tab (250 MB), the chat (500 MB) and the host (2000 MB), and stay until the tab closes.
+
+If a file is larger than 100 MB, or the files of one call are larger than 250 MB in total, the page gets
+the original files. OpenBot makes no copy, so these uploads have no size limit, use no disk space and do
+not count toward the limits. The tool result tells the agent to keep the files and the tab until the site
+finishes. If a file changes after the page gets it, Chromium refuses to send it. OpenBot never deletes an
+original file. `bun run test:browser --scenario=upload-quota` covers both paths.
+
+### File windows in the live view
+
+A click on an upload button opens the file window of the host's system. A member on a joined server
+cannot see that window, and with a hidden tab the host opens none. A host with
+`browser-view-file-chooser-v1` therefore gives the request to the member, for a socket opened with
+`files=1`:
+
+1. The member's input arms `Page.setInterceptFileChooserDialog` for 5 seconds. Outside that time the
+   file window of a person at the host stays native.
+2. The page asks for files. The engine keeps the input and the gateway sends a `fileChooser` message
+   (ID, `multiple`, `accept`) to that member only. `chooser: null` closes it: after an answer, a
+   navigation or the end of the view.
+3. The client uploads the picked files as attachment drafts and answers with a `files` input: the ID and
+   the attachment IDs. No IDs means Cancel.
+4. The host makes copies of the drafts, sets them on the input with `DOM.setFileInputFiles` and
+   discards the drafts. If that fails, the message has `failed: true`.
+
+The desktop and web clients show a sheet over the page and open the file window of the member's
+computer at once when the browser permits it. The phone offers Photos and Files, or only Files when
+`accept` takes no picture and no video. Android puts the app in the background while its file window
+is open, so `use-browser-file-chooser.ts` keeps the live view open until the request ends.
+
+The host keeps a reference to the input until the request ends, because many pages make an input in a
+script and do not add it to the document. Chromium can remove such an input while the member picks.
+
+Limits: 10 files, 100 MB for each file and 250 MB in total. The host keeps the copies until the tab
+closes, and the 250 MB apply to all uploads of one tab. A folder input gets the files without their
+folder paths. If a person at the host opens a file window less than 5 seconds after the member's
+input in the same tab, the request goes to the member. A client or host without the capability works as
+before: the member's click shows nothing.
 
 A member on a remote server cannot see the host's tab, because the tab is a native view on the host's
 own screen. `browser-view-gateway.ts` answers that with a session and a websocket: `BrowserHost`

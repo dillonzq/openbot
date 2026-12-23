@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "แก้การตรวจสอบของ {pull}",
   "status.agent.followUpsFailedReason": "การตรวจสอบ GitHub สำหรับคอมมิตล่าสุดล้มเหลว",
+  "status.agent.followUpsMeetingReason": "กับ {people}",
   "status.agent.mcpSignInPage": "{name} ขอให้คุณลงชื่อเข้าใช้ที่ `{address}` [ลงชื่อเข้าใช้]({url}) แล้วเลือก “ดำเนินการต่อ”",
   "status.agent.mcpSignInPageDoneDetail": "เอเจนต์จะลองส่งคำขออีกครั้ง",
   "status.agent.mcpSignInPageDecline": "ไม่ลงชื่อเข้าใช้",
@@ -113,6 +114,8 @@ export const messages = {
   "status.agent.deleteAgents": "ลบ {agents} พร้อมแชทและไฟล์ทั้งหมด ย้อนกลับไม่ได้",
   "status.agent.deleteAgentsWithProviderHistory":
     "ลบ {agents} พร้อมแชท ไฟล์ และประวัติของผู้ให้บริการ Codex จะเก็บแชทไว้ในคลังเท่านั้น และประวัติบางส่วนของผู้ให้บริการอาจยังอยู่ ย้อนกลับไม่ได้",
+  "status.agent.skillReplaceEdits": "แทนที่สกิล {skill} ด้วย v{version} ไหม การแก้ไขของคุณใน {files} จะหายไป",
+  "status.agent.skillRemoveEdits": "นำสกิล {skill} ออกไหม การแก้ไขของคุณใน {files} จะหายไป",
   "status.agent.vaultCardFillFrames": "ช่องข้อมูลบัตรอยู่ในเฟรมจาก {origins}",
   "status.agent.linkCardFill":
     "กรอกบัตร Link แบบใช้ครั้งเดียว {card} บน {site} คุณอนุมัติการชำระเงินนี้ใน Link สำหรับ {merchant} แล้ว",
@@ -154,6 +157,7 @@ export const messages = {
   "status.agent.skillUsing": "กำลังใช้สกิล {name}…",
   "status.agent.backdropSetting": "กำลังเปลี่ยนพื้นหลัง…",
   "status.agent.dashboardUpdating": "กำลังอัปเดตแดชบอร์ด…",
+  "status.agent.followUpsUpdating": "กำลังตรวจสอบโหมดเชิงรุก…",
   "status.agent.widgetUpdating": "กำลังอัปเดตวิดเจ็ตหน้าจอโฮม…",
   "status.agent.skillReading": "กำลังอ่านสกิล…",
   "status.agent.toolStepFailed": "ขั้นตอนของเครื่องมือล้มเหลว กำลังตรวจสอบผลลัพธ์และตัดสินใจว่าจะลองอะไรต่อ…",
@@ -196,6 +200,7 @@ export const messages = {
   "status.agent.mcpServerRemove": "นำเซิร์ฟเวอร์ MCP {name} และการลงชื่อเข้าใช้ออกจากเอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้",
   "status.agent.mcpToolCall": "รันเครื่องมือ {tool} ของเซิร์ฟเวอร์ MCP {name}",
   "status.agent.mcpSignInRequested": "เซิร์ฟเวอร์ MCP {name} ต้องลงชื่อเข้าใช้ ลงชื่อเข้าใช้ได้ที่ มาร์เก็ตเพลส, แอป, {name}",
+  "status.agent.teammateAnswered": "{name} ตอบคำถามนี้แล้ว",
   "status.agent.uiBlockClosedByMessage": "ปิดเนื่องจากมีข้อความใหม่",
   "status.agent.emailClosedByMessage": "ยังไม่ได้ส่งอีเมล ปิดเนื่องจากมีข้อความใหม่",
   "status.agent.vaultAdded": "บันทึกในห้องนิรภัยแล้ว: {name}",
@@ -243,6 +248,9 @@ export const messages = {
   "status.agent.compactionContinues": "การเชื่อมต่อหยุดระหว่างที่เอเจนต์บีบอัดบริบท เอเจนต์กำลังทำต่อ",
   "status.agent.providerExitContinues": "เอเจนต์หยุดก่อนตอบเสร็จ เอเจนต์กำลังทำต่อ",
   "status.agent.branchTitle": "แชทที่แยกสาขา",
+  "status.agent.archiveThreads.title": { other: "เก็บถาวรเธรดที่เสร็จแล้ว {count} เธรดไหม" },
+  "status.agent.archiveThreads.archive": "เก็บถาวร",
+  "status.agent.archiveThreads.stillOpen": "ยังเปิดอยู่เพราะกำลังถูกใช้งานอีกครั้ง: {threads}",
   "status.agent.gmailSend.title": "ส่งอีเมลนี้หรือไม่",
   "status.agent.gmailSend.from": "จาก",
   "status.agent.gmailSend.to": "ถึง",

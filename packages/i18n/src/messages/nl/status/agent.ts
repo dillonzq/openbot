@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "Controles van {pull} herstellen",
   "status.agent.followUpsFailedReason": "Een GitHub-controle is mislukt bij de laatste commit.",
+  "status.agent.followUpsMeetingReason": "Met {people}",
   "status.agent.mcpToolApproval": "De app {app} gebruiken: {tool}",
   "status.agent.mcpConsentAllowOnce": "Eén keer toestaan",
   "status.agent.mcpConsentAllowOnceDetail": "Dit verzoek van {name} toestaan.",
@@ -112,6 +113,9 @@ export const messages = {
   "status.agent.deleteAgents": "Verwijder {agents} met hun chats en bestanden. Je kunt dit niet ongedaan maken.",
   "status.agent.deleteAgentsWithProviderHistory":
     "Verwijder {agents} met hun chats, bestanden en aanbiedersgeschiedenis. Codex archiveert zijn chats alleen, en een deel van de aanbiedersgeschiedenis kan blijven. Je kunt dit niet ongedaan maken.",
+  "status.agent.skillReplaceEdits":
+    "De vaardigheid {skill} vervangen door v{version}? Je wijzigingen in {files} gaan verloren.",
+  "status.agent.skillRemoveEdits": "De vaardigheid {skill} verwijderen? Je wijzigingen in {files} gaan verloren.",
   "status.agent.vaultCardFillFrames": "De kaartvelden staan in frames van {origins}.",
   "status.agent.nearSignatureReceived": "OpenBot heeft de handtekening ontvangen. Je kunt dit tabblad sluiten.",
   "status.agent.nearSignatureUnknown": "OpenBot wacht niet op deze handtekening. Start het opnieuw in OpenBot.",
@@ -158,6 +162,7 @@ export const messages = {
   "status.agent.skillUsing": "Gebruikt de vaardigheid {name}…",
   "status.agent.backdropSetting": "Achtergrond wordt gewijzigd…",
   "status.agent.dashboardUpdating": "Dashboard bijwerken…",
+  "status.agent.followUpsUpdating": "Proactiviteit controleren…",
   "status.agent.widgetUpdating": "Widget voor het beginscherm bijwerken…",
   "status.agent.skillReading": "Leest een vaardigheid…",
   "status.agent.toolStepFailed":
@@ -202,6 +207,7 @@ export const messages = {
   "status.agent.mcpToolCall": "De tool {tool} van de MCP-server {name} uitvoeren.",
   "status.agent.mcpSignInRequested":
     "De MCP-server {name} vraagt om in te loggen. Log in via Marktplaats, Apps, {name}.",
+  "status.agent.teammateAnswered": "{name} heeft deze vraag beantwoord.",
   "status.agent.uiBlockClosedByMessage": "Gesloten door een nieuw bericht",
   "status.agent.emailClosedByMessage": "De e-mail is niet verzonden. Gesloten door een nieuw bericht.",
   "status.agent.vaultAdded": "Opgeslagen in de Kluis: {name}",
@@ -252,6 +258,12 @@ export const messages = {
     "De verbinding viel weg terwijl de agent zijn context comprimeerde. De agent gaat verder.",
   "status.agent.providerExitContinues": "De agent stopte voordat zijn antwoord klaar was. De agent gaat verder.",
   "status.agent.branchTitle": "Afgetakte chat",
+  "status.agent.archiveThreads.title": {
+    one: "{count} afgeronde thread archiveren?",
+    other: "{count} afgeronde threads archiveren?",
+  },
+  "status.agent.archiveThreads.archive": "Archiveren",
+  "status.agent.archiveThreads.stillOpen": "Nog open, omdat ze weer in gebruik zijn: {threads}",
   "status.agent.gmailSend.title": "Deze e-mail versturen?",
   "status.agent.gmailSend.from": "Van",
   "status.agent.gmailSend.to": "Aan",

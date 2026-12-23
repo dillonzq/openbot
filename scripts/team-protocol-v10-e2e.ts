@@ -39,6 +39,7 @@ import {
   teamWebRtcClientProtocol,
 } from "@openbot/contracts/team-protocol/current";
 import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
+import { TEAM_PROMPT_ANSWERED_BY_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
 import { TEAM_PROMPT_CLOSE_REASON_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import {
   TEAM_REASONING_EFFORTS,
@@ -47,6 +48,7 @@ import {
 import { TEAM_REPLY_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import { STOPPED_NOTICE_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/stopped-notice-turn-v1";
 import { TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-admin-actions-v1";
+import { TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-archive-threads-v1";
 import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-health-v1";
 import { TEAM_UI_BLOCK_LOCATION_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-location-v1";
 import { TEAM_UI_BLOCK_VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-vault-v1";
@@ -360,6 +362,7 @@ try {
       navigate: unused,
       reload: unused,
       stop: unused,
+      clearSiteData: unused,
       answerPermission: unused,
       takeUserControl: unused,
       startTeach: unused,
@@ -377,6 +380,7 @@ try {
       dispatchViewInput: unused,
       copyViewSelection: unused,
       answerViewDialog: unused,
+      answerViewFileChooser: unused,
       importSignIn: unused,
       answerHttpSignIn: unused,
       changeElementNotes: unused,
@@ -1061,6 +1065,9 @@ try {
       );
       const ownerToken = text(record(owner.body, "owner login").sessionToken, "owner session token");
       const adminActionIds = ["approve"];
+      const archiveThreads = [
+        { id: "openbot-thread-1", title: "Morning brief", updatedAt: "2026-12-22T00:10:00.000Z" },
+      ];
       const stepTimes = { startedAt: "2026-12-22T00:13:00.000Z", endedAt: "2026-12-22T00:14:00.000Z" };
       const shownStep = { id: "read", kind: "tool" as const, text: "Reading the notes", ...stepTimes };
       const replySteps = { ...stepTimes, steps: [shownStep] };
@@ -1125,6 +1132,7 @@ try {
           },
           state: { status: "pending" },
           adminActionIds,
+          archiveThreads,
         },
       });
       const replyIndex = messages.length - 1;
@@ -1144,7 +1152,27 @@ try {
           resolution: closedByMessage,
         },
       });
-      const closedResolution = (message: unknown) =>
+      const answeredByPerson = {
+        status: "answered" as const,
+        responses: { send: { status: "answered" as const, answers: ["Yes"] } },
+      };
+      const answeredByTeammate = { ...answeredByPerson, answeredBy: "Lead" };
+      messages.push({
+        id: "answered-question",
+        turnId: "turn-card",
+        author: "assistant",
+        source: "assistant",
+        text: "Question: Send the report?",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        questionPrompt: {
+          requestId: "request-answered",
+          questions: [{ id: "send", header: "Send", question: "Send the report?", isSecret: false, options: null }],
+          resolution: answeredByTeammate,
+        },
+      });
+      const resolutionOf = (message: unknown) =>
         record(record(message, "closed question").questionPrompt, "question prompt").resolution;
       const cardRequests = (value: unknown) => {
         const event = optionalTeamEvent(value, { agentTaskUiBlocks: true });
@@ -1155,7 +1183,13 @@ try {
           const block = record(record(sent[index], field).uiBlock, `${field} card`);
           return block[field] ?? null;
         });
-        return [...cards, record(sent[replyIndex], "reply").trace ?? null, closedResolution(sent.at(-1))];
+        return [
+          ...cards,
+          record(record(sent[replyIndex], "reply").uiBlock, "card").archiveThreads ?? null,
+          record(sent[replyIndex], "reply").trace ?? null,
+          resolutionOf(sent.at(-2)),
+          resolutionOf(sent.at(-1)),
+        ];
       };
       const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
         (capability) => capability !== "agent-runtime-snapshots",
@@ -1165,8 +1199,10 @@ try {
         TEAM_UI_BLOCK_VAULT_CAPABILITY,
         TEAM_UI_BLOCK_LOCATION_CAPABILITY,
         TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
+        TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY,
         TEAM_REPLY_STEPS_CAPABILITY,
         TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
+        TEAM_PROMPT_ANSWERED_BY_CAPABILITY,
       ];
       const listen = async (declared: readonly string[]) => {
         const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
@@ -1207,8 +1243,17 @@ try {
         });
         const received = { current: await current.cards, without: await without.cards };
         assert.deepEqual(received, {
-          current: [requests.health, requests.vault, requests.location, adminActionIds, replySteps, closedByMessage],
-          without: [null, null, null, null, null, { status: "cancelled" }],
+          current: [
+            requests.health,
+            requests.vault,
+            requests.location,
+            adminActionIds,
+            archiveThreads,
+            replySteps,
+            closedByMessage,
+            answeredByTeammate,
+          ],
+          without: [null, null, null, null, null, null, { status: "cancelled" }, answeredByPerson],
         });
         const pageCards = async (declared: readonly string[]) => {
           const frame = await web.call(
@@ -1223,8 +1268,10 @@ try {
             .map((message) => record(record(message, "message").uiBlock, "card").adminActionIds ?? null);
           return [
             ...cards,
+            record(record(body.messages[replyIndex], "reply").uiBlock, "card").archiveThreads ?? null,
             record(body.messages[replyIndex], "reply").trace ?? null,
-            closedResolution(body.messages.at(-1)),
+            resolutionOf(body.messages.at(-2)),
+            resolutionOf(body.messages.at(-1)),
           ];
         };
         hostAgents.readConversationPageFor = () =>
@@ -1242,8 +1289,8 @@ try {
           without: await pageCards(capabilities.filter((capability) => !cardCapabilities.includes(capability))),
         };
         assert.deepEqual(overWebRtc, {
-          current: [null, null, null, adminActionIds, replySteps, closedByMessage],
-          without: [null, null, null, null, null, { status: "cancelled" }],
+          current: [null, null, null, adminActionIds, archiveThreads, replySteps, closedByMessage, answeredByTeammate],
+          without: [null, null, null, null, null, null, { status: "cancelled" }, answeredByPerson],
         });
         return { ...received, overWebRtc };
       } finally {
