@@ -1168,6 +1168,8 @@ export const messages = {
     "Er loopt al een andere koppeling. Wacht tot die klaar is en probeer het dan opnieuw.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot kan WhatsApp niet bereiken. Controleer de internetverbinding.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp heeft de verbinding van OpenBot niet geaccepteerd. Wacht een paar minuten en probeer het dan opnieuw.",
   "mobile.server.connectors.whatsapp.tryAgain": "Probeer opnieuw",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Deze nieuwe agent beantwoordt de berichten voor OpenBot op {number} en op elk nummer dat je later koppelt.",
@@ -2098,6 +2100,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "Saldo",
   "mobile.server.googleApps.addCredits": "Credits toevoegen",
   "mobile.server.googleApps.addCreditsHint": "Verplaats credits van je account naar deze server.",
+  "mobile.server.googleApps.noBuyInApp": "Je kunt geen credits kopen in de app.",
   "mobile.server.googleApps.limitSection": "Maandelijkse creditlimiet",
   "mobile.server.googleApps.limit": "Maandelijkse creditlimiet",
   "mobile.server.googleApps.limitAmount": "Limiet",

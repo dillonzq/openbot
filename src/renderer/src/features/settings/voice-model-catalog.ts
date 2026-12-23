@@ -1,10 +1,15 @@
 import {
   CLOUD_SPEECH_MODELS,
+  ELEVENLABS_SPEECH_VOICES,
   ELEVENLABS_VOICE_MODEL_ID,
+  isSelectionSpeechModelId,
   KOKORO_SPEECH_MODEL_ID,
   LOCAL_SPEECH_MODELS,
+  type SelectionSpeechModelId,
   SPEECH_LANGUAGES,
   SPEECH_MODEL_ID,
+  SPEECH_VOICES,
+  type SpeechKeyProvider,
   type SpeechModelId,
   VOICE_KEY_PROVIDER_NAMES,
   VOICE_MODELS,
@@ -13,6 +18,7 @@ import {
   type VoiceModelInfo,
   WHISPER_LANGUAGES,
   type WhisperLanguage,
+  XAI_SPEECH_VOICES,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 
@@ -432,6 +438,16 @@ export const SPEAK_MODELS: readonly CatalogModel<SpeechModelId>[] = [
     }),
   ),
 ];
+
+export const READER_MODELS = SPEAK_MODELS.filter((model): model is CatalogModel<SelectionSpeechModelId> =>
+  isSelectionSpeechModelId(model.id),
+);
+
+export const SPEECH_VOICE_OPTIONS: Record<"local" | SpeechKeyProvider, string[]> = {
+  local: [...SPEECH_VOICES],
+  elevenlabs: [...ELEVENLABS_SPEECH_VOICES],
+  xai: [...XAI_SPEECH_VOICES],
+};
 
 export function modelFullName(model: Pick<CatalogModel, "name" | "place">): string {
   if (model.place === "local") return model.name;

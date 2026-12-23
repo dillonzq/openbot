@@ -1220,6 +1220,7 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedRefused": "WhatsApp ปฏิเสธการลิงก์ รอสองสามนาที แล้วลองอีกครั้ง",
   "mobile.server.connectors.whatsapp.failedBusy": "มีการลิงก์อื่นกำลังดำเนินอยู่ รอให้เสร็จ แล้วลองอีกครั้ง",
   "mobile.server.connectors.whatsapp.failedUnavailable": "OpenBot เข้าถึง WhatsApp ไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต",
+  "mobile.server.connectors.whatsapp.failedDeclined": "WhatsApp ไม่ยอมรับการเชื่อมต่อจาก OpenBot รอสักครู่แล้วลองอีกครั้ง",
   "mobile.server.connectors.whatsapp.tryAgain": "ลองอีกครั้ง",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "เอเจนต์ใหม่นี้จะตอบข้อความถึง OpenBot บน {number} และบนทุกหมายเลขที่คุณลิงก์ในภายหลัง",
@@ -2246,6 +2247,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "ยอดคงเหลือ",
   "mobile.server.googleApps.addCredits": "เพิ่มเครดิต",
   "mobile.server.googleApps.addCreditsHint": "ย้ายเครดิตจากบัญชีของคุณไปยังเซิร์ฟเวอร์นี้",
+  "mobile.server.googleApps.noBuyInApp": "คุณซื้อเครดิตในแอปไม่ได้",
   "mobile.server.googleApps.limitSection": "ขีดจำกัดเครดิตรายเดือน",
   "mobile.server.googleApps.limit": "ขีดจำกัดเครดิตรายเดือน",
   "mobile.server.googleApps.limitAmount": "ขีดจำกัด",

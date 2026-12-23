@@ -1346,6 +1346,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedBusy": "קישור אחר מתבצע. יש להמתין לסיומו ולנסות שוב.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot לא מצליח להגיע ל-WhatsApp. יש לבדוק את חיבור האינטרנט.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp לא קיבל את החיבור מ-OpenBot. יש להמתין כמה דקות ולנסות שוב.",
   "mobile.server.connectors.whatsapp.tryAgain": "ניסיון חוזר",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "הסוכן החדש הזה עונה על ההודעות ל-OpenBot ב-{number} ובכל מספר שיקושר בהמשך.",
@@ -2436,6 +2438,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "יתרה",
   "mobile.server.googleApps.addCredits": "הוספת קרדיטים",
   "mobile.server.googleApps.addCreditsHint": "העברת קרדיטים מהחשבון שלך לשרת הזה.",
+  "mobile.server.googleApps.noBuyInApp": "אי אפשר לקנות קרדיטים באפליקציה.",
   "mobile.server.googleApps.limitSection": "מגבלת קרדיטים חודשית",
   "mobile.server.googleApps.limit": "מגבלת קרדיטים חודשית",
   "mobile.server.googleApps.limitAmount": "מגבלה",

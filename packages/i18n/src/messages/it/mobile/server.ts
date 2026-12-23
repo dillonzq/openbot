@@ -1206,6 +1206,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedBusy": "È in corso un altro collegamento. Aspetta che finisca, poi riprova.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot non riesce a raggiungere WhatsApp. Controlla la connessione a Internet.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp non ha accettato la connessione da OpenBot. Aspetta qualche minuto, poi riprova.",
   "mobile.server.connectors.whatsapp.tryAgain": "Riprova",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Questo nuovo agente risponde ai messaggi per OpenBot su {number} e su ogni numero che collegherai in seguito.",
@@ -2132,6 +2134,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "Saldo",
   "mobile.server.googleApps.addCredits": "Aggiungi crediti",
   "mobile.server.googleApps.addCreditsHint": "Sposta crediti dal tuo account a questo server.",
+  "mobile.server.googleApps.noBuyInApp": "Non puoi acquistare crediti nell'app.",
   "mobile.server.googleApps.limitSection": "Limite mensile di crediti",
   "mobile.server.googleApps.limit": "Limite mensile di crediti",
   "mobile.server.googleApps.limitAmount": "Limite",

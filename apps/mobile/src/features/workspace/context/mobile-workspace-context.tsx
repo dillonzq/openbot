@@ -160,6 +160,7 @@ import { SKILL_LEARNING_CAPABILITY } from "@openbot/contracts/team-protocol/skil
 import { SKILL_LIBRARY_CAPABILITY } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
+import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-preview-edit-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { VAULT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-import-v1";
@@ -259,6 +260,7 @@ import { deleteServerSideQuestions } from "@/features/chat/model/side-questions"
 import { forgetDashboardViews, retainDashboardViews } from "@/features/dashboard/model/dashboard-selection";
 import { publishEmailEvent } from "@/features/email/model/email-events";
 import { useLiveActivity } from "@/features/live-activity/use-live-activity";
+import { lowPowerReduces } from "@/features/low-power/model/low-power-mode";
 import { AppBadgeSync } from "@/features/push-notifications/app-badge-sync";
 import { NotificationAvatarSync } from "@/features/push-notifications/notification-avatar-sync";
 import {
@@ -1304,13 +1306,16 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const knownIds = serverAgentIds.current.get(serverId) ?? new Set<string>();
       for (const agent of summaries) knownIds.add(agent.id);
       serverAgentIds.current.set(serverId, knownIds);
+      serverSync.retainLogs(serverId, AGENT_MESSAGES_SYNC_LOG, new Set(summaries.map((agent) => agent.id)));
       const previousSummaries = cachedSummaries.current.get(serverId);
       const keptSummaries = replaceEqualDeep(previousSummaries, summaries);
       cachedSummaries.current.set(serverId, keptSummaries);
       if (previousSummaries && previousSummaries !== keptSummaries) {
         const visible = new Set(keptSummaries.map((agent) => agent.id));
-        if (previousSummaries.length !== visible.size || previousSummaries.some((agent) => !visible.has(agent.id)))
+        const removed = previousSummaries.filter((agent) => !visible.has(agent.id));
+        if (previousSummaries.length !== visible.size || removed.length > 0)
           resetRoutineQueries(queryClient, queryScope, serverId);
+        for (const agent of removed) conversationStore.remove(agent.id);
       }
       setAgents((current) => {
         const previous = new Map(
@@ -1326,7 +1331,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return withServerAgents(current, serverId, projected);
       });
     },
-    [preferenceStore, agentProjections, queryClient, queryScope],
+    [preferenceStore, agentProjections, queryClient, queryScope, conversationStore, serverSync],
   );
 
   const pinChanges = useRef(new Map<string, number>());
@@ -1799,6 +1804,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       };
 
       async function prefetch() {
+        if (lowPowerReduces("chats")) return;
         const limits = await chatPrefetchLimits();
         const state = await channelStore.whenListed(serverId, 5_000);
         if (!eligible()) return;
@@ -1812,6 +1818,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         for (const { id } of byRecency.slice(0, limits.channels)) {
           await yieldToVisibleChat(reading);
           if (!eligible()) return;
+          if (lowPowerReduces("chats")) break;
           const received = await channelStore.prefetch(serverId, id).catch(() => false);
           changed ||= received;
         }
@@ -1819,6 +1826,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         for (const id of queued) {
           await yieldToVisibleChat(reading);
           if (!eligible()) return;
+          if (lowPowerReduces("chats")) break;
           if (!missing(id) || !(await readPage(id, false))) continue;
           conversationStore.markWarmed(id);
           changed = true;
@@ -2674,6 +2682,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       createHostRequestActions({
         whenConnected: connectionWaits.whenConnected,
         request,
+        cancelDownload: (serverId, file) => connections.current.get(serverId)?.client.cancelDownload(file),
         teamApi,
         queryClient,
         queryScope,

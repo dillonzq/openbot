@@ -1502,6 +1502,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedBusy": "هناك عملية ربط أخرى قيد التنفيذ. انتظر حتى تنتهي، ثم أعد المحاولة.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "لا يستطيع OpenBot الوصول إلى WhatsApp. تحقق من اتصال الإنترنت.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "لم يقبل WhatsApp الاتصال من OpenBot. انتظر بضع دقائق، ثم أعد المحاولة.",
   "mobile.server.connectors.whatsapp.tryAgain": "أعد المحاولة",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "يجيب هذا الوكيل الجديد عن الرسائل الموجّهة إلى OpenBot على {number} وعلى كل رقم تربطه لاحقًا.",
@@ -2759,6 +2761,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "الرصيد",
   "mobile.server.googleApps.addCredits": "إضافة أرصدة",
   "mobile.server.googleApps.addCreditsHint": "انقل أرصدة من حسابك إلى هذا الخادم.",
+  "mobile.server.googleApps.noBuyInApp": "لا يمكنك شراء أرصدة في التطبيق.",
   "mobile.server.googleApps.limitSection": "الحد الشهري للأرصدة",
   "mobile.server.googleApps.limit": "الحد الشهري للأرصدة",
   "mobile.server.googleApps.limitAmount": "الحد",

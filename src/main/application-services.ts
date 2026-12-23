@@ -15,34 +15,27 @@ import { leadingAddress } from "@openbot/contracts/chat-tag-references";
 import { emailLinkWebOrigin } from "@openbot/contracts/email-links";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
-import type {
-  AgentEvent,
-  AgentStatus,
-  AgentSummary,
-  AppVariant,
-  BrowserDisplayState,
-  CapabilityState,
-  CentralAuthState,
-  CentralAuthUser,
-  ComputerUseHighlightAgent,
-  ComputerUseState,
-  EmailErrorCode,
-  HostVoiceModelChange,
-  ProviderRuntimeSnapshot,
-  SpeechModelStatus,
-  VoiceModelStatus,
-  VoiceServerSettings,
-  VoiceStreamTranscript,
-} from "@openbot/contracts/ipc";
 import {
+  type AgentEvent,
+  type AgentStatus,
+  type AgentSummary,
+  type AppVariant,
   agentAccessRank,
   agentBrowserProfile,
   agentOpenBotMemoryActive,
+  type BrowserDisplayState,
+  type CapabilityState,
+  type CentralAuthState,
+  type CentralAuthUser,
   type ChannelCommand,
+  type ComputerUseHighlightAgent,
+  type ComputerUseState,
   DEFAULT_APP_LANGUAGE,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   decodeChannel,
   defaultVoiceSettings,
+  type EmailErrorCode,
+  type HostVoiceModelChange,
   IPC_ENDPOINTS,
   isAvatarColor,
   isGroqVoiceModelId,
@@ -52,9 +45,15 @@ import {
   KOKORO_SPEECH_MODEL_ID,
   LOCAL_SERVER_ID,
   latestTurnAnswer,
+  type ProviderRuntimeSnapshot,
   type SidebarPin,
   SPEECH_MODEL_ID,
+  type SpeechModelStatus,
   sidebarPinKey,
+  VOICE_KEY_PROVIDER_NAMES,
+  type VoiceModelStatus,
+  type VoiceServerSettings,
+  type VoiceStreamTranscript,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
@@ -66,7 +65,7 @@ import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CLIENT_COMPUTER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { OPENBOT_MCP_LINK_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { localizeSourceText, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
@@ -435,6 +434,7 @@ import { macHotkeyHeldByAnotherApp } from "./mac-hotkey-probe";
 import { restartFromInstalledCopy } from "./mac-installed-copy";
 import { hidePanelFromWindowSwitchers } from "./mac-panel-activation";
 import { MAC_PERMISSION_URLS } from "./mac-permission-urls";
+import type { MacScreen } from "./mac-screen-wake";
 import { stageSquirrelUpdate } from "./mac-squirrel-stage";
 import { MACHINE_ALERTS_PREFERENCE_FILE, MachineAlertMonitor, MachineAlertPreferenceStore } from "./machine-alerts";
 import { desktopMemoryLow, MachineMetricsSampler } from "./machine-metrics";
@@ -562,6 +562,7 @@ import { HOSTED_UPDATE_MAXIMUM_IDLE_WAIT_MS, RequestedUpdate, RequestedUpdateRef
 import { RequiredUpdate } from "./required-update";
 import { ResourceMonitor } from "./resource-monitor";
 import { StatementTimings } from "./resource-summary";
+import { createRetentionPolicyStore, type RetentionSetting, retentionSetting } from "./retention-policy-store";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import type { UncleanExitProperties } from "./run-marker";
@@ -699,6 +700,7 @@ const PUSH_NOTIFICATION_FILE = "openbot-push-notifications-v1.json";
 const BUSY_MESSAGE_MODE_PREFERENCE_FILE = "openbot-busy-message-mode-v1.json";
 const AGENT_DEFAULTS_PREFERENCE_FILE = "openbot-agent-defaults-v1.json";
 const AGENT_MEMORY_LIMIT_PREFERENCE_FILE = "openbot-agent-memory-limit-v1.json";
+const RETENTION_POLICY_FILE = "openbot-retention-v1.json";
 const MEMORY_REVIEW_PREFERENCE_FILE = "openbot-memory-review-v1.json";
 const SKILL_LEARNING_PREFERENCE_FILE = "openbot-skill-learning-v1.json";
 const BROWSING_MEMORY_PREFERENCE_FILE = "openbot-browsing-memory-v1.json";
@@ -938,6 +940,7 @@ export interface ApplicationServices extends RemoteSessionServices {
   busyMessageMode: BusyMessageModePreferenceStore;
   agentDefaults: AgentDefaultsPreferenceStore;
   agentMemoryLimit: AgentMemoryLimitSetting;
+  retention: RetentionSetting;
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
@@ -2035,6 +2038,7 @@ export async function createApplicationServices({
   const busyMessageMode = new BusyMessageModePreferenceStore(
     join(app.getPath("userData"), BUSY_MESSAGE_MODE_PREFERENCE_FILE),
   );
+  const retentionPolicy = createRetentionPolicyStore(join(app.getPath("userData"), RETENTION_POLICY_FILE));
   const agentMemoryLimit = new AgentMemoryLimitPreferenceStore(
     join(app.getPath("userData"), AGENT_MEMORY_LIMIT_PREFERENCE_FILE),
   );
@@ -2159,6 +2163,7 @@ export async function createApplicationServices({
       notificationPreference.load(),
       busyMessageMode.load(),
       agentMemoryLimit.load(),
+      retentionPolicy.load(),
       agentNotificationLevels.load(),
       notificationRules.load(),
       sidebarPins.load(),
@@ -2641,13 +2646,20 @@ export async function createApplicationServices({
     const remote = remoteComputerUse.label(agentId);
     return remote && isAvatarColor(remote.color) ? { agent: { name: remote.name, color: remote.color } } : {};
   };
+  const macScreen: MacScreen = {
+    locked: screenLocked,
+    wake: () => {
+      execFile("/usr/bin/caffeinate", ["-u", "-t", "5"], () => undefined).unref();
+    },
+  };
   const computerUseDisplayAwake = new ComputerUseDisplayAwake({
     turnRunning: () => service.earliestRunningTurnStartedAt() !== null || remoteComputerUse.active(),
     hold: caffeinateDisplayHold((error) =>
       logger.warn("The Computer Use display hold did not start.", toLogValue(error)),
     ),
+    screen: macScreen,
   });
-  if (process.platform === "darwin") cuaDriver.onToolCall(() => computerUseDisplayAwake.noteToolCall());
+  if (process.platform === "darwin") cuaDriver.waitBeforeToolCall(() => computerUseDisplayAwake.noteToolCall());
   teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use display hold", () => computerUseDisplayAwake.release());
   const computerUseReads = new CuaDriverDaemonClient(() =>
     cuaDriver.mcpServerForProviders() ? cuaDriver.socketPath() : null,
@@ -3060,6 +3072,11 @@ export async function createApplicationServices({
     approvalAutomation,
     busyMessageMode: () => busyMessageMode.get().mode,
     agentMemoryLimit: () => agentMemoryLimit.get().limit,
+    retention: {
+      policy: () => retentionPolicy.get(),
+      savedFiles: () => new Set(Object.keys(libraryFolders.getSnapshot().placement)),
+      filesDeleted: () => storageUsage.invalidate(),
+    },
     memoryReviewInterval: () => memoryReview.get().interval,
     skillLearning: () => skillLearning.get().mode,
     userBrowsing: {
@@ -3141,6 +3158,7 @@ export async function createApplicationServices({
     service.skillRevisionChanged();
   });
   const agentMemoryLimitSetting = reloadingAgentMemoryLimit(agentMemoryLimit, service);
+  const retention = retentionSetting(retentionPolicy, service);
   promptCacheTtl.onChange(() => service.notifyProviderSettingsChanged());
   const cacheExpiryCompactionSetting = cacheExpiryCompactionControl(cacheExpiryCompaction);
   const backgroundCompactionSetting = backgroundCompactionControl(backgroundCompaction, (enabled) =>
@@ -4666,6 +4684,7 @@ export async function createApplicationServices({
       personality: serverPersonality,
       sharedInstructions: serverSharedInstructions,
       memoryLimit: agentMemoryLimitSetting,
+      retention,
       memoryReview,
       skillLearning,
       browsingMemory,
@@ -4881,10 +4900,8 @@ export async function createApplicationServices({
       }),
     remoteDesktopStateDirectory: join(app.getPath("userData"), "remote-desktop-runtime"),
     getRemoteDesktopRuntimeCredentials: () => Effect.succeed(remoteDesktopRuntimeCredentials),
-    remoteDesktopScreenLocked: screenLocked,
-    wakeRemoteDesktopScreen: () => {
-      execFile("/usr/bin/caffeinate", ["-u", "-t", "5"], () => undefined).unref();
-    },
+    remoteDesktopScreenLocked: macScreen.locked,
+    wakeRemoteDesktopScreen: macScreen.wake,
     getRemoteDesktopDisplays: () => {
       const primaryId = screen.getPrimaryDisplay().id;
       return screen.getAllDisplays().map((display, index) => ({
@@ -5627,7 +5644,10 @@ export async function createApplicationServices({
     locale: () => language.locale,
     available: !hostedServer && !serverModeEnvironment && !localServerChild,
     getMainWindow: windows.getMainWindow,
-    presentMainWindow: showMainWindow,
+    presentMainWindow: () => {
+      const window = windows.getMainWindow();
+      if (window) showMainWindow(window);
+    },
     popup:
       windowKind === null || hasSeparateAgentDisplay(process.platform)
         ? null
@@ -5654,29 +5674,39 @@ export async function createApplicationServices({
         },
         expected,
       ),
-    notify(reason) {
+    notify(notice) {
       const t = language.translate;
       const title = t("settings.shortcuts.command.readSelection");
-      const body = t(
-        (
-          {
-            permission: "settings.shortcuts.readSelection.permission",
-            empty: "settings.shortcuts.readSelection.empty",
-            "too-long": "settings.shortcuts.readSelection.tooLong",
-            downloading: "composer.voice.preparing",
-            model: "settings.voice.model.failed",
-            runtime: "error.voice.speech.runtimeUnavailable",
-            unsupported: "settings.shortcuts.readSelection.unsupported",
-            failed: "settings.shortcuts.readSelection.failed",
-          } as const
-        )[reason],
-      );
+      const renamedPage =
+        notice === "permission" && Number.parseInt(process.getSystemVersion(), 10) >= 27
+          ? ` ${t("computerUse.permission.accessibility.newName")}`
+          : "";
+      const message =
+        typeof notice === "string"
+          ? t(
+              (
+                {
+                  permission: "settings.shortcuts.readSelection.permission",
+                  empty: "settings.shortcuts.readSelection.empty",
+                  "too-long": "settings.shortcuts.readSelection.tooLong",
+                  downloading: "composer.voice.preparing",
+                  model: "settings.voice.model.failed",
+                  runtime: "error.voice.speech.runtimeUnavailable",
+                  unsupported: "settings.shortcuts.readSelection.unsupported",
+                  failed: "settings.shortcuts.readSelection.failed",
+                } as const
+              )[notice],
+            )
+          : "keyOf" in notice
+            ? t("settings.readAloud.checkKey", { provider: VOICE_KEY_PROVIDER_NAMES[notice.keyOf] })
+            : localizeSourceText(notice.message, language.locale);
+      const body = `${message}${renamedPage}`;
       if (!Notification.isSupported()) {
         void dialog.showMessageBox({ type: "info", message: title, detail: body });
         return;
       }
       const notification = new Notification({ title, body, silent: true });
-      if (reason === "permission")
+      if (notice === "permission")
         notification.on("click", () => void shell.openExternal(MAC_PERMISSION_URLS.accessibility));
       showRetainedNotification(notification);
     },
@@ -6082,6 +6112,7 @@ export async function createApplicationServices({
     busyMessageMode,
     agentDefaults,
     agentMemoryLimit: agentMemoryLimitSetting,
+    retention,
     memoryReview,
     skillLearning,
     browsingMemory,

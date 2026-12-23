@@ -1109,6 +1109,7 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedRefused": "WhatsApp 拒絕了關聯。請等待幾分鐘後重試。",
   "mobile.server.connectors.whatsapp.failedBusy": "另一個關聯正在進行。請等待它結束後重試。",
   "mobile.server.connectors.whatsapp.failedUnavailable": "OpenBot 無法連線 WhatsApp。請檢查網路連線。",
+  "mobile.server.connectors.whatsapp.failedDeclined": "WhatsApp 未接受來自 OpenBot 的連線。請等待幾分鐘後重試。",
   "mobile.server.connectors.whatsapp.tryAgain": "重試",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "這個新助手會回答 {number} 以及你之後關聯的每個號碼上發給 OpenBot 的訊息。",
@@ -1984,6 +1985,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "餘額",
   "mobile.server.googleApps.addCredits": "新增點數",
   "mobile.server.googleApps.addCreditsHint": "將你帳戶中的點數轉到此伺服器。",
+  "mobile.server.googleApps.noBuyInApp": "你無法在應用內購買點數。",
   "mobile.server.googleApps.limitSection": "每月點數上限",
   "mobile.server.googleApps.limit": "每月點數上限",
   "mobile.server.googleApps.limitAmount": "上限",
