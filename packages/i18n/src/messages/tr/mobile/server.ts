@@ -353,12 +353,12 @@ export const messages = {
   "mobile.server.threads.stop": "Diziyi durdur",
   "mobile.server.threads.close": "Arşivle",
   "mobile.server.threads.reopen": "Geri yükle",
-  "mobile.server.threads.closedNote": "Bu dizi arşivlendi. Mesaj göndermek için geri yükleyin.",
   "mobile.server.threads.queued": "Bu dizide bekleyen mesajlar",
   "mobile.server.threads.failedTitle": "Dizi başarısız oldu",
   "mobile.server.threads.failedBody": "Sağlayıcı bir neden belirtmedi. Yeniden denemek için mesaj gönder.",
   "mobile.server.threads.messagePlaceholder": "Diziye mesaj",
   "mobile.server.threads.continuePlaceholder": "Diziye devam et",
+  "mobile.server.threads.restorePlaceholder": "Diziyi geri yüklemek için mesaj gönder",
   "mobile.server.threads.notFound": "Bu dizi artık sunucuda değil.",
   "mobile.server.threads.error.start": "Dizi başlatılamadı.",
   "mobile.server.threads.error.send": "Mesaj diziye gönderilemedi.",
@@ -1346,6 +1346,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Kodla hesap ekle",
   "mobile.server.providers.addAccountWithKey": "API anahtarıyla hesap ekle",
   "mobile.server.providers.accountFailedTitle": "Hesap değiştirilemedi",
+  "mobile.server.providers.accountSignInAgain": "Tekrar oturum aç",
   "mobile.server.providers.accountSignInWithCode": "Kodla oturum aç",
   "mobile.server.providers.accountsKeyHint":
     "Her ajan bir hesap kullanır. Hesabı ajanın ayarlarından seçin. Yeni bir hesap için o hesabın API anahtarı gerekir.",
@@ -1491,6 +1492,11 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "Çalışma zamanı kaldırılamadı",
   "mobile.server.acpRegistry.cancelFailedTitle": "Kurulum iptal edilemedi",
   "mobile.server.customProviders.removeFailedTitle": "Uç nokta kaldırılamadı",
+  "mobile.server.customProviders.unreadableUnnamed": "Adsız uç nokta",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot bu kayıtlı uç noktayı okuyamıyor, bu yüzden ajanlar onun modellerini kullanamıyor. Kaldırın, sonra yeniden ekleyin.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "Kayıtlı adresi, modelleri ve API anahtarı silinir. Bunu geri alamazsınız.",
   "mobile.server.mcp.unsupported": "MCP sunucularını burada yönetmek için bu sunucudaki OpenBot'u güncelleyin.",
   "mobile.server.mcp.accessUnsupported":
     "MCP sunucularını kimin alacağını seçmek için bu sunucudaki OpenBot'u güncelleyin.",

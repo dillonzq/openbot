@@ -361,12 +361,12 @@ export const messages = {
   "mobile.server.threads.stop": "Interrompi thread",
   "mobile.server.threads.close": "Archivia",
   "mobile.server.threads.reopen": "Ripristina",
-  "mobile.server.threads.closedNote": "Questo thread è archiviato. Ripristinalo per inviare un messaggio.",
   "mobile.server.threads.queued": "Messaggi in attesa in questo thread",
   "mobile.server.threads.failedTitle": "Il thread non è riuscito",
   "mobile.server.threads.failedBody": "Il provider non ha indicato un motivo. Invia un messaggio per riprovare.",
   "mobile.server.threads.messagePlaceholder": "Messaggio al thread",
   "mobile.server.threads.continuePlaceholder": "Continua il thread",
+  "mobile.server.threads.restorePlaceholder": "Invia un messaggio per ripristinare questo thread",
   "mobile.server.threads.notFound": "Questo thread non è più sul server.",
   "mobile.server.threads.error.start": "Impossibile avviare il thread.",
   "mobile.server.threads.error.send": "Impossibile inviare il messaggio al thread.",
@@ -1369,6 +1369,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Aggiungi account con codice",
   "mobile.server.providers.addAccountWithKey": "Aggiungi account con chiave API",
   "mobile.server.providers.accountFailedTitle": "Impossibile cambiare l'account",
+  "mobile.server.providers.accountSignInAgain": "Accedi di nuovo",
   "mobile.server.providers.accountSignInWithCode": "Accedi con un codice",
   "mobile.server.providers.accountsKeyHint":
     "Ogni agente usa un account. Sceglilo nelle impostazioni dell'agente. Un nuovo account richiede una chiave API di quell'account.",
@@ -1519,6 +1520,11 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "Impossibile rimuovere il runtime",
   "mobile.server.acpRegistry.cancelFailedTitle": "Impossibile annullare l'installazione",
   "mobile.server.customProviders.removeFailedTitle": "Impossibile rimuovere l'endpoint",
+  "mobile.server.customProviders.unreadableUnnamed": "Endpoint senza nome",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot non riesce a leggere questo endpoint salvato, quindi gli agenti non possono usare i suoi modelli. Rimuovilo, poi aggiungilo di nuovo.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "L’indirizzo, i modelli e la chiave API salvati vengono eliminati. Non puoi annullare questa azione.",
   "mobile.server.mcp.unsupported": "Aggiorna OpenBot su questo server per gestire qui i suoi server MCP.",
   "mobile.server.mcp.accessUnsupported":
     "Aggiorna OpenBot su questo server per scegliere chi riceve i suoi server MCP.",

@@ -333,7 +333,12 @@ list. The optional `limitReason` tells why that limit can be lower than the buck
 `shared` for a server in the shared pool, `account` when the account cap is full. The desktop uses it
 only for the text of a `site_limit` error; the Team API list does not send it. A server that adopts unlinked sites at registration takes only the free slots of its bucket.
 A downgrade deletes nothing: a server above its limit cannot
-create a site, but it can replace one, and the extra sites end at their expiry. Removing a server moves its sites to the owner's unlinked bucket, so the owner's desktop can still delete them. A registered server updates a site that it published before registration in the unlinked scope.
+create a site, but it can replace one, and the extra sites end at their expiry. Removing a server moves its sites to the owner's unlinked bucket, so the owner's desktop can still delete them. A registered server updates a site that it published before registration in the unlinked scope. A sign-out
+revokes the machine token, but the sites keep their `server_id`. So with no token, `HostedSiteDesktopService.list` first reads
+the account's list. Only when a site there has this server's own ID, it registers the host again (`HostService.register`,
+`automatic`: sharing stays off, and a removed server stays removed) and lists in the server scope. When a step fails, it lists the
+unlinked sites. When an agent replaces or deletes a site that is not in the list, it gets the possible reasons
+(`error.site.notListedHere`), with no data of another server.
 
 A row in the D1 table `server_site_limits` (`0048`) replaces the plan's site limit for one server, such
 as an enterprise customer's, from 1 to 1000. It has the rules of `server_member_limits` (see
@@ -1244,6 +1249,16 @@ and phone) and, on desktop, `remote-server-http.ts`, `remote-server-event-stream
 `INPUT_LIMITS.promptQuestion` characters. A client or a host without the capability sends and shows the
 question as before. The iPhone app shows the detail under the question in the question card.
 
+### Prompt close reason
+
+`prompt-close-reason-v1` (protocol 10) carries `closedBy: "message"` on the `cancelled` resolution of an
+agent question (see `team-protocol/prompt-close-reason-v1.ts`). The host saves it when a new chat message
+closes the card (`#closeForUserMessage` in `attention-registry.ts`). Without it, the resolution is the
+same as after the user's own X. The frozen codecs leave it out. The host adds it back, and each client
+copies it, in the same places as `prompt-detail-v1`, for the message with the same id. A client shows
+"Closed by a new message" for it. It ignores any other value, and without the capability it shows the
+text of a cancelled card as before.
+
 ### Reasoning efforts
 
 `reasoning-efforts-v1` lets an agent `reasoningEffort`, a model `defaultReasoningEffort` and each of
@@ -1571,6 +1586,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `custom-provider-edit-v1` | List, add, edit and remove custom endpoints. A list names each endpoint's harness and header names. An edit changes the name, address, models, key and headers; no key keeps the saved key, and `value: null` keeps a saved header value. The host keeps the harness and the limits of each kept model. Protocol 9 only | `providerAdmin` |
 | `custom-provider-harness-choice-v1` | The routes of `custom-provider-edit-v1`, and a save or an edit names the harness (`opencode` or `pi`). A save runs the new endpoint on that harness; an edit moves the endpoint and the agents on each kept model to it. The host keeps the limits of each kept model. Protocol 9 only | `providerAdmin` |
 | `custom-provider-model-settings-v1` | The routes of `custom-provider-harness-choice-v1` under `/v1/admin/providers/custom-model-settings/`, and each model also has `contextWindow`, `maxOutput`, `reasoningEfforts` and `inputs`. In an edit, a value sets the field, `null` clears it, and an absent field keeps the saved value. The released routes still send `{ id, name }` for each model. A client of a host without it hides the model fields. Protocol 10 only | `providerAdmin` |
+| `custom-provider-unreadable-v1` | List and remove the saved custom endpoints that the host cannot read. Each has a `key`, which is new at each host start, and a `name` or `null`. The other custom endpoint routes never list them, and a save with the ID of one is refused. A client of a host without it shows none. Protocol 10 only | `providerAdmin` |
 | `custom-agents-v1` | List, add, replace and remove the host's custom ACP agents. The host starts each command on its computer. An environment value goes only in a save body; a response names the variables only, and `value: null` keeps a saved value. Protocol 9 only | `providerAdmin` |
 | `claude-api-key-v1` | No routes. The host saves an Anthropic API key for Claude through the `providers-v1` key routes | `providerAdmin` |
 | `codex-api-key-v1` | No routes. The host logs Codex in with an OpenAI API key sent through the `apiKeySet` route of `providers-v1`, `-v5` or `-v8` | `providerAdmin` |
@@ -1623,6 +1639,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `server-recap-v1` | Read the Your Year with OpenBot recap of the server (see [Server recap](#server-recap)). Every member. Protocol 10 only | `agent` |
 | `routine-calendar-v1` | Read the routine calendar of a range in one request (see the Team API notes). Every member, with the visibility of the agent and channel lists. Protocol 10 only | `agent` |
 | `routine-calendar-pages-v1` | Read local day counts, upcoming runs and pages of calendar records or runs. The host checks agent and channel access on each page. Protocol 10 only | `agent` |
+| `agent-delete-provider-history-v1` | No route or field of its own. When the client has it, the agent `DELETE` route also deletes the provider history of the agent's chats; for a client without it, the host keeps that history, as the released dialog text says. A client shows the new text only when the host has it. Protocol 10 only | `agent` |
 | `routine-calendar-workflows-v1` | Read the next runs of the workflows with a schedule trigger in a range (see the Team API notes). Every member, with the visibility of the workflow list. Protocol 10 only | `agent` |
 | `discord-access-v1` | Read and set which Discord roles can use OpenBot in a Discord server; list its roles | `messaging` |
 | `events-v1` | Manage webhook routines, their secrets, and activity | `events` |
@@ -2587,7 +2604,11 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
 - When the owner of a full license creates an invite, the members section asks to add 1 user and
   shows the extra price, then adds the user and creates the invite. A 1-user license changes to Team
   monthly for 5 users in place of the added user. At 25 users it shows "Contact
-  us" and creates no invite. Admins get no step; the join tells the person that the license is full.
+  us" and creates no invite. An email invite to a person whom the license already counts skips this
+  step. A link invite cannot know who accepts, so its step also offers "Create link only": it makes
+  the link with no license change. People whom the license counts join with it; a new person gets
+  `license_users_full` while the license is full. Admins get no step; the join tells the person that
+  the license is full.
 - Desktop calls the `license` IPC group; the web client calls the browser routes. Both render
   `@openbot/ui/features/billing/LicenseSection` in the license slot of `BillingPanel`.
 
@@ -2749,6 +2770,13 @@ Limits:
   Computer Use, voice and the local browser dock, work only as far as the Team API carries them.
 - While the desktop app is signed out or closed, only this computer can connect: members reach the
   server only while the desktop app runs and is signed in.
+- The desktop app's own server runs only while its owner account is signed in on this computer. A
+  sign-in with another account stops it, and that account sees it as a joined server. For a server in
+  the team file of another account (`TeamStore.isInactiveHost`), `RemoteServerManager` shows
+  `error.remote.ownerSignedOutHere` in the connection issue and in the Retry error, not
+  `error.remote.hostOffline`, and the connection notice offers Switch account (#28691). Only
+  `signal/host_unavailable` gets this text: each other failure keeps its own cause.
+  `bun run test:remote-connect-timeout-text` checks both.
 - The child has no account session, so an owner that ends a device's session from the child's Server
   settings does not end it on the account service. The account has the name of the child's last start,
   and no logo of the child.

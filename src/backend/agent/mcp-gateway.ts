@@ -122,6 +122,12 @@ export interface McpGatewayOptions {
   hooks: McpGatewayHooks;
 }
 
+interface KeptModelTextMask {
+  servers: readonly McpServerConfig[];
+  handoffRevision: number;
+  mask: ModelTextMask;
+}
+
 export class McpGateway {
   readonly #servers: McpServerStore;
   readonly #computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
@@ -129,6 +135,7 @@ export class McpGateway {
   readonly #toolRuntimes: McpToolRuntimeSource;
   readonly #oauth: McpOAuthAuthority | null;
   readonly #handoff = new McpHandoffLog();
+  #keptModelTextMask: KeptModelTextMask | null = null;
   readonly #reportedDrops = new Set<string>();
   readonly #reportedMissingCommands = new Map<string, string>();
   readonly #testedTools = new Map<string, string>();
@@ -136,6 +143,7 @@ export class McpGateway {
   readonly #reconnects = new Map<string, number>();
   #reconnectSequence = 0;
   readonly #signInFailures = new Map<string, string>();
+  readonly #signedInAt = new Map<string, number>();
   readonly #proxy: McpOAuthProxy;
   readonly #googleUsage = new GoogleMcpUsage();
   readonly #logger: Logger;
@@ -331,6 +339,10 @@ export class McpGateway {
     return this.#reconnects.get(mcpServerId) ?? 0;
   }
 
+  signedInAt(mcpServerId: string): number | null {
+    return this.#signedInAt.get(mcpServerId) ?? null;
+  }
+
   #reconnect(mcpServerId: string): void {
     this.#reconnectSequence += 1;
     this.#reconnects.set(mcpServerId, this.#reconnectSequence);
@@ -370,6 +382,7 @@ export class McpGateway {
     });
     this.#providerFailedStarts.delete(input.mcpServerId);
     this.#reconnects.delete(input.mcpServerId);
+    this.#signedInAt.delete(input.mcpServerId);
     const list = yield* this.changed("now", [removed?.name]);
     const removedResource = removed?.transport === "http" ? mcpOAuthAccountKey(removed.url) : null;
     if (
@@ -632,6 +645,8 @@ export class McpGateway {
     if (result.error === null && signedIn.length > 0) {
       for (const config of signedIn) this.#reconnect(config.id);
       yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");
+      const signedInAt = performance.now();
+      for (const config of signedIn) this.#signedInAt.set(config.id, signedInAt);
     }
     if (resource !== null) {
       if (result.error === null) this.#signInFailures.delete(resource);
@@ -862,7 +877,13 @@ export class McpGateway {
   }
 
   modelTextMask(): ModelTextMask {
-    return modelTextMask(this.#modelTextValues());
+    const servers = this.#servers.listKept();
+    const handoffRevision = this.#handoff.modelTextRevision();
+    const kept = this.#keptModelTextMask;
+    if (kept?.servers === servers && kept.handoffRevision === handoffRevision) return kept.mask;
+    const mask = modelTextMask([...mcpModelTextValues(servers), ...this.#handoff.modelTextValues()]);
+    this.#keptModelTextMask = { servers, handoffRevision, mask };
+    return mask;
   }
 
   #secretValues(): string[] {
