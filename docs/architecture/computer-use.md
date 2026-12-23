@@ -200,6 +200,15 @@ has to hold still for the same reason: the packaged Linux build is an AppImage, 
 mounted somewhere else at each launch, so there the proxies are given a link below the profile that
 the runtime points at this run's driver.
 
+On macOS that directory is in `$TMPDIR`, and it can disappear while the driver runs (#31884). The
+process then stays alive, but each new call fails. So the runtime checks with `lstat` that `driver.sock`,
+`tap.sock` and each open agent socket are there: at each state read, and once a minute while the driver
+runs. When a file is gone (`ENOENT` only), it restarts the driver at the same paths, and an open `mcp`
+proxy connects again at its next call. A slow answer, a refused connection or a missing permission does
+not restart it. The minute check waits while an agent called Computer Use in the last 60 s, at most
+5 min, and repeated repairs wait 2 min, then twice as long each time, up to 1 h.
+`scripts/computer-use-lost-socket-e2e.ts` checks these rules; CI does not run it.
+
 One MCP entry reaches every provider. `CuaDriverRuntime.mcpServerConfig()` returns a config only
 while the daemon runs, and `AgentService.enabledMcpServers()` appends it, which is the one function
 Codex, Claude, and ACP all read. Two properties keep it there: the name is not in
@@ -315,6 +324,14 @@ driver opens no setup tab when remote debugging is already on, so the tab layout
 driver also does not turn it off at the end, so the hint says how the person can. The tap runs on the
 computer that has the browser, so an agent on a joined server gets the same hint. Check it with
 `bun run test:computer-use-browser-setup`.
+
+Chrome shows "Allow remote debugging?" on its last active window, not on the window that the agent
+uses. It keeps the prompt open after the connection closes, so each try can add one more. The driver on
+Windows looks for the prompt only in the window of the agent. When nobody answers in 2 minutes, the
+driver always says that it closed the prompt, also when `abandoned_consent_prompt.closed` in the detail
+is `false` (#36324). `withBrowserSetupHint` then corrects the text and removes the automatic retry: the
+agent finds the prompts with `list_windows`, and asks the person to cancel them before one more try.
+The detail can be inside `cause` when the driver also turned remote debugging on.
 
 On macOS, run `bun run prepare:cua-driver` and `bun scripts/computer-use-chrome-e2e.ts`.
 The check opens a temporary Chrome profile with a local test sign-in. It checks refusal, access,
@@ -447,8 +464,9 @@ On macOS, drivers 0.52.9 to 0.78.0 keep no screenshot frame after a read that en
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
 foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
 screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: true`) has no
-accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
-on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
+accessibility result to fail, so the driver keeps its frame. The macOS agent instructions, and the turn
+note for a shared Mac, name that read (`MACOS_UNRESOLVED_WINDOW_RULE`). When a driver release with
+trycua/cua#8117 is pinned, the rule can go.
 
 Drivers 0.52.9 to 0.78.0 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
 screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
@@ -678,11 +696,14 @@ On a connection slower than the stream, each lost frame makes the streamer wait 
 which the connection loses again, so the picture stays black or frozen (#11271). The script counts
 the frames that the browser decodes (`framesDecoded` of Moonlight's peer connection). Sunshine
 sends at least half the frame rate, also for a still screen, so no frame for 20 s is a stall, or
-60 s before the first frame, as the viewer's own stream check waits. The script judges only while
+50 s before the first frame. Until the first frame, the script sends `connecting` again directly
+after Moonlight's early "connected", so "Connecting…" stays over the black picture and the 60 s timer
+of the desktop and phone viewers starts again. The first frame sends `connected`. The script judges only while
 the page shows, a peer connection is up, and the browser reports video. Chromium shows no
 `inbound-rtp` video entry until the first video packet comes, so before the first frame, a host
-that can switch to the software encoder (see below) does not need video to stall. That stall comes
-after 40 s, not 60 s: the desktop and phone viewers offer Retry 60 s after the page load, and a Retry
+that can switch to the software encoder (see below), or a connection with a TCP relay, does not need
+video to stall. That stall comes
+after 40 s, not 50 s: the desktop and phone viewers offer Retry 60 s after the page load, and a Retry
 before the report would use the same encoder again. The script then reports `error`
 with a text that says the connection is too slow, and `connected` again when frames come back.
 When Moonlight already reported its own error, such as for a host that stopped, the script stays
@@ -690,7 +711,21 @@ quiet, so that text stays and the quality does not change. In the desktop app an
 stall also sets Moonlight's `bitrate` and `fps` to the phone app's Data saver values (3 Mbit/s,
 30 fps) for the streams of that server in the next 24 hours, so Retry shows a picture. The key holds
 the server ID, because one viewer origin shows all joined servers. The phone app keeps the quality
-from its menu. A Windows host lets Sunshine pick a hardware encoder, and some hardware encoders
+from its menu.
+
+ICE keeps a UDP route while its small checks pass, also when the network drops most of the video on
+it (#36326). When a session has fewer than 30 frames 12 s after it connected, and no video came or
+more packets were lost than received, the script loads the viewer page again. The new peer gets only
+the TCP relay URLs (`transport=tcp`, also over TLS) with `iceTransportPolicy: "relay"`. Only the
+viewer changes its route: the host keeps its own ICE servers. This happens one time for each session:
+a mark in `sessionStorage` tells the new page, and its waits before the first frame are 12 s shorter.
+Try again makes a new session, which starts with all routes. A connection with no TCP relay, such as
+a private network route, and a live connection test do not change the route: the host closes a test
+session when its viewer reloads. When the TCP relay does not connect, the script shows the text about
+the slow connection after Moonlight's error, or changes the encoder of a Windows host as below when
+neither attempt gave a frame. A slow stream that loses few packets is not restarted.
+
+A Windows host lets Sunshine pick a hardware encoder, and some hardware encoders
 (AMD AMF on some drivers) pass Sunshine's start probe but never send a frame that the viewer can
 decode (#14210). When no frame came before the stall, the viewer is the only session of a Windows
 host, and that host does not use the software encoder yet, the text says that the next connection
@@ -789,8 +824,11 @@ only its loopback address, and cannot call the app. The app calls the page with 
   in the sheet's header copies the shown values and Moonlight's raw values.
   OpenBot's patch hides Moonlight's sidebar, so the app adds a key bar above the phone keyboard.
 - Typing sends `keydown` and `keyup` of a US keyboard to the document, as the paste script does.
-  Sunshine on macOS does not type text ("Unicode input not yet implemented for MacOS"), so only a
-  character with no key goes through Moonlight's `sendText`, which Windows and Linux hosts type.
+  A character with no key, such as an Arabic letter, goes through Moonlight's `sendText`. Upstream
+  Sunshine at our pinned version does not type text on macOS, so OpenBot's patch adds it
+  (`src/platform/macos/openbot_text.h`): each character is a key event that carries the text, with no
+  modifier keys. A Mac host with an older OpenBot ignores these characters. On a Windows host, all
+  characters except Space, Enter and Tab go through `sendText`.
 - Zoom is a transform of Moonlight's `.video-stream` element. That element is `position: fixed`, so
   a transform of a parent would move it out of view. Moonlight's page animates every transform for
   0.25 s, so the script turns off the video's transition: each pan step reads the video's place,

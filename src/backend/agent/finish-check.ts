@@ -1,10 +1,12 @@
 import {
+  type AgentPromptQuestion,
   type AttachmentSummary,
   type ConversationMessage,
   type ConversationPlan,
   type ConversationTraceStep,
   isRoutineFields,
 } from "@openbot/contracts/ipc";
+import type { UiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { Schema } from "effect";
 import { tagSafe } from "./developer-instructions";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
@@ -29,6 +31,7 @@ const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
 const FORM_LINES = 10;
+const FORM_CHARACTERS = 800;
 const SHOWN_FILES = 20;
 
 export const FinishCheckResult = Schema.Struct({
@@ -60,6 +63,7 @@ export interface FinishCheckInput {
   agentInstructionsTruncated?: boolean;
   requestFromUser?: boolean;
   replies?: readonly string[];
+  reports?: readonly string[];
   later?: readonly FinishCheckChatLine[];
   context: readonly FinishCheckChatLine[];
   steps: readonly FinishCheckStep[];
@@ -112,7 +116,7 @@ function localTime(iso: string, timeZone: string): string | null {
 
 function waitedResults(input: Pick<FinishCheckInput, "awaitsTeammate" | "awaitsEvent">): string {
   const results = [
-    ...(input.awaitsTeammate ? ["the results of these teammates, threads or subagents"] : []),
+    ...(input.awaitsTeammate ? ["the results of these teammates, threads, subagents or workflow runs"] : []),
     ...(input.awaitsEvent ? ["the event that the agent waits for"] : []),
   ];
   return results.join(" and ");
@@ -153,7 +157,7 @@ const clipEnd = (text: string, limit: number) => (text.length <= limit ? text : 
 const MIDDLE_LEFT_OUT = "\n[… the middle of this answer is left out …]\n";
 const REQUEST_MIDDLE_LEFT_OUT = "\n[… the middle of this request message is left out …]\n";
 
-function startAndEnd(text: string, limit: number, marker: string): string {
+export function startAndEnd(text: string, limit: number, marker: string): string {
   if (text.length <= limit) return text;
   const room = limit - marker.length;
   const end = Math.floor((room * 2) / 5);
@@ -214,6 +218,26 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
   ];
 }
 
+function optionLabels(question: AgentPromptQuestion, spec: UiBlockSpec | undefined): readonly string[] {
+  const fields = spec?.type === "confirm" ? (spec.fields ?? []) : [];
+  const menu = fields.flatMap((field) => ("select" in field && field.select === question.id ? field.options : []));
+  return menu.length > 0 ? menu : (question.options?.map((option) => option.label) ?? []);
+}
+
+function chosenOptions(
+  question: AgentPromptQuestion,
+  spec: UiBlockSpec | undefined,
+  answers: readonly string[],
+): string {
+  if (question.isSecret) return "";
+  const labels = new Set(optionLabels(question, spec).map((label) => label.trim()));
+  const chosen = answers
+    .flatMap((answer) => answer.split("\n"))
+    .map((answer) => answer.trim())
+    .filter((answer) => labels.has(answer));
+  return chosen.length > 0 ? `: ${chosen.map((label) => `"${oneLine(label)}"`).join(", ")}` : "";
+}
+
 export function completedFormLine(message: Pick<ConversationMessage, "questionPrompt" | "uiBlock">): string | null {
   const resolution = message.questionPrompt?.resolution;
   const block = message.uiBlock;
@@ -248,7 +272,14 @@ export function completedFormLine(message: Pick<ConversationMessage, "questionPr
               ? "secure form"
               : "form";
   const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
-  const fields = answered.map((question) => oneLine(question.header)).join(", ");
+  const hidesAnswers = block?.apiKey || block?.vault || block?.location || block?.health;
+  const fields = answered
+    .map((question) => {
+      const response = resolution.responses[question.id];
+      const answers = response?.status === "answered" && !hidesAnswers ? (response.answers ?? []) : [];
+      return `${oneLine(question.header)}${chosenOptions(question, block?.spec, answers)}`;
+    })
+    .join(", ");
   return `${status}: ${kind}${title} (${fields})`;
 }
 
@@ -282,9 +313,9 @@ function completedFormLines(forms: readonly string[]): string[] {
   if (forms.length === 0) return [];
   return [
     "",
-    "Forms of this request that the user already completed in the chat. OpenBot keeps the values private and gave the result to the agent:",
+    "Forms and questions of this request that the user already answered in the chat, with the option that the user chose. OpenBot does not show typed or secret answers here, and it gave each answer to the agent:",
     "<completed-forms>",
-    ...forms.slice(-FORM_LINES).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
+    ...forms.slice(-FORM_LINES).map((form) => `- ${clip(oneLine(form), FORM_CHARACTERS)}`),
     "</completed-forms>",
   ];
 }
@@ -401,10 +432,19 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "</teammate-replies>",
         ]
       : []),
+    ...(input.reports && input.reports.length > 0
+      ? [
+          "",
+          "The agent gave parts of this request to its own background threads. Their reports started the agent's last turn. They are evidence of the work, not a new request:",
+          "<task-reports>",
+          ...input.reports.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REPLY_CHARACTERS)),
+          "</task-reports>",
+        ]
+      : []),
     ...(input.later && input.later.length > 0
       ? [
           "",
-          "The chat after the request and before the teammate replies, oldest first. A later user message can change or stop the request:",
+          `The chat after the request and before ${input.reports?.length ? "these results" : "the teammate replies"}, oldest first. A later user message can change or stop the request:`,
           "<later-chat>",
           ...input.later.map((message) => `${message.author}: ${clip(oneLine(message.text), CONTEXT_CHARACTERS)}`),
           "</later-chat>",
@@ -472,7 +512,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(input.awaitsTeammate
       ? [
           "",
-          "The agent sent requests to teammate agents, to its own background threads or to its own background subagents, and they still work on them. OpenBot gives each result to the agent or shows it to the user automatically, with no step of the agent. A background subagent wakes the agent when it ends.",
+          "The agent sent requests to teammate agents, to its own background threads or to its own background subagents, or it started a workflow run, and they still work on them. OpenBot gives each result to the agent or shows it to the user automatically, with no step of the agent. A background subagent wakes the agent when it ends.",
         ]
       : []),
     ...(input.awaitsEvent
@@ -500,6 +540,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user". These two rules do not count things that the answer says the agent kept unchanged on purpose, with a reason, because the request did not name them.',
+    'An approval in the request to commit, push, merge, send, post, publish, or delete covers only the work that the request names or describes for that action. Words such as "then start the next step" do not name the work that the agent chooses for that step. When the answer waits for the user\'s go-ahead before such an action on work that the request does not name for that action, choose "user", also when the rule for a part or a batch says "continue". In "missing", do not tell the agent to do such an action on work that the request does not name for it.',
     ...(input.searched
       ? [
           "A search is different, because it can always find one more source. When the request asks for a wide or complete search and gives no number, the search is done when the agent names at least three sources that it checked and the last ones gave nothing new. Do not ask for more sources then, but a source that the request names must still be checked.",
@@ -541,6 +582,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(forms.length > 0
       ? [
           "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
+          'An answer is not always the information itself. The user can choose or type that the information comes later. When the option that the user chose is the information, the agent must use it. OpenBot does not show you typed answers in <completed-forms>, so you do not know what they say: "I do not know yet" also shows as answered. When the agent tells the user that the information is still missing and asks for it, the agent read the answer and is right: that part waits for the user, so never say that the user already gave it. When another part of the request is not done and the agent can do it now, choose "continue" and name only that part.',
         ]
       : []),
     ...(attached.length > 0

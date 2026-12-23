@@ -1,4 +1,5 @@
 import {
+  type CodexLiveModel,
   type CodexLiveVoice,
   type DictationKeyProvider,
   ELEVENLABS_VOICE_MODEL_ID,
@@ -308,6 +309,10 @@ export function createSettingsVoiceStore(active: () => boolean) {
     void saveSpeech({ codexLiveVoice });
   }
 
+  function setCodexLiveModel(codexLiveModel: CodexLiveModel | null): void {
+    void saveSpeech({ codexLiveModel });
+  }
+
   function setTurnPause(turnPauseMs: VoiceTurnPause): void {
     void saveSpeech({ turnPauseMs });
   }
@@ -431,6 +436,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
     setReadReplies,
     setCodexLive,
     setCodexLiveVoice,
+    setCodexLiveModel,
     setGeminiLive,
     saveGeminiLiveKey: (key: string) => setGeminiLiveKey(key),
     removeGeminiLiveKey: () => setGeminiLiveKey(null),
