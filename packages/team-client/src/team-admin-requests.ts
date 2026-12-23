@@ -149,6 +149,7 @@ import {
   decodeProviderUsageResets,
   decodeRoutineResultConnectionOptions,
   decodeRoutineResultDestinationAnswer,
+  decodeSaveSkillSuggestionResult,
   decodeServerAuditLog,
   decodeSignInRelayFlow,
   decodeSignInRelayStatus,
@@ -263,6 +264,8 @@ import {
   type SaveCustomProviderInput,
   type SaveMcpServerInput,
   type SaveMcpSignInAppInput,
+  type SaveSkillSuggestionInput,
+  type SaveSkillSuggestionResult,
   type ServerAuditLog,
   type SetAgentChatColorInput,
   type SetAgentColorInput,
@@ -499,6 +502,7 @@ import type { PROVIDERS_V4_ROUTES } from "@openbot/contracts/team-protocol/provi
 import type { PROVIDERS_V5_ROUTES } from "@openbot/contracts/team-protocol/providers-v5";
 import { PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { REMOTE_CHAT_CONTENT_ROUTES } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import { decodeRoutineEndTimes, ROUTINE_END_TIMES_ROUTES } from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import { ROUTINE_RECOVERY_ROUTES } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_ROUTES } from "@openbot/contracts/team-protocol/routine-results-v1";
 import {
@@ -527,6 +531,7 @@ import { VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
+import { VAULT_V5_ROUTES } from "@openbot/contracts/team-protocol/vault-v5";
 import { VOICE_MESSAGE_AUDIO_ROUTES } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
@@ -552,6 +557,7 @@ import {
 import {
   listRoutinePauseReasons,
   type TeamApiRequest,
+  withRoutineEndTimes,
   withRoutinePauseReasons,
   withRoutineRunPlaces,
 } from "./team-api-requests";
@@ -737,8 +743,9 @@ export function listEventRoutines(
   runPlaces = false,
   once = false,
   pauseReasons = false,
+  endTimes = false,
 ): Effect.Effect<EventRoutine[], TeamAdminRequestError> {
-  const routines = listReleasedEventRoutines(request, input, recovery, runPlaces, pauseReasons);
+  const routines = listReleasedEventRoutines(request, input, recovery, runPlaces, pauseReasons, endTimes);
   if (!once) return routines;
   const onceRoutines = adminCall(() => listOnceEventRoutines(onceSend(request), input.owner));
   return Effect.all([routines, onceRoutines], { concurrency: "unbounded" }).pipe(
@@ -752,17 +759,25 @@ function listReleasedEventRoutines(
   recovery: boolean,
   runPlaces: boolean,
   pauseReasons: boolean,
+  endTimes: boolean,
 ): Effect.Effect<EventRoutine[], TeamAdminRequestError> {
   const path = recovery ? ROUTINE_RECOVERY_ROUTES.listRoutines : EVENTS_ROUTES.listRoutines;
   const routines = adminCall(() => request("POST", path, decodeEventRoutines, eventBody(input)));
   const { owner } = input;
-  if (owner.kind !== "agent" || (!runPlaces && !pauseReasons)) return routines;
+  if (owner.kind !== "agent" || (!runPlaces && !pauseReasons && !endTimes)) return routines;
   const places = runPlaces
     ? adminCall(() => request("POST", ROUTINE_RUN_PLACE_ROUTES.list, decodeRoutineRunPlaces, { agentId: owner.id }))
     : Effect.succeed([]);
   const reasons = pauseReasons ? adminCall(() => listRoutinePauseReasons(request, owner.id)) : Effect.succeed([]);
-  return Effect.all([routines, places, reasons], { concurrency: "unbounded" }).pipe(
-    Effect.map(([list, entries, paused]) => withRoutinePauseReasons(withRoutineRunPlaces(list, entries), paused)),
+  const ends = endTimes
+    ? adminCall(() =>
+        request("POST", ROUTINE_END_TIMES_ROUTES.list, decodeRoutineEndTimes, { agentId: owner.id }),
+      ).pipe(Effect.orElseSucceed(() => []))
+    : Effect.succeed([]);
+  return Effect.all([routines, places, reasons, ends], { concurrency: "unbounded" }).pipe(
+    Effect.map(([list, entries, paused, ended]) =>
+      withRoutineEndTimes(withRoutinePauseReasons(withRoutineRunPlaces(list, entries), paused), ended),
+    ),
   );
 }
 
@@ -1193,6 +1208,18 @@ export function setHostSkillLearning(
   mode: string,
 ): Effect.Effect<HostSkillLearning, TeamAdminRequestError> {
   return adminCall(() => request("POST", SKILL_LEARNING_ROUTES.update, decodeHostSkillLearning, { mode }));
+}
+
+export function saveSkillSuggestion(
+  request: TeamApiRequest,
+  input: SaveSkillSuggestionInput,
+): Effect.Effect<SaveSkillSuggestionResult, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", SKILL_LEARNING_ROUTES.save, decodeSaveSkillSuggestionResult, {
+      agentId: input.agentId,
+      messageId: input.messageId,
+    }),
+  );
 }
 
 export function getHostBrowsingMemory(
@@ -2729,20 +2756,22 @@ export function passwordManagerRequest(
   );
 }
 
-type HostVaultVersion = 1 | 2 | 3 | 4;
+export type HostVaultVersion = 1 | 2 | 3 | 4 | 5;
+
+const HOST_VAULT_ROUTES = {
+  1: VAULT_ROUTES,
+  2: VAULT_V2_ROUTES,
+  3: VAULT_V3_ROUTES,
+  4: VAULT_V4_ROUTES,
+  5: VAULT_V5_ROUTES,
+} as const;
 
 function vaultRoutes(version: HostVaultVersion) {
-  return version === 4
-    ? VAULT_V4_ROUTES
-    : version === 3
-      ? VAULT_V3_ROUTES
-      : version === 2
-        ? VAULT_V2_ROUTES
-        : VAULT_ROUTES;
+  return HOST_VAULT_ROUTES[version];
 }
 
 function hostVaultState(version: HostVaultVersion) {
-  return (value: unknown) => decodeHostVaultState(value, version === 4);
+  return (value: unknown) => decodeHostVaultState(value, version >= 4, version >= 5);
 }
 
 export function listHostVault(
@@ -2761,10 +2790,11 @@ export function saveHostVaultItem(
   input: VaultSaveInput,
   version: HostVaultVersion,
 ): Effect.Effect<VaultState, TeamAdminRequestError> {
-  const { fillSites, twoStepKey, agents, ...item } = {
+  const { fillSites, twoStepKey, agents, limit, ...item } = {
     fillSites: undefined,
     twoStepKey: undefined,
     agents: undefined,
+    limit: undefined,
     ...input,
   };
   return adminCall(() =>
@@ -2773,6 +2803,7 @@ export function saveHostVaultItem(
       ...(fillSites === undefined ? {} : { fillSites }),
       ...(twoStepKey === undefined ? {} : { twoStepKey }),
       ...(agents === undefined || version < 4 ? {} : { agents }),
+      ...(limit === undefined || version < 5 ? {} : { limit: limit && { ...limit } }),
     }),
   );
 }

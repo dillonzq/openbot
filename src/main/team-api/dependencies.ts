@@ -202,6 +202,7 @@ type TeamApiAgentMethods = Pick<
   | "resolveWorkspaceFile"
   | "resolveLocalWorkspaceFile"
   | "listWorkspaceDirectory"
+  | "findWorkspacePath"
   | "sendMessage"
   | "listQueue"
   | "queuedDeliveryPositions"
@@ -220,6 +221,7 @@ type TeamApiAgentMethods = Pick<
   | "reorderQueue"
   | "interrupt"
   | "retryTurn"
+  | "stopBackgroundWork"
   | "clearAgentContext"
   | "deleteAgentHistory"
   | "clearChannelContext"
@@ -243,6 +245,7 @@ type TeamApiAgentMethods = Pick<
 >;
 
 export type TeamApiAgents = TeamApiAgentMethods & {
+  routineCalendarRows?: AgentService["routineCalendarRows"];
   followUps?: Pick<
     AgentService["followUps"],
     "status" | "serverStatus" | "list" | "change" | "assistance" | "subscribe" | "reconcile" | "forget"
@@ -254,7 +257,7 @@ export type TeamApiAgents = TeamApiAgentMethods & {
 };
 
 export interface TeamApiOpenBotMcp {
-  manage(input: McpManagementInput): Effect.Effect<McpManagementState, unknown>;
+  manage(input: McpManagementInput, includeLinkIssues?: boolean): Effect.Effect<McpManagementState, unknown>;
 }
 
 export type TeamApiMcpServers = Pick<
@@ -373,7 +376,7 @@ export type TeamApiLibraryFolders = Pick<
   LibraryFoldersService,
   "snapshot" | "change" | "removeAgent" | "removeFiles" | "workflowFiles"
 >;
-export type TeamApiDashboard = Pick<DashboardService, "snapshot" | "cardCount" | "change" | "removeAgent">;
+export type TeamApiDashboard = Pick<DashboardService, "snapshot" | "cardCount" | "change" | "refresh" | "removeAgent">;
 export type TeamApiDashboardPages = Pick<
   DashboardPagesService,
   "list" | "read" | "change" | "removeAgent" | "canPublish"
@@ -789,7 +792,14 @@ export interface TeamApiVoiceTranscription {
 
 export type TeamApiClientBrowser = Pick<
   ClientBrowserHub,
-  "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
+  | "setPresence"
+  | "resolve"
+  | "sessionEnded"
+  | "connectionLost"
+  | "connectionBack"
+  | "subscribe"
+  | "shares"
+  | "sentFromChrome"
 >;
 
 export type TeamApiClientComputer = Pick<
