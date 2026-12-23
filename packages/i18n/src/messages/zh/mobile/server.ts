@@ -1792,7 +1792,7 @@ export const messages = {
   "mobile.server.customProviders.addModel": "添加模型",
   "mobile.server.customProviders.modelIdRequired": "请输入模型 ID。",
   "mobile.server.customProviders.modelIdDuplicate": "该服务商已列出 {id}。",
-  "mobile.server.customProviders.modelIdInvalid": "无法使用该模型 ID。请删除空格、引号和其他标点。",
+  "mobile.server.customProviders.modelIdInvalid": "无法使用该模型 ID。请删除引号和其他标点。",
   "mobile.server.customProviders.headers": "请求头",
   "mobile.server.customProviders.headersHint": "可选。服务器会在每个发往该端点的请求中带上它们。",
   "mobile.server.customProviders.headersKeptHint": "已保存请求头的值留空即可保留。移除请求头会将其从服务器删除。",

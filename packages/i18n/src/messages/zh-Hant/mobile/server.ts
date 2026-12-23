@@ -1795,7 +1795,7 @@ export const messages = {
   "mobile.server.customProviders.addModel": "新增模型",
   "mobile.server.customProviders.modelIdRequired": "請輸入模型 ID。",
   "mobile.server.customProviders.modelIdDuplicate": "該供應商已列出 {id}。",
-  "mobile.server.customProviders.modelIdInvalid": "無法使用該模型 ID。請刪除空格、引號和其他標點。",
+  "mobile.server.customProviders.modelIdInvalid": "無法使用該模型 ID。請刪除引號和其他標點。",
   "mobile.server.customProviders.headers": "請求標頭",
   "mobile.server.customProviders.headersHint": "可選。伺服器會在每個發往該端點的請求中帶上它們。",
   "mobile.server.customProviders.headersKeptHint": "已儲存請求標頭的值留空即可保留。移除請求標頭會將其從伺服器刪除。",

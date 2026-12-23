@@ -200,7 +200,7 @@ export const messages = {
   "provider.geminiKey.label": "Gemini API 金鑰",
   "provider.claudeKey.title": "Anthropic API 金鑰",
   "provider.claudeKey.description":
-    "在主機上儲存 Anthropic API 金鑰。Anthropic 按該金鑰的 API 額度對每個請求計費，而不是按你的 Claude 方案。如需為某個助手使用它，請在該助手的模型選單中選擇 API 金鑰帳號。Claude 未登入時，所有助手都使用該金鑰。",
+    "在主機上儲存 Anthropic API 金鑰。Anthropic 按該金鑰的 API 額度對每個請求計費，而不是按你的 Claude 方案。如需為某個助手使用它，請在該助手的模型選單中選擇 API 金鑰帳號。如果你從未登入 Claude，或斷開了它的連線，所有助手都使用該金鑰。如果你的 Claude 登入過期，使用該帳號的助手會停止，直到你再次登入。",
   "provider.claudeKey.label": "Anthropic API 金鑰",
   "provider.codexKey.title": "使用 OpenAI API 金鑰登入",
   "provider.codexKey.description":
@@ -355,7 +355,7 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "已儲存的 Gemini API 金鑰代替 Google 登入使用。要使用 Google 方案及其模型，請刪除該金鑰。",
   "provider.settings.claudeKeyInUse":
-    "Anthropic 按該金鑰的 API 額度計費，而不是按你的 Claude 方案。請在助手的模型選單中選擇 API 金鑰帳號。Claude 未登入時，所有助手都使用該金鑰。",
+    "Anthropic 按該金鑰的 API 額度計費，而不是按你的 Claude 方案。請在助手的模型選單中選擇 API 金鑰帳號。如果你從未登入 Claude，或斷開了它的連線，所有助手都使用該金鑰。如果你的 Claude 登入過期，使用該帳號的助手會停止，直到你再次登入。",
   "provider.settings.codexKeyInUse":
     "ChatGPT 使用該金鑰，而不是你的 ChatGPT 方案。OpenAI 按該金鑰對每個請求計費。方案的用量不會顯示。",
   "provider.settings.codexKeyAlternative": "或者使用 OpenAI API 金鑰登入。OpenAI 按該金鑰對每個請求計費。",
