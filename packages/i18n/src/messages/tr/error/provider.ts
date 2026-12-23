@@ -356,6 +356,8 @@ export const messages = {
     "Grok başlamadı, çünkü yapılandırmasındaki allowed_models ayarı varsayılan modelini içermiyor. Varsayılan modeli allowed_models listesine ekleyin veya allowed_models ayarını kaldırın, sonra yeniden deneyin.",
   "error.provider.opencodeNoAnswer":
     "OpenCode modeli turu yanıt vermeden bitirdi. Tekrar deneyin veya başka bir model seçin.",
+  "error.provider.opencodeSubagentNoAnswer":
+    "Alt ajan yanıt vermeden bitti. Ajandan onu yeniden çalıştırmasını isteyin.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode modeli turu akıl yürütmesinden sonra yanıt vermeden bitirdi. Tekrar deneyin veya başka bir model seçin.",
   "error.provider.opencodeToolCallsAsText":
@@ -518,6 +520,10 @@ export const messages = {
     "Bu sohbet {provider} için fazla uzun hâle geldi. OpenBot son sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Mesajınızı yeniden gönderin. Bu mesaj yeniden görünürse temsilcinin ayarlarını açın ve yeni bir sohbet başlatın.",
   "error.provider.codexContextRestarted":
     "Bu sohbet {provider} için fazla uzun hâle geldi. OpenBot son sohbet geçmişiyle yeni bir {provider} oturumu başlattı ve mesajınızı yeniden gönderdi.",
+  "error.provider.codexCompactionRefused":
+    "{provider} bu sohbeti sıkıştırmayı reddetti. OpenBot son sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Temsilci eski ayrıntıları unutabilir. Mesajınızı yeniden gönderin. Bu mesaj yeniden görünürse yeni bir sohbet başlatın.",
+  "error.provider.codexCompactionRestarted":
+    "{provider} bu sohbeti sıkıştırmayı reddetti. OpenBot son sohbet geçmişiyle yeni bir {provider} oturumu başlattı ve mesajınızı yeniden gönderdi. Temsilci eski ayrıntıları unutabilir.",
   "error.provider.claudeApiKeyNoCredit":
     "Anthropic API anahtarında API kredisi yok. Claude planı, API anahtarıyla yapılan istekleri ödemez. Anthropic Console'da kredi ekleyin ya da Ayarlar'da Claude'da oturum açıp ajanın model menüsünde Claude hesabını seçin.",
   "error.provider.claudeAccountNoCredit":
@@ -534,6 +540,8 @@ export const messages = {
     "Claude hizmeti bu isteği engelledi. Bu genellikle Claude tarafında kısa süreli bir sorundur, hesabınızla ilgili değildir. Mesajı birkaç dakika sonra yeniden gönderin.",
   "error.provider.foreignReasoning":
     "{provider}, bu sohbetteki önceki akıl yürütmeyi kabul etmedi, çünkü onu farklı bir hesap veya API anahtarı almıştı. OpenBot, sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Tekrar deneyin.",
+  "error.provider.pinnedReasoning":
+    "{provider}, bu sohbeti {provider} ayarlarınızın izin verdiği bir model sağlayıcısına gönderemedi, çünkü bu sohbetteki önceki akıl yürütmeyi yalnızca onu oluşturan sağlayıcı okuyabilir. Sohbet geçmişiyle yeni bir {provider} oturumu başlatmak için mesajınızı yeniden gönderin.",
   "error.provider.blankHistoryText":
     "Kayıtlı geçmişinde boş bir mesaj olduğu için model bu sohbeti kabul etmedi. OpenBot sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Tekrar deneyin.",
   "error.provider.duplicateToolResult":
@@ -590,6 +598,8 @@ export const messages = {
     "OpenCode isteği reddetti ve nedenini belirtmedi. Bu, uzun bir sohbette veya model değişikliğinden sonra olabilir. OpenBot, sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Yeniden deneyin. Hata sürerse başka bir model veya daha düşük bir efor seçin.",
   "error.provider.opencodeInputRefused":
     "Model bu sohbetin içeriğini reddetti ve nedenini belirtmedi. Buna sohbetteki bir dosya, örneğin bir PDF veya görsel neden olabilir. OpenBot, sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Mesajınızı dosya olmadan yeniden gönderin veya başka bir model seçin.",
+  "error.provider.opencodeImageRequestCancelled":
+    "Model sağlayıcısı görselinizi içeren isteği durdurdu ve nedenini belirtmedi. OpenBot bu sohbete görsel olmadan devam ediyor. Mesajınızı görsel olmadan yeniden gönderin veya görselleri okuyabilen bir model seçin.",
   "error.provider.opencodeCompactionFailed":
     "Model, bağlam penceresinde yer açmak için bu uzun sohbeti özetleyemedi. OpenBot, sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Yeniden deneyin. Hata sürerse daha güçlü bir model seçin.",
   "error.provider.museMcpStartupFault":

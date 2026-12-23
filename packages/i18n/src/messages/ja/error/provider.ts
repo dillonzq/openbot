@@ -367,6 +367,8 @@ export const messages = {
     "Grok の設定の allowed_models に既定のモデルが含まれていないため、Grok は起動しませんでした。既定のモデルを allowed_models に追加するか、allowed_models を削除してから、もう一度お試しください。",
   "error.provider.opencodeNoAnswer":
     "OpenCode のモデルが、回答がないままターンを終了しました。もう一度お試しいただくか、別のモデルを選択してください。",
+  "error.provider.opencodeSubagentNoAnswer":
+    "サブエージェントが回答なしで終了しました。エージェントにもう一度実行するよう依頼してください。",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode のモデルが、推論のあと回答がないままターンを終了しました。もう一度お試しいただくか、別のモデルを選択してください。",
   "error.provider.opencodeToolCallsAsText":
@@ -531,6 +533,10 @@ export const messages = {
     "このチャットは {provider} には長くなりすぎました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始しました。メッセージをもう一度送信してください。このメッセージが再び表示される場合は、エージェントの設定を開いて新しいチャットを開始してください。",
   "error.provider.codexContextRestarted":
     "このチャットは {provider} には長くなりすぎました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始し、メッセージをもう一度送信しました。",
+  "error.provider.codexCompactionRefused":
+    "{provider} がこのチャットの圧縮を拒否しました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始しました。エージェントは古い詳細を忘れることがあります。メッセージをもう一度送信してください。このメッセージが再び表示される場合は、新しいチャットを開始してください。",
+  "error.provider.codexCompactionRestarted":
+    "{provider} がこのチャットの圧縮を拒否しました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始し、メッセージをもう一度送信しました。エージェントは古い詳細を忘れることがあります。",
   "error.provider.claudeApiKeyNoCredit":
     "Anthropic API キーに API クレジットがありません。Claude のプランは API キーでのリクエストには使われません。Anthropic Console でクレジットを追加するか、設定で Claude にサインインして、エージェントのモデルメニューで Claude アカウントを選択してください。",
   "error.provider.claudeAccountNoCredit":
@@ -547,6 +553,8 @@ export const messages = {
     "Claude のサービスがこのリクエストをブロックしました。通常は Claude 側の一時的な問題で、アカウントの問題ではありません。数分後にもう一度メッセージを送信してください。",
   "error.provider.foreignReasoning":
     "別のアカウントまたは API キーが受け取ったため、{provider} はこのチャットの以前の推論を受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
+  "error.provider.pinnedReasoning":
+    "このチャットの以前の推論はそれを作成したプロバイダーしか読めないため、{provider} は {provider} の設定で許可されたモデルプロバイダーにこのチャットを送信できませんでした。メッセージをもう一度送信すると、チャット履歴を引き継いだ新しい {provider} セッションが開始されます。",
   "error.provider.blankHistoryText":
     "保存された履歴に空のメッセージがあるため、モデルはこのチャットを受け付けませんでした。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
   "error.provider.duplicateToolResult":
@@ -603,6 +611,8 @@ export const messages = {
     "OpenCode がリクエストを拒否しましたが、原因は示されていません。長いチャットやモデルの変更後に起こることがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。エラーが続く場合は、別のモデルを選ぶか推論レベルを下げてください。",
   "error.provider.opencodeInputRefused":
     "モデルがこのチャットの内容を拒否しましたが、原因は示されていません。PDF や画像など、チャット内のファイルが原因のことがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。ファイルを外してもう一度メッセージを送るか、別のモデルを選んでください。",
+  "error.provider.opencodeImageRequestCancelled":
+    "モデルのプロバイダーが画像付きのリクエストを中止しましたが、原因は示されていません。OpenBot は画像なしでこのチャットを続けます。画像を外してもう一度メッセージを送るか、画像を読めるモデルを選んでください。",
   "error.provider.opencodeCompactionFailed":
     "モデルがこの長いチャットを要約できず、コンテキストウィンドウに空きを作れませんでした。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。エラーが続く場合は、より高性能なモデルを選んでください。",
   "error.provider.museMcpStartupFault":

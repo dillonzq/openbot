@@ -516,6 +516,7 @@ import {
   HOST_AGENT_LIMIT_CAPABILITY,
   HOST_AGENT_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
+import { HOST_ADMIN_CAPABILITY, HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
 import {
   HOST_APPEARANCE_CAPABILITY,
   HOST_APPEARANCE_EVENT,
@@ -577,6 +578,7 @@ import {
 } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import {
   LIVE_VOICE_CAPABILITY,
+  LIVE_VOICE_MODEL_CAPABILITY,
   LIVE_VOICE_ROUTES,
   type LiveVoiceEvent,
   liveVoiceEvent,
@@ -836,6 +838,7 @@ import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-p
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import {
   CONNECTORS_CAPABILITY,
+  CONNECTORS_ROUTES,
   GITHUB_ACCOUNTS_CAPABILITY,
   GITHUB_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/connectors-v1";
@@ -1533,6 +1536,14 @@ const folderChannels = new Map<string, Channel>([
 const transferAgent = agent("agent-transfer", "Tess", "claude", "claude-sonnet-4-5");
 mkdirSync(transferAgent.workspacePath, { recursive: true });
 writeFileSync(join(transferAgent.workspacePath, "random.bin"), randomBytes(INSTANCE_TRANSFER_CHUNK_BYTES + 4096));
+for (const folder of ["node_modules/left-pad", "src/.venv/lib", "src/__pycache__", ".git/objects"]) {
+  mkdirSync(join(transferAgent.workspacePath, folder), { recursive: true });
+  writeFileSync(join(transferAgent.workspacePath, folder, "rebuildable.txt"), "rebuildable");
+}
+writeFileSync(join(transferAgent.workspacePath, "src", "kept.txt"), "kept");
+writeFileSync(join(transferAgent.workspacePath, "src", ".venv", "pyvenv.cfg"), "home = /usr/bin");
+mkdirSync(join(transferAgent.workspacePath, "notes", "venv"), { recursive: true });
+writeFileSync(join(transferAgent.workspacePath, "notes", "venv", "idea.txt"), "idea");
 
 let activeQueueText = "open work";
 let activeQueueDeliveries = 1;
@@ -3415,6 +3426,7 @@ const protonPassDriver: PasswordManagerDriver = {
 };
 const passwordManagers = new PasswordManagersService([protonPassDriver]);
 const WHATSAPP_NUMBER = "48600100200";
+const TELEGRAM_LINK = "https://t.me/meetOpenBot?start=e2eLinkCode";
 const whatsappAccount: WhatsAppAccount = {
   failureNotices: DEFAULT_WHATSAPP_FAILURE_NOTICES,
   workspaceId: WHATSAPP_NUMBER,
@@ -3433,7 +3445,11 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
   telegramOverview: unused("telegramOverview"),
   connectSlackWorkspace: unused("connectSlackWorkspace"),
   connectDiscordGuild: unused("connectDiscordGuild"),
-  connectTelegramChat: unused("connectTelegramChat"),
+  connectTelegramChat: (place, opensPage) =>
+    Effect.sync(() => {
+      record("telegram.connect", place, opensPage);
+      return { url: TELEGRAM_LINK, nonce: null };
+    }),
   completeSlackWorkspace: unused("completeSlackWorkspace"),
   completeDiscordGuild: unused("completeDiscordGuild"),
   disconnectSlackWorkspace: unused("disconnectSlackWorkspace"),
@@ -19633,6 +19649,19 @@ try {
         isDeepStrictEqual(callsOf("whatsapp.disconnect"), [[WHATSAPP_NUMBER]]),
       [summary(pause), summary(reconnect), summary(disconnect)],
     );
+    const telegramLink = await call("POST", CONNECTORS_ROUTES.messagingConnect, {
+      token: adaToken,
+      json: { platform: "telegram", place: "direct" },
+      capabilities: [CONNECTORS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+    });
+    check(
+      "an admin gets the one-use Telegram link of the host, so the client can show it",
+      telegramLink.status === 200 &&
+        isDeepStrictEqual(telegramLink.body, { url: TELEGRAM_LINK, nonce: null }) &&
+        isDeepStrictEqual(callsOf("telegram.connect"), [["direct", false]]),
+      [summary(telegramLink)],
+    );
   }
 
   {
@@ -21154,6 +21183,32 @@ try {
         summary(otherPart),
         summary(missingPart),
       ],
+    );
+    const workspacePrefix = "agents/agent-transfer/workspace/";
+    const exportedWorkspace = Object.keys(unzipSync(whole))
+      .filter((name) => name.startsWith(workspacePrefix))
+      .map((name) => name.slice(workspacePrefix.length))
+      .sort();
+    const [firstSummary, secondSummary] = await Promise.all([
+      call("POST", INSTANCE_TRANSFER_ROUTES.summary, { token: adaToken, json: {}, capabilities }),
+      call("POST", INSTANCE_TRANSFER_ROUTES.summary, { token: adaToken, json: {}, capabilities }),
+    ]);
+    const summaryAgents = field(firstSummary.body, "agents");
+    const summaryAgent = Array.isArray(summaryAgents)
+      ? summaryAgents.find((agent) => field(agent, "id") === transferAgent.id)
+      : undefined;
+    const exportWarnings = field(exported.body, "warnings");
+    check(
+      "the summary and the export leave out dependency, cache and virtual environment folders at any depth, keep a user folder named venv, and the export says so",
+      isDeepStrictEqual(exportedWorkspace, ["notes/venv/idea.txt", "random.bin", "src/kept.txt"]) &&
+        Array.isArray(exportWarnings) &&
+        exportWarnings.includes(sourceText("error.import.transferFoldersLeftOut")) &&
+        firstSummary.status === 200 &&
+        secondSummary.status === 200 &&
+        isDeepStrictEqual(firstSummary.body, secondSummary.body) &&
+        field(summaryAgent, "fileCount") === 3 &&
+        field(summaryAgent, "fileBytes") === INSTANCE_TRANSFER_CHUNK_BYTES + 4096 + "kept".length + "idea".length,
+      [exportedWorkspace, exportWarnings, summary(firstSummary), summary(secondSummary)],
     );
     const done = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId });
     const afterDone = await readPart(adaToken, exportId, 0);
@@ -23284,6 +23339,37 @@ try {
           false,
         ]),
       [summary(noSignIn), callsOf("startLiveVoice").at(-1)],
+    );
+    const v10 = {
+      capabilities: [LIVE_VOICE_CAPABILITY, LIVE_VOICE_MODEL_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const startsBeforeModel = starts();
+    const wrongModel = await call("POST", LIVE_VOICE_ROUTES.start, {
+      token: bobToken,
+      ...v10,
+      json: { agentId: "agent-ada", sdp: "offer-without-sign-in", model: "gpt-6.3-astra" },
+    });
+    const startsAfterWrongModel = starts();
+    await call("POST", LIVE_VOICE_ROUTES.start, {
+      token: bobToken,
+      ...v10,
+      json: { agentId: "agent-ada", sdp: "offer-without-sign-in", model: "gpt-live-1.2" },
+    });
+    check(
+      "a member starts live voice with a GPT-Live model, a protocol 9 peer does not see the choice, and another model starts no voice (#37766)",
+      list(field(current.body, "capabilities")).includes(LIVE_VOICE_MODEL_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(LIVE_VOICE_MODEL_CAPABILITY) &&
+        wrongModel.status === 400 &&
+        startsAfterWrongModel === startsBeforeModel &&
+        isDeepStrictEqual(callsOf("startLiveVoice").at(-1), [
+          { agentId: "agent-ada", sdp: "offer-without-sign-in", model: "gpt-live-1.2" },
+          null,
+          bobId,
+          bobId,
+          false,
+        ]),
+      [summary(wrongModel), callsOf("startLiveVoice").at(-1)],
     );
     const codexFailed = await call("POST", LIVE_VOICE_ROUTES.start, {
       token: bobToken,
@@ -26974,6 +27060,64 @@ try {
       [scriptResult, scriptCommands],
     );
 
+    const selectFrom = bobSocket.events.length;
+    const country = { tabId: chromeTabId, target: { kind: "css", selector: "#country" }, values: ["Brazil"] };
+    const shareWith = (commands?: Json) =>
+      call("POST", CLIENT_BROWSER_ROUTES.presence, {
+        token: bobToken,
+        ...v10,
+        json: { sharing: true, tabs: [tab], ...(commands === undefined ? {} : { commands }) },
+      });
+    const oldExtension = await runTool([bobId], "select_option", country);
+    const oldExtensionScript = await runTool([bobId], "run_script", {
+      tabId: chromeTabId,
+      script: 'try { await selectOption("#country", "Brazil"); } catch (error) { return String(error); }',
+      finalSnapshot: false,
+    });
+    const badCommands = await shareWith("select");
+    const unknownCommands = await shareWith(["fly"]);
+    const unknownOnly = await runTool([bobId], "select_option", country);
+    check(
+      "select_option on a Chrome whose extension does not announce select sends no command and asks the person to choose, also in a script",
+      [oldExtension, unknownOnly].every(
+        (result) => !result.success && text(result).includes("Ask the person to choose the option"),
+      ) &&
+        text(oldExtensionScript).includes("Ask the person to choose the option") &&
+        badCommands.status === 400 &&
+        unknownCommands.status === 200 &&
+        bobSocket.events.length === selectFrom,
+      [oldExtension, oldExtensionScript, summary(badCommands), summary(unknownCommands), unknownOnly],
+    );
+    const announced = await shareWith(["fly", "select"]);
+    const selecting = runTool([bobId], "select_option", { ...country, snapshot: true });
+    const selectCommands = [
+      await answerCommand(selectFrom, page('Selected "Brazil".')),
+      await answerCommand(selectFrom + 1, page('[e1] select "Country" value="Brazil"')),
+    ];
+    const selected = await selecting;
+    const selectingInScript = runTool([bobId], "run_script", {
+      tabId: chromeTabId,
+      script: 'await selectOption("#country", ["Brazil", "Chile"]); return "chosen";',
+      finalSnapshot: false,
+    });
+    selectCommands.push(await answerCommand(selectFrom + 2, page('Selected "Brazil", "Chile".')));
+    const selectedInScript = await selectingInScript;
+    check(
+      "select_option and selectOption in a script send the select command to a Chrome whose extension announces it",
+      announced.status === 200 &&
+        selected.success &&
+        text(selected).includes('Selected "Brazil".') &&
+        text(selected).includes('[e1] select "Country"') &&
+        selectedInScript.success &&
+        isDeepStrictEqual(selectCommands, [
+          { kind: "select", tabId: "41", target: { css: "#country" }, values: ["Brazil"] },
+          { kind: "snapshot", tabId: "41" },
+          { kind: "select", tabId: "41", target: { css: "#country" }, values: ["Brazil", "Chile"] },
+        ]) &&
+        bobSocket.events.length === selectFrom + 3,
+      [summary(announced), selected, selectedInScript, selectCommands],
+    );
+
     const chromeRef = { kind: "ref", ref: "e2", revision: 1 };
     const refFrom = bobSocket.events.length;
     const answersRef = async (index: number, running: ReturnType<typeof runTool>) => {
@@ -27767,6 +27911,39 @@ try {
       [summary(reset), storedAppearance(), looks, callsOf("updateIdentity")],
     );
     socket.close();
+  }
+
+  {
+    const serverName = () => store.getIdentity()?.serverName ?? "";
+    const previousName = serverName();
+    const rename = (name: string) =>
+      call("POST", HOST_ADMIN_ROUTES.identity, {
+        token: adaToken,
+        json: { serverName: name },
+        capabilities: [HOST_ADMIN_CAPABILITY],
+      });
+    const names = ["우리 팀 서버", "Команда сервер", "デザインスタジオ", "استوديو التصميم"];
+    const renamed: { status: number; stored: string }[] = [];
+    for (const name of names) {
+      const reply = await rename(name);
+      renamed.push({ status: reply.status, stored: serverName() });
+    }
+    check(
+      "an admin renames the server to a name with no Latin letters, and the host keeps it",
+      isDeepStrictEqual(
+        renamed,
+        names.map((stored) => ({ status: 200, stored })),
+      ),
+      renamed,
+    );
+    const lineBreak = await rename("Studio\nMac mini");
+    check(
+      "a server name with a line break is refused with its reason, and the name stays",
+      errorIs(lineBreak, 409, sourceText("error.team.serverNameControlCharacters")) && serverName() === names.at(-1),
+      [summary(lineBreak), serverName()],
+    );
+    await rename(previousName);
+    check("the server has its first name again", serverName() === previousName, serverName());
   }
 
   {

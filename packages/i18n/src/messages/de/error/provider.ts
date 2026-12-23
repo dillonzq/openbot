@@ -368,6 +368,8 @@ export const messages = {
     "Grok ist nicht gestartet, weil die Einstellung allowed_models in seiner Konfiguration sein Standardmodell nicht enthält. Füge das Standardmodell zu allowed_models hinzu oder entferne allowed_models und versuche es dann erneut.",
   "error.provider.opencodeNoAnswer":
     "Das OpenCode-Modell hat den Durchlauf ohne Antwort beendet. Versuche es erneut oder wähle ein anderes Modell.",
+  "error.provider.opencodeSubagentNoAnswer":
+    "Der Subagent hat ohne Antwort aufgehört. Bitte den Agenten, ihn erneut auszuführen.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "Das OpenCode-Modell hat den Durchlauf nach seinem Nachdenken ohne Antwort beendet. Versuche es erneut oder wähle ein anderes Modell.",
   "error.provider.opencodeToolCallsAsText":
@@ -532,6 +534,10 @@ export const messages = {
     "Dieser Chat ist für {provider} zu lang geworden. OpenBot hat eine neue {provider}-Sitzung mit dem letzten Chatverlauf gestartet. Sende deine Nachricht erneut. Wenn diese Meldung wieder erscheint, öffne die Einstellungen des Agenten und starte einen neuen Chat.",
   "error.provider.codexContextRestarted":
     "Dieser Chat ist für {provider} zu lang geworden. OpenBot hat eine neue {provider}-Sitzung mit dem letzten Chatverlauf gestartet und deine Nachricht erneut gesendet.",
+  "error.provider.codexCompactionRefused":
+    "{provider} hat die Komprimierung dieses Chats abgelehnt. OpenBot hat eine neue {provider}-Sitzung mit dem letzten Chatverlauf gestartet. Der Agent kann ältere Details vergessen. Sende deine Nachricht erneut. Wenn diese Meldung wieder erscheint, starte einen neuen Chat.",
+  "error.provider.codexCompactionRestarted":
+    "{provider} hat die Komprimierung dieses Chats abgelehnt. OpenBot hat eine neue {provider}-Sitzung mit dem letzten Chatverlauf gestartet und deine Nachricht erneut gesendet. Der Agent kann ältere Details vergessen.",
   "error.provider.claudeApiKeyNoCredit":
     "Der Anthropic-API-Schlüssel hat kein API-Guthaben. Ein Claude-Abo bezahlt keine Anfragen mit einem API-Schlüssel. Lade Guthaben in der Anthropic Console auf, oder melde dich in den Einstellungen bei Claude an und wähle das Claude-Konto im Modellmenü des Agenten.",
   "error.provider.claudeAccountNoCredit":
@@ -548,6 +554,8 @@ export const messages = {
     "Der Claude-Dienst hat diese Anfrage blockiert. Das ist meist ein kurzes Problem bei Claude, kein Problem mit deinem Konto. Sende die Nachricht in ein paar Minuten noch einmal.",
   "error.provider.foreignReasoning":
     "{provider} hat die früheren Überlegungen in diesem Chat nicht akzeptiert, da ein anderes Konto oder ein anderer API-Schlüssel sie erhalten hat. OpenBot hat eine neue {provider}-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut.",
+  "error.provider.pinnedReasoning":
+    "{provider} konnte diesen Chat an keinen Modellanbieter senden, den deine {provider}-Einstellungen erlauben, denn nur der Anbieter, der die früheren Überlegungen in diesem Chat erstellt hat, kann sie lesen. Sende deine Nachricht erneut, um eine neue {provider}-Sitzung mit dem Chatverlauf zu starten.",
   "error.provider.blankHistoryText":
     "Das Modell hat diesen Chat nicht akzeptiert, da sein gespeicherter Verlauf eine leere Nachricht enthält. OpenBot hat eine neue {provider}-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut.",
   "error.provider.duplicateToolResult":
@@ -604,6 +612,8 @@ export const messages = {
     "OpenCode hat die Anfrage abgelehnt und keinen Grund genannt. Das kann in einem langen Chat oder nach einem Modellwechsel passieren. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut. Wenn der Fehler bleibt, wähle ein anderes Modell oder einen niedrigeren Aufwand.",
   "error.provider.opencodeInputRefused":
     "Das Modell hat den Inhalt dieses Chats abgelehnt und keinen Grund genannt. Eine Datei im Chat, etwa ein PDF oder ein Bild, kann die Ursache sein. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Sende deine Nachricht ohne die Datei erneut oder wähle ein anderes Modell.",
+  "error.provider.opencodeImageRequestCancelled":
+    "Der Modellanbieter hat die Anfrage mit deinem Bild abgebrochen und keinen Grund genannt. OpenBot setzt diesen Chat ohne das Bild fort. Sende deine Nachricht ohne das Bild erneut oder wähle ein Modell, das Bilder lesen kann.",
   "error.provider.opencodeCompactionFailed":
     "Das Modell konnte diesen langen Chat nicht zusammenfassen, um Platz im Kontextfenster zu schaffen. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Versuche es erneut. Wenn der Fehler bleibt, wähle ein stärkeres Modell.",
   "error.provider.museMcpStartupFault":

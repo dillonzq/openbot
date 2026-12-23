@@ -205,6 +205,33 @@ export const messages = {
   "mobile.settings.gestures.drawerSwipe": "Deslizar para abrir la barra lateral",
   "mobile.settings.gestures.drawerSwipeFooter":
     "Si desactivas esta opción, al deslizar hacia atrás desde una pestaña principal volverás a Agentes.",
+  "mobile.settings.lowPower.title": "Modo de bajo consumo",
+  "mobile.settings.lowPower.on": "Sí",
+  "mobile.settings.lowPower.automatic": "Auto",
+  "mobile.settings.lowPower.off": "No",
+  "mobile.settings.lowPower.auto": "Modo de bajo consumo automático",
+  "mobile.settings.lowPower.startLevel": "Activar al",
+  "mobile.settings.lowPower.autoFooter":
+    "También se activa mientras el ahorro de batería del teléfono está activado. Tras un nivel bajo de batería, se desactiva al cargar el teléfono.",
+  "mobile.settings.lowPower.reduceTitle": "Reducir en modo de bajo consumo",
+  "mobile.settings.lowPower.motionText":
+    "Se detienen las caras de los agentes, los puntos de trabajo, la escritura de respuestas y los fondos. Los gestos y los cambios de pantalla siguen igual.",
+  "mobile.settings.lowPower.chats": "Carga anticipada de chats",
+  "mobile.settings.lowPower.chatsText": "Un chat se carga cuando lo abres.",
+  "mobile.settings.lowPower.files": "Archivos grandes",
+  "mobile.settings.lowPower.filesText": "Los archivos de más de {size} esperan a que los toques.",
+  "mobile.settings.lowPower.refresh": "Actualización en segundo plano",
+  "mobile.settings.lowPower.refreshText": "Los chats se actualizan al abrir la app.",
+  "mobile.settings.lowPower.hapticsText": "Sin vibración mientras aparece una respuesta.",
+  "mobile.settings.lowPower.unchangedFooter":
+    "Las notificaciones, los mensajes y las llamadas funcionan como siempre. Tus agentes mantienen toda su velocidad.",
+  "mobile.settings.lowPower.notice.on": "Modo de bajo consumo activado",
+  "mobile.settings.lowPower.notice.off": "De nuevo a plena potencia",
+  "mobile.settings.lowPower.notice.battery": "Batería al {level}.",
+  "mobile.settings.lowPower.notice.systemSaver": "El ahorro de batería del teléfono está activado.",
+  "mobile.settings.lowPower.notice.charging": "El teléfono se está cargando.",
+  "mobile.settings.lowPower.notice.close": "OK",
+  "mobile.settings.lowPower.notice.keepFullPower": "Plena potencia",
   "mobile.settings.animations.title": "Animaciones",
   "mobile.settings.animations.fullMotion": "Movimiento completo",
   "mobile.settings.animations.reduced": "Reducido",
@@ -640,6 +667,10 @@ export const messages = {
   "mobile.settings.voice.gptLive.automatic": "Automática",
   "mobile.settings.voice.gptLive.choiceFooter":
     "OpenAI habla con esta voz en tu próxima conversación de voz. Con Automática, OpenAI elige la voz. Un agente con su propia voz en Conversación de voz usa esa voz.",
+  "mobile.settings.voice.gptLive.model": "Modelo",
+  "mobile.settings.voice.gptLive.modelAutomatic": "Automático",
+  "mobile.settings.voice.gptLive.modelFooter":
+    "Se aplica a tu próxima conversación de voz. Automático mantiene el modelo estándar. Un servidor con una versión anterior de OpenBot también usa el modelo estándar.",
   "mobile.settings.voice.gptLive.serversTitle": "Servidores",
   "mobile.settings.voice.gptLive.serversFooter":
     "Toca un servidor que necesite iniciar sesión para conectar Codex con una cuenta de ChatGPT. Solo un propietario o administrador ve la sesión de un servidor.",

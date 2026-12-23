@@ -37,7 +37,7 @@ import { Effect, Schema } from "effect";
 import { AgentRoutineStore } from "../agent-routine-store";
 import type { AgentStore } from "../agent-store";
 import type { ShownTaskReport } from "../agent-tasks/agent-tasks";
-import type { AgentWaits } from "../agent-waits/agent-waits";
+import { type AgentWaits, waitReminderKey } from "../agent-waits/agent-waits";
 import { BusyDatabasePeriods, isDatabaseBusy } from "../database/busy-database";
 import { causeHelpers } from "../effect-boundary";
 import { conflictLocale, languageOf } from "../follow-ups/assistance-language";
@@ -150,6 +150,7 @@ const PROVIDER_START_HOLDS: ReadonlySet<string> = new Set([
 ]);
 const SKIPPED_WITHOUT_KNOWN_CAUSE =
   "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
+const STOPPED_AFTER_START = "Stopped: somebody stopped this run after it started. OpenBot saved no error for it.";
 const WEBHOOK_REQUEST_REFUSALS: Record<Exclude<WebhookRoutineRequester, "person">, string> = {
   member:
     "A server member who is not an owner or admin sent this request. Only an owner or admin can create, change or delete a webhook routine. Do not retry: tell the user to ask an owner or admin of the server to send the request in your main chat.",
@@ -380,6 +381,22 @@ export class RoutineScheduler implements RoutineDueSource {
 
   wokenWaits(deliveryId: string): AgentWait[] {
     return this.#waits.wokenBy(deliveryId);
+  }
+
+  forgottenWaits(agentId: string, taskId: string | null): AgentWait[] {
+    return this.#waits.forgottenInChat(agentId, taskId);
+  }
+
+  rememberForgottenWaits(deliveryId: string, waits: readonly AgentWait[]): Effect.Effect<void> {
+    return this.#mailbox.saveWaitReminders(deliveryId, waits.map(waitReminderKey)).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("OpenBot could not save that it reminded an agent of its open waits.", {
+            error: failure.cause,
+          }),
+        ),
+      ),
+    );
   }
 
   continuesWait(deliveryId: string): boolean {
@@ -1562,7 +1579,8 @@ export class RoutineScheduler implements RoutineDueSource {
     const skipped = yield* routineStep(() => {
       if (record?.limitPolicy !== "skip" || this.#deliveryIdOf(run) !== null) return null;
       if (!this.#hooks.usageLimited(run.agentId)) return null;
-      const cancelled = this.cards.endedBeforeStart(run, "cancelled", null, sideThreadId);
+      const reason = sourceText("status.agent.routineSkippedUsageLimit");
+      const cancelled = this.cards.endedBeforeStart(run, "cancelled", reason, sideThreadId);
       this.stateChanged(run.agentId);
       return cancelled;
     });
@@ -1937,13 +1955,20 @@ export class RoutineScheduler implements RoutineDueSource {
       ? redactText(run.error)
       : run.missed
         ? SKIPPED_WITHOUT_KNOWN_CAUSE
-        : this.#queuedRunHold(agentId, run);
+        : this.#stoppedAfterStart(run)
+          ? STOPPED_AFTER_START
+          : this.#queuedRunHold(agentId, run);
     return {
       status: run.status,
       at: run.updatedAt,
       ...(run.missed ? { skipped: skippedRuns(run.scheduledFor, run.missed) } : {}),
       ...(reason ? { reason } : {}),
     };
+  }
+
+  #stoppedAfterStart(run: RoutineRun): boolean {
+    if (run.status !== "cancelled" || !run.deliveryId) return false;
+    return this.#mailbox.getDelivery(run.deliveryId)?.delivery.status === "interrupted";
   }
 
   #queuedRunHold(agentId: string, run: RoutineRun): string | null {

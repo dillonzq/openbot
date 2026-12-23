@@ -201,11 +201,11 @@ export const messages = {
   "error.provider.noAuthenticatedAccount": "{provider} 没有返回已认证的账户。",
   "error.provider.codexModelProvider":
     "此电脑上的 Codex 使用其他模型提供方，该提供方不使用 ChatGPT 登录或 OpenAI API 密钥。ChatGPT 智能体现在可以使用该提供方。要使用你的 ChatGPT 账号，请将 Codex 的模型提供方改回 OpenAI。",
+  "error.provider.signInExpired": "你的 {provider} 登录已过期。请重新登录后继续。",
   "error.provider.claudeFolderUnavailable":
     "Claude 无法续期登录，因为它的文件夹 {path} 不可用。请连接存放此文件夹的磁盘，或重命名该链接，让 Claude 可以新建文件夹。然后重试。",
   "error.provider.claudeFolderReadOnly":
     "Claude 无法续期登录，因为它无法写入它的文件夹 {path}。请为你的用户账户授予此文件夹的写入权限，然后重新发送消息。",
-  "error.provider.signInExpired": "你的 {provider} 登录已过期。请重新登录后继续。",
   "error.provider.cliActivateFailed": "OpenBot 无法启用托管 CLI。",
   "error.provider.noMainlandChinaSignIn": "{provider} 没有中国大陆的登录方式。",
   "error.provider.cliNewVersionNotStarted": "新版本未能启动。",
@@ -313,6 +313,7 @@ export const messages = {
   "error.provider.grokDefaultModelNotAllowed":
     "Grok 未能启动，因为其配置中的 allowed_models 设置不包含它的默认模型。请将默认模型添加到 allowed_models，或删除 allowed_models，然后重试。",
   "error.provider.opencodeNoAnswer": "OpenCode 模型结束了这一轮，但没有给出回答。请重试，或选择其他模型。",
+  "error.provider.opencodeSubagentNoAnswer": "子助手结束时没有给出回答。请让智能体重新运行它。",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode 模型在推理之后就结束了这一轮，没有给出回答。请重试，或选择其他模型。",
   "error.provider.opencodeToolCallsAsText": "OpenCode 模型把操作写成了文字，没有实际执行。请重试或改用其他模型。",
@@ -454,6 +455,10 @@ export const messages = {
     "此聊天对 {provider} 来说已经太长。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话。请重新发送你的消息。如果此提示再次出现，请打开智能体设置并开始新聊天。",
   "error.provider.codexContextRestarted":
     "此聊天对 {provider} 来说已经太长。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话，并重新发送了你的消息。",
+  "error.provider.codexCompactionRefused":
+    "{provider} 拒绝压缩此聊天。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话。智能体可能会忘记较早的细节。请重新发送你的消息。如果此提示再次出现，请开始新聊天。",
+  "error.provider.codexCompactionRestarted":
+    "{provider} 拒绝压缩此聊天。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话，并重新发送了你的消息。智能体可能会忘记较早的细节。",
   "error.provider.claudeApiKeyNoCredit":
     "该 Anthropic API 密钥没有 API 额度。Claude 套餐不支付使用 API 密钥的请求。请在 Anthropic Console 中充值，或在设置中登录 Claude，并在智能体的模型菜单中选择 Claude 账号。",
   "error.provider.claudeAccountNoCredit":
@@ -470,6 +475,8 @@ export const messages = {
     "Claude 服务拦截了这个请求。这通常是 Claude 方面的短暂问题，不是你的账号问题。请过几分钟再发送一次消息。",
   "error.provider.foreignReasoning":
     "{provider} 不接受该对话中之前的推理内容，因为它是由另一个账户或 API 密钥收到的。OpenBot 已带着对话历史开启了新的 {provider} 会话。请重试。",
+  "error.provider.pinnedReasoning":
+    "{provider} 无法将该对话发送到你的 {provider} 设置所允许的模型服务商，因为该对话中之前的推理内容只有生成它的服务商才能读取。请重新发送消息，以带着对话历史开启新的 {provider} 会话。",
   "error.provider.blankHistoryText":
     "已保存的历史记录中有一条空消息，因此模型未接受此聊天。OpenBot 已带着聊天记录开启新的 {provider} 会话，请重试。",
   "error.provider.duplicateToolResult":
@@ -526,6 +533,8 @@ export const messages = {
     "OpenCode 拒绝了该请求，但没有说明原因。长对话中或更换模型后可能出现这种情况。OpenBot 已带着对话历史开启了新的 OpenCode 会话。请重试。如果错误仍然出现，请选择其他模型或降低强度。",
   "error.provider.opencodeInputRefused":
     "模型拒绝了这个聊天的内容，但没有给出原因。聊天中的文件（例如 PDF 或图片）可能导致这种情况。OpenBot 已带着聊天记录开启新的 OpenCode 会话。请去掉该文件后重新发送消息，或换一个模型。",
+  "error.provider.opencodeImageRequestCancelled":
+    "模型提供商停止了包含你的图片的请求，但没有给出原因。OpenBot 将在不带图片的情况下继续这个聊天。请去掉图片后重新发送消息，或换一个能读取图片的模型。",
   "error.provider.opencodeCompactionFailed":
     "模型无法总结这段长对话，因此无法在上下文窗口中腾出空间。OpenBot 已带着聊天记录开启新的 OpenCode 会话，请重试。如果仍然报错，请选择更强的模型。",
   "error.provider.museMcpStartupFault":

@@ -215,6 +215,33 @@ export const messages = {
   "mobile.settings.gestures.drawerSwipe": "Gest cofania otwiera pasek boczny",
   "mobile.settings.gestures.drawerSwipeFooter":
     "Gdy wyłączysz tę opcję, gest cofania na głównej karcie przeniesie Cię do listy agentów.",
+  "mobile.settings.lowPower.title": "Tryb oszczędzania energii",
+  "mobile.settings.lowPower.on": "Wł.",
+  "mobile.settings.lowPower.automatic": "Auto",
+  "mobile.settings.lowPower.off": "Wył.",
+  "mobile.settings.lowPower.auto": "Automatyczne oszczędzanie energii",
+  "mobile.settings.lowPower.startLevel": "Włącz przy",
+  "mobile.settings.lowPower.autoFooter":
+    "Włącza się też, gdy działa oszczędzanie baterii w telefonie. Po niskim poziomie baterii wyłącza się, gdy ładujesz telefon.",
+  "mobile.settings.lowPower.reduceTitle": "Ogranicz w trybie oszczędzania energii",
+  "mobile.settings.lowPower.motionText":
+    "Twarze agentów, kropki pracy, pisanie odpowiedzi i tła zatrzymują się. Przesunięcia i zmiany ekranów zostają.",
+  "mobile.settings.lowPower.chats": "Wczytywanie czatów z wyprzedzeniem",
+  "mobile.settings.lowPower.chatsText": "Czat wczytuje się, gdy go otworzysz.",
+  "mobile.settings.lowPower.files": "Duże pliki",
+  "mobile.settings.lowPower.filesText": "Pliki większe niż {size} czekają na dotknięcie.",
+  "mobile.settings.lowPower.refresh": "Odświeżanie w tle",
+  "mobile.settings.lowPower.refreshText": "Czaty aktualizują się, gdy otworzysz aplikację.",
+  "mobile.settings.lowPower.hapticsText": "Bez wibracji, gdy pojawia się odpowiedź.",
+  "mobile.settings.lowPower.unchangedFooter":
+    "Powiadomienia, wiadomości i połączenia działają jak zwykle. Twoi agenci zachowują pełną szybkość.",
+  "mobile.settings.lowPower.notice.on": "Oszczędzanie energii włączone",
+  "mobile.settings.lowPower.notice.off": "Znowu pełna moc",
+  "mobile.settings.lowPower.notice.battery": "Poziom baterii: {level}.",
+  "mobile.settings.lowPower.notice.systemSaver": "Oszczędzanie baterii w telefonie jest włączone.",
+  "mobile.settings.lowPower.notice.charging": "Telefon się ładuje.",
+  "mobile.settings.lowPower.notice.close": "OK",
+  "mobile.settings.lowPower.notice.keepFullPower": "Pełna moc",
   "mobile.settings.animations.title": "Animacje",
   "mobile.settings.animations.fullMotion": "Pełny ruch",
   "mobile.settings.animations.reduced": "Ograniczony",
@@ -661,6 +688,10 @@ export const messages = {
   "mobile.settings.voice.gptLive.automatic": "Automatyczny",
   "mobile.settings.voice.gptLive.choiceFooter":
     "OpenAI mówi tym głosem w następnej rozmowie głosowej. Przy opcji Automatyczny OpenAI wybiera głos. Agent z własnym głosem w Rozmowie głosowej używa tego głosu.",
+  "mobile.settings.voice.gptLive.model": "Model",
+  "mobile.settings.voice.gptLive.modelAutomatic": "Automatyczny",
+  "mobile.settings.voice.gptLive.modelFooter":
+    "Dotyczy następnej rozmowy głosowej. Opcja Automatyczny zachowuje model standardowy. Serwer ze starszą wersją OpenBot też używa modelu standardowego.",
   "mobile.settings.voice.gptLive.serversTitle": "Serwery",
   "mobile.settings.voice.gptLive.serversFooter":
     "Dotknij serwera, który wymaga logowania, aby połączyć Codex z kontem ChatGPT. Logowanie serwera widzi tylko właściciel lub administrator.",
