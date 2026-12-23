@@ -3,6 +3,9 @@ import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
   "error.mcp.managementFailed": "OpenBot 无法更新 MCP 访问权限。请检查连接名称、权限和限制，然后重试。",
+  "error.mcp.publicAddressUnavailable": "公共 HTTPS 地址尚未就绪。请在一分钟后重试。",
+  "error.mcp.linkOwner": "无法关联这两台服务器。请检查两台服务器是否都已发布到同一个所有者账号。",
+  "error.mcp.linkCheckFailed": "OpenBot 无法验证服务器账号。请稍后重试。",
   "error.mcp.linkUnavailable": "该服务器无法与其他服务器关联。请先将它发布到你的账户。",
   "error.mcp.redirectByName": "无法通过名称访问此地址。",
   "error.mcp.redirectNotSignIn": "此地址不属于任何登录流程。",

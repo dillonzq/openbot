@@ -59,6 +59,7 @@ import {
 } from "./application-services";
 import { type BackgroundTray, createBackgroundTray } from "./background-tray";
 import { removeClaudeCodeSessionEnvironment } from "./claude-session-environment";
+import { allowSlowConnectionAttempts } from "./connection-attempt-timeout";
 import { guardConsoleOutput } from "./console-output";
 import type { ComputerUseAgentSession } from "./cua-driver-action-tap";
 import { type DeepLink, findDeepLink, parseDeepLink } from "./deep-link-router";
@@ -293,6 +294,8 @@ function reportMainProcessFailure(origin: "uncaughtException" | "unhandledReject
   crashTrace.record({ kind: "crash", name: origin, durationMs: 0, outcome: "reported" });
   Effect.runFork(crashTrace.flush());
 }
+
+allowSlowConnectionAttempts();
 
 try {
   trustSystemCertificates();
@@ -581,6 +584,7 @@ const {
   forwardWorkflowNotice,
   forwardBrowserDisplayState,
   forwardUpdateStatus,
+  forwardComputerUseState,
   forwardUpdatePreference,
   forwardVoiceModelStatus,
   forwardVoiceStreamTranscript,
@@ -606,6 +610,7 @@ const {
   forwardAttachmentDownload,
   forwardAttachmentImportProgress,
   forwardInstanceTransferUploadProgress,
+  forwardInstanceTransferDownloadProgress,
   forwardOwnerTransfersChanged,
   forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
@@ -1078,7 +1083,7 @@ function registerIpcHandlers({
         remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
       refreshServers: () => remoteServers.requestDirectoryRefresh(),
     }),
-    ...skillIpcHandlers({ skills, pluginCatalog, getMainWindow: getDialogParent, translate: language.translate }),
+    ...skillIpcHandlers({ skills, pluginCatalog }),
     ...agentFolderIpcHandlers({
       folders: agentFolders,
       remoteServers,
@@ -1092,12 +1097,7 @@ function registerIpcHandlers({
       translate: language.translate,
     }),
     ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
-    ...hostedSiteIpcHandlers({
-      hostedSites,
-      remoteServers,
-      getMainWindow: getDialogParent,
-      translate: language.translate,
-    }),
+    ...hostedSiteIpcHandlers({ hostedSites, remoteServers }),
     ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
     ...linkAccountIpcHandlers({ linkAccount }),
     ...nearWalletIpcHandlers({
@@ -1149,6 +1149,7 @@ function registerIpcHandlers({
       getMainWindow: getDialogParent,
       translate: language.translate,
       reportUploadProgress: forwardInstanceTransferUploadProgress,
+      reportDownloadProgress: forwardInstanceTransferDownloadProgress,
     }),
     ...updateIpcHandlers({
       updater,
@@ -1896,7 +1897,10 @@ if (!hasSingleInstanceLock) {
         if (principalId === webhookPrincipalId) return;
         webhookPrincipalId = principalId;
         built.eventsRuntime.setAccountPrincipal(principalId);
-        if (principalId !== null) built.eventsRuntime.syncRoutes({ all: true });
+        if (principalId !== null) {
+          built.eventsRuntime.syncRoutes({ all: true });
+          Effect.runFork(built.openbotMcp.resumePublicAddress());
+        }
       };
       built.centralAuth.on("changed", refreshWebhookRoutes);
       let webhookHostId = host.getStatus().serverId;
@@ -1993,6 +1997,7 @@ if (!hasSingleInstanceLock) {
         logger.warn("Unable to start the selected server's connection:", toLogValue(error)),
       );
       updater.on("status", forwardUpdateStatus);
+      built.cuaDriver.onStateChanged(forwardComputerUseState);
       updater.on("status", (status) => {
         if (!shutdownStarted || status.errorCode !== "install_failed") return;
         logger.error("OpenBot update install failed after shutdown preparation and will exit now.");

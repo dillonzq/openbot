@@ -47,6 +47,7 @@ export const messages = {
   "error.billing.mediaBusy": "生成服務正忙。請稍後再試。",
   "error.billing.mediaJobNotFound": "未找到該次生成。",
   "error.billing.mediaResultUnavailable": "目前無法取得該次生成的結果。請稍後再試。",
+  "error.billing.mediaResultInvalid": "模型返回的檔案不是圖片或影片。請換一個模型。",
   "error.billing.mediaSignInRequired": "請登入或使用伺服器，才能用點數生成。",
   "error.billing.licenseOneUser": "該許可證只包含 1 位使用者。如需新增使用者，請改為團隊版。",
   "error.billing.licensePlanChange": "該許可證無法改為該方案。請取消它，然後購買新方案。",

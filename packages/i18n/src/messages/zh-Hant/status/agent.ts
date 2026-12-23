@@ -27,9 +27,17 @@ export const messages = {
   "status.agent.contextCleared": "上下文已清除。新的聊天從這裡開始。",
   "status.agent.instructionsChanged": "更新了它的指令",
   "status.agent.modelSwitchedForLimit": "已達到用量上限。已切換到 {model}。",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "工作開始後已達到用量上限，因此已在備用模型先後順序中第一個可用的 {model} 上繼續工作。",
   "status.agent.modelReturnedAfterLimit": "用量上限已結束。已切換回 {model}。",
   "status.agent.modelTriedAfterLimit": "已切換回 {model} 以重試。供應商未顯示用量上限是否已結束。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
+  "status.agent.routineSkippedRunQueued": "已跳過：上一次執行仍在佇列中等待",
+  "status.agent.routineSkippedRunWaitsOtherWork": "已跳過：上一次執行在等待智慧體的其他工作完成",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "已跳過：上一次執行在等待用量上限結束",
+  "status.agent.routineSkippedRunWaitsSignIn": "已跳過：上一次執行在等待登入供應商",
+  "status.agent.routineSkippedRunWaitsComputer": "已跳過：上一次執行在等待執行 OpenBot 的電腦空出資源",
+  "status.agent.routineSkippedRunWaitsProvider": "已跳過：上一次執行在等待供應商啟動",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
   "status.agent.modelSwitchedForError": "供應商出錯。已切換到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
@@ -64,8 +72,13 @@ export const messages = {
   "status.agent.screenCaptureWindow": "擷取視窗 {name}，並把圖片傳送給該助手的模型。",
   "status.agent.screenCaptureRegion":
     "擷取位於 {x}, {y}、大小為 {width} × {height} 點的螢幕區域，並把圖片傳送給該助手的模型。",
-  "status.agent.vaultCardFill":
-    "在 {site} 上填寫已儲存的銀行卡 {card}。你批准後，助手可以在此網站上填寫此卡而無需再次批准。可在「伺服器設定 > 保險庫」中移除該網站。",
+  "status.agent.vaultCardPayment":
+    "使用已儲存的銀行卡 {card} 向 {site} 支付 {amount}：{item}。你批准後，助手可以在此卡的限額內在此網站上使用此卡。可在「伺服器選項 > 保險庫設定」中移除該網站。",
+  "status.agent.vaultCardFillNoAmount":
+    "在 {site} 上填寫已儲存的銀行卡 {card}。頁面未顯示金額。你批准後，助手可以在此卡的限額內在此網站上使用此卡。可在「伺服器選項 > 保險庫設定」中移除該網站。",
+  "status.agent.vaultCardUsed": "已在 {site} 上填寫銀行卡 {card}，金額 {amount}：{item}",
+  "status.agent.solveSecurityCheck":
+    "允許此助手完成 {site} 的安全驗證（CAPTCHA）。批准後，它在以後的任務和自動化任務中也會這樣做。要停止，請在助手的設定中刪除 {site} 的記憶。如果想自己完成此驗證，請拒絕。",
   "status.agent.reportProblem": "這會成為一個公開的 GitHub issue，附帶應用版本和你的系統資訊。不會顯示你的名字。",
   "status.agent.reportPhoneProblem":
     "這會成為一個公開的 GitHub issue，附帶應用版本、你的系統資訊，以及手機的版本、系統資訊和支援日誌。不會顯示你的名字。",
@@ -83,6 +96,10 @@ export const messages = {
     "OpenBot 支援團隊就 issue #{issue} 提問：出現問題前你剛剛做了什麼？在這裡回覆即可補充詳情。",
   "status.agent.feedbackSurface":
     "OpenBot 支援團隊就 issue #{issue} 提問：這個問題發生在桌面應用、網頁版還是你的手機上？在這裡回覆即可補充詳情。",
+  "status.agent.feedbackKnown": "已傳送給 OpenBot 團隊：{title}\n已有人報告",
+  "status.agent.feedbackKnownIssue": "已傳送給 OpenBot 團隊：{title}\n已在 issue #{issue} 中跟蹤",
+  "status.agent.feedbackDone": "已傳送給 OpenBot 團隊：{title}\n已完成",
+  "status.agent.feedbackDoneVersion": "已傳送給 OpenBot 團隊：{title}\n已在 OpenBot {version} 中完成",
   "status.agent.feedbackSent": "已傳送給 OpenBot 團隊：{title}",
   "status.agent.feedbackWithdrawn": "已從 GitHub 刪除：{title}",
   "status.agent.feedbackWithdrawCommand": "從 GitHub 刪除報告 #{issue}",
@@ -107,6 +124,8 @@ export const messages = {
   "status.agent.feedbackSending": "正在將你的回饋傳送給 OpenBot 團隊…",
   "status.agent.workflowDelete": "刪除工作流 {title} 及其執行記錄和版本。其未完成的步驟會停止。",
   "status.agent.deleteAgents": "刪除 {agents} 及其聊天和檔案。此操作無法撤銷。",
+  "status.agent.deleteAgentsWithProviderHistory":
+    "刪除 {agents} 及其聊天、檔案和供應商的歷史記錄。Codex 只會歸檔其聊天，供應商的部分歷史記錄可能仍會保留。此操作無法撤銷。",
   "status.agent.vaultCardFillFrames": "卡片欄位位於來自 {origins} 的框架中。",
   "status.agent.linkCardFill": "在 {site} 上填入一次性 Link 卡 {card}。你已在 Link 中批准向 {merchant} 付款。",
   "status.agent.nearSignatureReceived": "OpenBot 已收到簽名。你可以關閉此分頁。",
@@ -153,7 +172,12 @@ export const messages = {
   "status.agent.meetMakingSheet": "我正在製作電子表格…",
   "status.agent.meetWritingDocument": "我正在撰寫文件…",
   "status.agent.meetSearchClarify": "請在你的請求中說出要公開搜尋的關鍵詞。",
-  "status.agent.meetSearchFailed": "我無法搜尋網頁。請在 OpenBot 中檢查搜尋供應商。",
+  "status.agent.meetSearchNotConnected":
+    "我無法搜尋網頁。通話中的網頁搜尋需要 ChatGPT。請在「伺服器選項 > 供應商」中連線或開啟它。",
+  "status.agent.meetSearchUsageLimit": "我無法搜尋網頁。ChatGPT 帳戶已達到使用上限。請在上限重置後再讓我搜尋。",
+  "status.agent.meetSearchBusy": "我無法搜尋網頁。正在執行的搜尋過多。請一分鐘後再讓我搜尋。",
+  "status.agent.meetSearchFailed":
+    "網頁搜尋未完成。請再讓我搜尋一次。如果仍然失敗，請在「伺服器選項 > 供應商」中檢查 ChatGPT。",
   "status.agent.meetSources": "關於「{query}」的公開調研\n{text}",
   "status.agent.meetFile": "Google Meet 檔案 {id}（{mode}）— {name}",
   "status.agent.meetFileSaved": "我已將 {name} 儲存到 OpenBot 會議討論串中。",
@@ -321,4 +345,6 @@ export const messages = {
   "status.agent.takeoverLateCompleted": "我已完成分頁 {tabId} 中的瀏覽器接管。請重新取得快照並繼續。",
   "status.agent.takeoverLateCancelled": "我已取消分頁 {tabId} 中的瀏覽器接管。在我提出之前，不要再次嘗試。",
   "status.agent.questionLateSkipped": "我跳過了這個問題。",
+  "status.agent.channelAssignedTo": "已分配給 {name}。",
+  "status.agent.channelContinuedWith": "{name} 繼續進行現有工作。",
 } as const satisfies PartialTranslation<typeof source>;

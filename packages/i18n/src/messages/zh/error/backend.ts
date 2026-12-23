@@ -106,6 +106,7 @@ export const messages = {
   "error.backend.channelLeadRequired": "选择一位可用的频道负责人，或把该任务分配给某位成员。",
   "error.backend.channelRoutingTooLong": "该请求超出了路由上下文上限。请选择一位成员，或发送更短的请求。",
   "error.backend.channelTaskMemberRequired": "为该任务选择一位成员。",
+  "error.backend.channelPromptBlocked": "Codex 在任务开始前阻止了请求。请修改请求或重新分派任务。",
   "error.backend.channelTaskStopped": "已停止。请继续或重新分派该任务。",
   "error.backend.channelSteerUnconfirmed":
     "智能体没有确认收到你的新消息。请查看它的最后一条回复，然后继续或重新分派该任务。",
@@ -234,6 +235,7 @@ export const messages = {
   "error.backend.interruptSharedWork":
     "该助手的这一轮在处理你的消息，同时也在处理来自用户或其他助手的消息。只有用户可以在该助手的聊天中用“停止助手”停止它。",
   "error.backend.interruptStarting": "该助手仍在启动一轮。请在该轮开始后重试。",
+  "error.backend.interruptStartingCancelled": "已取消你在队列中的请求。该轮仍在启动。要停止该轮，请在启动后重试。",
   "error.backend.interruptNoSession": "OpenBot 无法中断该助手，因为它的服务商会话不可用。",
   "error.backend.memoryTextRequired": "需要记忆文本。",
   "error.backend.memoryTextTooLong": "记忆文本太长。",
@@ -276,6 +278,8 @@ export const messages = {
     "服务器未接受此次登录。请重新登录。如果问题仍然存在，请确认你的账号与此应用位于同一站点或区域。",
   "error.backend.mcpSignInAccountRefused":
     "服务器拒绝了你登录所用的账号。请确认该账号可以使用此服务。要使用其他账号，请先退出登录，再重新登录。",
+  "error.backend.mcpSignInUnsavedAccountRefused":
+    "服务器拒绝了此账号。请确认该账号有访问权限，或在浏览器中切换账号后重试。",
   "error.backend.mcpSignInClientRefused":
     "完成登录时，登录服务器未接受 OpenBot。请重新登录，OpenBot 会重新向服务器注册。",
   "error.backend.googleSignInNeedsAccount": "请先登录你的 OpenBot 账户。OpenBot 需要它来完成 Google 登录。",
@@ -285,14 +289,18 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} 已停止：此服务器已用完本月 Google 应用的积分上限。所有者或管理员可以在“服务器设置 > Google 应用”中更改上限。",
   "error.backend.googleAppsNoCredits":
-    "{service} 已停止：此服务器的积分不足，无法继续调用 Google 应用。所有者或管理员可以在“服务器设置 > Google 应用”中购买积分。",
+    "{service} 已停止：此服务器已用完本月 Google 应用的免费调用，且积分不足，无法继续调用。新的免费调用将于下个月开始。所有者或管理员可以在“服务器设置 > Google 应用”中购买积分。",
   "error.backend.googleAppsCreditsUnavailable": "OpenBot 现在无法获取 {service} 调用所需的积分。请稍后重试。",
   "error.backend.googleAppsMonthlyLimit": "此服务器本月已没有付费的 Google 应用调用。请添加积分，然后重试。",
+  "error.backend.googleCalendarWithheld":
+    "Google 拒绝了此请求：Google 的数据保护规则保护了其中的一个或多个日历或活动。OpenBot 无法更改此规则。要读取活动，请只使用主日历或缩短时间范围后重试。",
   "error.backend.mcpSignInAppRefused":
     "登录服务器未接受该服务器的登录应用。请检查登录应用的客户端 ID 和客户端密钥，然后重新登录。",
   "error.backend.mcpSignInAppSecretMissing":
     "登录服务器需要客户端密钥。请在该服务器的登录应用中输入客户端密钥，然后重新登录。",
   "error.backend.mcpCommandNotFound": "找不到命令：{command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot 找不到 Paper。请在运行 OpenBot 的计算机上安装 Paper Desktop。启动 Paper Desktop，打开一个文件，然后重新连接。也可以连接 Paper Cloud 应用，它无需 Paper Desktop 即可使用。",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
   "error.backend.mcpRegistrationRefused":
@@ -308,6 +316,8 @@ export const messages = {
   "error.backend.mcpSignInNotWebPage": "登录地址指向的不是网页。",
   "error.backend.mcpSignInRequired": "该服务器要求你登录。选择“登录”，在浏览器中继续。",
   "error.backend.mcpSignInOnHost": "此服务器要求登录。请在主机电脑上的 OpenBot 中登录。",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot 暂时无法续期此服务器的登录，因为它的登录服务没有响应。你仍处于登录状态。请过几分钟再试。",
   "error.backend.mcpSignInNeedsHttps": "该服务器要求登录，而 OpenBot 只通过 https 登录。请把 URL 改为 {url}。",
   "error.backend.mcpSignInOtherAddress": "此服务器只能在 {url} 登录。请将 URL 改为此地址，然后重新登录。",
   "error.backend.mcpSignInCancelled": "已取消登录。",
@@ -361,6 +371,8 @@ export const messages = {
   "error.backend.mcpRequestDeclined": "某个 MCP 服务器提出了 OpenBot 无法显示的请求，因此 OpenBot 拒绝了它。",
   "error.backend.mcpOAuthProxyUnavailable": "OpenBot 无法为该服务器启动本地登录连接。请重启 OpenBot 后重试。",
   "error.backend.mcpOAuthSignInNeeded": "该 MCP 服务器的登录已结束。用户必须在 OpenBot 中重新登录。",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot 暂时无法续期此 MCP 服务器的登录。登录信息已保留，下一次请求会重试。如果此错误持续出现，用户可以在 OpenBot 中退出该服务器的登录，然后重新登录。",
   "error.backend.mcpOAuthRequestRefused":
     "MCP 服务器拒绝了该请求，但对它的登录仍然有效。可能是该账号无权使用该工具，或登录时没有授予全部所需权限。用户可以在该服务中检查账号的套餐和权限，或在 OpenBot 中重新登录该服务器，并允许它请求的所有权限。",
   "error.backend.mcpOAuthScopeNeeded":
@@ -452,6 +464,7 @@ export const messages = {
   "error.backend.steerQueuedOnly": "只有排队中的消息可以引导。",
   "error.backend.promptInactive": "此提示已失效。",
   "error.backend.promptAnswerMismatch": "提示的回答与当前有效的问题不匹配。",
+  "error.backend.promptChoiceOnly": "该问题只接受列出的选项。用其中一个选项来回答。",
   "error.backend.uiBlockAnswerInvalid": "该回答不适用于助手的这个区块。",
   "error.backend.uiBlockActionNotAllowed": "只有服务器所有者或管理员可以选择此操作。",
   "error.backend.approvalInactive": "该批准已不再有效。",
@@ -525,6 +538,8 @@ export const messages = {
   "error.backend.browserTypingFocusMoved": "输入前，页面把焦点从目标移开了。没有输入任何内容。请重新获取快照。",
   "error.backend.browserTypingFocusMovedWhileTyping":
     "文字输入完成前，页面把焦点移开了。输入框中只有文字的前半部分。请重新获取快照并检查输入框，然后再输入。",
+  "error.backend.browserScreenshotViewportCut":
+    "截图无法显示完整的模拟视口，因为浏览器视图在截取时改变了大小。重新截图。",
   "error.backend.browserTypingSubmitSkipped":
     "文字已在输入框中，但页面把焦点移开了，所以没有发送 Enter。不要再次输入这段文字。请重新获取快照。",
   "error.backend.mcpServerHttpCredentials": "该服务器返回了 {status}。请检查 API 密钥或其他凭据。",
