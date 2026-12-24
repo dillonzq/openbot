@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   AGENT_PROVIDERS,
+  type AgentModelOption,
   type ConversationMessage,
   PLAN_CONTINUATION_ITEM_TYPE,
   TURN_FAILURE_NOTICE_ITEM_TYPE,
@@ -14,6 +15,7 @@ import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat
 import { AcpAgentClient } from "../src/backend/acp-client";
 import { type AcpFlavor, CURSOR_ACP_FLAVOR, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
 import { turnAnswerOrAnnouncement } from "../src/backend/agent/next-step-note";
+import { generateTextWithoutTools } from "../src/backend/agent/profile-generation";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -44,80 +46,72 @@ const {
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
-const COMMANDS = ["omp", "other-agent", "fx"] as const;
+const COMMANDS = ["omp", "other-agent"] as const;
 type Command = (typeof COMMANDS)[number];
-const LOAD_COMMANDS = [...COMMANDS, "droid"] as const;
+const LOAD_COMMANDS = [...COMMANDS, "droid", "fx"] as const;
 type LoadCommand = (typeof LOAD_COMMANDS)[number];
 type Outcome = "replaced" | "kept" | "restored";
 type Expected = readonly [Outcome, number];
-const ALL_REPLACED: Readonly<Record<Command, Expected>> = {
-  omp: ["replaced", 1],
-  "other-agent": ["replaced", 1],
-  fx: ["replaced", 1],
-};
-const ALL_KEPT: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["kept", 1], fx: ["kept", 1] };
-const CUSTOM_AGENT_ONLY: Readonly<Record<Command, Expected>> = {
-  omp: ["kept", 1],
-  "other-agent": ["replaced", 1],
-  fx: ["kept", 1],
-};
-const FX_ONLY: Readonly<Record<Command, Expected>> = {
-  omp: ["kept", 1],
-  "other-agent": ["kept", 1],
-  fx: ["replaced", 1],
-};
-const REFUSED_TWICE: Readonly<Record<Command, Expected>> = {
-  omp: ["kept", 1],
-  "other-agent": ["replaced", 2],
-  fx: ["replaced", 2],
-};
+const BOTH_REPLACED: Readonly<Record<Command, Expected>> = { omp: ["replaced", 1], "other-agent": ["replaced", 1] };
+const BOTH_KEPT: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["kept", 1] };
+const CUSTOM_AGENT_ONLY: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["replaced", 1] };
+const REFUSED_TWICE: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["replaced", 2] };
 const LOAD_ERRORS = [
-  ["unsupported", { omp: ["replaced", 1], "other-agent": ["replaced", 1], fx: ["kept", 1] }],
-  ["unsupported-other", ALL_KEPT],
-  ["not-found", ALL_REPLACED],
-  ["session-not-found", ALL_REPLACED],
-  ["session-not-found-other", ALL_KEPT],
-  ["not-found-without-id", FX_ONLY],
-  ["invalid-params", ALL_KEPT],
-  ["internal", ALL_KEPT],
+  ["unsupported", BOTH_REPLACED],
+  ["unsupported-other", BOTH_KEPT],
+  ["not-found", BOTH_REPLACED],
+  ["session-not-found", BOTH_REPLACED],
+  ["session-not-found-other", BOTH_KEPT],
+  ["not-found-without-id", BOTH_KEPT],
+  ["invalid-params", BOTH_KEPT],
+  ["internal", BOTH_KEPT],
   ["model-refused", REFUSED_TWICE],
-  ["model-refused-once", { omp: ["kept", 1], "other-agent": ["restored", 2], fx: ["restored", 2] }],
-  ["model-refused-then-not-found", { omp: ["kept", 1], "other-agent": ["replaced", 2], fx: ["replaced", 2] }],
-  ["model-refused-sign-in", ALL_KEPT],
-  ["model-refused-unavailable", ALL_KEPT],
-  ["model-refused-usage-limit", ALL_KEPT],
-  ["model-refused-locked", ALL_KEPT],
-  ["model-refused-disk", ALL_KEPT],
-  ["model-refused-mcp", ALL_KEPT],
-  ["session-refused-locked", ALL_KEPT],
-  ["model-refused-disk-full", ALL_KEPT],
-  ["model-refused-mcp-connect", ALL_KEPT],
+  ["model-refused-once", { omp: ["kept", 1], "other-agent": ["restored", 2] }],
+  ["model-refused-then-not-found", { omp: ["kept", 1], "other-agent": ["replaced", 2] }],
+  ["model-refused-sign-in", BOTH_KEPT],
+  ["model-refused-unavailable", BOTH_KEPT],
+  ["model-refused-usage-limit", BOTH_KEPT],
+  ["model-refused-locked", BOTH_KEPT],
+  ["model-refused-disk", BOTH_KEPT],
+  ["model-refused-mcp", BOTH_KEPT],
+  ["session-refused-locked", BOTH_KEPT],
+  ["model-refused-disk-full", BOTH_KEPT],
+  ["model-refused-mcp-connect", BOTH_KEPT],
   ["model-refused-tagged", REFUSED_TWICE],
-  ["model-refused-because", ALL_KEPT],
-  ["model-refused-parenthesis", ALL_KEPT],
+  ["model-refused-because", BOTH_KEPT],
+  ["model-refused-parenthesis", BOTH_KEPT],
   ["model-refused-in-message", REFUSED_TWICE],
   ["model-refused-alias", REFUSED_TWICE],
-  ["model-list-failed", ALL_KEPT],
-  ["damaged-store", ALL_REPLACED],
-  ["damaged-store-bare", { omp: ["kept", 1], "other-agent": ["replaced", 1], fx: ["replaced", 1] }],
-  ["internal-classified", ALL_KEPT],
-  ["unreadable-store", ALL_REPLACED],
-  ["other-31002", ALL_KEPT],
+  ["model-list-failed", BOTH_KEPT],
+  ["damaged-store", BOTH_REPLACED],
+  ["damaged-store-bare", CUSTOM_AGENT_ONLY],
+  ["stack-overflow", BOTH_REPLACED],
+  ["internal-classified", BOTH_KEPT],
+  ["unreadable-store", BOTH_REPLACED],
+  ["other-31002", BOTH_KEPT],
   ["invalid-id", CUSTOM_AGENT_ONLY],
-  ["invalid-id-other", ALL_KEPT],
+  ["invalid-id-other", BOTH_KEPT],
   ["unknown-id", CUSTOM_AGENT_ONLY],
-  ["unknown-id-other", ALL_KEPT],
-  ["droid-unknown", ALL_KEPT],
-  ["droid-unknown-internal", ALL_KEPT],
-  ["droid-other-params", ALL_KEPT],
+  ["unknown-id-other", BOTH_KEPT],
+  ["droid-unknown", BOTH_KEPT],
+  ["droid-unknown-internal", BOTH_KEPT],
+  ["droid-other-params", BOTH_KEPT],
 ] as const satisfies readonly (readonly [string, Readonly<Record<Command, Expected>>])[];
 type LoadError = (typeof LOAD_ERRORS)[number][0];
+
+const FX_LOAD_ERRORS: Readonly<Partial<Record<LoadError, Expected>>> = {
+  unsupported: ["kept", 1],
+  "not-found-without-id": ["replaced", 1],
+  "invalid-id": ["kept", 1],
+  "unknown-id": ["kept", 1],
+};
 
 function expectedFor(
   command: LoadCommand,
   loadError: LoadError,
   expected: Readonly<Record<Command, Expected>>,
 ): Expected {
+  if (command === "fx") return FX_LOAD_ERRORS[loadError] ?? expected["other-agent"];
   if (command !== "droid") return expected[command];
   return loadError === "droid-unknown" ? ["replaced", 1] : expected["other-agent"];
 }
@@ -214,17 +208,52 @@ const HERMES_FAILURES = [
   ["LARGE", "context_too_long"],
   ["PARTIAL_FAILURE", "provider_unavailable"],
   ["PLAN", "usage_limit"],
+  ["CREDITS", "billing"],
+  ["CREDITS_GUIDE", "billing"],
+  ["CREDITS_402", "billing"],
+  ["CREDITS_UNVERIFIED", "billing"],
+  ["CREDITS_AFTER_TEXT", "billing"],
+  ["CREDITS_LIMIT", "usage_limit"],
+  ["CREDITS_THEN_LIMIT", "usage_limit"],
+  ["CREDITS_THEN_LARGE", "context_too_long"],
+  ["CREDITS_MENTIONED", "provider_internal_error"],
   ["SECRET", "permission"],
   ["PRIOR", "provider_internal_error"],
   ["__proto__", "provider_internal_error"],
   ["unknown", "provider_internal_error"],
 ] as const;
 
+const HERMES_NOT_READY = sourceText("error.provider.acpNotReadyBeforeStart", { provider: HERMES_LABEL });
+const HERMES_LOST = sourceText("error.provider.hermesConnectionLost");
+const HERMES_REFUSALS = [
+  { name: "STARTING", start: HERMES_NOT_READY, turn: HERMES_NOT_READY },
+  { name: "DRAINING", start: HERMES_NOT_READY, turn: HERMES_NOT_READY },
+  { name: "TIMED_OUT", start: HERMES_NOT_READY, turn: HERMES_LOST },
+  { name: "NO_DATA", start: HERMES_NOT_READY, turn: HERMES_LOST },
+  { name: "INACCESSIBLE", start: "Gateway inaccessible: authorization", turn: "Gateway inaccessible: authorization" },
+  { name: "LOST_TURN", start: "Send `/discard lost-1` here", turn: "Send `/discard lost-1` here" },
+] as const;
+
+const HERMES_REPORTS_ONLY: ReadonlySet<string> = new Set([
+  "THROTTLED",
+  "TIMED",
+  "FILTERED",
+  "CREDITS",
+  "CREDITS_GUIDE",
+  "CREDITS_402",
+  "CREDITS_UNVERIFIED",
+  "CREDITS_LIMIT",
+  "CREDITS_THEN_LIMIT",
+]);
+
 const HERMES_REPLY_CASES = [
   ["DENIED", "permission"],
   ["LIMIT", "rate_limit"],
   ["BILLING", "billing"],
+  ["BILLING_404", "billing"],
+  ["BILLING_LIMIT", "usage_limit"],
   ["BUSY", "provider_unavailable"],
+  ["MODEL", "model_not_found"],
   ["QUOTED", null],
   ["FOLLOWUP", null],
   ["WITH_USAGE", null],
@@ -346,6 +375,120 @@ async function runHermesLateReply(
   }
 }
 
+const HERMES_DELETE_PREFIXES: Readonly<Record<string, string>> = {
+  "built-in": "sessions delete local-",
+  custom: "--profile acp sessions delete local-",
+  "custom-profile-last": "--profile work sessions delete local-",
+};
+
+const HERMES_SESSION_AGENTS: readonly {
+  name: string;
+  provider: "hermes" | "acp";
+  flavor: AcpFlavor;
+  argv: readonly string[];
+  env: Readonly<Record<string, string>>;
+}[] = [
+  { name: "built-in", provider: "hermes", flavor: HERMES_ACP_FLAVOR, argv: ["acp"], env: {} },
+  {
+    name: "custom",
+    provider: "acp",
+    flavor: customAgentFlavor("hermes"),
+    argv: ["--profile", "acp", "acp", "--yolo"],
+    env: {},
+  },
+  {
+    name: "custom-profile-last",
+    provider: "acp",
+    flavor: customAgentFlavor("hermes"),
+    argv: ["acp", "--yolo", "--profile", "work"],
+    env: {},
+  },
+  { name: "hermes-acp", provider: "acp", flavor: customAgentFlavor("hermes-acp"), argv: [], env: {} },
+  {
+    name: "deletes over ACP",
+    provider: "hermes",
+    flavor: HERMES_ACP_FLAVOR,
+    argv: ["acp"],
+    env: { FAKE_DELETES: "1" },
+  },
+];
+
+interface HermesHelperSessions {
+  agent: string;
+  created: number;
+  kept: number;
+  chatKept: boolean;
+  chatReply: string;
+  helperReply: string;
+  failedHelper: boolean;
+  commands: string[];
+}
+
+async function runHermesHelperSessions(
+  directory: string,
+  workspace: string,
+  agent: (typeof HERMES_SESSION_AGENTS)[number],
+): Promise<HermesHelperSessions> {
+  const executable = join(directory, "bin", "hermes");
+  const log = join(directory, "log.jsonl");
+  const store = join(directory, "sessions");
+  await installFakeAgent(executable, "hermes-saved-sessions", { FAKE_LOG: log, FAKE_STORE: store, ...agent.env });
+  const createClient = (profileGeneration: boolean) =>
+    new AcpAgentClient({ executable, version: "1.0.3", source: "managed" }, 20_000, {
+      provider: agent.provider,
+      flavor: agent.flavor,
+      argv: agent.argv,
+      env: {},
+      label: HERMES_LABEL,
+      signInMessage: "Sign in to the fake Hermes.",
+      profileGeneration,
+    });
+  const model: AgentModelOption = {
+    provider: agent.provider,
+    id: "scripted",
+    name: "Scripted",
+    description: "",
+    supportedReasoningEfforts: [],
+    defaultReasoningEffort: "medium",
+    reasoningEffortConfigurable: false,
+  };
+  const helper = (prompt: string) => runCauseEffect(generateTextWithoutTools(createClient(true), model, prompt));
+  const client = createClient(false);
+  try {
+    client.start();
+    const chat = await startThread(client, { cwd: workspace });
+    await runTurn(client, chat, { text: "hello", timeoutMs: 10_000 });
+    const helperReply = await helper("OpenBot finish check.");
+    await helper("OpenBot finish check. BUSY");
+    const failedHelper = await helper("OpenBot finish check. FAIL").then(
+      () => false,
+      () => true,
+    );
+    const cleans = agent.name !== "hermes-acp";
+    if (cleans)
+      await waitForProvider(
+        `the ${agent.name} agent to keep only the chat session`,
+        async () => (await readdir(store)).length === 1,
+        30_000,
+      );
+    const chatReply = (await runTurn(client, chat, { text: "again", timeoutMs: 10_000 })).reply;
+    const entries = await readJsonl<{ event: string; args?: string[]; sessionId?: string }>(log);
+    const kept = await readdir(store);
+    return {
+      agent: agent.name,
+      created: entries.filter((entry) => entry.event === "created").length,
+      kept: kept.length,
+      chatKept: kept.includes(chat),
+      chatReply,
+      helperReply,
+      failedHelper,
+      commands: entries.flatMap((entry) => (entry.event === "command" ? [(entry.args ?? []).join(" ")] : [])),
+    };
+  } finally {
+    await stopClients([client]);
+  }
+}
+
 async function runItemsTurn(client: AgentClient, threadId: string, text: string): Promise<HermesBlockCase> {
   const items: { phase: string | null; text: string }[] = [];
   const listener = (notification: AppServerNotification) => {
@@ -431,6 +574,7 @@ interface Report {
   fxThreads: { turns: FxThreadCase[]; promptProcesses: number; resumes: number; lostSessionMissing: boolean };
   hermesEmptyReply: HermesCase[];
   hermesFailures: { flavor: string; reason: string; cause: string | null }[];
+  hermesRefusals: { flavor: string; name: string; start: string; turn: string | null }[];
   noWorkNotices: { flavor: string; reply: string; status: string | null; cause: string | null; error: string | null }[];
   cursorConnection: {
     name: string;
@@ -442,6 +586,7 @@ interface Report {
   hermesReasoningBlocks: HermesBlockCase[];
   hermesUnlistedModels: HermesUnlistedModel[];
   hermesLateReplies: HermesLateReply[];
+  hermesHelperSessions: HermesHelperSessions[];
   relayPlanContinuation: RelayPlanContinuation | null;
   cursorPlanContinuation: RelayPlanContinuation | null;
   checkedRelay: RelayPlanContinuation | null;
@@ -708,10 +853,12 @@ const report: Report = {
   fxThreads: { turns: [], promptProcesses: 0, resumes: 0, lostSessionMissing: false },
   hermesEmptyReply: [],
   hermesFailures: [],
+  hermesRefusals: [],
   cursorConnection: [],
   hermesReasoningBlocks: [],
   hermesUnlistedModels: [],
   hermesLateReplies: [],
+  hermesHelperSessions: [],
   noWorkNotices: [],
   relayPlanContinuation: null,
   cursorPlanContinuation: null,
@@ -908,16 +1055,21 @@ try {
       assert.equal(result.error, turn.error, `${name}: the turn error.`);
     }
     let cause: string | null = null;
+    let reportOnly = false;
     hermesClient.on("notification", (n) => {
+      if (n.method === "item/completed" && getRecord(n.params, "item")?.failureReport === true) reportOnly = true;
       if (n.method === "error") cause = getString(n.params, "causeCode");
     });
     for (const [reason, expected] of HERMES_FAILURES) {
       cause = null;
+      reportOnly = false;
       const result = await runTurn(hermesClient, threadId, { text: `FAIL:${reason}`, timeoutMs: 10_000 });
       report.hermesFailures.push({ flavor: entry.name, reason, cause });
       assert.equal(result.status, "failed", reason);
       assert.equal(cause, expected, `${entry.name} ${reason}: ${result.error}`);
+      assert.equal(reportOnly, HERMES_REPORTS_ONLY.has(reason), `${entry.name} ${reason}: the reply is only a report.`);
       assert.ok(result.error);
+      if (reason.startsWith("CREDITS") && expected === "billing") assert.match(result.error, /HTTP 4\d\d: /u);
       assert.doesNotMatch(result.error, /test-secret-value|admitted_turn_failed|__proto__/u);
       if (expected === "provider_internal_error")
         assert.equal(result.error, sourceText("error.provider.hermesTurnFailed"));
@@ -943,6 +1095,11 @@ try {
         assert.match(result.error ?? "", /HTTP [45]\d\d/u);
         assert.doesNotMatch(result.error ?? "", /test-secret-value/u);
         if (reason === "BUSY") assert.match(result.error ?? "", /\[redacted\]/u);
+        if (reason === "MODEL")
+          assert.equal(
+            result.error,
+            sourceText("error.provider.hermesProviderFailed", { detail: "HTTP 404: model 'scripted' not found" }),
+          );
       }
     }
     for (const [prompt, answer, thoughts] of HERMES_REASONING_BLOCK_CASES) {
@@ -960,11 +1117,60 @@ try {
     assert.deepEqual(notice.answers, [], `${entry.name} Hermes, the notice is not the agent's reply.`);
     const recovery = await runTurn(hermesClient, threadId, { text: "ANSWER", timeoutMs: 10_000 });
     assert.deepEqual(recovery, { status: "completed", reply: "Done.", error: null });
+    for (const refusal of HERMES_REFUSALS) {
+      const start = await startThread(hermesClient, { cwd: join(workspace, `REFUSE-${refusal.name}`) }).then(
+        () => "started",
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+      const turn = await runTurn(hermesClient, threadId, { text: `REFUSE-${refusal.name}`, timeoutMs: 10_000 });
+      report.hermesRefusals.push({ flavor: entry.name, name: refusal.name, start, turn: turn.error });
+      const name = `${entry.name} Hermes, ${refusal.name}`;
+      assert.ok(start.includes(refusal.start), `${name} before the message: ${start}`);
+      assert.ok(turn.error?.includes(refusal.turn), `${name} during the message: ${turn.error}`);
+    }
     cause = null;
     const lost = await runTurn(hermesClient, threadId, { text: "FAIL:GATEWAY", timeoutMs: 10_000 });
-    assert.equal(lost.error, sourceText("error.provider.hermesConnectionLost"));
+    assert.equal(lost.error, HERMES_LOST);
     assert.equal(cause, "network");
   }
+
+  report.hermesHelperSessions = await Promise.all(
+    HERMES_SESSION_AGENTS.map((agent) =>
+      runHermesHelperSessions(join(root, `hermes-sessions-${agent.name.replaceAll(" ", "-")}`), workspace, agent),
+    ),
+  );
+  for (const [index, agent] of HERMES_SESSION_AGENTS.entries()) {
+    const found = report.hermesHelperSessions[index];
+    const prefix = HERMES_DELETE_PREFIXES[agent.name];
+    assert.equal(found?.created, 8, `${agent.name}: one chat, three helpers and four model lists open a session.`);
+    assert.ok(found.chatKept, `${agent.name}: the chat session stays.`);
+    assert.equal(found.chatReply, "Done.", `${agent.name}: the chat goes on.`);
+    assert.equal(found.helperReply, "Done.", `${agent.name}: the helper answers.`);
+    assert.ok(found.failedHelper, `${agent.name}: the failed helper reports its failure.`);
+    assert.equal(found.kept, agent.name === "hermes-acp" ? 8 : 1, `${agent.name}: the sessions that stay.`);
+    assert.equal(found.commands.length, prefix ? 8 : 0, `${agent.name}: seven deletes and one repeat.`);
+    assert.ok(
+      found.commands.every((command) => command.startsWith(prefix ?? "none")),
+      `${agent.name}: the delete uses the profile of the agent.`,
+    );
+  }
+
+  for (const [argv, profile] of [
+    [
+      ["acp", "-p", "work"],
+      ["-p", "work"],
+    ],
+    [["acp", "--profile=work"], ["--profile=work"]],
+    [
+      ["-p", "work", "-m", "scripted", "acp"],
+      ["-p", "work"],
+    ],
+  ] as const)
+    assert.deepEqual(
+      customAgentFlavor("hermes").sessionDeleteCommand?.argv(argv, "local-1"),
+      [...profile, "sessions", "delete", "local-1", "--yes"],
+      `hermes ${argv.join(" ")}: the delete uses the profile of the agent.`,
+    );
 
   report.hermesLateReplies = await Promise.all(
     HERMES_LATE_AGENTS.map((agent) => runHermesLateReply(join(root, `hermes-late-${agent.name}`), workspace, agent)),
