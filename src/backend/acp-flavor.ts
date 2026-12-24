@@ -44,10 +44,12 @@ export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError" | "rat
 
 export type AcpConnectionFailure = "notFound" | "refused" | "certificate" | "unknown";
 
-interface AcpRetryUpdate {
+export interface AcpRetryUpdate {
   readonly attempt: number;
   readonly cause: AcpRetryCause;
   readonly connection?: AcpConnectionFailure;
+  readonly rateLimitFailure?: string;
+  readonly nextRetryAt?: number;
 }
 
 export interface AcpReplyEvent {
@@ -162,6 +164,7 @@ export interface AcpFlavor {
   unloadableOnBareRestoreError?: true;
   partialModelsAtStart?: true;
   noModelsAfterRetry?(argv: readonly string[], process: { pid: number | null; startedAt: number }): string;
+  accountWithoutModels?(reason: string): boolean;
   processWideModel?: true;
   setsConfigOnlyOnChange?: true;
   modelSetUnsaved?(error: RequestError): boolean;
@@ -234,19 +237,22 @@ export interface AcpFlavor {
   compactionNotice?: (method: string, params: DynamicRecord) => AcpCompactionNotice | null;
   clientMeta?: DynamicRecord;
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
-  retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
+  retryUpdate?: (update: SessionUpdate, redact: (text: string) => string) => AcpRetryUpdate | null;
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
   modelStallFactor?: (modelId: string | null) => number;
   attemptRetry?: (update: SessionUpdate) => boolean;
   finishedCompaction?: (update: SessionUpdate) => string | null;
   turnStallMs?: number;
+  stallMovesToBackup?: true;
   openToolStallMs?: number;
   runsCommand?: (step: ThreadItem) => boolean;
   startsSubagent?: (update: SessionUpdate) => boolean;
   subagentTools?: readonly string[];
   mcpServersPerDirectory?: true;
   mcpServersLoadWithSession?: true;
+  opensWithoutRefusedMcp?: true;
   mcpConnectLimitMs?: number;
+  mcpConnectsOneByOnePerUrl?: { acrossFoldersBefore: string };
   mcpListedBeforeOpenReply?: true;
   openWaitEnded?(error: unknown): boolean;
   mcpListLimit?: { ms: number; since: string };
@@ -259,6 +265,7 @@ export interface AcpFlavor {
   mcpServerLimit?: number;
   mcpToolCheck?: "kimi" | "kimi-cli";
   toolLoopRefusal?: { refused(error: unknown): boolean; sentBefore: string };
+  sessionEffortGone?(error: unknown): boolean;
   enableMcpServers?(cwd: string, names: readonly string[]): void;
   trustFolder?(cwd: string): void;
   mcpToolCallLimitMs?: number;
@@ -656,10 +663,19 @@ function hermesSessionNotFound(error: RequestError): boolean | null {
 
 const HERMES_EMPTY_REPLY_NOTICE = /^\s*⚠[^\n]*`continue`[^\n]*\/model[^\n]*\s*$/u;
 
-const HERMES_INTERRUPTED_NOTICE = /^\s*⚠[^\n]*\/stop[^\n]*\s*$/u;
+const HERMES_INTERRUPTED_NOTICE = /^\s*(?:⚠[^\n]*\/stop|Operation interrupted(?:: | during retry ))[^\n]*\s*$/u;
 
 const HERMES_REPLY_REASONING_BLOCK =
   /^(?:💭 \*\*[^\n]*\*\*\n```\n[\s\S]*?\n```|> 💭 \*\*[^\n]*\*\*(?:\n>(?: [^\n]*)?)*|-# 💭 [^\n]*(?:\n-#(?: [^\n]*)?)*)\n\n(?=[ \t]*\S)/u;
+
+export const HERMES_AGENT_NAME = "hermes-agent";
+
+const HERMES_BACKGROUND_START =
+  /^\{"status": "dispatched", "mode": "background"|^- \*\*notify_on_complete:\*\* True$/mu;
+
+export function startsHermesBackgroundWork(resultText: string): boolean {
+  return HERMES_BACKGROUND_START.test(resultText);
+}
 
 const HERMES_MCP_SERVER_LIMIT = 16;
 
@@ -697,6 +713,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   failureFromReply: hermesReportedFailure,
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
+  stallMovesToBackup: true,
   replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
@@ -857,6 +874,11 @@ function customSessionNotFound(error: RequestError, sessionId: string): boolean 
   return geminiCliSessionNotFound(error, sessionId) ?? ompSessionNotFound(error, sessionId);
 }
 
+function droidSessionNotFound(error: RequestError, sessionId: string): boolean | null {
+  if (error.code === -32602 && /\bUnknown session identifier\b/u.test(errorText(error))) return true;
+  return customSessionNotFound(error, sessionId);
+}
+
 const SESSION_REFUSED_CODE = -32901;
 
 function sessionRefused(error: unknown, reason: "session_already_open" | "session_busy"): boolean {
@@ -924,6 +946,7 @@ const customReportedFailure: NonNullable<AcpFlavor["failureFromReply"]> = (answe
 
 const OMP_ACP_FLAVOR: AcpFlavor = {
   reopenKeepsPrompts: true,
+  opensWithoutRefusedMcp: true,
   sessionNotFound: ompSessionNotFound,
   emptyAnswerFailure: customEmptyAnswerFailure,
   turnFailure: customTurnFailure,
@@ -934,6 +957,7 @@ const OMP_ACP_FLAVOR: AcpFlavor = {
 const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: customSessionNotFound,
   unloadableOnBareRestoreError: true,
+  opensWithoutRefusedMcp: true,
   sessionStillActive: customSessionStillActive,
   sessionBusy: customSessionBusy,
   emptyAnswerFailure: customEmptyAnswerFailure,
@@ -1014,6 +1038,7 @@ const CUSTOM_HERMES_FLAVOR: AcpFlavor = {
     customReportedFailure(answer, response, redact) ?? hermesReportedFailure(answer, response, redact),
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
+  stallMovesToBackup: true,
   replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
@@ -1043,6 +1068,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     compactsItself: true,
     turnStallMs: DEVIN_TURN_STALL_MS,
   },
+  droid: { ...CUSTOM_ACP_FLAVOR, sessionNotFound: droidSessionNotFound },
   "kiro-cli": {
     ...CUSTOM_ACP_FLAVOR,
     mcpToolCallLimitMs: 120_000,

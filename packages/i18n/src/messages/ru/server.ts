@@ -382,6 +382,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Показывать страницу CRM владельцам и администраторам, разрешить агентам читать CRM и синхронизировать Stripe. При выключении данные сохраняются.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "Показывать App Studio всем участникам этого сервера. Там можно создавать приложения в чате. При выключении приложения сохраняются. Участники на других компьютерах увидят изменение после повторного подключения.",
+  "server.settings.appStudioLoadFailed": "Не удалось загрузить настройку App Studio этого сервера.",
   "server.settings.backgroundCompaction": "Фоновое сжатие",
   "server.settings.backgroundCompactionDescription":
     "Агенты Claude и Pi готовят сжатие во время работы, поэтому длинный чат его не ждёт. Каждое подготовленное сжатие — это ещё один вызов модели.",
@@ -503,6 +507,9 @@ export const messages = {
     other: "Каждые {count} хода",
   },
   "server.settings.memoryReviewLoadFailed": "Не удалось загрузить настройку проверки памяти.",
+  "server.settings.skillLimit": "Навыков на агента",
+  "server.settings.skillLimitDescription": "Сколько навыков может быть у каждого агента на этом сервере.",
+  "server.settings.skillLimitLoadFailed": "Не удалось загрузить лимит навыков этого сервера.",
   "server.settings.skillLearning": "Обучение навыкам",
   "server.settings.skillLearningDescription": "Сохраняют ли агенты на этом сервере то, чему научились, как навыки.",
   "server.settings.skillLearningAutomatic": "Автоматически",

@@ -113,6 +113,11 @@ export const messages = {
   "error.backend.channelCompactNoSession": "此频道的成员还没有可压缩的对话。请在成员于频道中回答后再压缩。",
   "error.backend.channelCompactNotSupported": "此频道没有成员可以按需压缩。支持的成员会在上下文快满时自动压缩。",
   "error.backend.channelCompactProviderUnavailable": "频道成员的提供方目前无法使用。请刷新服务商，然后再次压缩频道。",
+  "error.backend.channelCompactSessionUnavailable":
+    "成员无法打开频道对话来压缩它。请在频道中发送一条消息，然后再次压缩。",
+  "error.backend.channelCompactStartFailed": "频道成员的提供方没有开始压缩。请稍后再次压缩频道，或开始新的对话。",
+  "error.backend.channelMemberCompactNotStarted":
+    "此智能体无法压缩其频道对话。频道的其他成员已压缩各自的对话。请稍后再次压缩频道。",
   "error.backend.channelArchived": "请先恢复此频道，再发送消息或更改任务。",
   "error.backend.channelArchiveRunning": "请先停止该频道中正在运行的工作，再删除它。",
   "error.backend.channelReferenceUnavailable": "所引用的频道消息不可用。",
@@ -402,6 +407,8 @@ export const messages = {
   "error.backend.mcpLocalServerOff":
     "这台电脑上 {address} 没有服务器响应。请启动该服务器，或在运行它的应用中将其开启，然后重试。",
   "error.backend.mcpServerBlocked": "这台电脑阻止了与该服务器的连接。请检查你的防火墙或安全软件，然后重试。",
+  "error.backend.mcpServerCookieCheck":
+    "该服务器要求进行会设置 Cookie 的浏览器检查。OpenBot 无法保留此 Cookie，因此无法连接。请让服务器所有者为此地址移除该检查，或使用其他地址。",
   "error.backend.mcpServerIncompatible":
     "该地址上有响应，但不是通过 Streamable HTTP 的 MCP 服务器。请检查 URL，并更新运行该服务器的应用。",
   "error.backend.mcpServerKeyNotAccepted": "服务器没有接受该 API 密钥。请检查密钥，然后重试。",

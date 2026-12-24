@@ -11,6 +11,7 @@ import {
   type AcpFlavor,
   type AcpProviderRefusal,
   type AcpRetryCause,
+  type AcpRetryUpdate,
   shownFailureDetail,
 } from "./acp-flavor";
 import { acpToolPlanSteps } from "./agent/plan-updates";
@@ -132,9 +133,12 @@ const ENDPOINT_CONNECTION_FAILURE = {
   unknown: "error.provider.customEndpointUnreachable",
 } as const satisfies Record<AcpConnectionFailure, keyof SourceMessages>;
 
-function openCodeRetryUpdate(
-  update: SessionUpdate,
-): { attempt: number; cause: AcpRetryCause; connection?: AcpConnectionFailure } | null {
+function nextRetryTime(value: unknown): { nextRetryAt?: number } {
+  const time = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(time) ? { nextRetryAt: time } : {};
+}
+
+function openCodeRetryUpdate(update: SessionUpdate, redact: (text: string) => string): AcpRetryUpdate | null {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
   const retry = update._meta["opencode/retry"];
   if (!isRecord(retry) || !isRecord(retry.error) || typeof retry.attempt !== "number") return null;
@@ -144,6 +148,15 @@ function openCodeRetryUpdate(
   const message = String(retry.error.message ?? "");
   const attempt = Math.max(1, retry.attempt - 1);
   if (cause === "unreachable") return { attempt, cause, connection: connectionFailure(message) };
+  if (cause === "rateLimited")
+    return {
+      attempt,
+      cause,
+      rateLimitFailure: sourceText("error.provider.opencodeRateLimited", {
+        detail: shownFailureDetail(redact(message)),
+      }),
+      ...nextRetryTime(retry.nextRetryAt),
+    };
   return { attempt, cause: cause === "serverError" && OPENCODE_OUT_OF_MEMORY.test(message) ? "outOfMemory" : cause };
 }
 
@@ -524,7 +537,18 @@ function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null
     : null;
 }
 
+function isOpenCodeEffortGone(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32603 &&
+    isRecord(error.data) &&
+    error.data.errorName === "provider.no-route" &&
+    /^(?:Internal error: )?Variant unavailable for /u.test(error.message)
+  );
+}
+
 export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
+  sessionEffortGone: isOpenCodeEffortGone,
   toolPlan: (name, update) =>
     name === "todowrite" && update.status === "completed" ? acpToolPlanSteps(update.rawOutput) : null,
   sessionNotFound: (error, sessionId) =>
@@ -632,6 +656,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   messagePerId: true,
   mcpServersPerDirectory: true,
   mcpConnectLimitMs: 30_000,
+  mcpConnectsOneByOnePerUrl: { acrossFoldersBefore: "2.5.0" },
   openToolStallMs: 30 * 60_000,
   runsCommand: runsOpenCodeCommand,
   relayStdioMcpServers: true,

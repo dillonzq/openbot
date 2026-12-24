@@ -663,6 +663,12 @@ export const messages = {
   "mobile.server.settings.memoryReviewOff": "끄기",
   "mobile.server.settings.memoryReviewTurns": { other: "{count}턴마다" },
   "mobile.server.settings.memoryReviewLoadFailed": "메모리 검토 설정을 불러올 수 없었어요.",
+  "mobile.server.settings.skillLimit": "에이전트당 스킬 수",
+  "mobile.server.settings.skillLimitDescription": "이 서버의 각 에이전트가 가질 수 있는 스킬 수예요.",
+  "mobile.server.settings.skillLimitLoadFailed": "이 서버의 스킬 한도를 불러오지 못했어요.",
+  "mobile.server.settings.skillLimitSaveFailed": "스킬 한도를 저장하지 못했어요. 다시 시도해 주세요.",
+  "mobile.server.settings.skillLimitUnsupported":
+    "여기에서 스킬 한도를 변경하려면 이 서버의 OpenBot을 업데이트해 주세요.",
   "mobile.server.settings.skillLearning": "스킬 학습",
   "mobile.server.settings.skillLearningDescription": "이 서버의 에이전트가 배운 내용을 스킬로 저장할지 여부입니다.",
   "mobile.server.settings.skillLearningAutomatic": "자동",
@@ -1436,7 +1442,8 @@ export const messages = {
   "mobile.server.providers.claudeKeyAlternative":
     "또는 Anthropic API 키를 사용하세요. Claude 요금제 없이도 작동하며, Anthropic이 각 요청을 키에 청구합니다.",
   "mobile.server.providers.claudePlanHint": "Claude 로그인에는 Claude Code가 포함된 Claude 요금제가 필요합니다.",
-  "mobile.server.providers.museKeyInUse": "Muse는 로그인이 아닌 이 키를 사용해요. 로그인을 사용하려면 키를 제거하세요.",
+  "mobile.server.providers.museKeyInUse":
+    "Muse Code는 로그인이 아닌 이 키를 사용해요. 로그인을 사용하려면 키를 제거하세요.",
   "mobile.server.providers.sectionUse": "사용",
   "mobile.server.providers.useProvider": "{name} 사용",
   "mobile.server.providers.turnOnToUse": "{name}을(를) 사용하려면 켜세요.",
@@ -1610,6 +1617,8 @@ export const messages = {
   "mobile.server.planLimits.window.total": "전체",
   "mobile.server.planLimits.window.cursorModels": "Cursor 모델",
   "mobile.server.planLimits.window.otherModels": "기타 모델",
+  "mobile.server.planLimits.money.balance": "잔액",
+  "mobile.server.planLimits.money.spentThisMonth": "이번 달 사용액",
   "mobile.server.settings.updates": "업데이트",
   "mobile.server.settings.updateAvailable": "업데이트 가능",
   "mobile.server.route.updates": "업데이트",

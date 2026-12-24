@@ -47,6 +47,7 @@ import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
 import { readDocumentToolShape } from "./agent/document-reader";
 import { EMAIL_TOOL_DEFINITIONS } from "./agent/email-tool";
+import { PLAYTEST_GAME_TOOL } from "./agent/game-playtest";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
 import { readImageToolShape } from "./agent/image-reader";
 import {
@@ -76,7 +77,9 @@ import {
 } from "./agent/sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS } from "./agent/skill-tools";
 import { startNewChatToolSchema } from "./agent/start-new-chat-tool";
+import { PREVIOUS_GAME_FILE_TOOL } from "./agent/studio-history";
 import { ANSWER_TEAMMATE_QUESTION_TOOL, answerTeammateQuestionToolSchema } from "./agent/teammate-question-relay";
+import { READ_USAGE_TOOL, readUsageToolSchema } from "./agent/usage-tool";
 import { readVideoToolShape } from "./agent/video-reader";
 import { CREATE_WEBHOOK_ROUTINE_TOOL, UPDATE_WEBHOOK_ROUTINE_TOOL } from "./agent/webhook-routine-tool";
 import {
@@ -465,6 +468,8 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description: DASHBOARD_PAGE_TOOL_DESCRIPTION,
     shape: dashboardPageToolSchema.shape,
   },
+  PLAYTEST_GAME_TOOL,
+  PREVIOUS_GAME_FILE_TOOL,
   {
     name: "html_preview",
     description: `Privately preview HTML before html_render. Check the screenshot, height and console and fix errors. ${VISUAL_PAGE_RULES}`,
@@ -606,6 +611,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       "List the models each provider offers: id, name, reasoning efforts, and the default model that create_agent uses for a provider only. With no query, each provider lists its default, the models in use and its first models; omittedModels counts the rest. A provider with more than one account lists them: id, label and state, its own sign-in (id default) first. Read-only.",
     shape: listModelsToolSchema.shape,
+  },
+  {
+    name: READ_USAGE_TOOL,
+    description:
+      "Read the plan usage (quota) left on each provider account: percent and reset time per window. yours marks your account. unavailable and notReported mean unknown. Some minutes old. Read-only.",
+    shape: readUsageToolSchema.shape,
   },
   {
     name: "interrupt_agent",

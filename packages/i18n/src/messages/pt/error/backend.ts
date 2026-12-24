@@ -138,6 +138,12 @@ export const messages = {
     "Nenhum membro deste canal pode compactar sob demanda. Os membros que suportam isso compactam o contexto automaticamente quando ele está quase cheio.",
   "error.backend.channelCompactProviderUnavailable":
     "O provedor dos membros do canal não está funcionando agora. Atualize os provedores e compacte o canal de novo.",
+  "error.backend.channelCompactSessionUnavailable":
+    "Os membros não conseguiram abrir a conversa do canal para compactá-la. Envie uma mensagem no canal e compacte de novo.",
+  "error.backend.channelCompactStartFailed":
+    "O provedor dos membros do canal não iniciou a compactação. Compacte o canal de novo mais tarde ou comece uma nova conversa.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Este agente não conseguiu compactar a conversa dele no canal. Os outros membros do canal compactaram as deles. Compacte o canal de novo mais tarde.",
   "error.backend.channelArchived": "Restaure este canal para poder enviar mensagens ou alterar tarefas.",
   "error.backend.channelArchiveRunning": "Pare o trabalho em andamento neste canal e depois exclua-o.",
   "error.backend.channelReferenceUnavailable": "A mensagem do canal referenciada está indisponível.",
@@ -490,6 +496,8 @@ export const messages = {
     "Nenhum servidor responde em {address} neste computador. Inicie o servidor ou ative-o no app que o executa e tente novamente.",
   "error.backend.mcpServerBlocked":
     "Este computador bloqueou a conexão com o servidor. Verifique seu firewall ou software de segurança e tente novamente.",
+  "error.backend.mcpServerCookieCheck":
+    "Este servidor pede uma verificação de navegador que define um cookie. O OpenBot não consegue manter esse cookie, então não consegue se conectar. Peça ao dono do servidor para remover essa verificação neste endereço ou use outro endereço.",
   "error.backend.mcpServerIncompatible":
     "Algo respondeu neste endereço, mas não como um servidor MCP por Streamable HTTP. Verifique a URL e atualize o app que executa o servidor.",
   "error.backend.mcpServerKeyNotAccepted": "O servidor não aceitou a chave de API. Confira a chave e tente de novo.",

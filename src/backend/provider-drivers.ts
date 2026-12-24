@@ -108,6 +108,7 @@ import type {
   McpServerSource,
   McpToolRuntimeSource,
 } from "./mcp-provider-shapes";
+import { readMistralUsage } from "./mistral-usage";
 import { MuseAgentClient } from "./muse-client";
 import { isPublicAddress } from "./network-address";
 import {
@@ -130,8 +131,10 @@ import {
   openCodeModelName,
   openCodeSignInMessage,
 } from "./opencode-config";
-import { openCodeGoKeyPlugin, openCodeKeepsOwnGoKey } from "./opencode-go-key-plugin";
+import { OPENCODE_GO_KEY_PLUGIN } from "./opencode-go-key-plugin";
 import { openCodeModelReadsOnlyText } from "./opencode-model-inputs";
+import { OPENCODE_NUL_TEXT_PLUGIN } from "./opencode-nul-text-plugin";
+import { openCodeLoadsPlugins, writeOpenCodePlugin } from "./opencode-plugin";
 import {
   checkOpenCodeGoKey,
   hasOpenCodeMediaSignIn,
@@ -142,6 +145,7 @@ import {
   readOpenCodeRefusal,
   readOpenCodeStoredKey,
   readOpenCodeTruncatedReplyTokens,
+  readOpenCodeTurnUsage,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
 import { openRouterServiceTiers } from "./openrouter-service-tiers";
@@ -554,6 +558,7 @@ const COPILOT_ARGV: readonly string[] = ["--acp", "--no-auto-update"];
 const MISTRAL_ENV: Readonly<Record<string, string>> = {
   VIBE_ENABLE_TELEMETRY: "false",
   VIBE_EXPERIMENTAL_ENABLE_MODEL_CATALOG: "true",
+  ...(process.platform === "darwin" ? { VIBE_TOKEN_STORE: "file" } : {}),
 };
 
 const MISTRAL_SIGN_IN_ON_OTHER_DEVICE_ENV: Readonly<Record<string, string>> = {
@@ -645,7 +650,7 @@ function claudeAgentEnvironment(context: ProviderClientContext): ClaudeEnvironme
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
         ? { ENABLE_PROMPT_CACHING_1H: "1" }
         : {}),
-      ...environment?.(inherited, "count", agentId),
+      ...environment?.(inherited, process.platform === "win32" ? "parameters" : "count", agentId),
       ...claudeProviderVariables(context, Boolean(ownKey)),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...(ownKey ? { ANTHROPIC_API_KEY: ownKey } : {}),
@@ -811,7 +816,9 @@ function openCodeGoKey(context: ProviderClientContext): string | null {
 }
 
 function savedGoKeyPlugin(cli: AgentCliInfo, context: ProviderClientContext): string | null {
-  return openCodeGoKey(context) ? openCodeGoKeyPlugin(context.providerStateDirectory, cli.version) : null;
+  return openCodeGoKey(context)
+    ? writeOpenCodePlugin(OPENCODE_GO_KEY_PLUGIN, context.providerStateDirectory, cli.version)
+    : null;
 }
 
 function openCodeSecrets(context: ProviderClientContext): () => readonly string[] {
@@ -993,7 +1000,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
       modelHasOwnUsageWindow: claudeHasOwnWeeklyLimit,
     },
-    catalog: { modelName: claudeModelName, modelFields: serviceTierFields },
+    catalog: { modelName: claudeModelName, modelFields: serviceTierFields, relistWhileRunning: true },
     resolveCli: resolveClaudeCli,
     createClient: (cli, requestTimeoutMs, context) =>
       new ClaudeAgentClient(
@@ -1149,7 +1156,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
               openCodeAgentConfig(mediaSignIn, openCodeUserExperimental(processEnv)),
               openCodeEndpoints(context),
               openCodeGoKey(context),
-              savedGoKeyPlugin(cli, context),
+              {
+                goKey: savedGoKeyPlugin(cli, context),
+                nulText: writeOpenCodePlugin(OPENCODE_NUL_TEXT_PLUGIN, context.providerStateDirectory, cli.version),
+              },
             ),
             ...keyEnv,
             ...(confinement ? OPENCODE_CONFINED_ENV : {}),
@@ -1196,8 +1206,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           Effect.runSync(
             readOpenCodeTruncatedReplyTokens(sessionId, { ...process.env, ...context.agentEnvironment?.() }),
           ),
+        storedTurnUsage: (sessionId, sinceMs) =>
+          Effect.runSync(
+            readOpenCodeTurnUsage(sessionId, sinceMs, { ...process.env, ...context.agentEnvironment?.() }),
+          ),
         savedKeyShadowed: () => {
-          if (!openCodeKeepsOwnGoKey(cli.version) || savedGoKeyPlugin(cli, context)) return false;
+          if (!openCodeLoadsPlugins(cli.version) || savedGoKeyPlugin(cli, context)) return false;
           const ownKey = Effect.runSync(
             readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),
           );
@@ -1232,12 +1246,9 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         redactValues: openCodeSecrets(context),
         extraEnv: () => ({
           ...opencodeEnv(cli),
-          ...openCodeConfigEnv(
-            OPENCODE_PROFILE_CONFIG,
-            openCodeEndpoints(context),
-            openCodeGoKey(context),
-            savedGoKeyPlugin(cli, context),
-          ),
+          ...openCodeConfigEnv(OPENCODE_PROFILE_CONFIG, openCodeEndpoints(context), openCodeGoKey(context), {
+            goKey: savedGoKeyPlugin(cli, context),
+          }),
           ...clearedInheritedOpenCodeKeyEnv(openCodeGoKey(context)),
         }),
         signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
@@ -1702,6 +1713,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         mcpToolRuntimes: context.mcpToolRuntimes,
         mcpEndpoint: context.mcpEndpoint,
         history: context.history?.("mistral"),
+        readRateLimits: (connection) => readMistralUsage(connection, discoveryFolder("mistral")),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

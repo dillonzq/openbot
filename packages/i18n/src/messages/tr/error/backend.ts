@@ -132,6 +132,12 @@ export const messages = {
     "Bu kanalın hiçbir üyesi istek üzerine sıkıştıramaz. Bunu destekleyen üyeler, bağlamları neredeyse dolduğunda otomatik olarak sıkıştırır.",
   "error.backend.channelCompactProviderUnavailable":
     "Kanal üyelerinin sağlayıcısı şu anda çalışmıyor. Sağlayıcıları yenileyin, ardından kanalı yeniden sıkıştırın.",
+  "error.backend.channelCompactSessionUnavailable":
+    "Üyeler sıkıştırmak için kanal konuşmalarını açamadı. Kanala bir mesaj gönderin, ardından yeniden sıkıştırın.",
+  "error.backend.channelCompactStartFailed":
+    "Kanal üyelerinin sağlayıcısı sıkıştırmayı başlatmadı. Kanalı daha sonra yeniden sıkıştırın veya yeni bir konuşma başlatın.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Bu ajan kanal konuşmasını sıkıştıramadı. Kanalın diğer üyeleri kendi konuşmalarını sıkıştırdı. Kanalı daha sonra yeniden sıkıştırın.",
   "error.backend.channelArchived": "Mesaj göndermek ya da görevleri değiştirmek için önce bu kanalı geri yükleyin.",
   "error.backend.channelArchiveRunning": "Bu kanaldaki devam eden işi durdurun, ardından kanalı silin.",
   "error.backend.channelReferenceUnavailable": "Başvurulan kanal mesajı kullanılamıyor.",
@@ -458,6 +464,8 @@ export const messages = {
     "Bu bilgisayarda {address} adresinde yanıt veren bir sunucu yok. Sunucuyu başlatın veya onu çalıştıran uygulamada açın, ardından tekrar deneyin.",
   "error.backend.mcpServerBlocked":
     "Bu bilgisayar sunucu bağlantısını engelledi. Güvenlik duvarınızı veya güvenlik yazılımınızı kontrol edin, ardından tekrar deneyin.",
+  "error.backend.mcpServerCookieCheck":
+    "Bu sunucu, çerez ayarlayan bir tarayıcı denetimi istiyor. OpenBot bu çerezi saklayamadığı için bağlanamıyor. Sunucu sahibinden bu adres için denetimi kaldırmasını isteyin veya başka bir adres kullanın.",
   "error.backend.mcpServerIncompatible":
     "Bu adreste bir şey yanıt verdi, ancak Streamable HTTP üzerinden bir MCP sunucusu olarak değil. URL'yi kontrol edin ve sunucuyu çalıştıran uygulamayı güncelleyin.",
   "error.backend.mcpServerKeyNotAccepted": "Sunucu API anahtarını kabul etmedi. Anahtarı kontrol edip yeniden deneyin.",

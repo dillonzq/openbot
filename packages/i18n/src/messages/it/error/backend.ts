@@ -134,6 +134,12 @@ export const messages = {
     "Nessun membro di questo canale può compattare su richiesta. I membri che lo supportano compattano il contesto automaticamente quando è quasi pieno.",
   "error.backend.channelCompactProviderUnavailable":
     "Il provider dei membri del canale non funziona ora. Aggiorna i provider, poi compatta di nuovo il canale.",
+  "error.backend.channelCompactSessionUnavailable":
+    "I membri non sono riusciti ad aprire la conversazione del canale per compattarla. Invia un messaggio nel canale, poi compattalo di nuovo.",
+  "error.backend.channelCompactStartFailed":
+    "Il provider dei membri del canale non ha avviato la compattazione. Compatta di nuovo il canale più tardi, oppure inizia una nuova conversazione.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Questo agente non è riuscito a compattare la sua conversazione del canale. Gli altri membri del canale hanno compattato le loro. Compatta di nuovo il canale più tardi.",
   "error.backend.channelArchived": "Per inviare messaggi o cambiare le attività, ripristina prima questo canale.",
   "error.backend.channelArchiveRunning": "Interrompi il lavoro in corso in questo canale, poi eliminalo.",
   "error.backend.channelReferenceUnavailable": "Il messaggio del canale citato non è disponibile.",
@@ -482,6 +488,8 @@ export const messages = {
     "Nessun server risponde a {address} su questo computer. Avvia il server, oppure attivalo nell’app che lo esegue, poi riprova.",
   "error.backend.mcpServerBlocked":
     "Questo computer ha bloccato la connessione al server. Controlla il firewall o il software di sicurezza e riprova.",
+  "error.backend.mcpServerCookieCheck":
+    "Questo server richiede un controllo del browser che imposta un cookie. OpenBot non può conservare questo cookie, quindi non può connettersi. Chiedi al proprietario del server di rimuovere questo controllo per questo indirizzo, oppure usa un altro indirizzo.",
   "error.backend.mcpServerIncompatible":
     "Qualcosa ha risposto a questo indirizzo, ma non come server MCP su Streamable HTTP. Controlla l’URL e aggiorna l’app che esegue il server.",
   "error.backend.mcpServerKeyNotAccepted":

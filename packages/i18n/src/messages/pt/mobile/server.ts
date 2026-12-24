@@ -692,6 +692,12 @@ export const messages = {
   "mobile.server.settings.memoryReviewOff": "Desativada",
   "mobile.server.settings.memoryReviewTurns": { one: "A cada {count} turno", other: "A cada {count} turnos" },
   "mobile.server.settings.memoryReviewLoadFailed": "Não foi possível carregar a configuração de revisão de memórias.",
+  "mobile.server.settings.skillLimit": "Habilidades por agente",
+  "mobile.server.settings.skillLimitDescription": "Quantas habilidades cada agente neste servidor pode ter.",
+  "mobile.server.settings.skillLimitLoadFailed": "Não foi possível carregar o limite de habilidades deste servidor.",
+  "mobile.server.settings.skillLimitSaveFailed": "Não foi possível salvar o limite de habilidades. Tente de novo.",
+  "mobile.server.settings.skillLimitUnsupported":
+    "Atualize o OpenBot neste servidor para alterar o limite de habilidades aqui.",
   "mobile.server.settings.skillLearning": "Aprendizado de habilidades",
   "mobile.server.settings.skillLearningDescription":
     "Se os agentes deste servidor salvam o que aprendem como habilidades.",
@@ -1513,7 +1519,7 @@ export const messages = {
     "Ou use uma chave de API da Anthropic. Ela funciona sem um plano Claude. A Anthropic cobra cada solicitação na chave.",
   "mobile.server.providers.claudePlanHint": "O login no Claude precisa de um plano Claude que inclua o Claude Code.",
   "mobile.server.providers.museKeyInUse":
-    "O Muse usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
+    "O Muse Code usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
   "mobile.server.providers.sectionUse": "Uso",
   "mobile.server.providers.useProvider": "Usar {name}",
   "mobile.server.providers.turnOnToUse": "Ative {name} para usá-lo.",
@@ -1692,6 +1698,8 @@ export const messages = {
   "mobile.server.planLimits.window.total": "Total",
   "mobile.server.planLimits.window.cursorModels": "Modelos do Cursor",
   "mobile.server.planLimits.window.otherModels": "Outros modelos",
+  "mobile.server.planLimits.money.balance": "Saldo",
+  "mobile.server.planLimits.money.spentThisMonth": "Gasto neste mês",
   "mobile.server.settings.updates": "Atualizações",
   "mobile.server.settings.updateAvailable": "Atualização disponível",
   "mobile.server.route.updates": "Atualizações",

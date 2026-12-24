@@ -382,9 +382,9 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
   },
   muse: {
     id: "muse",
-    displayName: "Muse",
-    cliName: "Muse CLI",
-    onboardingDescription: "Included with OpenBot",
+    displayName: "Muse Code",
+    cliName: "Muse Code CLI",
+    onboardingDescription: "Muse Code plan or Meta API key",
     signInMessage: "Sign in to Muse on the host computer to continue.",
     installGuideLink: null,
     defaultModel: "",
@@ -523,6 +523,12 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
 export const AGENT_PROVIDER_DESCRIPTORS: readonly AgentProviderDescriptor[] = AGENT_PROVIDERS.map(
   (provider) => AGENT_PROVIDER_DESCRIPTOR_TABLE[provider],
 );
+
+const SPEND_REPORTING_PROVIDERS = ["mistral", "deepseek", "openrouter"] as const satisfies readonly AgentProviderId[];
+
+export function showsAccountUsage(provider: AgentProviderId): boolean {
+  return agentProviderDescriptor(provider).reportsUsage || isOneOf(SPEND_REPORTING_PROVIDERS, provider);
+}
 
 export function agentProviderDescriptor(provider: AgentProviderId): AgentProviderDescriptor {
   return AGENT_PROVIDER_DESCRIPTOR_TABLE[provider];
@@ -725,8 +731,15 @@ export function accountUsageCoversModel(provider: AgentProviderId, model: string
   return true;
 }
 
-export function accountUsageHasReading(limit: Pick<AccountUsageLimit, "primary" | "secondary" | "groups">): boolean {
-  return Boolean(limit.primary || limit.secondary || limit.groups?.some((group) => group.primary || group.secondary));
+export function accountUsageHasReading(
+  limit: Pick<AccountUsageLimit, "primary" | "secondary" | "groups" | "money">,
+): boolean {
+  return Boolean(
+    limit.primary ||
+      limit.secondary ||
+      limit.money?.length ||
+      limit.groups?.some((group) => group.primary || group.secondary),
+  );
 }
 
 export function usageQuotaForModel(

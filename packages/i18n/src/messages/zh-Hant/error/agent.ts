@@ -93,6 +93,8 @@ export const messages = {
   "error.agent.waitBeforeProviderChange": "請等目前輪次和佇列完成後，再更改供應商。",
   "error.agent.waitForTasksBeforeProviderChange": "該助手的任務正在執行。請等它們完成或停止它們，再更改供應商。",
   "error.agent.waitBeforeClearContext": "請等目前輪次和佇列完成後，再開始新對話。",
+  "error.agent.stopBeforeClearContext":
+    "助手正在工作，或佇列中有等待的訊息。請停止助手並移除等待的訊息，或等待它完成。然後再開始新對話。",
   "error.agent.waitBeforeCompactContext": "請等目前輪次和佇列完成後，再壓縮上下文。",
   "error.agent.waitBeforeDeleteHistory": "請等目前輪次和佇列結束後再刪除歷史記錄。",
   "error.agent.compactContextUnavailable": "該助手目前無法壓縮上下文。",
@@ -176,6 +178,12 @@ export const messages = {
   "error.agent.webSearchSignIn": "網頁搜尋需要使用 ChatGPT 帳號登入 Codex。",
   "error.agent.webSearchBusy": "正在執行的搜尋和旁支問題過多。請稍後重試。",
   "error.agent.webSearchFailed": "網頁搜尋未完成。請重試。",
+  "error.agent.webSearchAccount": "此 {provider} 帳戶無法使用網頁搜尋。請檢查其方案，或使用其他帳戶登入 {provider}。",
+  "error.agent.webSearchRefused":
+    "{provider} 拒絕了網頁搜尋。它可能遮蔽了此網路：某些服務會遮蔽 VPN、代理或某些國家/地區。該帳戶也可能不允許搜尋。請關閉 VPN 或使用其他網路，然後再次搜尋。如果仍然失敗，請檢查 {provider} 帳戶。",
+  "error.agent.webSearchProviderBusy": "{provider} 正忙。請等待幾分鐘，然後再次搜尋。",
+  "error.agent.webSearchOffline": "OpenBot 無法連線到 {provider} 進行網頁搜尋。請檢查網路連線，然後再次搜尋。",
+  "error.agent.webSearchUnavailable": "{provider} 無法完成網頁搜尋。",
   "error.agent.busyMessageModeLocalOnly": "助手工作期間訊息的處理方式只能在執行該助手的電腦上設定。",
   "error.agent.backupModelsLocalOnly": "備用模型只能在執行該智慧體的電腦上設定。",
   "error.agent.backupModelsAtLimit":

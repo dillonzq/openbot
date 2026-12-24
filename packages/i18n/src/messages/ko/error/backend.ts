@@ -128,6 +128,12 @@ export const messages = {
     "이 채널의 어떤 멤버도 요청 시 압축할 수 없습니다. 지원하는 멤버는 컨텍스트가 거의 가득 차면 자동으로 압축합니다.",
   "error.backend.channelCompactProviderUnavailable":
     "채널 멤버의 제공자가 지금 작동하지 않아요. 제공자를 새로 고친 다음 채널을 다시 압축해 주세요.",
+  "error.backend.channelCompactSessionUnavailable":
+    "멤버가 압축하려고 채널 대화를 열지 못했어요. 채널에 메시지를 보낸 다음 다시 압축해 주세요.",
+  "error.backend.channelCompactStartFailed":
+    "채널 멤버의 제공자가 압축을 시작하지 않았어요. 나중에 채널을 다시 압축하거나 새 대화를 시작해 주세요.",
+  "error.backend.channelMemberCompactNotStarted":
+    "이 에이전트는 채널 대화를 압축하지 못했어요. 채널의 다른 멤버는 압축했어요. 나중에 채널을 다시 압축해 주세요.",
   "error.backend.channelArchived": "메시지를 보내거나 작업을 변경하려면 먼저 이 채널을 복원하세요.",
   "error.backend.channelArchiveRunning": "이 채널에서 실행 중인 작업을 중지한 다음 삭제하세요.",
   "error.backend.channelReferenceUnavailable": "참조한 채널 메시지를 사용할 수 없어요.",
@@ -451,6 +457,8 @@ export const messages = {
     "이 컴퓨터의 {address}에서 응답하는 서버가 없어요. 서버를 시작하거나 서버를 실행하는 앱에서 켠 후 다시 시도해 주세요.",
   "error.backend.mcpServerBlocked":
     "이 컴퓨터가 서버 연결을 차단했어요. 방화벽이나 보안 소프트웨어를 확인한 후 다시 시도해 주세요.",
+  "error.backend.mcpServerCookieCheck":
+    "이 서버는 쿠키를 설정하는 브라우저 확인을 요구해요. OpenBot은 이 쿠키를 유지할 수 없어서 연결할 수 없어요. 서버 소유자에게 이 주소의 확인을 해제해 달라고 요청하거나 다른 주소를 사용하세요.",
   "error.backend.mcpServerIncompatible":
     "이 주소에서 응답은 있지만 Streamable HTTP 기반 MCP 서버가 아니에요. URL을 확인하고 서버를 실행하는 앱을 업데이트하세요.",
   "error.backend.mcpServerKeyNotAccepted": "서버가 API 키를 받아들이지 않았어요. 키를 확인한 다음 다시 시도하세요.",

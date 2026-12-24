@@ -106,6 +106,8 @@ export const messages = {
   "error.agent.waitForTasksBeforeProviderChange":
     "이 에이전트의 작업이 실행 중이에요. 제공자를 변경하기 전에 작업이 끝날 때까지 기다리거나 작업을 중지해 주세요.",
   "error.agent.waitBeforeClearContext": "새 채팅을 시작하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
+  "error.agent.stopBeforeClearContext":
+    "에이전트가 작업 중이거나 대기열에 메시지가 기다리고 있어요. 에이전트를 중지하고 대기 중인 메시지를 삭제하거나, 끝날 때까지 기다리세요. 그런 다음 새 채팅을 시작하세요.",
   "error.agent.waitBeforeCompactContext": "컨텍스트를 압축하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.agent.waitBeforeDeleteHistory": "기록을 삭제하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.agent.compactContextUnavailable": "이 에이전트는 지금 컨텍스트를 압축할 수 없어요.",
@@ -194,6 +196,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "웹 검색을 사용하려면 ChatGPT 계정으로 Codex에 로그인해야 합니다.",
   "error.agent.webSearchBusy": "실행 중인 검색과 사이드 질문이 너무 많습니다. 잠시 후 다시 시도하세요.",
   "error.agent.webSearchFailed": "웹 검색이 완료되지 않았습니다. 다시 시도하세요.",
+  "error.agent.webSearchAccount":
+    "이 {provider} 계정은 웹 검색을 사용할 수 없습니다. 요금제를 확인하거나 다른 계정으로 {provider}에 로그인하세요.",
+  "error.agent.webSearchRefused":
+    "{provider}에서 웹 검색을 거부했습니다. 이 네트워크를 차단했을 수 있습니다. 일부 서비스는 VPN, 프록시 또는 일부 국가를 차단합니다. 계정에 검색이 허용되지 않았을 수도 있습니다. VPN을 끄거나 다른 네트워크를 사용한 다음 다시 검색하세요. 또 실패하면 {provider} 계정을 확인하세요.",
+  "error.agent.webSearchProviderBusy": "{provider}이(가) 사용 중입니다. 몇 분 기다린 후 다시 검색하세요.",
+  "error.agent.webSearchOffline":
+    "OpenBot이 웹 검색을 위해 {provider}에 연결하지 못했습니다. 인터넷 연결을 확인한 후 다시 검색하세요.",
+  "error.agent.webSearchUnavailable": "{provider}이(가) 웹 검색을 하지 못했습니다.",
   "error.agent.busyMessageModeLocalOnly":
     "에이전트가 작업 중일 때 메시지를 처리하는 방식은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.backupModelsLocalOnly": "백업 모델은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",

@@ -31,6 +31,8 @@ export const messages = {
     "{provider} bu mesajı OpenBot araçları olmadan çalıştırdı; bu yüzden ajan takım arkadaşlarına ulaşamadı, tarayıcıyı kullanamadı ve dosya ekleyemedi. Yeniden deneyin.",
   "error.provider.acpToolsMissingInChat":
     "{provider} bu sohbette OpenBot araçlarını yüklemedi; bu yüzden ajan burada takım arkadaşlarına ulaşamaz, tarayıcıyı kullanamaz ve dosya ekleyemez. Araçları yeniden yüklemek için yeni bir sohbet başlatın.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} OpenBot araçlarını kabul etmiyor; bu yüzden bu ajan onlar olmadan çalışır. Takım arkadaşlarına ulaşamaz, tarayıcıyı kullanamaz, dosya ekleyemez ve MCP sunucularınızı kullanamaz.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider}, {name} MCP sunucusunu başlatamadı, bu yüzden yanıt durdu. Bu sunucu OpenBot'ta değil, kendi {provider} ayarlarınızda. Sunucuyu orada kaldırın veya onarın, ardından yeni bir sohbet başlatın.",
   "error.provider.endpointsReadOnly":
@@ -181,6 +183,8 @@ export const messages = {
     "Claude CLI bulundu ama başlatılamadı. Yeni bir terminalde `claude --version` çalıştırın.",
   "error.provider.claudeManagedNotStarted": "Claude indirildi ancak başlatılamadı. OpenBot içinde yeniden indirin.",
   "error.provider.claudeMissing": "Claude indirilmemiş. Devam etmek için OpenBot'ta indirin.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "Bu Claude Code, OpenBot’un verdiği dosyaları açamıyor. Bu, WSL içinde çalıştığında olabilir. Sağlayıcılar’da Claude için “OpenBot sürümünü kullan” görünüyorsa onu seçin. Görünmüyorsa OpenBot’u çalıştıran bilgisayarda bu Claude Code’u PATH’ten kaldırın ve OpenBot’u yeniden başlatın.",
   "error.provider.grokOutdated":
     "Grok CLI {version} eski kalmış. OpenBot için 1.0.5 ya da daha yeni bir sürüm gerekir.",
   "error.provider.grokNotStarted": "Grok CLI bulundu ama başlatılamadı.",
@@ -501,6 +505,8 @@ export const messages = {
   "error.provider.hermesMissing": "Hermes Agent yüklü değil. Yükleyin ve yeniden deneyin.",
   "error.provider.hermesNotStarted":
     "Hermes Agent başlatılamadı. Bir terminalde `hermes --version` komutunu çalıştırın.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version}, Windows'ta OpenBot'a bağlanamıyor. 0.23.6 veya daha yenisine güncellemek için bir terminalde `hermes update` komutunu çalıştırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.hermesVersionUnreadable": "Hermes Agent sürümü okunamıyor.",
   "error.provider.hermesSignIn":
     "Hermes'i kullanmak için Nous Portal ile oturum açın veya bir terminalde `hermes setup` komutunu çalıştırın.",
@@ -616,7 +622,7 @@ export const messages = {
   "error.provider.opencodeCompactionFailed":
     "Model, bağlam penceresinde yer açmak için bu uzun sohbeti özetleyemedi. OpenBot, sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Yeniden deneyin. Hata sürerse daha güçlü bir model seçin.",
   "error.provider.museMcpStartupFault":
-    "Muse bir MCP sunucusunu başlatamadı ve bu oturumda MCP’yi engelledi. OpenBot, sohbet geçmişiyle yeni bir Muse oturumu başlattı. Tekrar deneyin. Hata devam ederse bu ajan için Bilgisayar Kullanımı’nı veya başarısız olan MCP sunucusunu kapatın.",
+    "Muse Code bir MCP sunucusunu başlatamadı ve bu oturumda MCP’yi engelledi. OpenBot, sohbet geçmişiyle yeni bir Muse Code oturumu başlattı. Tekrar deneyin. Hata devam ederse bu ajan için Bilgisayar Kullanımı’nı veya başarısız olan MCP sunucusunu kapatın.",
   "error.provider.claudeSessionMissing":
     "Claude Code bu sohbetin kayıtlı oturumunu bulamadı. OpenBot sohbet geçmişiyle yeni bir Claude Code oturumu başlattı. Tekrar deneyin.",
   "error.provider.claudeMcpHistoryRefused":
@@ -802,45 +808,45 @@ export const messages = {
   "error.provider.piModelInvalid": "Sağlayıcısını içeren bir Pi modeli seçin.",
   "error.provider.piToolInvalid": "Araç geçersiz bir sonuç döndürdü.",
   "error.provider.piSignIn": "Ana makinede Pi içinde /login komutunu kullanın. Oturum açma tamamlanınca Pi'yi kapatın.",
-  "error.provider.museBusy": "Muse oturumu meşgul.",
-  "error.provider.museStopped": "Muse istemcisi çalışmıyor.",
-  "error.provider.museUnexpectedProvider": "Muse beklenmeyen bir model sağlayıcısı döndürdü.",
-  "error.provider.museNoActiveTurn": "Muse'un yönlendirilecek etkin bir turu yok.",
-  "error.provider.museInvalidProtocol": "Muse geçersiz bir protokol yanıtı döndürdü.",
-  "error.provider.museNotStarted": "Muse başlamadı.",
-  "error.provider.museNativeWindows": "Muse, Windows'ta yerel bir yürütülebilir dosya gerektirir.",
-  "error.provider.museStartTimeout": "Muse başlatması zaman aşımına uğradı.",
-  "error.provider.museStartStopped": "Muse başlatma sırasında durdu.",
-  "error.provider.museProtocolVersion": "Desteklenmeyen Muse protokol sürümü.",
-  "error.provider.museHistoryRequired": "Muse oturum geçmişini saklamalıdır.",
-  "error.provider.museRequestUnsupported": "Desteklenmeyen Muse sunucu isteği.",
+  "error.provider.museBusy": "Muse Code oturumu meşgul.",
+  "error.provider.museStopped": "Muse Code istemcisi çalışmıyor.",
+  "error.provider.museUnexpectedProvider": "Muse Code beklenmeyen bir model sağlayıcısı döndürdü.",
+  "error.provider.museNoActiveTurn": "Muse Code'un yönlendirilecek etkin bir turu yok.",
+  "error.provider.museInvalidProtocol": "Muse Code geçersiz bir protokol yanıtı döndürdü.",
+  "error.provider.museNotStarted": "Muse Code başlamadı.",
+  "error.provider.museNativeWindows": "Muse Code, Windows'ta yerel bir yürütülebilir dosya gerektirir.",
+  "error.provider.museStartTimeout": "Muse Code başlatması zaman aşımına uğradı.",
+  "error.provider.museStartStopped": "Muse Code başlatma sırasında durdu.",
+  "error.provider.museProtocolVersion": "Desteklenmeyen Muse Code protokol sürümü.",
+  "error.provider.museHistoryRequired": "Muse Code oturum geçmişini saklamalıdır.",
+  "error.provider.museRequestUnsupported": "Desteklenmeyen Muse Code sunucu isteği.",
   "error.provider.museConnectionFailed":
-    "Muse bağlantısı başarısız oldu. Kayıtlı geçmişini kurtarmak için konuşmayı sürdürün.",
-  "error.provider.museChatStopped": "Muse bu yanıt sırasında durdu. Mesajınızı yeniden gönderin.",
-  "error.provider.museUnknownSession": "Bilinmeyen Muse oturumu.",
+    "Muse Code bağlantısı başarısız oldu. Kayıtlı geçmişini kurtarmak için konuşmayı sürdürün.",
+  "error.provider.museChatStopped": "Muse Code bu yanıt sırasında durdu. Mesajınızı yeniden gönderin.",
+  "error.provider.museUnknownSession": "Bilinmeyen Muse Code oturumu.",
   "error.provider.museInvalidToolResult": "Geçersiz OpenBot aracı sonucu.",
-  "error.provider.museMcpRequired": "Muse oturum MCP sunucularını desteklemelidir.",
-  "error.provider.museSessionMismatch": "Muse farklı bir oturum döndürdü.",
-  "error.provider.museCompactRejected": "Muse sıkıştırmayı kabul etmedi.",
-  "error.provider.museTurnMismatch": "Muse farklı bir tur döndürdü.",
-  "error.provider.museHistoryMismatch": "Muse geçmişi oturumlar arasında karıştı.",
-  "error.provider.museRecoveryFailed": "Muse eksik olayları kurtaramadı.",
-  "error.provider.museHistoryStalled": "Muse geçmiş imleci ilerlemedi.",
-  "error.provider.museApprovalUnavailable": "Muse bu onay yanıtını sunmadı.",
-  "error.provider.museHistoryOwner": "Muse geçmişi başka bir oturuma ait.",
-  "error.provider.museHistoryMissing": "Muse oturum geçmişini döndürmedi.",
-  "error.provider.museEmptyInput": "Muse metin veya görsel gerektirir.",
-  "error.provider.museMethodUnsupported": "Muse {method} yöntemini desteklemiyor.",
-  "error.provider.museTurnFailed": "Muse turu başarısız oldu.",
+  "error.provider.museMcpRequired": "Muse Code oturum MCP sunucularını desteklemelidir.",
+  "error.provider.museSessionMismatch": "Muse Code farklı bir oturum döndürdü.",
+  "error.provider.museCompactRejected": "Muse Code sıkıştırmayı kabul etmedi.",
+  "error.provider.museTurnMismatch": "Muse Code farklı bir tur döndürdü.",
+  "error.provider.museHistoryMismatch": "Muse Code geçmişi oturumlar arasında karıştı.",
+  "error.provider.museRecoveryFailed": "Muse Code eksik olayları kurtaramadı.",
+  "error.provider.museHistoryStalled": "Muse Code geçmiş imleci ilerlemedi.",
+  "error.provider.museApprovalUnavailable": "Muse Code bu onay yanıtını sunmadı.",
+  "error.provider.museHistoryOwner": "Muse Code geçmişi başka bir oturuma ait.",
+  "error.provider.museHistoryMissing": "Muse Code oturum geçmişini döndürmedi.",
+  "error.provider.museEmptyInput": "Muse Code metin veya görsel gerektirir.",
+  "error.provider.museMethodUnsupported": "Muse Code {method} yöntemini desteklemiyor.",
+  "error.provider.museTurnFailed": "Muse Code turu başarısız oldu.",
   "error.provider.museModelUnavailable":
-    "Muse bu modeli kullanamıyor. Muse, bu ajanın çalıştığı ülkede kullanılamıyor olabilir ya da bu hesabın modele erişimi olmayabilir. Başka bir model seçip yeniden deneyin.\n{detail}",
+    "Muse Code bu modeli kullanamıyor. Muse Code, bu ajanın çalıştığı ülkede kullanılamıyor olabilir ya da bu hesabın modele erişimi olmayabilir. Başka bir model seçip yeniden deneyin.\n{detail}",
   "error.provider.museSavedKeyFailed":
-    "Muse bu isteği tamamlayamadı. Muse oturum açmanızı değil, kayıtlı Meta API anahtarınızı kullanır. Anahtarı değiştirin veya oturum açmanızı kullanmak için Ayarlar'da kaldırın.\n{detail}",
+    "Muse Code bu isteği tamamlayamadı. Muse Code oturum açmanızı değil, kayıtlı Meta API anahtarınızı kullanır. Anahtarı değiştirin veya oturum açmanızı kullanmak için Ayarlar'da kaldırın.\n{detail}",
   "error.provider.museProfileUnsupported":
-    "Muse, harici araçlara erişim olmadan profil oluşturamaz. Profili oluşturmak için başka bir sağlayıcı kullanın, ardından ajan için Muse'u seçin.",
+    "Muse Code, harici araçlara erişim olmadan profil oluşturamaz. Profili oluşturmak için başka bir sağlayıcı kullanın, ardından ajan için Muse Code'u seçin.",
   "error.provider.museAuthUnverified":
-    "Muse kimlik doğrulaması doğrulanmadı. Ana makinede bağlanın veya bir Meta API anahtarı ayarlayın.",
-  "error.provider.museSignIn": "Devam etmek için ana makinede Muse'da oturum açın.",
+    "Muse Code kimlik doğrulaması doğrulanmadı. Ana makinede bağlanın veya bir Meta API anahtarı ayarlayın.",
+  "error.provider.museSignIn": "Devam etmek için ana makinede Muse Code'da oturum açın.",
   "error.provider.inceptionSignIn": "Devam etmek için bir Inception API anahtarı ekleyin.",
   "error.provider.deepseekSignIn": "Devam etmek için bir DeepSeek API anahtarı ekleyin.",
   "error.provider.openrouterKeyLimit":

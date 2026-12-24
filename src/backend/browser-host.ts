@@ -62,7 +62,7 @@ import {
   session,
   type WebContents,
   WebContentsView,
-  type WebContentsWillFrameNavigateEventParams,
+  type WebContentsWillRedirectEventParams,
   webContents,
 } from "electron";
 import { writeJsonFileAtomically } from "./atomic-json-file";
@@ -528,6 +528,8 @@ function runBrowserTool<Name extends BrowserToolName>(
 }
 
 const PAYMENT_APPROVED = "Approved by the owner or within the card limits. Do not ask to approve this payment again.";
+const RECORDING_ENDED_BEFORE_SECRET =
+  "OpenBot ended this recording before a password, code or card entry, so that the value is not in the video. The video shows the steps before it. To record the next steps, call recording_start. On a page that received the value, it works only after the tab opens a new page.";
 const AGENT_CODE_CARD_FILL =
   "Card fill is unavailable while a script from evaluate can still run in this page or in another open page of this site. First close or navigate each other tab of this site, also a popup or opener tab where you did not run evaluate. A tab of another chat or agent can also block the fill, and list_tabs does not show it: when no other tab of this site is in list_tabs, ask the user to close the other tabs of this site. Then reload this page with navigate direction=reload, not with evaluate or by opening its address again, take a fresh snapshot, and call fill_card again, or use request_takeover.";
 
@@ -815,6 +817,7 @@ export class BrowserHost {
     window.on("show", wakeSeenTabs);
     window.on("restore", wakeSeenTabs);
     window.on("focus", wakeSeenTabs);
+    this.#followWindowSound(window);
     this.#memoryLow = options.memoryLow ?? (() => false);
     this.#idleMemoryLow = options.idleMemoryLow ?? Effect.sync(this.#memoryLow);
     this.#memoryCritical = options.memoryCritical ?? (() => false);
@@ -1427,6 +1430,7 @@ export class BrowserHost {
   }
 
   setPictureInPictureWindow(window: BrowserWindow | null, options: { shortcuts?: boolean } = {}): void {
+    if (window && window !== this.#pictureInPictureWindow) this.#followWindowSound(window);
     this.#pictureInPictureWindow = window;
     this.#pictureInPictureShortcuts = window !== null && options.shortcuts === true;
     if (!window && this.#target === "picture-in-picture") {
@@ -2064,7 +2068,7 @@ export class BrowserHost {
     tab.diagnostics.clearDiagnostics();
     this.#emitChanged();
     yield* Effect.gen({ self: this }, function* () {
-      yield* this.#enqueue(tabId, () => this.#recorder.discard(tabId, "tab-closed"), true);
+      yield* this.#discardRecordingForPerson(tabId);
     }).pipe(
       Effect.catch((operationFailure) =>
         Effect.gen({ self: this }, function* () {
@@ -2104,7 +2108,7 @@ export class BrowserHost {
     stopCookieBanners(tab.contents);
     tab.diagnostics.clearDiagnostics();
     this.#emitChanged();
-    yield* this.#enqueue(tabId, () => this.#recorder.discard(tabId, "tab-closed"), true).pipe(
+    yield* this.#discardRecordingForPerson(tabId).pipe(
       Effect.catch((operationFailure) =>
         Effect.gen({ self: this }, function* () {
           if (this.#userControlTabIds.get(tabId) === holder) this.#endUserControl(tabId);
@@ -2113,6 +2117,16 @@ export class BrowserHost {
       ),
     );
   });
+
+  #discardRecordingForPerson(tabId: string): Effect.Effect<void, BrowserOperationError> {
+    const recordedAtStart = this.#recorder.isRecording(tabId);
+    return this.#enqueue(
+      tabId,
+      () =>
+        recordedAtStart || this.#recorder.isRecording(tabId) ? this.#recorder.discardWithVideo(tabId) : Effect.void,
+      true,
+    );
+  }
 
   releaseUserControl(tabId: string): void {
     if (!this.#userControlTabIds.has(tabId)) return;
@@ -2346,7 +2360,7 @@ export class BrowserHost {
         args.tabId,
         (_tab, keepQueueBlocked) =>
           Effect.gen({ self: this }, function* () {
-            yield* this.#recorder.discard(args.tabId, "requested");
+            yield* this.#recorder.endBeforeSecret(args.tabId);
             tab.diagnostics.clearDiagnostics();
             return yield* boundEngineOperation(
               tab,
@@ -2447,8 +2461,9 @@ export class BrowserHost {
             let movedInPage = false;
             const contents = tab.contents;
             const addressBefore = contents.getURL();
-            const blockLeak = (event: ElectronEvent<WebContentsWillFrameNavigateEventParams>) => {
-              if (!secrets.some((value) => urlCarriesSecret(event.url, value))) return;
+            const blockLeak = (event: { url: string; isMainFrame: boolean; preventDefault: () => void }) => {
+              const address = this.#addressOpenToOthers(tab, event);
+              if (!secrets.some((value) => urlCarriesSecret(address, value))) return;
               leaked = true;
               event.preventDefault();
               stopWaiting();
@@ -2473,7 +2488,13 @@ export class BrowserHost {
               contents.once("destroyed", finish);
               return Effect.sync(cleanup);
             });
-            if (vault) contents.on("will-frame-navigate", blockLeak);
+            const blockFrameRedirectLeak = (event: ElectronEvent<WebContentsWillRedirectEventParams>) => {
+              if (!event.isMainFrame) blockLeak(event);
+            };
+            if (vault) {
+              contents.on("will-frame-navigate", blockLeak);
+              contents.on("will-redirect", blockFrameRedirectLeak);
+            }
             yield* Effect.gen({ self: this }, function* () {
               yield* this.#enqueue(
                 args.tabId,
@@ -2533,6 +2554,7 @@ export class BrowserHost {
               Effect.ensuring(
                 Effect.sync(() => {
                   contents.off("will-frame-navigate", blockLeak);
+                  contents.off("will-redirect", blockFrameRedirectLeak);
                   protection.running = false;
                   tab.diagnostics.clearDiagnostics();
                   if (protection.replaced) {
@@ -2602,8 +2624,26 @@ export class BrowserHost {
       );
   }
 
-  #blockKeptSecretNavigation(tab: BrowserHostTab, event: { url: string; preventDefault: () => void }): boolean {
-    if (!keptSecretIn(tab, event.url)) return false;
+  #addressOpenToOthers(tab: BrowserHostTab, navigation: { url: string; isMainFrame: boolean }): string {
+    const origin = urlOrigin(navigation.url);
+    const page = webPageOrigin(tab.contents.getURL());
+    if (
+      navigation.isMainFrame ||
+      !origin?.startsWith("https:") ||
+      !page ||
+      !websiteMatchesOrigin({ url: page, autofill: "anywhere" }, origin) ||
+      this.#agentCodeReaches(tab, [origin]) ||
+      this.#cacheTaintedOrigins.get(this.#tabSession(tab))?.has(origin)
+    )
+      return navigation.url;
+    return withoutFragment(navigation.url);
+  }
+
+  #blockKeptSecretNavigation(
+    tab: BrowserHostTab,
+    event: { url: string; isMainFrame: boolean; preventDefault: () => void },
+  ): boolean {
+    if (!keptSecretIn(tab, this.#addressOpenToOthers(tab, event))) return false;
     event.preventDefault();
     tab.diagnostics.add({
       kind: "load",
@@ -3605,8 +3645,10 @@ export class BrowserHost {
       Effect.gen({ self: this }, function* () {
         const tabId = args.tabId;
         yield* browserSync(() => this.#requireToolTab(params, tabId));
+        const artifact = yield* this.#enqueue(tabId, () => this.#recorder.stop(tabId));
         return textResult({
-          artifact: yield* this.#enqueue(tabId, () => this.#recorder.stop(tabId)),
+          artifact,
+          ...(artifact.stoppedReason === "secret-entry" ? { note: RECORDING_ENDED_BEFORE_SECRET } : {}),
         });
       }),
     act: ({ args }, params) =>
@@ -3966,7 +4008,7 @@ export class BrowserHost {
                   }
                   current.chargedCardFill = charge;
                   if (!alreadyCharged) vault.charged?.(fill);
-                  yield* this.#recorder.discard(args.tabId, "requested");
+                  yield* this.#recorder.endBeforeSecret(args.tabId);
                   return true;
                 }),
               onFill: () => {
@@ -5404,7 +5446,30 @@ export class BrowserHost {
     }
   }
 
+  #followWindowSound(window: BrowserWindow): void {
+    const syncTabSound = () => this.#syncTabSound();
+    window.on("hide", syncTabSound);
+    window.on("show", syncTabSound);
+    window.on("minimize", syncTabSound);
+    window.on("restore", syncTabSound);
+    window.on("focus", syncTabSound);
+  }
+
+  #syncTabSound(): void {
+    for (const { contents, view } of this.#tabs.values()) {
+      if (contents.isDestroyed()) continue;
+      const window = this.#mountedViews.get(view);
+      const muted = !this.#viewShown(view) || !window || !this.#windowSeen(window);
+      if (contents.isAudioMuted() !== muted) contents.setAudioMuted(muted);
+    }
+  }
+
   #syncAttachedView(): void {
+    this.#placeAttachedView();
+    this.#syncTabSound();
+  }
+
+  #placeAttachedView(): void {
     this.#releasePressHoldsOutOfView();
     const tab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : null;
     const targetWindow = this.#target === "picture-in-picture" ? this.#pictureInPictureWindow : this.#window;
@@ -5501,8 +5566,10 @@ export class BrowserHost {
 
   #viewSeen(view: WebContentsView): boolean {
     if (!this.#viewShown(view)) return false;
-    const window = this.#window;
-    if (this.#mountedViews.get(view) !== window) return true;
+    return this.#mountedViews.get(view) !== this.#window || this.#windowSeen(this.#window);
+  }
+
+  #windowSeen(window: BrowserWindow): boolean {
     if (process.platform === "darwin" && app.isHidden()) return false;
     return !window.isDestroyed() && window.isVisible() && !window.isMinimized();
   }

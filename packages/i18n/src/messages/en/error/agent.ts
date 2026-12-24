@@ -107,6 +107,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.waitForTasksBeforeProviderChange":
     "Tasks of this agent are running. Wait for them to finish, or stop them, before changing provider.",
   "error.agent.waitBeforeClearContext": "Wait for the active turn and queue to finish before starting a new chat.",
+  "error.agent.stopBeforeClearContext":
+    "The agent is working, or messages wait in its queue. Stop the agent and remove the waiting messages, or wait until it finishes. Then start a new chat.",
   "error.agent.waitBeforeCompactContext": "Wait for the active turn and queue to finish before compacting the context.",
   "error.agent.waitBeforeDeleteHistory": "Wait for the active turn and queue to finish before deleting the history.",
   "error.agent.compactContextUnavailable": "This agent cannot compact its context now.",
@@ -195,6 +197,14 @@ export const messages = defineMessages("error.agent", {
   "error.agent.webSearchSignIn": "Web search needs a Codex sign-in with a ChatGPT account.",
   "error.agent.webSearchBusy": "Too many searches and side questions are running. Try again shortly.",
   "error.agent.webSearchFailed": "The web search did not finish. Try again.",
+  "error.agent.webSearchAccount":
+    "This {provider} account cannot use web search. Check its plan, or sign in to {provider} with a different account.",
+  "error.agent.webSearchRefused":
+    "{provider} refused the web search. It may block this network: some services block VPNs, proxies or some countries. The account may also not be allowed to search. Turn off the VPN or use a different network, then search again. If it fails again, check the {provider} account.",
+  "error.agent.webSearchProviderBusy": "{provider} is busy. Wait a few minutes, then search again.",
+  "error.agent.webSearchOffline":
+    "OpenBot could not reach {provider} for the web search. Check the internet connection, then search again.",
+  "error.agent.webSearchUnavailable": "{provider} could not do the web search.",
   "error.agent.busyMessageModeLocalOnly":
     "What messages do while the agent works can only be set on the computer that runs the agent.",
   "error.agent.backupModelsLocalOnly": "Backup models can only be set on the computer that runs the agent.",

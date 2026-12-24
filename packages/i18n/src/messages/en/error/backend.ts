@@ -127,6 +127,12 @@ export const messages = defineMessages("error.backend", {
     "No member of this channel can compact on request. Members that support it compact their context automatically when it is almost full.",
   "error.backend.channelCompactProviderUnavailable":
     "The provider of the channel members does not work now. Refresh the providers, then compact the channel again.",
+  "error.backend.channelCompactSessionUnavailable":
+    "The members could not open their channel conversation to compact it. Send a message in the channel, then compact it again.",
+  "error.backend.channelCompactStartFailed":
+    "The provider of the channel members did not start the compaction. Compact the channel again later, or start a new conversation.",
+  "error.backend.channelMemberCompactNotStarted":
+    "This agent could not compact its channel conversation. The other members of the channel compacted theirs. Compact the channel again later.",
   "error.backend.channelArchived": "Restore this channel before sending messages or changing tasks.",
   "error.backend.channelArchiveRunning": "Stop the running work in this channel, then delete it.",
   "error.backend.channelReferenceUnavailable": "The referenced channel message is unavailable.",
@@ -482,6 +488,8 @@ export const messages = defineMessages("error.backend", {
     "No server answers at {address} on this computer. Start the server, or turn it on in the app that runs it, then try again.",
   "error.backend.mcpServerBlocked":
     "This computer blocked the connection to the server. Check your firewall or security software, then try again.",
+  "error.backend.mcpServerCookieCheck":
+    "This server asks for a browser check that sets a cookie. OpenBot cannot keep this cookie, so it cannot connect. Ask the owner of the server to remove this check for this address, or use a different address.",
   "error.backend.mcpServerIncompatible":
     "Something answered at this address, but not as an MCP server over Streamable HTTP. Check the URL, and update the app that runs the server.",
   "error.backend.mcpServerKeyNotAccepted": "The server did not accept the API key. Check the key, then try again.",

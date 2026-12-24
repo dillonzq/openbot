@@ -47,6 +47,7 @@ import { setDiskRestoreProbe } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { LATEST_SCHEMA_VERSION, NewerDatabaseError } from "../backend/openbot-database-schema";
 import { perfTime } from "../backend/perf-probe-hooks";
+import type { ClosedPeriod } from "../backend/routine-store";
 import { OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { watchAppArchive } from "./app-archive-watch";
 import { readAppVariant, resolveAppIconPath, resolveLogoColorIconPath, resolveMenuBarIconPath } from "./app-icon";
@@ -77,6 +78,7 @@ import { tintDevelopmentIcon } from "./development-worktree-icon";
 import { removeDevinDesktopShellEnvironment } from "./devin-desktop-environment";
 import { stopStuckExitAfterLimit } from "./exit-watchdog";
 import { filePreviewPages } from "./file-preview-pages";
+import { GAME_ENGINE_SCHEME } from "./game-engine-protocol";
 import { watchGpuInfo } from "./gpu-compositing";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
 import { hostedDiskRestoreProbe, takeHostedServerEnvironment } from "./hosted-server-bootstrap";
@@ -100,6 +102,7 @@ import { browserIpcHandlers } from "./ipc/browser-handlers";
 import { channelFolderIpcHandlers } from "./ipc/channel-folder-handlers";
 import { channelMemoryIpcHandlers } from "./ipc/channel-memory-handlers";
 import { channelRoutineIpcHandlers } from "./ipc/channel-routine-handlers";
+import { chatLinkIpcHandlers } from "./ipc/chat-link-handlers";
 import { computerUseIpcHandlers } from "./ipc/computer-use-handlers";
 import { creditsIpcHandlers } from "./ipc/credits-handlers";
 import { crmIpcHandlers } from "./ipc/crm-handlers";
@@ -110,6 +113,7 @@ import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
 import { emailIpcHandlers } from "./ipc/email-handlers";
 import { emailLinkIpcHandlers } from "./ipc/email-link-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
+import { gameStudioIpcHandlers } from "./ipc/game-studio-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
 import { hostedServerIpcHandlers } from "./ipc/hosted-server-handlers";
@@ -166,6 +170,7 @@ import {
 } from "./linux-wayland-output";
 import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
 import { hideMacDockWithoutWindow, setDockIcon } from "./mac-dock";
+import { configureMacGpu } from "./mac-gpu-recovery";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
   BlockedWindowError,
@@ -251,6 +256,7 @@ const logger = createOpenBotLogger("main");
 let crashTrace: TraceFile | null = null;
 let runMarker: RunMarker | null = null;
 let previousUncleanExit: UncleanExitProperties | null = null;
+let closedPeriod: ClosedPeriod | undefined;
 let startAttempts: StartAttempts | null = null;
 let previousStartHalt: StartHaltRecord | null = null;
 let startHaltExitCode: number | null = null;
@@ -436,15 +442,17 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (hasSingleInstanceLock) {
   startMainLog(join(app.getPath("userData"), "logs"));
   crashReporter.start({ uploadToServer: false });
-  if (!localServerChild)
-    ({ marker: runMarker, previous: previousUncleanExit } = RunMarker.start({
-      userDataPath: app.getPath("userData"),
-      crashDumpsPath: app.getPath("crashDumps"),
-      appVersion: app.getVersion(),
-      server: hostedServer !== null || serverMode !== null,
-      now: Date.now(),
-      bootedAt: Date.now() - uptime() * 1_000,
-    }));
+  const run = RunMarker.start({
+    userDataPath: app.getPath("userData"),
+    crashDumpsPath: app.getPath("crashDumps"),
+    appVersion: app.getVersion(),
+    server: hostedServer !== null || serverMode !== null,
+    now: Date.now(),
+    bootedAt: Date.now() - uptime() * 1_000,
+  });
+  runMarker = run.marker;
+  closedPeriod = run.closedPeriod;
+  if (!localServerChild) previousUncleanExit = run.previous;
   if (previousUncleanExit)
     logger.warn(
       `The previous run did not quit cleanly (${previousUncleanExit.phase}, ${previousUncleanExit.uptime_class}, ${previousUncleanExit.crash_dump_count} crash dumps).`,
@@ -487,6 +495,7 @@ const linuxGpuMode = configureLinuxGpu({
   server: hostedServer !== null || serverMode !== null,
   movedForSoftwareRendering,
 });
+configureMacGpu({ ownsInstance: hasSingleInstanceLock });
 if (hasSingleInstanceLock && movedForSoftwareRendering)
   logger.info(
     linuxGpuMode.hardwareAcceleration
@@ -526,6 +535,10 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: "openbot-remote-visual",
     privileges: { standard: true, secure: true },
+  },
+  {
+    scheme: GAME_ENGINE_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
   {
     scheme: "openbot-video",
@@ -614,6 +627,7 @@ const {
   forwardVoiceLiveEvent,
   forwardGeminiLiveEvent,
   forwardSpeechModelStatus,
+  forwardGameEngineStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
   forwardGitHubConnectorStatus,
@@ -897,6 +911,7 @@ function registerIpcHandlers({
   busyMessageMode,
   agentDefaults,
   agentMemoryLimit,
+  agentSkillLimit,
   retention,
   memoryReview,
   skillLearning,
@@ -916,6 +931,7 @@ function registerIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   backgroundCompaction,
+  appStudio,
   promptSuggestions,
   voiceAudio,
   mediaApprovalCredits,
@@ -969,6 +985,7 @@ function registerIpcHandlers({
   voice,
   hostVoiceModel,
   hostSignalHome,
+  gameStudio,
   speech,
   voiceServer,
   geminiLive,
@@ -1040,6 +1057,19 @@ function registerIpcHandlers({
       trace,
       resources: resourceMonitor,
       startup,
+    }),
+    ...gameStudioIpcHandlers({
+      service,
+      engineStatus: gameStudio.engineStatus,
+      saveApp: gameStudio.saveApp,
+      remoteServers,
+      isGameWindow: (contents) => windowHolder.current?.webContents === contents || windows.isGameWindow(contents),
+      windows: {
+        targets: windows.gameWindowTargets,
+        open: windows.openGameWindow,
+        close: windows.closeGameWindow,
+        toggleFullScreen: windows.toggleGameFullScreen,
+      },
     }),
     ...dynamicIslandIpcHandlers({
       dynamicIsland,
@@ -1207,6 +1237,10 @@ function registerIpcHandlers({
       takePending: () => takePendingDeepLink("email")?.link ?? null,
       openInMainWindow: (link) => acceptDeepLink({ kind: "email", link }),
     }),
+    ...chatLinkIpcHandlers({
+      takePending: () => takePendingDeepLink("chat")?.link ?? null,
+      openInMainWindow: (link) => acceptDeepLink({ kind: "chat", link }),
+    }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
     ...routineIpcHandlers({ service, remoteServers, workflows }),
@@ -1248,6 +1282,7 @@ function registerIpcHandlers({
       serverPersonality,
       serverSharedInstructions,
       agentMemoryLimit,
+      agentSkillLimit,
       retention,
       memoryReview,
       skillLearning,
@@ -1258,6 +1293,7 @@ function registerIpcHandlers({
       claudeUserSetup,
       cacheExpiryCompaction,
       backgroundCompaction,
+      appStudio,
       promptSuggestions,
       voiceAudio,
       mediaApprovalCredits,
@@ -1318,6 +1354,7 @@ function registerIpcHandlers({
       dashboardPages: dashboardPagesService,
       machine: machineAlerts,
       providerRuntimes,
+      gameEngine: gameStudio.engine,
       mailbox,
       remoteServers,
       getMainWindow: getDialogParent,
@@ -1580,6 +1617,8 @@ function sendDeepLink(window: BrowserWindow, link: RendererDeepLink): boolean {
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openListing, link.link);
     case "email":
       return sendToRenderer(window, IPC_ENDPOINTS.emailLinks.open, link.link);
+    case "chat":
+      return sendToRenderer(window, IPC_ENDPOINTS.chatLinks.open, link.link);
     case "mcp-install":
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openMcpInstall, link.request);
   }
@@ -1792,6 +1831,7 @@ if (!hasSingleInstanceLock) {
         localServerControl,
         systemTimezone,
         previousUncleanExit,
+        closedPeriod,
         macHapticFeedback,
         teardown,
         forwardCentralAuth,
@@ -1800,6 +1840,7 @@ if (!hasSingleInstanceLock) {
         forwardVoiceModelStatus,
         forwardVoiceStreamTranscript,
         forwardSpeechModelStatus,
+        forwardGameEngineStatus,
         forwardVoiceServerSettings,
         forwardWorkflowNotice,
         forwardAccountCreditsChanged: () => forwardAgentEvent(LOCAL_SERVER_ID, { type: "openbot-credits-changed" }),

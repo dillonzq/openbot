@@ -53,6 +53,7 @@ import {
 import type { GoogleMcpUsage } from "./google-mcp-usage";
 import { readLimitedBody } from "./limited-body";
 import { McpOperationError, mcpCall, mcpFailure, mcpSync, toMcpOperationError } from "./mcp-effects";
+import { withHostSignInMetadata } from "./mcp-host-sign-in-metadata";
 import {
   isMicrosoftEntraIssuer,
   isMicrosoftSignInApp,
@@ -453,8 +454,11 @@ export class McpOAuth implements McpOAuthAuthority {
   #fetch(key: string, signal: AbortSignal): FetchLike {
     const { lookup, googleSignIn } = this.#options;
     const resource = mcpOAuthServerUrl(key);
-    const base = withMicrosoftProtectedResourceMetadata(
-      secureOAuthFetch({ signal, resource, ...(lookup ? { lookup } : {}) }),
+    const base = withHostSignInMetadata(
+      withMicrosoftProtectedResourceMetadata(
+        secureOAuthFetch({ signal, resource, ...(lookup ? { lookup } : {}) }),
+        resource,
+      ),
       resource,
     );
     if (!googleSignIn) return base;
@@ -643,7 +647,8 @@ export class McpOAuth implements McpOAuthAuthority {
       registrationStatus: () => provider.registrationStatus,
       registrationRedirectRefused: () => provider.redirectRefused,
       signInServerHost: () => provider.signInServerHost,
-      watchRegistration: (fetch) => provider.watchRegistration(this.#googleDiscovery(key, resource, fetch)),
+      watchRegistration: (fetch) =>
+        provider.watchRegistration(this.#googleDiscovery(key, resource, withHostSignInMetadata(fetch, resource))),
       cancelled: () => cancelled,
       exchangeFailed: () => exchangeFailed,
     };
@@ -2099,7 +2104,7 @@ async function replacesRedirectAddress(response: Response, sent: RequestInit): P
 
 async function refusesRedirectAddress(response: Response): Promise<boolean> {
   const error = await registrationErrorCode(response);
-  return error === "invalid_redirect_uri" || error === "invalid_client_metadata";
+  return error === "invalid_redirect_uri" || error === "invalid_client_metadata" || error === "invalid_request";
 }
 
 const registrationReplySchema = z.record(z.string(), z.unknown());
@@ -2198,7 +2203,7 @@ function isAuthorizationUrlSafe(url: URL): boolean {
 
 const MAX_OAUTH_REDIRECTS = 5;
 
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+export const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export function secureOAuthFetch(options: SecureOAuthFetchOptions = {}): FetchLike {
   const resource = options.resource === undefined ? null : new URL(options.resource);
@@ -2341,7 +2346,7 @@ function isJsonObject(body: string): boolean {
 
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 
-function withoutHash(url: URL): string {
+export function withoutHash(url: URL): string {
   return url.href.replace(/#.*$/, "");
 }
 

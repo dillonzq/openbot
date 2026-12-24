@@ -136,6 +136,12 @@ export const messages = {
     "Tidak ada anggota saluran ini yang dapat memadatkan konteks atas permintaan. Anggota yang mendukung pemadatan akan memadatkan konteksnya secara otomatis saat hampir penuh.",
   "error.backend.channelCompactProviderUnavailable":
     "Penyedia anggota saluran sedang tidak berfungsi. Segarkan daftar penyedia, lalu coba padatkan saluran lagi.",
+  "error.backend.channelCompactSessionUnavailable":
+    "Anggota tidak dapat membuka percakapan saluran untuk memadatkannya. Kirim pesan di saluran, lalu padatkan lagi.",
+  "error.backend.channelCompactStartFailed":
+    "Penyedia anggota saluran tidak memulai pemadatan. Padatkan saluran lagi nanti atau mulai percakapan baru.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Agen ini tidak dapat memadatkan percakapan salurannya. Anggota lain di saluran sudah memadatkan percakapan mereka. Padatkan saluran lagi nanti.",
   "error.backend.channelArchived": "Pulihkan saluran ini sebelum mengirim pesan atau mengubah tugas.",
   "error.backend.channelArchiveRunning": "Hentikan pekerjaan yang sedang berjalan di saluran ini, lalu hapus saluran.",
   "error.backend.channelReferenceUnavailable": "Pesan saluran yang dirujuk tidak tersedia.",
@@ -493,6 +499,8 @@ export const messages = {
     "Tidak ada server yang merespons di {address} pada komputer ini. Mulai server atau aktifkan di aplikasi yang menjalankannya, lalu coba lagi.",
   "error.backend.mcpServerBlocked":
     "Komputer ini memblokir koneksi ke server. Periksa firewall atau perangkat lunak keamanan, lalu coba lagi.",
+  "error.backend.mcpServerCookieCheck":
+    "Server ini meminta pemeriksaan browser yang menyetel cookie. OpenBot tidak dapat menyimpan cookie ini, jadi tidak dapat terhubung. Minta pemilik server menghapus pemeriksaan ini untuk alamat ini, atau gunakan alamat lain.",
   "error.backend.mcpServerIncompatible":
     "Ada respons dari alamat ini, tetapi bukan dari server MCP melalui Streamable HTTP. Periksa URL dan perbarui aplikasi yang menjalankan server.",
   "error.backend.mcpServerKeyNotAccepted": "Server tidak menerima kunci API. Periksa kunci, lalu coba lagi.",

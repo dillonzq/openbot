@@ -899,6 +899,13 @@ it.
 | Takeover held | No agent tool touches that tab, `close_tab` included. |
 | Renderer crashed | Stays open. The next browser call loads the page again (see below). |
 
+A tab has sound only while a person can see it on the host computer: it is the selected tab, the browser
+panel, the browser window or the picture-in-picture window shows it, and that window is not hidden or
+minimized (`BrowserHost.#syncTabSound`). Another app in front of the window does not stop the sound.
+Each other tab is muted, so a page that an agent uses in the background, or a tab that a restart
+restores, makes no sound that the user cannot find. A live view on another device sends no sound.
+`bun run test:browser --scenario=tab-sound` covers it and writes `.openbot-build/browser-tab-sound.json`.
+
 On desktop, the idle check reads available memory only when a tab can sleep under the shorter
 timeout. Low memory on desktop does not prevent a new tab from opening. A server uses its existing
 memory monitor.
@@ -1244,7 +1251,8 @@ form's field ids. Another remote client shows the ordinary form. Messaging threa
 
 The browser host owns the protection state and serializes entry behind existing browser work. CDP
 resolves fields before consent and checks the document and origin again before entry. The host
-stops recording, suppresses page diagnostics, blocks inspection and capture, rejects remote input,
+ends a running recording and keeps the part before the entry for `recording_stop` (`stoppedReason:
+"secret-entry"`), suppresses page diagnostics, blocks inspection and capture, rejects remote input,
 and invalidates existing live-view streams. Capture protection remains after same-document navigation
 or an uncertain submission. After a completed submit action without document replacement, the host
 waits up to five seconds, then empties the filled code fields and the `value` attributes of all
@@ -1266,7 +1274,11 @@ shadow root. The `secret-handoff` scenario of `bun run test:browser` covers it a
 `.openbot-build/browser-captcha-after-password.json`.
 The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
 holds the password (as a whole address value when the password is shorter than 8 characters), adds a
-load diagnostic for it, and does not save such an address. Otherwise it loads the current
+load diagnostic for it, and does not save such an address. For a frame on HTTPS and on the same site
+as the page, it ignores the part after `#`, which a browser does not send to a server: some sites sign
+in through a hidden frame this way. It reads the full address when agent code ran on the site of the
+frame, and it checks each redirect, because a redirect keeps the part after `#`. The saved-login fill
+uses the same rule. Otherwise it loads the current
 URL with GET to replace the document without replaying a form POST. Failure retains protection and falls back to takeover. A new document releases it and
 clears navigation history; manual takeover
 completion alone cannot release it. Secrets are not retried. Authentication inside unsupported frames,

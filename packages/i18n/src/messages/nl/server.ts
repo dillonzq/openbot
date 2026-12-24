@@ -389,6 +389,10 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Toon de CRM-pagina aan eigenaren en beheerders, laat agents het CRM lezen en synchroniseer Stripe. Als je het uitzet, blijven de gegevens bewaard.",
+  "server.settings.appStudio": "App Studio",
+  "server.settings.appStudioDescription":
+    "Toon App Studio aan alle leden van deze server. Ze kunnen er via chat apps maken. Als je het uitzet, blijven de apps bewaard. Leden op andere computers zien de wijziging als ze opnieuw verbinden.",
+  "server.settings.appStudioLoadFailed": "Kan de App Studio-instelling van deze server niet laden.",
   "server.settings.backgroundCompaction": "Comprimeren op de achtergrond",
   "server.settings.backgroundCompactionDescription":
     "Claude- en Pi-agents bereiden een compressie voor terwijl ze werken, zodat een lange chat er niet op wacht. Elke voorbereide compressie is een extra modelaanroep.",
@@ -504,6 +508,9 @@ export const messages = {
   "server.settings.memoryReviewOff": "Uit",
   "server.settings.memoryReviewTurns": { one: "Elke {count} beurt", other: "Elke {count} beurten" },
   "server.settings.memoryReviewLoadFailed": "Kan de instelling voor geheugencontrole niet laden.",
+  "server.settings.skillLimit": "Vaardigheden per agent",
+  "server.settings.skillLimitDescription": "Hoeveel vaardigheden elke agent op deze server kan hebben.",
+  "server.settings.skillLimitLoadFailed": "Kan de vaardighedenlimiet van deze server niet laden.",
   "server.settings.skillLearning": "Vaardigheden leren",
   "server.settings.skillLearningDescription": "Of agents op deze server wat ze leren als vaardigheden opslaan.",
   "server.settings.skillLearningAutomatic": "Automatisch",

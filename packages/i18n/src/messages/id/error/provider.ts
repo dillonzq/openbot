@@ -31,6 +31,8 @@ export const messages = {
     "{provider} memproses pesan ini tanpa alat OpenBot sehingga agen tidak dapat menghubungi rekan tim, menggunakan browser, atau melampirkan file. Coba lagi.",
   "error.provider.acpToolsMissingInChat":
     "{provider} tidak memuat alat OpenBot di obrolan ini sehingga agen tidak dapat menghubungi rekan tim, menggunakan browser, atau melampirkan file di sini. Mulai obrolan baru untuk memuatnya lagi.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} tidak menerima alat OpenBot, jadi agen ini bekerja tanpanya. Agen ini tidak dapat menghubungi rekan timnya, menggunakan browser, melampirkan file, atau menggunakan server MCP Anda.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} gagal memulai server MCP {name} sehingga balasan terhenti. Server ini ada di pengaturan {provider} Anda sendiri, bukan di OpenBot. Hapus atau perbaiki server di sana, lalu mulai obrolan baru.",
   "error.provider.endpointsReadOnly":
@@ -184,6 +186,8 @@ export const messages = {
     "CLI Claude ditemukan tetapi gagal dimulai. Jalankan `claude --version` di terminal baru.",
   "error.provider.claudeManagedNotStarted": "Claude sudah diunduh tetapi gagal dimulai. Unduh lagi di OpenBot.",
   "error.provider.claudeMissing": "Claude belum diunduh. Unduh di OpenBot untuk melanjutkan.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    'Claude Code ini tidak dapat membuka file yang diberikan OpenBot. Ini dapat terjadi saat berjalan di WSL. Jika Penyedia menampilkan "Gunakan versi dari OpenBot" untuk Claude, pilih itu. Jika tidak, hapus Claude Code ini dari PATH di komputer yang menjalankan OpenBot, lalu mulai ulang OpenBot.',
   "error.provider.grokOutdated":
     "Versi CLI Grok {version} terlalu lama. OpenBot memerlukan versi 1.0.5 atau yang lebih baru.",
   "error.provider.grokNotStarted": "CLI Grok ditemukan tetapi gagal dimulai.",
@@ -501,6 +505,8 @@ export const messages = {
   "error.provider.mistralSignIn": "Masuk dengan Mistral atau atur MISTRAL_API_KEY untuk menggunakan Mistral.",
   "error.provider.hermesMissing": "Hermes Agent belum terinstal. Instal, lalu coba lagi.",
   "error.provider.hermesNotStarted": "Hermes Agent gagal dimulai. Jalankan `hermes --version` di terminal.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} tidak dapat terhubung ke OpenBot di Windows. Jalankan `hermes update` di terminal untuk memperbaruinya ke versi 0.23.6 atau yang lebih baru, lalu mulai ulang OpenBot.",
   "error.provider.hermesVersionUnreadable": "Gagal membaca versi Hermes Agent.",
   "error.provider.hermesSignIn":
     "Masuk dengan Nous Portal atau jalankan `hermes setup` di terminal untuk menggunakan Hermes.",
@@ -616,7 +622,7 @@ export const messages = {
   "error.provider.opencodeCompactionFailed":
     "Model gagal merangkum obrolan panjang ini untuk menyediakan ruang di jendela konteksnya. OpenBot memulai sesi OpenCode baru dengan riwayat obrolan. Coba lagi. Jika kesalahan berlanjut, pilih model yang lebih canggih.",
   "error.provider.museMcpStartupFault":
-    "Muse gagal memulai server MCP dan memblokir MCP dalam sesi ini. OpenBot memulai sesi Muse baru dengan riwayat obrolan. Coba lagi. Jika kesalahan berlanjut, nonaktifkan Kendali Komputer atau server MCP yang gagal untuk agen ini.",
+    "Muse Code gagal memulai server MCP dan memblokir MCP dalam sesi ini. OpenBot memulai sesi Muse Code baru dengan riwayat obrolan. Coba lagi. Jika kesalahan berlanjut, nonaktifkan Kendali Komputer atau server MCP yang gagal untuk agen ini.",
   "error.provider.claudeSessionMissing":
     "Claude Code gagal menemukan sesi tersimpan obrolan ini. OpenBot memulai sesi Claude Code baru dengan riwayat obrolan. Coba lagi.",
   "error.provider.claudeMcpHistoryRefused":
@@ -803,45 +809,45 @@ export const messages = {
   "error.provider.piModelInvalid": "Pilih model Pi yang mencantumkan penyedianya.",
   "error.provider.piToolInvalid": "Alat mengembalikan hasil yang tidak valid.",
   "error.provider.piSignIn": "Gunakan /login di Pi pada komputer host. Tutup Pi setelah proses masuk selesai.",
-  "error.provider.museBusy": "Sesi Muse sedang sibuk.",
-  "error.provider.museStopped": "Klien Muse tidak berjalan.",
-  "error.provider.museUnexpectedProvider": "Muse mengembalikan penyedia model yang tidak sesuai.",
-  "error.provider.museNoActiveTurn": "Muse tidak memiliki giliran aktif yang dapat diarahkan.",
-  "error.provider.museInvalidProtocol": "Muse mengembalikan respons protokol yang tidak valid.",
-  "error.provider.museNotStarted": "Muse gagal dimulai.",
-  "error.provider.museNativeWindows": "Muse memerlukan program asli Windows yang dapat dijalankan.",
-  "error.provider.museStartTimeout": "Waktu inisialisasi Muse habis.",
-  "error.provider.museStartStopped": "Muse berhenti saat inisialisasi.",
-  "error.provider.museProtocolVersion": "Versi protokol Muse tidak didukung.",
-  "error.provider.museHistoryRequired": "Muse harus menyimpan riwayat sesi.",
-  "error.provider.museRequestUnsupported": "Permintaan server Muse tidak didukung.",
+  "error.provider.museBusy": "Sesi Muse Code sedang sibuk.",
+  "error.provider.museStopped": "Klien Muse Code tidak berjalan.",
+  "error.provider.museUnexpectedProvider": "Muse Code mengembalikan penyedia model yang tidak sesuai.",
+  "error.provider.museNoActiveTurn": "Muse Code tidak memiliki giliran aktif yang dapat diarahkan.",
+  "error.provider.museInvalidProtocol": "Muse Code mengembalikan respons protokol yang tidak valid.",
+  "error.provider.museNotStarted": "Muse Code gagal dimulai.",
+  "error.provider.museNativeWindows": "Muse Code memerlukan program asli Windows yang dapat dijalankan.",
+  "error.provider.museStartTimeout": "Waktu inisialisasi Muse Code habis.",
+  "error.provider.museStartStopped": "Muse Code berhenti saat inisialisasi.",
+  "error.provider.museProtocolVersion": "Versi protokol Muse Code tidak didukung.",
+  "error.provider.museHistoryRequired": "Muse Code harus menyimpan riwayat sesi.",
+  "error.provider.museRequestUnsupported": "Permintaan server Muse Code tidak didukung.",
   "error.provider.museConnectionFailed":
-    "Koneksi Muse gagal. Lanjutkan percakapan untuk memulihkan riwayat yang tersimpan.",
-  "error.provider.museChatStopped": "Muse berhenti saat menulis balasan ini. Kirim ulang pesan Anda.",
-  "error.provider.museUnknownSession": "Sesi Muse tidak dikenal.",
+    "Koneksi Muse Code gagal. Lanjutkan percakapan untuk memulihkan riwayat yang tersimpan.",
+  "error.provider.museChatStopped": "Muse Code berhenti saat menulis balasan ini. Kirim ulang pesan Anda.",
+  "error.provider.museUnknownSession": "Sesi Muse Code tidak dikenal.",
   "error.provider.museInvalidToolResult": "Hasil alat OpenBot tidak valid.",
-  "error.provider.museMcpRequired": "Muse harus mendukung server MCP sesi.",
-  "error.provider.museSessionMismatch": "Muse mengembalikan sesi yang berbeda.",
-  "error.provider.museCompactRejected": "Muse tidak menerima pemadatan.",
-  "error.provider.museTurnMismatch": "Muse mengembalikan giliran yang berbeda.",
-  "error.provider.museHistoryMismatch": "Riwayat Muse mencakup lebih dari satu sesi.",
-  "error.provider.museRecoveryFailed": "Muse gagal memulihkan peristiwa yang hilang.",
-  "error.provider.museHistoryStalled": "Kursor riwayat Muse tidak bergerak maju.",
-  "error.provider.museApprovalUnavailable": "Muse tidak menawarkan jawaban persetujuan ini.",
-  "error.provider.museHistoryOwner": "Riwayat Muse berasal dari sesi lain.",
-  "error.provider.museHistoryMissing": "Muse tidak mengembalikan riwayat sesi.",
-  "error.provider.museEmptyInput": "Muse memerlukan teks atau gambar.",
-  "error.provider.museMethodUnsupported": "Muse tidak mendukung {method}.",
-  "error.provider.museTurnFailed": "Giliran Muse gagal.",
+  "error.provider.museMcpRequired": "Muse Code harus mendukung server MCP sesi.",
+  "error.provider.museSessionMismatch": "Muse Code mengembalikan sesi yang berbeda.",
+  "error.provider.museCompactRejected": "Muse Code tidak menerima pemadatan.",
+  "error.provider.museTurnMismatch": "Muse Code mengembalikan giliran yang berbeda.",
+  "error.provider.museHistoryMismatch": "Riwayat Muse Code mencakup lebih dari satu sesi.",
+  "error.provider.museRecoveryFailed": "Muse Code gagal memulihkan peristiwa yang hilang.",
+  "error.provider.museHistoryStalled": "Kursor riwayat Muse Code tidak bergerak maju.",
+  "error.provider.museApprovalUnavailable": "Muse Code tidak menawarkan jawaban persetujuan ini.",
+  "error.provider.museHistoryOwner": "Riwayat Muse Code berasal dari sesi lain.",
+  "error.provider.museHistoryMissing": "Muse Code tidak mengembalikan riwayat sesi.",
+  "error.provider.museEmptyInput": "Muse Code memerlukan teks atau gambar.",
+  "error.provider.museMethodUnsupported": "Muse Code tidak mendukung {method}.",
+  "error.provider.museTurnFailed": "Giliran Muse Code gagal.",
   "error.provider.museModelUnavailable":
-    "Muse tidak dapat menggunakan model ini. Muse mungkin tidak tersedia di negara tempat agen ini berjalan atau akun ini tidak memiliki akses ke model tersebut. Pilih model lain, lalu coba lagi.\n{detail}",
+    "Muse Code tidak dapat menggunakan model ini. Muse Code mungkin tidak tersedia di negara tempat agen ini berjalan atau akun ini tidak memiliki akses ke model tersebut. Pilih model lain, lalu coba lagi.\n{detail}",
   "error.provider.museSavedKeyFailed":
-    "Muse gagal menyelesaikan permintaan ini. Muse menggunakan kunci API Meta yang tersimpan, bukan data masuk Anda. Ganti kunci atau hapus di Pengaturan untuk menggunakan data masuk Anda.\n{detail}",
+    "Muse Code gagal menyelesaikan permintaan ini. Muse Code menggunakan kunci API Meta yang tersimpan, bukan data masuk Anda. Ganti kunci atau hapus di Pengaturan untuk menggunakan data masuk Anda.\n{detail}",
   "error.provider.museProfileUnsupported":
-    "Muse tidak dapat membuat profil tanpa akses ke alat eksternal. Gunakan penyedia lain untuk membuat profil, lalu pilih Muse untuk agen.",
+    "Muse Code tidak dapat membuat profil tanpa akses ke alat eksternal. Gunakan penyedia lain untuk membuat profil, lalu pilih Muse Code untuk agen.",
   "error.provider.museAuthUnverified":
-    "Autentikasi Muse belum diverifikasi. Hubungkan di komputer host atau atur kunci API Meta.",
-  "error.provider.museSignIn": "Masuk ke Muse di komputer host untuk melanjutkan.",
+    "Autentikasi Muse Code belum diverifikasi. Hubungkan di komputer host atau atur kunci API Meta.",
+  "error.provider.museSignIn": "Masuk ke Muse Code di komputer host untuk melanjutkan.",
   "error.provider.inceptionSignIn": "Tambahkan kunci API Inception untuk melanjutkan.",
   "error.provider.deepseekSignIn": "Tambahkan kunci API DeepSeek untuk melanjutkan.",
   "error.provider.openrouterKeyLimit":

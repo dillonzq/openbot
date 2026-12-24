@@ -7,7 +7,7 @@ import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import type { CauseCode } from "@openbot/telemetry";
 import { type AcpFlavor, ANTIGRAVITY_GOAL_MARKERS, shownFailureDetail } from "./acp-flavor";
 import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
-import { stepListPlan } from "./agent/plan-updates";
+import { isStepListTool, stepListPlan } from "./agent/plan-updates";
 import {
   GEMINI_INVALID_ARGUMENT,
   GEMINI_INVALID_CREDENTIALS,
@@ -377,6 +377,17 @@ function antigravityNoModels(argv: readonly string[], process: { pid: number | n
   return sourceText("error.provider.geminiNoModels");
 }
 
+export function geminiRefusedAccount(reason: string | null | undefined): boolean {
+  return (
+    reason === sourceText("error.provider.geminiModelsVerifyAccount") ||
+    reason === sourceText("error.provider.geminiModelsAccountRefused")
+  );
+}
+
+export function geminiAccountWithoutModels(reason: string | null | undefined): reason is string {
+  return reason === sourceText("error.provider.geminiNoModels") || geminiRefusedAccount(reason);
+}
+
 function antigravityLastPromptLog(
   argv: readonly string[],
   sessionId: string,
@@ -617,7 +628,7 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   restartNoticeOnReload: true,
   selfWakeTools: /\b(?:start|invoke)_subagent\b|^(?:Run(?:ning)? )?schedule\??$/u,
   toolPlan: (name, update, input) =>
-    /^(?:Run(?:ning)? )?update_steps$/u.test(name) && update.status === "completed" ? stepListPlan(input) : null,
+    isStepListTool(name) && update.status === "completed" ? stepListPlan(input) : null,
   contextCompaction: "handoff",
   closeKeepsSession: true,
   reopenKeepsPrompts: true,
@@ -630,4 +641,5 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   trailingAnswerMarkers: ANTIGRAVITY_GOAL_MARKERS,
   inventedPrompt: matchAntigravityPrompt,
   noModelsAfterRetry: antigravityNoModels,
+  accountWithoutModels: geminiAccountWithoutModels,
 };

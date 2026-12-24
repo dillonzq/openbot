@@ -126,6 +126,12 @@ export const messages = {
     "لا يمكن لأي عضو في هذه القناة الضغط عند الطلب. الأعضاء الذين يدعمونه يضغطون سياقهم تلقائيًا عندما يكاد يمتلئ.",
   "error.backend.channelCompactProviderUnavailable":
     "مزوّد أعضاء القناة لا يعمل الآن. حدّث المزوّدين، ثم اضغط سياق القناة مرة أخرى.",
+  "error.backend.channelCompactSessionUnavailable":
+    "لم يتمكن الأعضاء من فتح محادثة القناة لضغطها. أرسل رسالة في القناة، ثم اضغطها مرة أخرى.",
+  "error.backend.channelCompactStartFailed":
+    "لم يبدأ مزوّد أعضاء القناة الضغط. اضغط القناة مرة أخرى لاحقًا، أو ابدأ محادثة جديدة.",
+  "error.backend.channelMemberCompactNotStarted":
+    "لم يتمكن هذا الوكيل من ضغط محادثته في القناة. ضغط الأعضاء الآخرون في القناة محادثاتهم. اضغط القناة مرة أخرى لاحقًا.",
   "error.backend.channelArchived": "استعد هذه القناة قبل إرسال الرسائل أو تغيير المهام.",
   "error.backend.channelArchiveRunning": "أوقف العمل الجاري في هذه القناة، ثم احذفها.",
   "error.backend.channelReferenceUnavailable": "رسالة القناة المشار إليها غير متاحة.",
@@ -439,6 +445,8 @@ export const messages = {
     "لا يُجيب أي خادم على {address} في هذا الحاسوب. شغّل الخادم، أو فعّله في التطبيق الذي يشغّله، ثم حاول مرة أخرى.",
   "error.backend.mcpServerBlocked":
     "حظر هذا الحاسوب الاتصال بالخادم. تحقق من جدار الحماية أو برنامج الأمان، ثم حاول مرة أخرى.",
+  "error.backend.mcpServerCookieCheck":
+    "يطلب هذا الخادم فحص متصفح يضع ملف تعريف ارتباط (cookie). لا يمكن لـ OpenBot الاحتفاظ بهذا الملف، لذلك لا يمكنه الاتصال. اطلب من مالك الخادم إزالة هذا الفحص لهذا العنوان، أو استخدم عنوانًا آخر.",
   "error.backend.mcpServerIncompatible":
     "أجاب شيء ما على هذا العنوان، لكن ليس كخادم MCP عبر Streamable HTTP. تحقق من URL، وحدّث التطبيق الذي يشغّل الخادم.",
   "error.backend.mcpServerKeyNotAccepted": "لم يقبل الخادم مفتاح API. تحقق من المفتاح، ثم حاول مرة أخرى.",

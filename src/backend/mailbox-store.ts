@@ -1585,10 +1585,18 @@ export class MailboxStore {
     return false;
   }
 
-  #activeOrInFinishCheck(delivery: StoredDelivery): boolean {
-    if (isActiveDelivery(delivery)) return true;
-    for (const hold of this.#finishCheckHolds.values()) if (hold.deliveryIds.has(delivery.id)) return true;
+  deliveryInFinishCheck(deliveryId: string): boolean {
+    for (const hold of this.#finishCheckHolds.values()) if (hold.deliveryIds.has(deliveryId)) return true;
     return false;
+  }
+
+  #activeOrInFinishCheck(delivery: StoredDelivery): boolean {
+    return isActiveDelivery(delivery) || this.deliveryInFinishCheck(delivery.id);
+  }
+
+  earlierTurnIds(deliveryId: string): readonly string[] {
+    const delivery = this.#deliveryById(deliveryId);
+    return (delivery?.planContinuation?.turnIds ?? []).filter((turnId) => turnId !== delivery?.turnId);
   }
 
   laneActive(agentId: string, taskId: string | null): boolean {
@@ -1757,7 +1765,11 @@ export class MailboxStore {
   }
 
   openTeammateRequestIds(agentId: string, turnId: string): string[] {
-    return this.#openRequestIdsOfTurn(agentId, turnId, (delivery) => delivery.replyToMessageId === null);
+    return this.#openRequestIdsOfTurn(
+      agentId,
+      turnId,
+      (delivery) => delivery.replyToMessageId === null || this.followsUpOwnAnswer(delivery),
+    );
   }
 
   openRequestIdsWithFollowUps(agentId: string, turnId: string): string[] {
@@ -3347,9 +3359,10 @@ export class MailboxStore {
   }
 
   followsUpOwnAnswer(delivery: QueueDelivery): boolean {
-    if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId || delivery.expectsReply !== false) return false;
+    if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId) return false;
     const replied = this.#messageById(delivery.replyToMessageId);
-    return replied !== undefined && isAnswer(replied) && replied.sender.agentId === delivery.recipientAgentId;
+    if (!replied || !isAnswer(replied) || replied.sender.agentId !== delivery.recipientAgentId) return false;
+    return delivery.expectsReply === false || this.chainOriginAgentId(delivery.messageId) === delivery.sender.agentId;
   }
 
   ownRequestOfResult(delivery: QueueDelivery): { createdAt: string; turnId: string } | null {

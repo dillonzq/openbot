@@ -111,6 +111,8 @@ export const messages = {
   "error.agent.waitForTasksBeforeProviderChange":
     "Tugas agen ini sedang berjalan. Tunggu hingga selesai atau hentikan tugas sebelum mengganti penyedia.",
   "error.agent.waitBeforeClearContext": "Tunggu hingga giliran aktif dan antrean selesai sebelum memulai obrolan baru.",
+  "error.agent.stopBeforeClearContext":
+    "Agen sedang bekerja, atau ada pesan yang menunggu di antreannya. Hentikan agen dan hapus pesan yang menunggu, atau tunggu hingga agen selesai. Lalu mulai obrolan baru.",
   "error.agent.waitBeforeCompactContext": "Tunggu hingga giliran aktif dan antrean selesai sebelum memadatkan konteks.",
   "error.agent.waitBeforeDeleteHistory": "Tunggu hingga giliran aktif dan antrean selesai sebelum menghapus riwayat.",
   "error.agent.compactContextUnavailable": "Agen ini tidak dapat memadatkan konteksnya saat ini.",
@@ -204,6 +206,14 @@ export const messages = {
   "error.agent.webSearchBusy":
     "Terlalu banyak pencarian dan pertanyaan sampingan sedang diproses. Coba lagi sebentar lagi.",
   "error.agent.webSearchFailed": "Pencarian web belum selesai. Coba lagi.",
+  "error.agent.webSearchAccount":
+    "Akun {provider} ini tidak dapat menggunakan pencarian web. Periksa paketnya, atau masuk ke {provider} dengan akun lain.",
+  "error.agent.webSearchRefused":
+    "{provider} menolak pencarian web. Layanan ini mungkin memblokir jaringan ini: beberapa layanan memblokir VPN, proksi, atau negara tertentu. Akun ini mungkin juga tidak diizinkan untuk mencari. Nonaktifkan VPN atau gunakan jaringan lain, lalu cari lagi. Jika gagal lagi, periksa akun {provider}.",
+  "error.agent.webSearchProviderBusy": "{provider} sedang sibuk. Tunggu beberapa menit, lalu cari lagi.",
+  "error.agent.webSearchOffline":
+    "OpenBot gagal terhubung ke {provider} untuk pencarian web. Periksa koneksi internet, lalu cari lagi.",
+  "error.agent.webSearchUnavailable": "{provider} gagal melakukan pencarian web.",
   "error.agent.busyMessageModeLocalOnly":
     "Cara menangani pesan saat agen bekerja hanya dapat diatur di komputer yang menjalankan agen.",
   "error.agent.backupModelsLocalOnly": "Model cadangan hanya dapat diatur di komputer yang menjalankan agen.",

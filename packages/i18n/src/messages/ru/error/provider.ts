@@ -30,6 +30,8 @@ export const messages = {
     "{provider} выполнил это сообщение без инструментов OpenBot, поэтому агент не смог связаться с коллегами, воспользоваться браузером или прикрепить файлы. Повторите попытку.",
   "error.provider.acpToolsMissingInChat":
     "{provider} не загрузил инструменты OpenBot в этом чате, поэтому здесь агент не может связаться с коллегами, воспользоваться браузером или прикрепить файлы. Начните новый чат, чтобы загрузить их снова.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} не принимает инструменты OpenBot, поэтому этот агент работает без них. Он не может связаться с коллегами, воспользоваться браузером, прикрепить файлы или использовать ваши MCP-серверы.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} не удалось запустить MCP-сервер {name}, поэтому ответ остановлен. Этот сервер находится в ваших собственных настройках {provider}, а не в OpenBot. Удалите или исправьте его там, затем начните новый чат.",
   "error.provider.endpointsReadOnly":
@@ -180,6 +182,8 @@ export const messages = {
   "error.provider.claudeManagedNotStarted":
     "Claude загружен, но запустить его не удалось. Загрузите его заново в OpenBot.",
   "error.provider.claudeMissing": "Claude не скачан. Скачайте его в OpenBot, чтобы продолжить.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "Этот Claude Code не может открыть файлы, которые передаёт ему OpenBot. Так бывает, когда он работает в WSL. Если в разделе «Провайдеры» у Claude есть «Использовать от OpenBot», выберите это. Если нет, удалите этот Claude Code из PATH на компьютере с OpenBot и перезапустите OpenBot.",
   "error.provider.grokOutdated": "Grok CLI {version} устарел. OpenBot требует версию 1.0.5 или новее.",
   "error.provider.grokNotStarted": "Grok CLI найден, но его не удалось запустить.",
   "error.provider.grokNotStartedHint":
@@ -492,6 +496,8 @@ export const messages = {
   "error.provider.mistralSignIn": "Войдите через Mistral или задайте MISTRAL_API_KEY, чтобы использовать Mistral.",
   "error.provider.hermesMissing": "Hermes Agent не установлен. Установите его и повторите попытку.",
   "error.provider.hermesNotStarted": "Не удалось запустить Hermes Agent. Выполните `hermes --version` в терминале.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} не может подключиться к OpenBot в Windows. Выполните `hermes update` в терминале, чтобы обновить его до версии 0.23.6 или новее, затем перезапустите OpenBot.",
   "error.provider.hermesVersionUnreadable": "Не удаётся прочитать версию Hermes Agent.",
   "error.provider.hermesSignIn":
     "Войдите через Nous Portal или выполните `hermes setup` в терминале, чтобы использовать Hermes.",
@@ -607,7 +613,7 @@ export const messages = {
   "error.provider.opencodeCompactionFailed":
     "Модель не смогла сжать этот длинный чат, чтобы освободить место в окне контекста. OpenBot начал новый сеанс OpenCode с историей чата. Повторите попытку. Если ошибка не исчезнет, выберите более сильную модель.",
   "error.provider.museMcpStartupFault":
-    "Muse не удалось запустить сервер MCP, и он заблокировал MCP в этом сеансе. OpenBot начал новый сеанс Muse с историей чата. Повторите попытку. Если ошибка повторяется, отключите Управление компьютером или неисправный сервер MCP для этого агента.",
+    "Muse Code не удалось запустить сервер MCP, и он заблокировал MCP в этом сеансе. OpenBot начал новый сеанс Muse Code с историей чата. Повторите попытку. Если ошибка повторяется, отключите Управление компьютером или неисправный сервер MCP для этого агента.",
   "error.provider.claudeSessionMissing":
     "Claude Code не нашёл сохранённую сессию этого чата. OpenBot начал новую сессию Claude Code с историей чата. Повторите попытку.",
   "error.provider.claudeMcpHistoryRefused":
@@ -796,45 +802,45 @@ export const messages = {
   "error.provider.piModelInvalid": "Выберите модель Pi с указанием её провайдера.",
   "error.provider.piToolInvalid": "Инструмент вернул некорректный результат.",
   "error.provider.piSignIn": "Выполните /login в Pi на компьютере-хосте. Закройте Pi, когда вход завершится.",
-  "error.provider.museBusy": "Сессия Muse занята.",
-  "error.provider.museStopped": "Клиент Muse не запущен.",
-  "error.provider.museUnexpectedProvider": "Muse вернул неожиданного провайдера модели.",
-  "error.provider.museNoActiveTurn": "У Muse нет активного хода, который можно направить.",
-  "error.provider.museInvalidProtocol": "Muse вернул некорректный ответ протокола.",
-  "error.provider.museNotStarted": "Muse не запустился.",
-  "error.provider.museNativeWindows": "В Windows для Muse нужен нативный исполняемый файл.",
-  "error.provider.museStartTimeout": "Истекло время инициализации Muse.",
-  "error.provider.museStartStopped": "Muse остановился во время инициализации.",
-  "error.provider.museProtocolVersion": "Неподдерживаемая версия протокола Muse.",
-  "error.provider.museHistoryRequired": "Muse должен сохранять историю сессии.",
-  "error.provider.museRequestUnsupported": "Неподдерживаемый запрос сервера Muse.",
+  "error.provider.museBusy": "Сессия Muse Code занята.",
+  "error.provider.museStopped": "Клиент Muse Code не запущен.",
+  "error.provider.museUnexpectedProvider": "Muse Code вернул неожиданного провайдера модели.",
+  "error.provider.museNoActiveTurn": "У Muse Code нет активного хода, который можно направить.",
+  "error.provider.museInvalidProtocol": "Muse Code вернул некорректный ответ протокола.",
+  "error.provider.museNotStarted": "Muse Code не запустился.",
+  "error.provider.museNativeWindows": "В Windows для Muse Code нужен нативный исполняемый файл.",
+  "error.provider.museStartTimeout": "Истекло время инициализации Muse Code.",
+  "error.provider.museStartStopped": "Muse Code остановился во время инициализации.",
+  "error.provider.museProtocolVersion": "Неподдерживаемая версия протокола Muse Code.",
+  "error.provider.museHistoryRequired": "Muse Code должен сохранять историю сессии.",
+  "error.provider.museRequestUnsupported": "Неподдерживаемый запрос сервера Muse Code.",
   "error.provider.museConnectionFailed":
-    "Не удалось подключиться к Muse. Возобновите диалог, чтобы восстановить его сохранённую историю.",
-  "error.provider.museChatStopped": "Muse остановился во время этого ответа. Отправьте сообщение ещё раз.",
-  "error.provider.museUnknownSession": "Неизвестная сессия Muse.",
+    "Не удалось подключиться к Muse Code. Возобновите диалог, чтобы восстановить его сохранённую историю.",
+  "error.provider.museChatStopped": "Muse Code остановился во время этого ответа. Отправьте сообщение ещё раз.",
+  "error.provider.museUnknownSession": "Неизвестная сессия Muse Code.",
   "error.provider.museInvalidToolResult": "Некорректный результат инструмента OpenBot.",
-  "error.provider.museMcpRequired": "Muse должен поддерживать серверы MCP для сессии.",
-  "error.provider.museSessionMismatch": "Muse вернул другую сессию.",
-  "error.provider.museCompactRejected": "Muse не принял сжатие контекста.",
-  "error.provider.museTurnMismatch": "Muse вернул другой ход.",
-  "error.provider.museHistoryMismatch": "История Muse смешала разные сессии.",
-  "error.provider.museRecoveryFailed": "Muse не удалось восстановить пропущенные события.",
-  "error.provider.museHistoryStalled": "Курсор истории Muse не продвинулся.",
-  "error.provider.museApprovalUnavailable": "Muse не предложил такой ответ на подтверждение.",
-  "error.provider.museHistoryOwner": "История Muse принадлежит другой сессии.",
-  "error.provider.museHistoryMissing": "Muse не вернул историю сессии.",
-  "error.provider.museEmptyInput": "Muse нужен текст или изображение.",
-  "error.provider.museMethodUnsupported": "Muse не поддерживает {method}.",
-  "error.provider.museTurnFailed": "Ход Muse не удался.",
+  "error.provider.museMcpRequired": "Muse Code должен поддерживать серверы MCP для сессии.",
+  "error.provider.museSessionMismatch": "Muse Code вернул другую сессию.",
+  "error.provider.museCompactRejected": "Muse Code не принял сжатие контекста.",
+  "error.provider.museTurnMismatch": "Muse Code вернул другой ход.",
+  "error.provider.museHistoryMismatch": "История Muse Code смешала разные сессии.",
+  "error.provider.museRecoveryFailed": "Muse Code не удалось восстановить пропущенные события.",
+  "error.provider.museHistoryStalled": "Курсор истории Muse Code не продвинулся.",
+  "error.provider.museApprovalUnavailable": "Muse Code не предложил такой ответ на подтверждение.",
+  "error.provider.museHistoryOwner": "История Muse Code принадлежит другой сессии.",
+  "error.provider.museHistoryMissing": "Muse Code не вернул историю сессии.",
+  "error.provider.museEmptyInput": "Muse Code нужен текст или изображение.",
+  "error.provider.museMethodUnsupported": "Muse Code не поддерживает {method}.",
+  "error.provider.museTurnFailed": "Ход Muse Code не удался.",
   "error.provider.museModelUnavailable":
-    "Muse не может использовать эту модель. Возможно, Muse недоступен в стране, где работает этот агент, или у этой учётной записи нет доступа к модели. Выберите другую модель и повторите попытку.\n{detail}",
+    "Muse Code не может использовать эту модель. Возможно, Muse Code недоступен в стране, где работает этот агент, или у этой учётной записи нет доступа к модели. Выберите другую модель и повторите попытку.\n{detail}",
   "error.provider.museSavedKeyFailed":
-    "Muse не удалось выполнить этот запрос. Muse использует сохранённый ключ Meta API, а не ваш вход. Замените ключ или удалите его в настройках, чтобы использовать вход.\n{detail}",
+    "Muse Code не удалось выполнить этот запрос. Muse Code использует сохранённый ключ Meta API, а не ваш вход. Замените ключ или удалите его в настройках, чтобы использовать вход.\n{detail}",
   "error.provider.museProfileUnsupported":
-    "Muse не может создать профиль без доступа к внешним инструментам. Создайте профиль с другим провайдером, затем выберите Muse для агента.",
+    "Muse Code не может создать профиль без доступа к внешним инструментам. Создайте профиль с другим провайдером, затем выберите Muse Code для агента.",
   "error.provider.museAuthUnverified":
-    "Аутентификация Muse не подтверждена. Подключитесь на компьютере-хосте или задайте ключ API Meta.",
-  "error.provider.museSignIn": "Чтобы продолжить, войдите в Muse на компьютере-хосте.",
+    "Аутентификация Muse Code не подтверждена. Подключитесь на компьютере-хосте или задайте ключ API Meta.",
+  "error.provider.museSignIn": "Чтобы продолжить, войдите в Muse Code на компьютере-хосте.",
   "error.provider.inceptionSignIn": "Чтобы продолжить, добавьте ключ API Inception.",
   "error.provider.deepseekSignIn": "Добавьте ключ API DeepSeek, чтобы продолжить.",
   "error.provider.openrouterKeyLimit":

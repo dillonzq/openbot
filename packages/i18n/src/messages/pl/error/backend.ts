@@ -135,6 +135,12 @@ export const messages = {
     "Żaden członek tego kanału nie może kompaktować na żądanie. Członkowie, którzy to obsługują, kompaktują kontekst automatycznie, gdy jest prawie pełny.",
   "error.backend.channelCompactProviderUnavailable":
     "Dostawca członków kanału teraz nie działa. Odśwież dostawców, a potem ponownie kompaktuj kanał.",
+  "error.backend.channelCompactSessionUnavailable":
+    "Członkowie nie mogli otworzyć rozmowy w kanale, aby ją skompaktować. Wyślij wiadomość w kanale, a potem skompaktuj go ponownie.",
+  "error.backend.channelCompactStartFailed":
+    "Dostawca członków kanału nie rozpoczął kompaktowania. Skompaktuj kanał ponownie później albo zacznij nową rozmowę.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Ten agent nie mógł skompaktować swojej rozmowy w kanale. Pozostali członkowie kanału skompaktowali swoje. Skompaktuj kanał ponownie później.",
   "error.backend.channelArchived": "Przywróć ten kanał, zanim wyślesz wiadomości lub zmienisz zadania.",
   "error.backend.channelArchiveRunning": "Zatrzymaj trwającą pracę w tym kanale, a potem go usuń.",
   "error.backend.channelReferenceUnavailable": "Wskazana wiadomość kanału jest niedostępna.",
@@ -468,6 +474,8 @@ export const messages = {
     "Żaden serwer nie odpowiada pod adresem {address} na tym komputerze. Uruchom serwer lub włącz go w aplikacji, która go obsługuje, i spróbuj ponownie.",
   "error.backend.mcpServerBlocked":
     "Ten komputer zablokował połączenie z serwerem. Sprawdź zaporę lub oprogramowanie zabezpieczające i spróbuj ponownie.",
+  "error.backend.mcpServerCookieCheck":
+    "Ten serwer wymaga sprawdzenia przeglądarki, które zapisuje plik cookie. OpenBot nie może zachować tego pliku cookie, więc nie może się połączyć. Poproś właściciela serwera o wyłączenie tego sprawdzenia dla tego adresu albo użyj innego adresu.",
   "error.backend.mcpServerIncompatible":
     "Pod tym adresem coś odpowiedziało, ale nie jako serwer MCP przez Streamable HTTP. Sprawdź URL i zaktualizuj aplikację, która uruchamia serwer.",
   "error.backend.mcpServerKeyNotAccepted": "Serwer nie przyjął klucza API. Sprawdź klucz i spróbuj ponownie.",

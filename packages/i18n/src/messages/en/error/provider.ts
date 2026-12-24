@@ -28,6 +28,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} ran this message without OpenBot's tools, so the agent could not reach its teammates, use the browser or attach files. Try again.",
   "error.provider.acpToolsMissingInChat":
     "{provider} did not load OpenBot's tools in this chat, so the agent cannot reach its teammates, use the browser or attach files here. Start a new chat to load them again.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} does not accept OpenBot's tools, so this agent works without them. It cannot reach its teammates, use the browser, attach files or use your MCP servers.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} could not start the MCP server {name}, so the reply stopped. This server is in your own {provider} settings, not in OpenBot. Remove the server there or repair it, then start a new chat.",
   "error.provider.endpointsReadOnly":
@@ -177,6 +179,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.claudeManagedNotStarted":
     "Claude was downloaded but could not be started. Download it again in OpenBot.",
   "error.provider.claudeMissing": "Claude is not downloaded. Download it in OpenBot to continue.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    'This Claude Code cannot open the files that OpenBot gives it. This can occur when it runs in WSL. If Providers shows "Use OpenBot\'s version" for Claude, select it. If not, remove this Claude Code from PATH on the computer that runs OpenBot, then restart OpenBot.',
   "error.provider.grokOutdated": "Grok CLI {version} is too old. OpenBot requires 1.0.5 or newer.",
   "error.provider.grokNotStarted": "Grok CLI was found but could not be started.",
   "error.provider.grokNotStartedHint":
@@ -485,6 +489,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.mistralSignIn": "Sign in with Mistral or set MISTRAL_API_KEY to use Mistral.",
   "error.provider.hermesMissing": "Hermes Agent is not installed. Install it, then try again.",
   "error.provider.hermesNotStarted": "Hermes Agent could not start. Run `hermes --version` in a terminal.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} cannot connect to OpenBot on Windows. Run `hermes update` in a terminal to update it to 0.23.6 or later, then restart OpenBot.",
   "error.provider.hermesVersionUnreadable": "Unable to read the Hermes Agent version.",
   "error.provider.hermesSignIn": "Sign in with Nous Portal, or run `hermes setup` in a terminal, to use Hermes.",
   "error.provider.hermesImageRejected":
@@ -599,7 +605,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.opencodeCompactionFailed":
     "The model could not summarize this long chat to make room in its context window. OpenBot started a new OpenCode session with the chat history. Try again. If the error continues, select a stronger model.",
   "error.provider.museMcpStartupFault":
-    "Muse could not start an MCP server and blocked MCP in this session. OpenBot started a new Muse session with the chat history. Try again. If the error continues, turn off Computer Use or the failed MCP server for this agent.",
+    "Muse Code could not start an MCP server and blocked MCP in this session. OpenBot started a new Muse Code session with the chat history. Try again. If the error continues, turn off Computer Use or the failed MCP server for this agent.",
   "error.provider.claudeSessionMissing":
     "Claude Code could not find the saved session of this chat. OpenBot started a new Claude Code session with the chat history. Try again.",
   "error.provider.claudeMcpHistoryRefused":
@@ -780,42 +786,42 @@ export const messages = defineMessages("error.provider", {
   "error.provider.piModelInvalid": "Select a Pi model that includes its provider.",
   "error.provider.piToolInvalid": "The tool returned an invalid result.",
   "error.provider.piSignIn": "Use /login in Pi on the host computer. Close Pi when sign-in is complete.",
-  "error.provider.museBusy": "Muse session is busy.",
-  "error.provider.museStopped": "Muse client is not running.",
-  "error.provider.museUnexpectedProvider": "Muse returned an unexpected model provider.",
-  "error.provider.museNoActiveTurn": "Muse has no active turn to steer.",
-  "error.provider.museInvalidProtocol": "Muse returned an invalid protocol response.",
-  "error.provider.museNotStarted": "Muse did not start.",
-  "error.provider.museNativeWindows": "Muse requires a native executable on Windows.",
-  "error.provider.museStartTimeout": "Muse initialization timed out.",
-  "error.provider.museStartStopped": "Muse stopped during initialization.",
-  "error.provider.museProtocolVersion": "Unsupported Muse protocol version.",
-  "error.provider.museHistoryRequired": "Muse must retain session history.",
-  "error.provider.museRequestUnsupported": "Unsupported Muse server request.",
+  "error.provider.museBusy": "Muse Code session is busy.",
+  "error.provider.museStopped": "Muse Code client is not running.",
+  "error.provider.museUnexpectedProvider": "Muse Code returned an unexpected model provider.",
+  "error.provider.museNoActiveTurn": "Muse Code has no active turn to steer.",
+  "error.provider.museInvalidProtocol": "Muse Code returned an invalid protocol response.",
+  "error.provider.museNotStarted": "Muse Code did not start.",
+  "error.provider.museNativeWindows": "Muse Code requires a native executable on Windows.",
+  "error.provider.museStartTimeout": "Muse Code initialization timed out.",
+  "error.provider.museStartStopped": "Muse Code stopped during initialization.",
+  "error.provider.museProtocolVersion": "Unsupported Muse Code protocol version.",
+  "error.provider.museHistoryRequired": "Muse Code must retain session history.",
+  "error.provider.museRequestUnsupported": "Unsupported Muse Code server request.",
   "error.provider.museConnectionFailed":
-    "Muse connection failed. Resume the conversation to recover its saved history.",
-  "error.provider.museChatStopped": "Muse stopped during this reply. Send your message again.",
-  "error.provider.museUnknownSession": "Unknown Muse session.",
+    "Muse Code connection failed. Resume the conversation to recover its saved history.",
+  "error.provider.museChatStopped": "Muse Code stopped during this reply. Send your message again.",
+  "error.provider.museUnknownSession": "Unknown Muse Code session.",
   "error.provider.museInvalidToolResult": "Invalid OpenBot tool result.",
-  "error.provider.museMcpRequired": "Muse must support session MCP servers.",
-  "error.provider.museSessionMismatch": "Muse returned a different session.",
-  "error.provider.museCompactRejected": "Muse did not accept compaction.",
-  "error.provider.museTurnMismatch": "Muse returned a different turn.",
-  "error.provider.museHistoryMismatch": "Muse history crossed sessions.",
-  "error.provider.museRecoveryFailed": "Muse could not recover the missing events.",
-  "error.provider.museHistoryStalled": "Muse history cursor did not advance.",
-  "error.provider.museApprovalUnavailable": "Muse did not offer this approval response.",
-  "error.provider.museHistoryOwner": "Muse history belongs to another session.",
-  "error.provider.museHistoryMissing": "Muse did not return session history.",
-  "error.provider.museEmptyInput": "Muse needs text or an image.",
-  "error.provider.museMethodUnsupported": "Muse does not support {method}.",
-  "error.provider.museTurnFailed": "Muse turn failed.",
+  "error.provider.museMcpRequired": "Muse Code must support session MCP servers.",
+  "error.provider.museSessionMismatch": "Muse Code returned a different session.",
+  "error.provider.museCompactRejected": "Muse Code did not accept compaction.",
+  "error.provider.museTurnMismatch": "Muse Code returned a different turn.",
+  "error.provider.museHistoryMismatch": "Muse Code history crossed sessions.",
+  "error.provider.museRecoveryFailed": "Muse Code could not recover the missing events.",
+  "error.provider.museHistoryStalled": "Muse Code history cursor did not advance.",
+  "error.provider.museApprovalUnavailable": "Muse Code did not offer this approval response.",
+  "error.provider.museHistoryOwner": "Muse Code history belongs to another session.",
+  "error.provider.museHistoryMissing": "Muse Code did not return session history.",
+  "error.provider.museEmptyInput": "Muse Code needs text or an image.",
+  "error.provider.museMethodUnsupported": "Muse Code does not support {method}.",
+  "error.provider.museTurnFailed": "Muse Code turn failed.",
   "error.provider.museModelUnavailable":
-    "Muse cannot use this model. Muse may not be available in the country where this agent runs, or this account has no access to the model. Choose another model, then try again.\n{detail}",
+    "Muse Code cannot use this model. Muse Code may not be available in the country where this agent runs, or this account has no access to the model. Choose another model, then try again.\n{detail}",
   "error.provider.museSavedKeyFailed":
-    "Muse could not complete this request. Muse uses your saved Meta API key, not your sign-in. Replace the key, or remove it in Settings to use your sign-in.\n{detail}",
+    "Muse Code could not complete this request. Muse Code uses your saved Meta API key, not your sign-in. Replace the key, or remove it in Settings to use your sign-in.\n{detail}",
   "error.provider.museProfileUnsupported":
-    "Muse cannot generate a profile without access to external tools. Use another provider to generate the profile, then select Muse for the agent.",
+    "Muse Code cannot generate a profile without access to external tools. Use another provider to generate the profile, then select Muse Code for the agent.",
   "error.provider.museAuthUnverified":
     "Muse authentication is not verified. Connect on the host computer, or set a Meta API key.",
   "error.provider.museSignIn": "Sign in to Muse on the host computer to continue.",
