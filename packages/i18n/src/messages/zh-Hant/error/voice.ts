@@ -68,7 +68,7 @@ export const messages = {
   "error.voice.server.modelUnsupported":
     "{host} 無法使用 {model} 轉寫。請在 設定 → 語音 中為語音伺服器選擇其他聽寫模型。",
   "error.voice.server.speechModelUnsupported":
-    "{host} 無法使用 {model} 朗讀回覆。請在 設定 → 語音 中為語音伺服器選擇其他朗讀回覆模型。",
+    "{host} 無法使用 {model} 朗讀回覆。請在 設定 → 語音 中為語音伺服器選擇其他語音回覆模型。",
   "error.voice.server.noModels": "{host} 沒有可用於聽寫或朗讀回覆的模型。請檢查地址。",
   "error.voice.host.preparing": "伺服器正在下載語音識別模型。請幾分鐘後重試。",
   "error.voice.host.notSetUp": "該伺服器尚未設定語音識別。請讓其所有者在「設定 → 語音功能」中設定。",

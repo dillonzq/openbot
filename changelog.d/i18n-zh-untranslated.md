@@ -9,3 +9,5 @@
   server now says "Revoke" instead of "Revoke invitation".
 - In Simplified and Traditional Chinese, the description of "Use signed-in browser profiles" now
   uses the name Computer Use, as the rest of the settings do.
+- In Simplified and Traditional Chinese, the messages about linked servers and about the spoken
+  replies model of the voice server now use the same names as the settings.
