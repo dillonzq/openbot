@@ -94,6 +94,7 @@ export const messages = {
     "你的 X 助手收不到这条回复，因为扩展程序现在无法使用你的服务器。请点击 OpenBot 图标查看原因。",
   "extension.x.message.empty": "请阅读这条来自 X 的帖子。",
   "extension.x.message.answering": "我在 X 上回复的帖子：",
+  "extension.x.message.unread": "该消息不包含我在 X 上回复的帖子的内容。",
   "extension.x.message.before": "对话中的前文：",
   "extension.x.message.after": "作者接着写道：",
   "extension.x.message.article": "文章：",

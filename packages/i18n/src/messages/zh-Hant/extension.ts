@@ -95,6 +95,7 @@ export const messages = {
     "你的 X 助手收不到這條回覆，因為擴充功能現在無法使用你的伺服器。請點選 OpenBot 圖示檢視原因。",
   "extension.x.message.empty": "請閱讀這條來自 X 的貼文。",
   "extension.x.message.answering": "我在 X 上回復的貼文：",
+  "extension.x.message.unread": "該訊息不包含我在 X 上回復的貼文的內容。",
   "extension.x.message.before": "對話中的前文：",
   "extension.x.message.after": "作者接著寫道：",
   "extension.x.message.article": "文章：",

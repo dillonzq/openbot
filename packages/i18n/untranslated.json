@@ -819,7 +819,7 @@
   "error.auth.companySignInUnavailable": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.backend.approvalOwnerOnly": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.backend.browserClickMoved": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
-  "error.backend.browserTargetNoMatch": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "error.backend.browserTargetNoMatch": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.backend.browserTypingFocusMoved": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.backend.browserTypingFocusMovedWhileTyping": [
     "de",
@@ -835,21 +835,8 @@
     "tr"
   ],
   "error.backend.browserTypingSubmitSkipped": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
-  "error.backend.browserTypingTargetHidden": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
-  "error.backend.browserTypingTargetNotFocusable": [
-    "de",
-    "es",
-    "fr",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
+  "error.backend.browserTypingTargetHidden": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
+  "error.backend.browserTypingTargetNotFocusable": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.backend.googleItemsWithheld": [
     "ar",
     "de",
@@ -1595,7 +1582,7 @@
   "extension.x.message.empty": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "extension.x.message.link": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "extension.x.message.pictures": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
-  "extension.x.message.unread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "extension.x.message.unread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "extension.x.noAgent": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "extension.x.outbox.days": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "extension.x.outbox.hours": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
@@ -7338,8 +7325,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "status.agent.mcpServerAdd": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "status.agent.mcpServerChange": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],

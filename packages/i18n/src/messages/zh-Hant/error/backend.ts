@@ -600,6 +600,11 @@ export const messages = {
     "截圖無法顯示完整的模擬視口，因為瀏覽器檢視在擷取時改變了大小。重新截圖。",
   "error.backend.browserTypingSubmitSkipped":
     "文字已在輸入框中，但頁面把焦點移開了，所以沒有傳送 Enter。不要再次輸入這段文字。請重新取得快照。",
+  "error.backend.browserTypingTargetHidden":
+    "輸入框已隱藏，所以沒有輸入任何內容。請點選能讓它顯示的控制元件，例如它所在的行或按鈕，重新取得快照，然後再輸入。",
+  "error.backend.browserTypingTargetNotFocusable":
+    "輸入框現在無法獲得焦點，所以沒有輸入任何內容。它可能已停用，或被開啟的對話方塊擋住。請重新取得快照。",
+  "error.backend.browserTargetNoMatch": "沒有與 {target} 匹配的元素。如果該元素已隱藏，請先點選能讓它顯示的控制元件。",
   "error.backend.mcpServerHttpCredentials": "該伺服器返回了 {status}。請檢查 API 金鑰或其他憑據。",
   "error.backend.mcpServerHttpUrl": "該伺服器返回了 {status}。請檢查 URL。連結可能有誤、已過期或已被刪除。",
   "error.backend.mcpServerTemporaryFailure": "{host} 目前出現問題。請幾分鐘後再試。",
