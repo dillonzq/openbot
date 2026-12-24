@@ -994,6 +994,7 @@ export const messages = {
   "settings.voice.server.route.speechModel": "语音回复模型",
   "settings.voice.server.route.voice": "声音",
   "settings.voice.server.route.missing": "该服务器上没有",
+  "settings.voice.server.route.other": "该服务器上的其他模型",
   "settings.voice.server.connect": "连接",
   "settings.voice.server.connecting": "正在连接…",
   "settings.voice.server.probeFailed": "无法连接语音服务器。",

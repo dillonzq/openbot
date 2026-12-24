@@ -402,11 +402,15 @@ export const messages = {
   "error.backend.mcpServerRequestDeclined": "MCP 服务器 {name} 提出了 OpenBot 无法显示的请求，因此 OpenBot 拒绝了它。",
   "error.backend.mcpRequestDeclined": "某个 MCP 服务器提出了 OpenBot 无法显示的请求，因此 OpenBot 拒绝了它。",
   "error.backend.mcpOAuthProxyUnavailable": "OpenBot 无法为该服务器启动本地登录连接。请重启 OpenBot 后重试。",
+  "error.backend.mcpOAuthProxyBusy":
+    "OpenBot 正在向 MCP 服务器发送其他大型请求。请等待这些请求完成，然后重新发送该请求。",
   "error.backend.mcpOAuthSignInNeeded": "该 MCP 服务器的登录已结束。用户必须在 OpenBot 中重新登录。",
   "error.backend.mcpOAuthRenewalFailed":
     "OpenBot 暂时无法续期此 MCP 服务器的登录。登录信息已保留，下一次请求会重试。如果此错误持续出现，用户可以在 OpenBot 中退出该服务器的登录，然后重新登录。",
   "error.backend.mcpOAuthRequestRefused":
     "MCP 服务器拒绝了该请求，但对它的登录仍然有效。可能是该账号无权使用该工具，或登录时没有授予全部所需权限。用户可以在该服务中检查账号的套餐和权限，或在 OpenBot 中重新登录该服务器，并允许它请求的所有权限。",
+  "error.backend.mcpOAuthRequestTooLarge":
+    "该请求过大，OpenBot 无法将其发送到 MCP 服务器。OpenBot 在一次请求中最多发送 {limit} MB，而文件在请求中的大小会比在磁盘上大三分之一左右。请让用户使用更小的文件，或通过该服务的网站上传文件。",
   "error.backend.mcpOAuthScopeNeeded":
     "该请求需要 MCP 服务器获得比当前登录更多的权限。该登录会保留给其他工具使用。用户必须在 OpenBot 中重新登录该服务器，并允许它请求的权限。",
   "error.backend.mcpApprovalDeclined":
@@ -415,6 +419,8 @@ export const messages = {
     "用户回答之前，这项操作的批准已关闭，因此该应用没有执行它。再次尝试之前，先询问用户。",
   "error.backend.mcpApprovalNobodyAnswers":
     "该应用要求用户批准这项操作，但在该对话中没有人能回答批准请求，例如在聊天应用的对话中，或者 OpenBot 无法判断是哪个对话发起了调用。该应用没有执行它。请让用户在 OpenBot 对话中或直接在该应用中执行这项操作。",
+  "error.backend.googleItemsWithheld":
+    "由于数据保护规则，Google 没有在该结果中提供一个或多个项目，且没有获得可放行这些项目的批准。这并不表示没有匹配的内容。请告诉用户有项目缺失。除非用户要求，否则不要再次尝试。在 OpenBot 对话中，Google 可以请求用户批准，但仍可能因用户所在组织的规则而不提供某些项目。用户可以在相应的 Google 应用中打开这些项目。",
   "error.backend.mcpOAuthScopeUnavailable":
     "该 MCP 服务器处理这个请求需要的访问权限超出了 OpenBot Google 登录能提供的范围。登录会为其他工具保留，重新登录也无法获得该权限。用户可以在该应用本身中完成这个操作，例如在其网页上，或在 OpenBot 中为该服务器保存自己的登录应用。",
   "error.backend.mcpApprovalUnavailable":

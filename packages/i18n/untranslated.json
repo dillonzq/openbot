@@ -849,8 +849,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.backend.mcpAppAutoReview": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "ru", "tr"],
   "error.backend.mcpAppReconnect": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "ru", "tr"],
@@ -933,8 +932,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.backend.mcpOAuthRequestRefused": [
     "ar",
@@ -966,8 +964,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.backend.mcpOAuthScopeNeeded": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.backend.mcpRequestDeclined": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "ru", "tr"],
@@ -7005,7 +7002,7 @@
   "settings.voice.server.route.dictation": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "settings.voice.server.route.dictationModel": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "settings.voice.server.route.missing": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
-  "settings.voice.server.route.other": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "settings.voice.server.route.other": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "settings.voice.server.route.speech": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "settings.voice.server.route.speechModel": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "settings.voice.server.route.voice": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
