@@ -338,6 +338,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "На паузе",
   "mobile.server.routines.status.failed": "Сбой",
   "mobile.server.routines.status.completed": "Выполнена",
+  "mobile.server.routines.zoneTime": "По времени: {city}",
   "mobile.server.threads.unsupported": "Этот хост не поддерживает ветки. Обновите OpenBot на хосте.",
   "mobile.server.threads.agentLabel": "Начать ветку с {name}",
   "mobile.server.threads.section.needsYou": "Ждёт вас",
@@ -755,6 +756,12 @@ export const messages = {
     other: "Каждые {count} хода",
   },
   "mobile.server.settings.memoryReviewLoadFailed": "Не удалось загрузить настройку проверки памяти.",
+  "mobile.server.settings.skillLimit": "Навыков на агента",
+  "mobile.server.settings.skillLimitDescription": "Сколько навыков может быть у каждого агента на этом сервере.",
+  "mobile.server.settings.skillLimitLoadFailed": "Не удалось загрузить лимит навыков этого сервера.",
+  "mobile.server.settings.skillLimitSaveFailed": "Не удалось сохранить лимит навыков. Повторите попытку.",
+  "mobile.server.settings.skillLimitUnsupported":
+    "Обновите OpenBot на этом сервере, чтобы изменить здесь его лимит навыков.",
   "mobile.server.settings.skillLearning": "Обучение навыкам",
   "mobile.server.settings.skillLearningDescription":
     "Сохраняют ли агенты на этом сервере то, чему научились, как навыки.",
@@ -969,7 +976,7 @@ export const messages = {
     "{host} удалит ключ API и мастер-пароль. Агенты на {host} больше не смогут подставлять логины из Bitwarden.",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "Каждый агент на сервере {host} может работать с вашими репозиториями, задачами и пул-реквестами GitHub, а также с gh и git.",
+    "Агенты на сервере {host} могут работать с вашими репозиториями, задачами и пул-реквестами GitHub, а также с gh и git.",
   "mobile.server.connectors.github.unavailable": "OpenBot на этом сервере не может подключить GitHub.",
   "mobile.server.connectors.github.connect": "Подключить GitHub",
   "mobile.server.connectors.github.codeTitle": "Введите этот код на GitHub",
@@ -978,6 +985,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "Скопировать код и открыть GitHub",
   "mobile.server.connectors.github.accountTitle": "Аккаунт",
   "mobile.server.connectors.github.connectedAs": "Подключено как @{login}",
+  "mobile.server.connectors.github.agentsFooter":
+    "Относится к инструментам GitHub, gh и git. Агент всё равно может найти данные входа в GitHub, сохранённые на компьютере, где он работает.",
   "mobile.server.connectors.github.chooseRepositories": "Выбрать репозитории",
   "mobile.server.connectors.github.repositoriesFooter":
     "Агенты могут использовать только те репозитории, где установлено приложение OpenBot GitHub App.",
@@ -1631,6 +1640,13 @@ export const messages = {
     "OpenBot не может прочитать этот сохранённый эндпоинт, поэтому агенты не могут использовать его модели. Удалите его и добавьте снова.",
   "mobile.server.customProviders.unreadableRemoveBody":
     "Сохранённые адрес, модели и ключ API будут удалены. Это действие нельзя отменить.",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot не может прочитать файл с сохранёнными эндпоинтами, поэтому агенты не могут использовать их модели. Начните новый список, затем добавьте эндпоинты снова. OpenBot сохранит старый файл.",
+  "mobile.server.customProviders.newList": "Начать новый список",
+  "mobile.server.customProviders.newListTitle": "Начать новый список?",
+  "mobile.server.customProviders.newListBody":
+    "Новый список пуст, поэтому эндпоинты и их ключи API нужно добавить снова. OpenBot сохранит старый файл.",
+  "mobile.server.customProviders.newListFailed": "Не удалось начать новый список.",
   "mobile.server.mcp.unsupported": "Обновите OpenBot на этом сервере, чтобы управлять его серверами MCP здесь.",
   "mobile.server.mcp.accessUnsupported":
     "Обновите OpenBot на этом сервере, чтобы выбирать, кто получает его серверы MCP.",
@@ -1798,6 +1814,8 @@ export const messages = {
   "mobile.server.planLimits.window.total": "Всего",
   "mobile.server.planLimits.window.cursorModels": "Модели Cursor",
   "mobile.server.planLimits.window.otherModels": "Другие модели",
+  "mobile.server.planLimits.money.balance": "Баланс",
+  "mobile.server.planLimits.money.spentThisMonth": "Потрачено за месяц",
   "mobile.server.settings.updates": "Обновления",
   "mobile.server.settings.updateAvailable": "Доступно обновление",
   "mobile.server.route.updates": "Обновления",

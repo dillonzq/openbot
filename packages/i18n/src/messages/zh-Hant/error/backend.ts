@@ -58,6 +58,9 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "此網站要求輸入它自己的使用者名稱和密碼。OpenBot 無法從這台電腦傳送這種登入。",
   "error.backend.browserStopUnsupported": "此遠端主機無法停止頁面載入。",
+  "error.backend.browserSiteDataUnsupported": "此遠端主機無法清除網站資料。",
+  "error.backend.browserSiteDataUnavailable": "此分頁沒有顯示網站，因此沒有可清除的網站資料。",
+  "error.backend.browserSiteDataMoved": "此分頁現在顯示的是其他網站，因此沒有清除任何內容。請重新開啟分頁的選單。",
   "error.backend.browserLocationFailed": "無法為頁面設定位置。",
   "error.backend.browserPermissionsUnsupported": "此遠端主機無法回應位置請求。",
   "error.backend.browserLocationRequired": "傳送裝置位置以允許此請求。",
@@ -167,6 +170,7 @@ export const messages = {
   "error.backend.routineProviderFailures":
     "「{name}」最近三次定時執行時，向供應商傳送的請求均失敗。計劃仍處於啟用狀態。請檢查執行歷史記錄和智慧體的模型。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
+  "error.backend.routineRunNotStarted": "OpenBot 無法開啟智慧體的資料夾，因此這次執行沒有開始。",
   "error.backend.turnNotStarted": "供應商沒有開始這一輪。",
   "error.backend.turnStartUnconfirmed":
     "{provider} 未及時確認已開始處理這條訊息。為避免重複執行，OpenBot 不會再次傳送。OpenBot 最多等待 5 分鐘讓智慧體開始。",
@@ -221,6 +225,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "影片生成失敗。",
   "error.backend.videoGenerationNoVideo": "影片生成沒有返回影片。",
   "error.backend.videoGenerationInterrupted": "影片生成已中斷。",
+  "error.backend.imageGenerationNoReason": "供應商沒有生成圖片，也沒有說明原因。請重試。",
+  "error.backend.imageGenerationNoImage": "圖片生成沒有返回圖片。",
+  "error.backend.imageGenerationInterrupted": "圖片生成已中斷。",
   "error.backend.grokVideoNoQuota": "你的 Grok 帳號無法生成影片。請改用點數生成影片。",
   "error.backend.attachmentNotRegularFile": "僅支援附加常規檔案：{name}",
   "error.backend.attachmentCopyFailed": "OpenBot 沒能複製 {name}。",
@@ -282,6 +289,8 @@ export const messages = {
   "error.backend.messagePinNotFound": "此訊息不在聊天中。",
   "error.backend.messagePinLimit": "此聊天已有 50 條置頂訊息。請先取消置頂一條，再置頂其他訊息。",
   "error.backend.routineFlowHandoffFailed": "該自動化任務無法把工作交給這個助手。",
+  "error.backend.routineFlowNoReport": "前一個助手結束時沒有提交報告，因此這個助手沒有開始工作。",
+  "error.backend.routineFlowEarlierAgentEnded": "前一個助手沒有完成工作，因此這個助手沒有開始工作。",
   "error.backend.mcpServerLimit": "OpenBot 最多可儲存 {limit} 個 MCP 伺服器。",
   "error.backend.mcpServerNameTaken": "已有名為 {name} 的 MCP 伺服器。",
   "error.backend.mcpServerInvalid": "OpenBot 無法儲存此 MCP 伺服器配置。",
@@ -396,6 +405,8 @@ export const messages = {
   "error.backend.mcpLocalServerOff":
     "這台電腦上 {address} 沒有伺服器響應。請啟動該伺服器，或在執行它的應用中將其開啟，然後重試。",
   "error.backend.mcpServerBlocked": "這台電腦阻止了與該伺服器的連線。請檢查你的防火牆或安全軟體，然後重試。",
+  "error.backend.mcpServerCookieCheck":
+    "該伺服器要求進行會設定 Cookie 的瀏覽器檢查。OpenBot 無法保留此 Cookie，因此無法連線。請讓伺服器所有者為此地址移除該檢查，或使用其他地址。",
   "error.backend.mcpServerIncompatible":
     "該地址上有響應，但不是透過 Streamable HTTP 的 MCP 伺服器。請檢查 URL，並更新執行該伺服器的應用。",
   "error.backend.mcpServerKeyNotAccepted": "伺服器沒有接受該 API 金鑰。請檢查金鑰，然後重試。",
@@ -551,6 +562,7 @@ export const messages = {
   "error.backend.mcpSignInAppNoServer": "新增登入應用之前，請先把此 MCP 伺服器儲存為 URL 伺服器。",
   "error.backend.mcpSignInAppUnavailable": "這台電腦無法儲存登入應用。",
   "error.backend.taskMoveRefused": "只有你單獨發給此智慧體的訊息才能作為任務執行。",
+  "error.backend.archiveThreadsInUse": "這些討論串又在使用中，因此保持開啟。",
   "error.backend.taskNotFound": "此任務不可用。",
   "error.backend.taskClosed": "該任務已關閉。請重新開啟它，再發送訊息。",
   "error.backend.taskStillRunning": "此任務仍在執行。請等它停止後再關閉。",

@@ -155,6 +155,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "사용",
   "settings.externalLinks.fallback.title": "{name}을(를) 열 수 없어요",
   "settings.externalLinks.fallback.description": "링크를 기본 브라우저에서 열었어요.",
+  "settings.linkSource.title": "OpenBot에서 방문했음을 사이트에 알리기",
+  "settings.linkSource.description": "채팅에서 여는 웹 링크에 utm_source=openbot을 추가해요.",
   "settings.sendShortcut.title": "전송 단축키",
   "settings.sendShortcut.description": "이 기기와 브라우저에서 메시지를 보낼 키를 선택해요.",
   "settings.chatOrder.description":
@@ -381,10 +383,13 @@ export const messages = {
   "settings.notch.xwayland.title": "다시 시작 필요",
   "settings.notch.xwayland.description":
     "Wayland에서는 다른 앱 위에 Dynamic Island를 표시하려면 OpenBot이 XWayland를 사용해야 합니다. 그 전까지 아일랜드는 표시되지 않습니다.",
+  "settings.notch.xwayland.unsupportedTitle": "이 데스크톱에서는 표시되지 않음",
   "settings.notch.xwayland.unsupported": "이 Wayland 데스크톱에서는 Dynamic Island를 다른 앱 위에 표시할 수 없습니다.",
   "settings.notch.xwayland.restart": "다시 시작",
   "settings.notch.idle.title": "대기 상태 아일랜드 표시",
   "settings.notch.idle.description": "활성 상태가 없을 때 OpenBot 로고와 인사말을 표시해요.",
+  "settings.notch.idle.descriptionNotch":
+    "활성 상태가 없을 때 OpenBot 로고와 인사말을 표시해요. 노치가 있는 디스플레이에서는 포인터를 노치로 옮기면 나타나요.",
   "settings.notch.displays.title": "추가 디스플레이에 표시",
   "settings.notch.displays.description": "연결된 외부 디스플레이에 Dynamic Island를 표시해요.",
   "settings.notch.haptics.title": "햅틱 피드백",

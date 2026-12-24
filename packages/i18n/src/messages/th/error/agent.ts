@@ -71,6 +71,12 @@ export const messages = {
     "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ไม่ได้แสดงโมเดลนี้ ใช้ค่าใดค่าหนึ่งที่ {provider} แสดงไว้สำหรับโมเดลนี้: {models}",
   "error.agent.modelProviderMismatch": "โมเดลที่เลือกไม่ได้เป็นของผู้ให้บริการนั้น",
   "error.agent.modelNotListed": "โมเดล “{model}” ใช้ไม่ได้ โมเดลที่ใช้ได้: {models}",
+  "error.agent.modelEndpointLoading": "ยังใช้โมเดล “{model}” ไม่ได้ {reason} แล้วลองอีกครั้ง",
+  "error.agent.endpointLoading": "{runner} จะอ่านการเปลี่ยนแปลงล่าสุดของปลายทางนี้เมื่องานปัจจุบันจบ",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} ยังมีงานเบื้องหลัง (คำสั่งเบื้องหลังหรือเอเจนต์ย่อย) ในแชทของ {agents} {runner} จะอ่านการเปลี่ยนแปลงล่าสุดของปลายทางนี้เมื่องานนั้นจบ ภายใน 30 นาทีหลังจากที่งานเงียบลง การรีสตาร์ต {runner} ใน {settings} จะอ่านการเปลี่ยนแปลงทันทีและหยุดงานนั้น",
+  "error.agent.endpointWaitsForWork":
+    "{runner} ยังมีงานเบื้องหลัง (คำสั่งเบื้องหลังหรือเอเจนต์ย่อย) ในแชทของตัวเอง {runner} จะอ่านการเปลี่ยนแปลงล่าสุดของปลายทางนี้เมื่องานนั้นจบ ภายใน 30 นาทีหลังจากที่งานเงียบลง การรีสตาร์ต {runner} ใน {settings} จะอ่านการเปลี่ยนแปลงทันทีและหยุดงานนั้น",
   "error.agent.providerNotListed": "ตอนนี้ไม่มีโมเดลของ {provider} ที่ใช้ได้ เรียก list_models เพื่อดูโมเดลที่ใช้ได้",
   "error.agent.providerNotReady": "{provider} ทำงานไม่ได้ในขณะนี้: {reason} ผู้ใช้แก้ไขได้ใน {settings}",
   "error.agent.providerOff": "{provider} ปิดอยู่ ผู้ใช้เปิดได้ใน {settings}",
@@ -109,6 +115,10 @@ export const messages = {
   "error.agent.repeatedStepStopped": "{provider} ทำขั้นตอนเดิมซ้ำหลายครั้ง OpenBot จึงหยุดรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.agent.repetitionStopped": "{provider} เขียนข้อความเดิมซ้ำไปซ้ำมา OpenBot จึงหยุดรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.agent.answerCutOff": "เอเจนต์หยุดก่อนตอบเสร็จ คำตอบจึงไม่สมบูรณ์ ส่งข้อความอีกครั้ง",
+  "error.agent.routineProviderStopped":
+    "งานประจำนี้หยุดเพราะ {provider} หยุดทำงานโดยไม่คาดคิด งานอาจยังไม่เสร็จ ขอให้เอเจนต์ทำให้เสร็จ หรือเรียกใช้งานประจำอีกครั้ง",
+  "error.agent.routineRestarted":
+    "งานประจำนี้หยุดเพราะ OpenBot เริ่มใหม่ งานอาจยังไม่เสร็จ ขอให้เอเจนต์ทำให้เสร็จ หรือเรียกใช้งานประจำอีกครั้ง",
   "error.agent.compactionConnectionLost":
     "การเชื่อมต่อหยุดลงระหว่างที่เอเจนต์ย่อบริบท งานจึงหยุด ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคุณ แล้วส่งข้อความเพื่อดำเนินการต่อ",
   "error.agent.compactionConnectionLostAddress":
@@ -161,6 +171,13 @@ export const messages = {
   "error.agent.webSearchSignIn": "การค้นหาเว็บต้องลงชื่อเข้าใช้ Codex ด้วยบัญชี ChatGPT",
   "error.agent.webSearchBusy": "มีการค้นหาและคำถามข้างเคียงกำลังทำงานอยู่มากเกินไป ลองอีกครั้งในอีกสักครู่",
   "error.agent.webSearchFailed": "การค้นหาเว็บไม่เสร็จสิ้น ลองอีกครั้ง",
+  "error.agent.webSearchAccount":
+    "บัญชี {provider} นี้ใช้การค้นหาเว็บไม่ได้ ตรวจสอบแพ็กเกจของบัญชี หรือลงชื่อเข้าใช้ {provider} ด้วยบัญชีอื่น",
+  "error.agent.webSearchRefused":
+    "{provider} ปฏิเสธการค้นหาเว็บ บริการอาจบล็อกเครือข่ายนี้: บางบริการบล็อก VPN พร็อกซี หรือบางประเทศ บัญชีอาจไม่ได้รับอนุญาตให้ค้นหาด้วย ปิด VPN หรือใช้เครือข่ายอื่น แล้วค้นหาอีกครั้ง หากยังไม่สำเร็จ ให้ตรวจสอบบัญชี {provider}",
+  "error.agent.webSearchProviderBusy": "{provider} ไม่ว่างในขณะนี้ รอสักครู่ แล้วค้นหาอีกครั้ง",
+  "error.agent.webSearchOffline": "OpenBot เชื่อมต่อ {provider} เพื่อค้นหาเว็บไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วค้นหาอีกครั้ง",
+  "error.agent.webSearchUnavailable": "{provider} ค้นหาเว็บไม่สำเร็จ",
   "error.agent.busyMessageModeLocalOnly": "ตั้งค่าสิ่งที่ข้อความจะทำขณะเอเจนต์ทำงานได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.backupModelsLocalOnly": "ตั้งค่าโมเดลสำรองได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.backupModelsAtLimit":
@@ -179,6 +196,8 @@ export const messages = {
   "error.agent.lowMemory":
     "เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ข้อความของคุณจะรอในคิวและเริ่มเมื่อมีหน่วยความจำว่าง แพ็กเกจที่ใหญ่กว่าจะให้หน่วยความจำแก่เซิร์ฟเวอร์มากขึ้น",
   "error.agent.lowMemoryServer": "เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ข้อความของคุณจะรอในคิวและเริ่มเมื่อมีหน่วยความจำว่าง",
+  "error.agent.lowMemoryComputer":
+    "คอมพิวเตอร์นี้มีหน่วยความจำเหลือน้อย ข้อความของคุณจะรอในคิวและเริ่มเมื่อมีหน่วยความจำว่าง ปิดแอปที่ไม่ได้ใช้เพื่อเพิ่มหน่วยความจำ",
   "error.agent.workspaceOnlyToolMissing":
     "“เฉพาะเวิร์กสเปซ” ต้องใช้ {tool} ซึ่ง OpenBot ไม่พบ ติดตั้งเครื่องมือนี้ หรือเลือก “เข้าถึงเต็มรูปแบบ” ในการตั้งค่าเอเจนต์",
   "error.agent.codexSandboxUnavailable":

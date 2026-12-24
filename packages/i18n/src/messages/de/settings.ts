@@ -161,6 +161,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Verwenden",
   "settings.externalLinks.fallback.title": "{name} konnte nicht geöffnet werden",
   "settings.externalLinks.fallback.description": "Der Link wurde im Standardbrowser geöffnet.",
+  "settings.linkSource.title": "Websites zeigen, dass du von OpenBot kommst",
+  "settings.linkSource.description": "Fügt utm_source=openbot zu Weblinks hinzu, die du aus einem Chat öffnest.",
   "settings.sendShortcut.title": "Tastenkürzel zum Senden",
   "settings.sendShortcut.description": "Wähle die Tasten zum Senden auf diesem Gerät und in diesem Browser.",
   "settings.chatOrder.description":
@@ -405,11 +407,14 @@ export const messages = {
   "settings.notch.xwayland.title": "Neustart nötig",
   "settings.notch.xwayland.description":
     "Unter Wayland muss OpenBot XWayland verwenden, um die Dynamic Island über anderen Apps zu zeigen. Bis dahin erscheint die Island nicht.",
+  "settings.notch.xwayland.unsupportedTitle": "Auf diesem Desktop nicht sichtbar",
   "settings.notch.xwayland.unsupported":
     "Auf diesem Wayland-Desktop kann die Dynamic Island nicht über anderen Apps erscheinen.",
   "settings.notch.xwayland.restart": "Neu starten",
   "settings.notch.idle.title": "Insel im Ruhezustand anzeigen",
   "settings.notch.idle.description": "OpenBot-Logo und Begrüßung anzeigen, wenn kein Status aktiv ist.",
+  "settings.notch.idle.descriptionNotch":
+    "OpenBot-Logo und Begrüßung anzeigen, wenn kein Status aktiv ist. Auf einem Display mit Aussparung beweg den Zeiger auf die Aussparung, um beides zu sehen.",
   "settings.notch.displays.title": "Auf weiteren Displays anzeigen",
   "settings.notch.displays.description": "Dynamic Island auf angeschlossenen externen Displays anzeigen.",
   "settings.notch.haptics.title": "Haptisches Feedback",

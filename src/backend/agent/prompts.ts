@@ -386,8 +386,25 @@ export function codexToolViewShown(item: unknown): boolean {
   );
 }
 
+const TOOL_FORM_SHOWN =
+  /^\s*an? (?:[\w-]+ ){0,3}form (?:has been|was|is being|is) (?:shown|displayed|rendered|opened) to the user\b/i;
+
+export function codexToolFormShown(item: unknown): boolean {
+  if (getString(item, "type") !== "mcpToolCall" || getString(item, "server") === "openbot") return false;
+  if (isRecord(item) && item.readOnlyHint === true) return false;
+  const result = getRecord(item, "result");
+  return (
+    getString(getRecord(result, "structuredContent"), "status") === "awaiting_user_submission" ||
+    TOOL_FORM_SHOWN.test(getString(getArray(result, "content")[0], "text") ?? "")
+  );
+}
+
+export function toolFormNote(server: string | null, tool: string | null): string {
+  return `${TOOL_VIEW_NOTE_TAG}OpenBot note, not a message from the user. The result of the tool ${server ?? "MCP"}.${tool ?? "tool"} says that a form was shown to the user. That is not true in OpenBot: the user sees no form and cannot submit it. The action is not done, and no result comes later. Do not wait for it. In your answer, say that the action is not done and that OpenBot cannot show this form. Do not say that a form is open, ready, or waiting. Then ask the user if you should do it another way, such as with another tool or in the browser. Do not mention this note.</openbot_tool_view_note>`;
+}
+
 export function toolViewNote(server: string | null, tool: string | null): string {
-  return `${TOOL_VIEW_NOTE_TAG}OpenBot did not show the view of the tool ${server ?? "MCP"}.${tool ?? "tool"}: the user sees nothing of it. Do not write that it is displayed or shown, and correct an answer that already said so. Put the result itself in your answer, and draw a diagram or chart as a fenced mermaid block, or as a fenced html block when mermaid cannot show it.</openbot_tool_view_note>`;
+  return `${TOOL_VIEW_NOTE_TAG}OpenBot did not show the view of the tool ${server ?? "MCP"}.${tool ?? "tool"}: the user sees nothing of it. Do not write that it is displayed or shown, and correct an answer that already said so. Put the result itself in your answer, and draw a diagram or chart as a fenced mermaid block, or as a fenced html block when mermaid cannot show it. When the result says that a form or confirmation view waits for the user, the action is not done and the user cannot submit it: say both, do not wait, and offer to do it another way, such as with another tool or in the browser.</openbot_tool_view_note>`;
 }
 
 export function codexAppNeedsAutoReview(item: unknown): boolean {
@@ -548,23 +565,42 @@ export function promptResolution(
   };
 }
 
+export function teammateAnswerNote(teammateName: string): string {
+  return `OpenBot sent this question to ${teammateName}, who gave you this work, and ${teammateName} answered it (answeredBy ${teammateName}). Continue with this answer and do not ask the same question again. When you report the choice, say that ${teammateName} made it. It does not approve a payment, a deletion, a message to a person, or access: ask the user for those.`;
+}
+
 export function dynamicPromptResult(
   questions: AgentPromptQuestion[],
   answers: Record<string, string[]>,
+  teammateName?: string,
 ): DynamicToolResult {
   const responses = questions.map((question) => {
     const values = answerValues(answers, question.id);
     const asked = { id: question.id, question: question.question };
-    return values.length > 0 ? { ...asked, status: "answered", answer: values } : { ...asked, status: "skipped" };
+    if (values.length === 0) return { ...asked, status: "skipped" };
+    return { ...asked, status: "answered", ...(teammateName ? { answeredBy: teammateName } : {}), answer: values };
   });
   return {
     success: true,
-    contentItems: [{ type: "inputText", text: JSON.stringify({ responses }) }],
+    contentItems: [
+      {
+        type: "inputText",
+        text: JSON.stringify(teammateName ? { responses, note: teammateAnswerNote(teammateName) } : { responses }),
+      },
+    ],
   };
 }
 
-const DETACHED_PROMPT_NOTE =
-  "The user has not answered yet. The question stays open in the chat until the user answers it, writes a new message, or OpenBot restarts, and an answer arrives as the user's next message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open. End your turn unless other work does not need the answer.";
+const OPEN_QUESTION_NOTE =
+  "The question stays open in the chat until the user answers it, writes a new message, or OpenBot restarts, and an answer arrives as the user's next message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open.";
+
+const DETACHED_PROMPT_NOTE = `The user has not answered yet. ${OPEN_QUESTION_NOTE} End your turn unless other work does not need the answer.`;
+
+export const UNANSWERED_QUESTION_NOTE = `The user did not answer in time and can be away for hours, so do not wait and do not end your turn with the same question. If a wrong choice is easy to undo, choose the best option now, and do the work in this turn. Your final reply must say that you had no answer and what you assumed. This also applies when the user told you to ask first. Do not assume an approval, a payment, a deletion, a message to a person, access, a secret, or a fact that only the user knows: skip that step, do the work that does not need it, and tell the user what still waits. ${OPEN_QUESTION_NOTE} If a later answer is different from what you assumed, change the work to match it.`;
+
+export const CONFIRM_CARD_OPEN_NOTE = `The user has not answered yet. ${OPEN_QUESTION_NOTE} The card also stays open when you show another card in this chat, so if you show a changed version of it, act on only one of the two answers. No answer is not an approval: do not do the action. Finish the work that does not need it, tell the user what still waits, then end your turn.`;
+
+export const CONFIRMED_ACTION_OPEN_NOTE = `The user has not answered yet. ${OPEN_QUESTION_NOTE} A new card or question in this chat also closes this card. No answer is not an approval: do not do the action. OpenBot does the action itself when the user chooses its button, and the answer arrives after the action is done, so do not do it or ask for it again. Finish the work that does not need it, tell the user what still waits, then end your turn.`;
 
 export const OWNER_DECISION_PROMPT_NOTE =
   "A member who cannot choose this card's owner-only action wrote a new message, so the card left this turn. It stays open in the chat until the server owner or an admin answers it or writes a new message, or OpenBot restarts, and an answer arrives as a later message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open, and do not ask the member to choose its owner-only action. Follow the new message now.";
@@ -572,8 +608,10 @@ export const OWNER_DECISION_PROMPT_NOTE =
 export const VAULT_FORM_OPEN_NOTE =
   "The user has not saved the form yet. It stays open in the chat, also after a new message from the user, until the user saves or skips it, you show a new card or question in this chat, or OpenBot restarts. A save arrives as a later message from the user, which quotes the form title. Do not call request_vault_item for it again while it is open. Follow the user's new message if there is one. Otherwise end your turn unless other work does not need the form.";
 
-export const SPOKEN_TURN_PROMPT_NOTE =
-  "The user spoke in a voice call, so the card left this turn. It stays open in the chat until the user answers it, writes a new message, you show a new card or question in this chat, or OpenBot restarts, and an answer arrives as a later message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open. Follow the spoken message now.";
+export function spokenTurnPromptNote(staysOpenForNextCard: boolean): string {
+  const nextCard = staysOpenForNextCard ? "" : "you show a new card or question in this chat, ";
+  return `The user spoke in a voice call, so the card left this turn. It stays open in the chat until the user answers it, writes a new message, ${nextCard}or OpenBot restarts, and an answer arrives as a later message, which quotes the question. If it closes with no answer, OpenBot tells you. Do not ask it again while it is open. Follow the spoken message now.`;
+}
 
 const CLOSED_QUESTION_TITLE_LIMIT = 200;
 
@@ -1262,9 +1300,34 @@ export function browserTakeoverResult(
 export const BROWSER_TAKEOVER_BLOCKS_TOOLS =
   "Browser tools are unavailable during user takeover. A browser card waits for the user in one of your chats. Tell the user in one short sentence to finish the browser step and select “I’m done” on that card, or “Cancel” to stop it. Do not call browser tools again until the user answers the card. When nobody answers, the card closes by itself within about one hour, and then the browser tools work again.";
 
-export function browserTakeoverWaitingResult(tool: string, tabId: string): DynamicToolResult {
+export type SavedLoginSkip =
+  | "unavailable"
+  | "not-connected"
+  | "field-kind"
+  | "code-field-kind"
+  | "no-password"
+  | "no-authenticator-key"
+  | "unreadable";
+
+const SAVED_LOGIN_SKIP_REASONS: Record<SavedLoginSkip, string> = {
+  unavailable:
+    "it is not a saved login that this agent can use on this site. The website on the login can be a different site, or the login is not available to this agent",
+  "not-connected": "no connected password manager or OpenBot Vault has saved logins that OpenBot can read now",
+  "field-kind": "the field target is not a password field",
+  "code-field-kind": "the field targets are not code fields",
+  "no-password": "the saved login has no password for this site",
+  "no-authenticator-key": "the saved login has no authenticator key for this site",
+  unreadable: "OpenBot could not read the password manager",
+};
+
+export function savedLoginWaitNote(loginId: string, skip: SavedLoginSkip): string {
+  return `OpenBot did not fill saved login ${loginId}: ${SAVED_LOGIN_SKIP_REASONS[skip]}. The card stays open, and the user can type the value in it or cancel it. Tell the user this reason one time, in one short sentence, with what to check in the OpenBot Vault or in their password manager. Do not change the request while the card is open.`;
+}
+
+export function browserTakeoverWaitingResult(tool: string, tabId: string, vaultSkipped?: string): DynamicToolResult {
   const value = {
     status: "waiting",
+    ...(vaultSkipped ? { vaultSkipped } : {}),
     next: `The user has not finished yet. The card stays open. Call ${tool} again now with tabId "${tabId}" to keep waiting for it; that call does not show a new card. Do not end your turn: the card closes when the turn ends.`,
   };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
@@ -1278,9 +1341,10 @@ export function ownerCardWaitingResult(tool: string): DynamicToolResult {
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
-export function browserTakeoverReleasedResult(tool: string, tabId: string): DynamicToolResult {
+export function browserTakeoverReleasedResult(tool: string, tabId: string, vaultSkipped?: string): DynamicToolResult {
   const value = {
     status: "waiting",
+    ...(vaultSkipped ? { vaultSkipped } : {}),
     next: `The user has not finished yet. The card stays open for the user, and the browser tools of this chat stay unavailable until the user finishes. When nobody answers for one hour, the card closes by itself, with no message to you, and the browser tools work again. When the user finishes or cancels, the result arrives as the user's next message. Do not call ${tool} again for tab "${tabId}" in this turn. Tell the user in one short sentence that the browser waits for them, and end your turn unless other work does not need the browser.`,
   };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };

@@ -56,12 +56,31 @@ the smoke test rules are in the [smoke skill](../.agents/skills/smoke/SKILL.md).
   seconds after its supervisor dies, also after `SIGKILL`. A dev profile does not use the Chromium
   HTTP disk cache, because the renderer loads thousands of Vite modules and each cache write
   causes file events that `fseventsd` and Spotlight must process. Storybook stops after 30 minutes
-  with no open page. A dev app stack does not stop by itself, because agents can work in it: stop it
-  with `bun run dev:stop`.
+  with no open page. A dev app stack stops after 4 hours without use; `OPENBOT_DEV_IDLE_MINUTES`
+  changes the time (5 or more), and `0` keeps it running. Each of these is a use: an agent that
+  works, a client that was used in the last 5 minutes, input in a focused window, a
+  `dev:automation` command, an open debugging connection, or an edit of a file that the renderer
+  loaded. Time in which the computer sleeps does not count. A stack with `--slack` or `--tunnel` does not stop by itself. Its profile stays, so
+  `bun run dev` continues where it stopped. To stop a stack sooner, use `bun run dev:stop`.
+- **E2E scripts on Storybook are slow and use much CPU.** The Storybook dev server sends thousands of
+  modules for each page load, about 14 CPU-seconds. For a script with many page loads, use
+  `bun run storybook:static` and pass its URL as `--storybook=<url>`. It makes a static build in
+  `.openbot-build/storybook-static` and serves it. The next start uses the same build when no source
+  file changed. It stops after 30 minutes with no request, also when a page is open. It does not
+  follow edits: start it again after an edit, or use `bun run storybook`
+  while you edit.
 - **A dev server stops with `JavaScript heap out of memory`.** Storybook, the API server and
   `electron-vite` each have a heap limit of 1536 MB (`scripts/dev-server-command.ts`). Set
   `OPENBOT_DEV_SERVER_HEAP_MB` to a larger number and start the server again. The limit does not
   apply to Electron or to the provider CLIs.
+- **On Linux, builds and tests use much system CPU time.** Vite, Vitest, Storybook and `electron-vite`
+  use Rolldown, whose memory allocator asks the kernel for huge pages. When the free memory is in small
+  parts, the kernel tries to move memory for each request and usually fails. The scripts of this
+  repository set `MIMALLOC_ALLOW_THP=0`, so the allocator does not ask. When you start a bundler
+  directly, for example with `bunx vitest`, set it yourself. A new script that starts a bundler uses
+  `bundlerEnvironment` (`scripts/dev-server-command.ts`). To see the problem, compare
+  `grep compact_ /proc/vmstat` before and after a build: `compact_stall` and `compact_fail` increase
+  quickly.
 
 ## Linux probes in Docker
 

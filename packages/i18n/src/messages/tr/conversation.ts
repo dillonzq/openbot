@@ -56,6 +56,7 @@ export const messages = {
   "conversation.header.modelAfterThreadsDetail":
     "{next}, yan konular bitince başlar. O zamana kadar yeni mesajlar bekler.",
   "conversation.header.modelKeepRunning": "{running} kalsın",
+  "conversation.header.modelSwitching": "Değiştiriliyor…",
   "conversation.sidePanel.label": "Yan panel",
   "conversation.sidePanel.open": "Yan paneli aç",
   "conversation.sidePanel.close": "Yan paneli kapat",
@@ -101,6 +102,12 @@ export const messages = {
   "conversation.threads.toSide": "Sohbetin yanında aç",
   "conversation.threads.toChat": "Sohbette aç",
   "conversation.threads.archive": "Arşivle",
+  "conversation.threads.archiveCard.done": {
+    one: "{count} mesaj dizisi arşivlendi",
+    other: "{count} mesaj dizisi arşivlendi",
+  },
+  "conversation.threads.archiveCard.showAll": "Tümünü göster ({count})",
+  "conversation.threads.archiveCard.undone": "Geri alındı",
   "conversation.threads.archived": "Arşivlenenler",
   "conversation.threads.archivedOlder": "Eski dizileri göster",
   "conversation.threads.restore": "Geri yükle",
@@ -166,6 +173,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "Bas ve konuş",
   "conversation.voice.holdToTalk": "Konuşmak için tuşu basılı tutun",
   "conversation.voice.downloading": "Hazırlanıyor %{progress}",
+  "conversation.voice.liveCodexMissing.title": "Codex canlı ses başlatılamıyor",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT bu ajanı çalıştıran bilgisayara indirilmemiş. Bu konuşma OpenBot sesini kullanır.",
   "conversation.voice.spaceKey": "Boşluk",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

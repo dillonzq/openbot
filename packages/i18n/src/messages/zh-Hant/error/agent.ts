@@ -72,6 +72,12 @@ export const messages = {
     "所選的助手模型「{model}」不可用：{provider} 未列出該模型。請使用 {provider} 為該模型列出的以下值之一：{models}。",
   "error.agent.modelProviderMismatch": "所選模型不屬於該供應商。",
   "error.agent.modelNotListed": "模型「{model}」不可用。可用的模型：{models}。",
+  "error.agent.modelEndpointLoading": "模型「{model}」暫時不可用。{reason}之後請重試。",
+  "error.agent.endpointLoading": "{runner} 會在目前任務結束後讀取該端點的最新更改。",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} 在 {agents} 的對話中仍有背景任務（背景命令或子助手）。{runner} 會在這些任務結束時讀取該端點的最新更改，最遲在任務停止後 30 分鐘內。在 {settings} 中重新啟動 {runner} 會立即讀取更改並停止這些任務。",
+  "error.agent.endpointWaitsForWork":
+    "{runner} 在自己的對話中仍有背景任務（背景命令或子助手）。{runner} 會在這些任務結束時讀取該端點的最新更改，最遲在任務停止後 30 分鐘內。在 {settings} 中重新啟動 {runner} 會立即讀取更改並停止這些任務。",
   "error.agent.providerNotListed": "目前沒有可用的 {provider} 模型。呼叫 list_models 檢視可用的模型。",
   "error.agent.providerNotReady": "{provider} 現在無法執行：{reason} 使用者可在 {settings} 中解決。",
   "error.agent.providerOff": "{provider} 已關閉。使用者可在 {settings} 中開啟。",
@@ -113,6 +119,10 @@ export const messages = {
   "error.agent.repetitionStopped":
     "{provider} 反覆寫出相同的文字，因此 OpenBot 停止了該輪次。請重新發送訊息，或選擇其他模型。",
   "error.agent.answerCutOff": "智慧體在完成回答之前停止了，因此回答不完整。請重新發送訊息。",
+  "error.agent.routineProviderStopped":
+    "由於 {provider} 意外停止，此自動化任務已停止。它的工作可能沒有完成。請讓智慧體完成它，或再次執行此自動化任務。",
+  "error.agent.routineRestarted":
+    "由於 OpenBot 已重新啟動，此自動化任務已停止。它的工作可能沒有完成。請讓智慧體完成它，或再次執行此自動化任務。",
   "error.agent.compactionConnectionLost":
     "助手壓縮上下文時連線中斷，因此任務已停止。請檢查網路連線，然後傳送訊息以繼續。",
   "error.agent.compactionConnectionLostAddress":
@@ -166,6 +176,12 @@ export const messages = {
   "error.agent.webSearchSignIn": "網頁搜尋需要使用 ChatGPT 帳號登入 Codex。",
   "error.agent.webSearchBusy": "正在執行的搜尋和旁支問題過多。請稍後重試。",
   "error.agent.webSearchFailed": "網頁搜尋未完成。請重試。",
+  "error.agent.webSearchAccount": "此 {provider} 帳戶無法使用網頁搜尋。請檢查其方案，或使用其他帳戶登入 {provider}。",
+  "error.agent.webSearchRefused":
+    "{provider} 拒絕了網頁搜尋。它可能遮蔽了此網路：某些服務會遮蔽 VPN、代理或某些國家/地區。該帳戶也可能不允許搜尋。請關閉 VPN 或使用其他網路，然後再次搜尋。如果仍然失敗，請檢查 {provider} 帳戶。",
+  "error.agent.webSearchProviderBusy": "{provider} 正忙。請等待幾分鐘，然後再次搜尋。",
+  "error.agent.webSearchOffline": "OpenBot 無法連線到 {provider} 進行網頁搜尋。請檢查網路連線，然後再次搜尋。",
+  "error.agent.webSearchUnavailable": "{provider} 無法完成網頁搜尋。",
   "error.agent.busyMessageModeLocalOnly": "助手工作期間訊息的處理方式只能在執行該助手的電腦上設定。",
   "error.agent.backupModelsLocalOnly": "備用模型只能在執行該智慧體的電腦上設定。",
   "error.agent.backupModelsAtLimit":
@@ -183,6 +199,8 @@ export const messages = {
   "error.agent.lowMemory":
     "該伺服器記憶體不足。你的訊息會在佇列中等待，記憶體空閒後開始。更大的方案會給伺服器更多記憶體。",
   "error.agent.lowMemoryServer": "該伺服器記憶體不足。你的訊息會在佇列中等待，記憶體空閒後開始。",
+  "error.agent.lowMemoryComputer":
+    "這台電腦記憶體不足。你的訊息會在佇列中等待，記憶體釋放後自動開始。請關閉不用的應用以釋放記憶體。",
   "error.agent.workspaceOnlyToolMissing":
     "「僅工作區」需要 {tool}，但 OpenBot 沒有找到它。請安裝它，或在助手設定中選擇「完全訪問」。",
   "error.agent.codexSandboxUnavailable":

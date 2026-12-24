@@ -161,6 +161,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Utiliser",
   "settings.externalLinks.fallback.title": "Impossible d’ouvrir {name}",
   "settings.externalLinks.fallback.description": "Le lien s’est ouvert dans le navigateur par défaut.",
+  "settings.linkSource.title": "Indiquer aux sites que vous venez d’OpenBot",
+  "settings.linkSource.description": "Ajoute utm_source=openbot aux liens web que vous ouvrez depuis une discussion.",
   "settings.sendShortcut.title": "Raccourci d’envoi",
   "settings.sendShortcut.description":
     "Choisissez les touches qui envoient un message sur cet appareil et dans ce navigateur.",
@@ -424,11 +426,14 @@ export const messages = {
   "settings.notch.xwayland.title": "Redémarrage requis",
   "settings.notch.xwayland.description":
     "Sous Wayland, OpenBot doit utiliser XWayland pour afficher l’îlot dynamique au-dessus des autres apps. D’ici là, l’îlot ne s’affiche pas.",
+  "settings.notch.xwayland.unsupportedTitle": "Non affiché sur ce bureau",
   "settings.notch.xwayland.unsupported":
     "Sur ce bureau Wayland, l’îlot dynamique ne peut pas s’afficher au-dessus des autres apps.",
   "settings.notch.xwayland.restart": "Redémarrer",
   "settings.notch.idle.title": "Afficher l’îlot au repos",
   "settings.notch.idle.description": "Afficher le logo OpenBot et un message d’accueil lorsqu’aucun état n’est actif.",
+  "settings.notch.idle.descriptionNotch":
+    "Afficher le logo OpenBot et un message d’accueil lorsqu’aucun état n’est actif. Sur un écran avec encoche, amenez le pointeur sur l’encoche pour les voir.",
   "settings.notch.displays.title": "Afficher sur les écrans supplémentaires",
   "settings.notch.displays.description": "Afficher l’îlot dynamique sur les écrans externes connectés.",
   "settings.notch.haptics.title": "Retour haptique",

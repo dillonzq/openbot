@@ -162,6 +162,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · Renova em {time}",
   "provider.picker.usageLimitLabel": "{name}, limite de uso atingido",
   "provider.picker.usageLimitResetsLabel": "{name}, limite de uso atingido, renova em {time}",
+  "provider.picker.thinking": "Raciocínio",
   "provider.picker.effort": "Esforço",
   "provider.picker.effortLabel": "Nível de esforço de raciocínio do agente",
   "provider.picker.effortFixed": "{effort}, definido por {provider}",
@@ -307,6 +308,9 @@ export const messages = {
   "provider.account.poolChip": "Grupo",
   "provider.account.poolCount": "Grupo de {accounts}",
   "provider.account.poolInUse": "{pool} · {name} em uso",
+  "provider.settings.defaultModel": "Modelo padrão",
+  "provider.settings.defaultModelHint": "Novos agentes começam com este modelo.",
+  "provider.settings.useRecommended": "Usar recomendado",
   "provider.settings.accountsPooledDescription": "{count} de {max}. Os agentes compartilham estas contas.",
   "provider.settings.disconnectTitle": "Desconectar {name}?",
   "provider.settings.disconnectOthers":

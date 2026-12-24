@@ -47,6 +47,7 @@ import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
 import { readDocumentToolShape } from "./agent/document-reader";
 import { EMAIL_TOOL_DEFINITIONS } from "./agent/email-tool";
+import { PLAYTEST_GAME_TOOL } from "./agent/game-playtest";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
 import { readImageToolShape } from "./agent/image-reader";
 import {
@@ -56,6 +57,7 @@ import {
 } from "./agent/library-folder-tools";
 import { MCP_SERVER_TOOL_DEFINITIONS } from "./agent/mcp-tools";
 import { MEMORY_RECALL_TOOL_DEFINITIONS } from "./agent/memory-tool-inputs";
+import { PROACTIVITY_TOOL, PROACTIVITY_TOOL_DESCRIPTION, proactivityToolSchema } from "./agent/proactivity-tools";
 import {
   createAgentToolSchema,
   listModelsToolSchema,
@@ -75,9 +77,14 @@ import {
 } from "./agent/sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS } from "./agent/skill-tools";
 import { startNewChatToolSchema } from "./agent/start-new-chat-tool";
+import { PREVIOUS_GAME_FILE_TOOL } from "./agent/studio-history";
+import { ANSWER_TEAMMATE_QUESTION_TOOL, answerTeammateQuestionToolSchema } from "./agent/teammate-question-relay";
+import { READ_USAGE_TOOL, readUsageToolSchema } from "./agent/usage-tool";
 import { readVideoToolShape } from "./agent/video-reader";
 import { CREATE_WEBHOOK_ROUTINE_TOOL, UPDATE_WEBHOOK_ROUTINE_TOOL } from "./agent/webhook-routine-tool";
 import {
+  ARCHIVE_THREADS_TOOL,
+  archiveThreadsToolSchema,
   CLOSE_TASK_TOOL,
   closeTaskToolSchema,
   MESSAGE_TASK_TOOL,
@@ -214,13 +221,10 @@ const uiActionSchema = z.strictObject({
 });
 const uiChoices = z.array(uiLabelSchema).min(1).max(UI_BLOCK_LIMITS.selectOptions);
 
+export const routineNoUpdateToolSchema = z.object({ forNextAgent: z.string().trim().nullish() });
+
 export const routineReportFailureToolSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(1)
-    .max(INPUT_LIMITS.routineFailureReason)
-    .describe("Why the task could not be done, in one short sentence."),
+  reason: z.string().trim().min(1).max(INPUT_LIMITS.routineFailureReason).describe("Why, in one short line"),
 });
 
 export const ACKNOWLEDGE_REQUEST_ACTIONS = { start: "start", alternative: "alternative", cancel: "cancel" } as const;
@@ -464,6 +468,8 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description: DASHBOARD_PAGE_TOOL_DESCRIPTION,
     shape: dashboardPageToolSchema.shape,
   },
+  PLAYTEST_GAME_TOOL,
+  PREVIOUS_GAME_FILE_TOOL,
   {
     name: "html_preview",
     description: `Privately preview HTML before html_render. Check the screenshot, height and console and fix errors. ${VISUAL_PAGE_RULES}`,
@@ -478,6 +484,11 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     name: "set_backdrop",
     description: `Put a full-screen HTML scene behind the user's whole OpenBot window. Use it only when the user asks to set or change the backdrop. Each call replaces your last page, so send the whole new page. It runs in the html_render sandbox with no clicks or keys: build no controls. Fill the frame and follow resize. Keep the center plain because the chat shows over it, and draw no text. Animate with requestAnimationFrame and stop for prefers-reduced-motion. The user can undo it. Do not repeat the page in your reply.`,
     shape: setBackdropToolSchema.shape,
+  },
+  {
+    name: PROACTIVITY_TOOL,
+    description: PROACTIVITY_TOOL_DESCRIPTION,
+    shape: proactivityToolSchema.shape,
   },
   {
     name: CUSTOM_WIDGET_TOOL,
@@ -592,7 +603,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "list_agents",
     description:
-      "List local OpenBot agents: name, title, description (300 characters; read_agent has all), status, queuedMessages, turnStartedAt, waitingFor (approval, answer, browser), lastActivityAt, openWaits. Changed files are not tracked.",
+      "List local OpenBot agents: name, title, description (300 characters; read_agent has all), status, queuedMessages, turnStartedAt, waitingFor (approval, answer, browser), waitingForAgents, lastActivityAt, openWaits. Changed files are not tracked.",
     shape: {},
   },
   {
@@ -602,10 +613,22 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     shape: listModelsToolSchema.shape,
   },
   {
+    name: READ_USAGE_TOOL,
+    description:
+      "Read the plan usage (quota) left on each provider account: percent and reset time per window. yours marks your account. unavailable and notReported mean unknown. Some minutes old. Read-only.",
+    shape: readUsageToolSchema.shape,
+  },
+  {
     name: "interrupt_agent",
     description:
       "Stop another agent's current turn when that turn works on your message, and cancel your requests still queued for it. The agent receives a notice from you with the reason. You cannot stop work that the user, a routine, a channel, or another agent started. To give new work, call send_message after this tool.",
     shape: interruptAgentToolSchema.shape,
+  },
+  {
+    name: ANSWER_TEAMMATE_QUESTION_TOOL,
+    description:
+      "Answer a teammate's question that OpenBot sent you, only from the user's words or your own request. answers: one string for each question, in order.",
+    shape: answerTeammateQuestionToolSchema.shape,
   },
   {
     name: "read_agent",
@@ -788,7 +811,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     name: ROUTINE_NO_UPDATE_TOOL,
     description:
       "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update or task report with nothing new. Write no text before or with it; it sends no notification. A requested reminder, message or result is a report, unless the task's conditions say to send nothing. A Test run shows your answer.",
-    shape: {},
+    shape: { forNextAgent: z.string().optional() },
   },
   {
     name: ROUTINE_REPORT_FAILURE_TOOL,
@@ -828,8 +851,14 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   },
   {
     name: CLOSE_TASK_TOOL,
-    description: "Stop a task that you started and archive it. The user can still read it.",
+    description: "Stop and archive your task. Others: archive_threads.",
     shape: closeTaskToolSchema.shape,
+  },
+  {
+    name: ARCHIVE_THREADS_TOOL,
+    description:
+      "When the user asks, archive your finished threads, also user and routine ones, by history_search taskIds. The user approves a card.",
+    shape: archiveThreadsToolSchema.shape,
   },
   ...MEMORY_RECALL_TOOL_DEFINITIONS,
   {

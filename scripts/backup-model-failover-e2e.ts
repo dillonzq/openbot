@@ -43,15 +43,19 @@ const heldTurnFile = join(root, "held-turn-release");
 const claudeExecutable = join(root, "claude");
 const codexExecutable = join(root, "codex");
 const codexLog = join(root, "codex-turns.jsonl");
+const codexRoutingHangFile = join(root, "codex-routing-hang");
 const workLog = join(root, "work.jsonl");
 const CODEX_MODEL = defaultProviderModel("codex");
 const GROK_MODEL = "grok-4.6";
 const GROK_REQUEST_TIMEOUT_MS = 4_000;
+const CODEX_REQUEST_TIMEOUT_MS = 30_000;
+const CODEX_SILENT_START_TIMEOUT_MS = 4_000;
 const PRIMARY: AgentModelId = defaultProviderModel("claude");
 const BACKUP: AgentModelId = PRIMARY === "claude-sonnet-5-5" ? "claude-opus-5-5" : "claude-sonnet-5-5";
 const PROVIDER_ERROR =
   'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"},"request_id":"req_e2e"}';
 const CONNECTION_ERROR = "API Error: Connection error.";
+const STALLED = sourceText("error.agent.turnStalled", { provider: "Hermes" });
 const REFUSED_MODEL_SWITCH =
   "API error: 429 This request would exceed your account's rate limit. Please try again later \u00b7 model not changed";
 const RATE_LIMITED =
@@ -411,6 +415,7 @@ const active = new Map();
 const threads = new Map();
 let reset = false;
 let balanceOnly = false;
+let routing = false;
 const write = payload => console.log(JSON.stringify(payload));
 const clock = () => Date.now() + (Number(fs.existsSync(${JSON.stringify(clockOffsetFile)}) ? fs.readFileSync(${JSON.stringify(clockOffsetFile)}, "utf8") : "0") || 0);
 function execute(thread, params, reply) {
@@ -419,7 +424,7 @@ function execute(thread, params, reply) {
   const start = input.lastIndexOf(separator);
   const current = start < 0 ? input : input.slice(start + separator.length);
   const titleRequest = input.includes(${JSON.stringify(THREAD_TITLE_MARKER)});
-  const limited = !titleRequest && !reset && current.includes("usage-");
+  const limited = !routing && !titleRequest && !reset && current.includes("usage-");
   if (limited) balanceOnly = current.includes("usage-spent");
   const caseId = current.match(/case:([a-z-]+)/)?.at(1) || "no-case";
   const threadId = thread.id;
@@ -461,6 +466,11 @@ function execute(thread, params, reply) {
       }
     }
     if (current.includes("usage-wait")) return;
+    if (current.includes("silent-stall") || current.includes("plain-stall")) {
+      const marked = current.includes("silent-stall") ? { silentWithoutWork: true } : {};
+      notify("error", { turnId, message: ${JSON.stringify(STALLED)}, causeCode: "stalled", stoppedBy: "openbot", ...marked });
+      return finish("failed");
+    }
     if (current.includes("held-turn")) {
       const release = () => {
         if (!fs.existsSync(${JSON.stringify(heldTurnFile)})) return setTimeout(release, 25);
@@ -514,6 +524,11 @@ const responses = new Map([
 function receive(request) {
   const { id, method, params = {} } = request;
   if (id === undefined || !method) return;
+  if (method === "initialize") routing = params.clientInfo?.name === "openbot-profile";
+  if (routing && fs.existsSync(${JSON.stringify(codexRoutingHangFile)}) && fs.readFileSync(${JSON.stringify(codexRoutingHangFile)}, "utf8") === method) {
+    fs.appendFileSync(${JSON.stringify(codexRoutingHangFile)} + ".log", JSON.stringify(method) + "\\n");
+    return;
+  }
   const reply = result => write({ result, id });
   if (responses.has(method)) return reply(responses.get(method));
   const fail = (code, message) => write({ error: { code, message }, id });
@@ -878,6 +893,8 @@ const database = new OpenBotDatabase(userData);
 const clients: ClaudeStandIn[] = [];
 const events: AgentEvent[] = [];
 
+let codexRequestTimeoutMs = CODEX_REQUEST_TIMEOUT_MS;
+
 function startService(providerAccounts?: InstanceType<typeof ProviderAccountStore>) {
   const store = new AgentStore(userData, home, database);
   const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -889,7 +906,7 @@ function startService(providerAccounts?: InstanceType<typeof ProviderAccountStor
     preferredProvider: "claude",
     offProviders: AGENT_PROVIDERS.filter((provider) => !["claude", "codex", "grok", "antigravity"].includes(provider)),
     clientFactory: (provider, cli, _confinement, accountEnvironment) => {
-      if (provider === "codex") return new CodexAppServerClient(cli.executable, 30000);
+      if (provider === "codex") return new CodexAppServerClient(cli.executable, codexRequestTimeoutMs);
       if (provider === "grok")
         return requireProviderDriver("grok").createClient(cli, GROK_REQUEST_TIMEOUT_MS, NO_PROVIDER_CREDENTIALS);
       if (provider === "antigravity")
@@ -2000,6 +2017,60 @@ try {
     assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its own model.");
     assert.deepEqual(errorsFor(agent.id, since), [], "No capacity error shows.");
     return outcome;
+  });
+
+  await check("a silent turn that did no work moves to the backup model", async () => {
+    await restart();
+    const agent = await createCodex("Silent stall", automaticBackups);
+    const other = await createCodex("Healthy on the same model", automaticBackups);
+    const since = events.length;
+    const beforeClaude = turns().length;
+    const outcome = await send(agent.id, "silent-stall: answer the question.");
+    assert.equal(outcome.status, "completed", `The message completes on the backup: ${outcome.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(beforeClaude)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "The first backup model runs the message.",
+    );
+    const moved = agentOf(agent.id);
+    assert.equal(moved.provider, "claude", "The agent is on its backup model.");
+    const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    const backup = `Claude · ${modelName(moved.model)}`;
+    assert.deepEqual(notes, [sourceText("status.agent.modelSwitchedForError", { model: backup })]);
+    assert.deepEqual(errorsFor(agent.id, since), [], "The stall error does not show.");
+    const healthy = await send(other.id, "Answer the question.");
+    assert.equal(healthy.status, "completed", `The other agent answers: ${healthy.error}`);
+    assert.equal(agentOf(other.id).provider, "codex", "Another agent on the same model does not move.");
+    assert.equal(turns().length, beforeClaude + 1, "The other agent does not run on a backup model.");
+    return { outcome, notes };
+  });
+
+  await check("a stalled turn without the no-work mark stays on its model", async () => {
+    await restart();
+    const agent = await createCodex("Plain stall", automaticBackups);
+    const since = events.length;
+    const beforeClaude = turns().length;
+    const outcome = await send(agent.id, "plain-stall: answer the question.");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    assert.equal(turns().length, beforeClaude, "No backup model runs the message.");
+    assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its own model.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.deepEqual(shown, [STALLED], "The chat shows the stall once.");
+    return { shown };
+  });
+
+  await check("without a backup, a silent turn shows the stall", async () => {
+    await restart();
+    const agent = await createCodex("Silent stall alone");
+    const since = events.length;
+    const outcome = await send(agent.id, "silent-stall: answer the question.");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its own model.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.deepEqual(shown, [STALLED], "The chat shows the stall once.");
+    return { shown };
   });
 
   await check("a spent balance names the model it left and what to do", async () => {
@@ -3349,6 +3420,65 @@ try {
     } finally {
       failing([]);
       writeFileSync(grokControl, "");
+    }
+  });
+
+  await check("a channel lead whose Codex does not start routes the message on its backup model", async () => {
+    await restart();
+    failing([]);
+    const member = await createCodex("Silent routing member");
+    const author = { id: "local", name: "Alex" };
+    const silentStarts = () => readLog<string>(`${codexRoutingHangFile}.log`).length;
+    const route = async (name: string, method: string, backupModels?: AgentBackupModels) => {
+      const lead = await createCodex(name, backupModels);
+      const channelId = randomUUID();
+      const operation = () => ({ channelId, operationId: randomUUID() });
+      const members = [{ agentId: lead.id }, { agentId: member.id }];
+      const draft = { name, title: "", instructions: "Answer.", leadAgentId: lead.id, members };
+      await runCauseEffect(service.channels.command({ ...operation(), type: "save", draft }, author));
+      const ended = () =>
+        service.channels.store.tasks(channelId).find((task) => ["completed", "failed", "paused"].includes(task.state));
+      const since = events.length;
+      const before = silentStarts();
+      codexRequestTimeoutMs = CODEX_SILENT_START_TIMEOUT_MS;
+      writeFileSync(codexRoutingHangFile, method);
+      const target = { recipientAgentId: null, replyToMessageId: null, attachmentDraftIds: [] };
+      const text = "Prepare the notes.";
+      await runCauseEffect(service.channels.command({ ...operation(), type: "send", text, ...target }, author));
+      const task = await waitFor(`the routing of ${name} to end`, ended, CODEX_SILENT_START_TIMEOUT_MS + 20_000);
+      assert.equal(silentStarts(), before + 1, `Codex got ${method} one time and did not answer.`);
+      const errors = events.slice(since).filter((event) => event.type === "error");
+      assert.deepEqual(errors, [], "No separate error shows.");
+      return { lead, task, resume: () => ({ ...operation(), type: "resume" as const, taskId: task.id }), ended };
+    };
+    const release = () => {
+      codexRequestTimeoutMs = CODEX_REQUEST_TIMEOUT_MS;
+      writeFileSync(codexRoutingHangFile, "");
+    };
+    try {
+      const moved: Record<string, string> = {};
+      for (const [index, method] of ["initialize", "config/read", "thread/start"].entries()) {
+        const { lead, task } = await route(`Silent lead ${index + 1}`, method, automaticBackups);
+        assert.equal(task.state, "completed", `The message is done after a silent ${method}: ${task.error}`);
+        assert.equal(agentOf(lead.id).model, PRIMARY, `The lead is on its backup after a silent ${method}.`);
+        const notes = await markers(lead.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+        assert.equal(notes.length, 1, "The lead's chat tells about the move one time.");
+        moved[method] = notes[0] ?? "";
+      }
+      assert.equal(agentOf(member.id).model, CODEX_MODEL, "Another agent on the same model does not move.");
+      const alone = await route("Silent lead alone", "initialize");
+      assert.equal(alone.task.state, "paused", "With no backup, the message waits for the user.");
+      assert.equal(alone.task.error, sourceText("error.backend.channelLeadTimedOut"), "The channel says why.");
+      release();
+      await runCauseEffect(service.channels.command({ ...alone.resume(), recipientAgentId: null }, author));
+      const again = await waitFor("the message to go on", () => {
+        const task = alone.ended();
+        return task && task.state !== "paused" ? task : null;
+      });
+      assert.equal(again.state, "completed", `The message is done when Codex starts again: ${again.error}`);
+      return { moved, alone: alone.task.error };
+    } finally {
+      release();
     }
   });
 

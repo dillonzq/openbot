@@ -27,10 +27,15 @@ export const messages = {
     "شغّل {provider} هذه الرسالة بدون أدوات OpenBot، لذا لم يتمكن الوكيل من الوصول إلى زملائه أو استخدام المتصفح أو إرفاق الملفات. أعد المحاولة.",
   "error.provider.acpToolsMissingInChat":
     "لم يحمّل {provider} أدوات OpenBot في هذه المحادثة، لذا لا يستطيع الوكيل هنا الوصول إلى زملائه أو استخدام المتصفح أو إرفاق الملفات. ابدأ محادثة جديدة لتحميلها مرة أخرى.",
+  "error.provider.acpRefusesOpenBotTools":
+    "لا يقبل {provider} أدوات OpenBot، لذا يعمل هذا الوكيل بدونها. لا يمكنه الوصول إلى زملائه أو استخدام المتصفح أو إرفاق الملفات أو استخدام خوادم MCP الخاصة بك.",
   "error.provider.acpOwnMcpServerFailed":
     "تعذّر على {provider} تشغيل خادم MCP {name}، لذا توقّف الرد. هذا الخادم موجود في إعدادات {provider} الخاصة بك، وليس في OpenBot. أزِل الخادم من هناك أو أصلحه، ثم ابدأ محادثة جديدة.",
   "error.provider.endpointsReadOnly":
     "كُتبت نقاط النهاية المحفوظة بإصدار أحدث من OpenBot، أو تتعذّر قراءة الملف. حدّث OpenBot لتغييرها.",
+  "error.provider.endpointsNewer": "كُتبت نقاط النهاية المحفوظة بإصدار أحدث من OpenBot. حدّث OpenBot لتغييرها.",
+  "error.provider.endpointsUnreadable":
+    "لا يستطيع OpenBot قراءة نقاط النهاية المحفوظة، لذلك لم يحفظ التغيير. في إعدادات الخادم ← المزوّدون ← مزوّد مخصص، ابدأ قائمة جديدة. ثم حاول مرة أخرى.",
   "error.provider.endpointNoSecureStorage":
     "لا يحتوي هذا الحاسوب على تخزين آمن، لذا لا يمكن حفظ مفتاح API أو ترويسة. أزلها، أو استخدم نقطة نهاية لا تحتاج إلى بيانات اعتماد.",
   "error.provider.endpointDuplicate": "توجد نقطة نهاية محفوظة بمعرّف المزوّد هذا. أزلها أولًا، أو استخدم معرّفًا آخر.",
@@ -141,6 +146,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "اسم الترويسة طويل جدًا.",
   "error.provider.headerNameDuplicate": "توجد ترويستان بالاسم نفسه.",
   "error.provider.headerValueInvalid": "قيمة الترويسة مفقودة أو طويلة جدًا.",
+  "error.provider.headerValueCharacter": "تحتوي قيمة ترويسة على حرف لا يسمح به HTTP.",
   "error.provider.headerValueMissing": "تحتاج الترويسة {name} إلى قيمة.",
   "error.provider.apiKeyTooLong": "مفتاح API طويل جدًا.",
   "error.provider.localOnly": "لا يمكن تغيير المزوّدين إلا على الحاسوب الذي يشغّل الوكلاء.",
@@ -164,6 +170,8 @@ export const messages = {
     "عُثر على Claude CLI لكن تعذّر تشغيله. شغّل `claude --version` في نافذة طرفية جديدة.",
   "error.provider.claudeManagedNotStarted": "نُزّل Claude لكن تعذّر تشغيله. نزّله مرة أخرى في OpenBot.",
   "error.provider.claudeMissing": "لم يُنزَّل Claude. نزّله في OpenBot للمتابعة.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "لا يستطيع Claude Code هذا فتح الملفات التي يعطيها له OpenBot. قد يحدث هذا عندما يعمل في WSL. إذا ظهر الزر «استخدم إصدار OpenBot» لـ Claude في «المزوّدون»، فاختره. وإلا، فأزل Claude Code هذا من PATH على الكمبيوتر الذي يشغّل OpenBot، ثم أعد تشغيل OpenBot.",
   "error.provider.grokOutdated": "إصدار Grok CLI {version} قديم جدًا. يتطلب OpenBot الإصدار 1.0.5 أو أحدث.",
   "error.provider.grokNotStarted": "عُثر على Grok CLI لكن تعذّر تشغيله.",
   "error.provider.grokNotStartedHint": "عُثر على Grok CLI لكن تعذّر تشغيله. شغّل `grok --version` في نافذة طرفية جديدة.",
@@ -256,6 +264,8 @@ export const messages = {
     "لم تقبل نقطة النهاية «{provider}» على {host} الاتصال، أو أغلقته. تأكد من أن خادمها يعمل وأن جدار الحماية أو الوكيل لا يحظرها. ثم أعد المحاولة.\n{detail}",
   "error.provider.customEndpointCertificate":
     "لا يثق الكمبيوتر الذي يشغّل OpenBot بشهادة الأمان لنقطة النهاية «{provider}» على {host}. في إعدادات الخادم ← المزوّدون، استخدم عنوانًا له شهادة موثوقة، أو أضف الشهادة إلى ذلك الكمبيوتر. ثم أعد المحاولة.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "لم تجد نقطة النهاية «{provider}» على {host} هذا النموذج أو عنوان الطلب. في إعدادات الخادم ← المزوّدون، تحقق من URL الأساسي ومعرّف النموذج لـ«{provider}». أو اختر نموذجًا آخر. ثم أعد المحاولة.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "تعذّر على OpenBot الاتصال بنقطة النهاية «{provider}» على {host}. تحقق من URL الأساسي في إعدادات الخادم ← المزوّدون، ومن اتصال الشبكة في الكمبيوتر الذي يشغّل OpenBot. ثم أعد المحاولة.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -294,6 +304,8 @@ export const messages = {
   "error.provider.opencodeProviderFailed":
     "فشل مزوّد النموذج من جهته. اتصالك ليس السبب. أعد المحاولة لاحقًا أو اختر نموذجًا آخر.\n{detail}",
   "error.provider.opencodeModelUnavailable": "هذا النموذج غير متاح لك. اختر نموذجًا آخر لهذا الوكيل.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "لم يجد مزوّد النموذج هذا النموذج أو عنوان الطلب. اختر نموذجًا آخر، ثم أرسل رسالتك مرة أخرى.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "انقطع رد النموذج أو لم يكن صالحًا. أرسل رسالتك مرة أخرى أو اختر نموذجًا آخر.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -333,6 +345,7 @@ export const messages = {
   "error.provider.grokDefaultModelNotAllowed":
     "لم يبدأ Grok لأن الإعداد allowed_models في ملف إعداداته لا يتضمن نموذجه الافتراضي. أضف النموذج الافتراضي إلى allowed_models، أو احذف allowed_models، ثم أعد المحاولة.",
   "error.provider.opencodeNoAnswer": "أنهى نموذج OpenCode الدور بدون إجابة. أعد المحاولة، أو اختر نموذجًا آخر.",
+  "error.provider.opencodeSubagentNoAnswer": "انتهى الوكيل الفرعي بدون إجابة. اطلب من الوكيل تشغيله مرة أخرى.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "أنهى نموذج OpenCode الدور بعد الاستدلال، بدون إجابة. أعد المحاولة، أو اختر نموذجًا آخر.",
   "error.provider.opencodeToolCallsAsText":
@@ -357,6 +370,8 @@ export const messages = {
     "توقف {provider} بينما كانت ذاكرة هذا الخادم منخفضة. اجعل عددًا أقل من الوكلاء يعمل في الوقت نفسه، ثم أرسل الرسالة مرة أخرى.",
   "error.provider.lowMemoryStoppedHosted":
     "توقف {provider} بينما كانت ذاكرة هذا الخادم منخفضة. اجعل عددًا أقل من الوكلاء يعمل في الوقت نفسه، ثم أرسل الرسالة مرة أخرى. تمنح الخطة الأكبر الخادمَ ذاكرة أكثر.",
+  "error.provider.lowMemoryStoppedComputer":
+    "توقف {provider} بينما كانت ذاكرة هذا الحاسوب منخفضة. اجعل عددًا أقل من الوكلاء يعمل في الوقت نفسه، ثم أرسل الرسالة مرة أخرى.",
   "error.provider.chatgptPageFailed": "تعذّر على OpenBot فتح صفحة ربط ChatGPT.",
   "error.provider.noneReady": "لا يوجد مزوّد وكلاء جاهز.",
   "error.provider.claudeTurnActive": "انتظر انتهاء دور Claude النشط قبل تحديث سياقه.",
@@ -456,6 +471,8 @@ export const messages = {
   "error.provider.mistralSignIn": "سجّل الدخول باستخدام Mistral أو عيّن MISTRAL_API_KEY لاستخدام Mistral.",
   "error.provider.hermesMissing": "Hermes Agent غير مثبت. ثبّته، ثم أعد المحاولة.",
   "error.provider.hermesNotStarted": "تعذّر تشغيل Hermes Agent. شغّل `hermes --version` في نافذة طرفية.",
+  "error.provider.hermesOutdated":
+    "لا يمكن لإصدار Hermes Agent {version} الاتصال بـ OpenBot على Windows. شغّل `hermes update` في نافذة طرفية لتحديثه إلى الإصدار 0.23.6 أو أحدث، ثم أعد تشغيل OpenBot.",
   "error.provider.hermesVersionUnreadable": "تتعذّر قراءة إصدار Hermes Agent.",
   "error.provider.hermesSignIn":
     "سجّل الدخول باستخدام Nous Portal، أو شغّل `hermes setup` في نافذة طرفية، لاستخدام Hermes.",
@@ -561,6 +578,8 @@ export const messages = {
     "أصبحت هذه الدردشة كبيرة جدًا بحيث لا يمكن إرسالها إلى النموذج. غالبًا ما تسبب الصور في الدردشة ذلك. بدأ OpenBot جلسة {provider} جديدة مع سجل الدردشة. حاول مرة أخرى.",
   "error.provider.opencodeSessionRejected":
     "رفض OpenCode الطلب ولم يذكر السبب. قد يحدث هذا في دردشة طويلة أو بعد تغيير النموذج. بدأ OpenBot جلسة OpenCode جديدة بسجل الدردشة. أعد المحاولة. إذا استمر الخطأ، اختر نموذجًا مختلفًا أو مستوى جهد أقل.",
+  "error.provider.opencodeRequestRefused":
+    "رفض مزوّد النموذج هذه الدردشة. بدأ OpenBot جلسة OpenCode جديدة بسجل الدردشة. إذا ظهر هذا الخطأ مرة أخرى، فأرسل رسالتك في سلسلة جديدة، أو اختر نموذجًا آخر.\n{detail}",
   "error.provider.opencodeInputRefused":
     "رفض النموذج محتوى هذه الدردشة ولم يذكر السبب. قد يسبب ذلك ملف في الدردشة، مثل ملف PDF أو صورة. بدأ OpenBot جلسة OpenCode جديدة بسجل الدردشة. أرسل رسالتك مرة أخرى بدون الملف، أو اختر نموذجًا مختلفًا.",
   "error.provider.opencodeImageRequestCancelled":

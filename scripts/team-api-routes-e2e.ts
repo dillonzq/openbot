@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { TEAM_USAGE_MONEY_CAPABILITY } from "@openbot/contracts/team-protocol/usage-money-v1";
 import { createDecipheriv, createHash, pbkdf2Sync, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import {
@@ -21,14 +22,15 @@ import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
+import { GAME_STUDIO_PROFILE, type StudioShareInput } from "@openbot/contracts/game-studio";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  AGENT_TEMPLATE_LIMITS,
   type AccountUsageLimit,
   AGENT_MEMORY_APP_URLS,
   AGENT_PROVIDERS,
   AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT,
   type AgentEvent,
-  type AgentModelId,
   type AgentModelOption,
   type AgentPromptResolution,
   type AgentProviderId,
@@ -79,10 +81,12 @@ import {
   disconnectedPasswordManager,
   EMAIL_PICTURE_ERROR,
   EMAIL_TEMPLATE_LIMITS,
+  GEMINI_LIVE_ANSWERED_MARK,
   type GeminiLiveEvent,
   type HermesImportPreview,
   type HiddenAgentsSnapshot,
   type HostedSiteSummary,
+  type InstalledSkill,
   INSTANCE_TRANSFER_LIMITS,
   isAccountUsage,
   isConnectWhatsAppAgentResult,
@@ -107,6 +111,7 @@ import {
   type PinnedMessagesSnapshot,
   type ProviderAccountPool,
   type ProviderDetectionSettings,
+  type QueueChannelRequest,
   type QueueDelivery,
   type QueueHold,
   type QueueSnapshot,
@@ -174,6 +179,7 @@ import {
   AGENT_BUILTIN_MEMORY_CAPABILITY,
   AGENT_BUILTIN_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
+import { AGENT_CHANNEL_REQUESTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-channel-requests-v1";
 import { AGENT_COLORS_CAPABILITY, AGENT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import { AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-delete-provider-history-v1";
@@ -190,6 +196,7 @@ import {
   AGENT_IMPORT_V2_ROUTES,
   agentImportV2ChunkPath,
 } from "@openbot/contracts/team-protocol/agent-import-v2";
+import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
 import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
@@ -268,6 +275,7 @@ import {
   AGENT_THREAD_UNREAD_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_UPDATE_CAPABILITY, AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_CODECS,
@@ -330,6 +338,10 @@ import {
   decodeBrowserSignInStorageResult,
 } from "@openbot/contracts/team-protocol/browser-sign-in-storage-v1";
 import {
+  BROWSER_SITE_DATA_CAPABILITY,
+  BROWSER_SITE_DATA_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-site-data-v1";
+import {
   BROWSER_TEACH_CAPABILITY,
   BROWSER_TEACH_ROUTES,
   decodeBrowserTeachSteps,
@@ -338,6 +350,14 @@ import {
   BROWSING_MEMORY_CAPABILITY,
   BROWSING_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/browsing-memory-v1";
+import {
+  APP_STUDIO_SETTING_CAPABILITY,
+  APP_STUDIO_SETTING_CODECS,
+  APP_STUDIO_SETTING_ROUTES,
+} from "@openbot/contracts/team-protocol/app-studio-setting-v1";
+import { STUDIO_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/studio-history-v1";
+import { STUDIO_SHARE_CAPABILITY, STUDIO_SHARE_CODEC, STUDIO_SHARE_ROUTE } from "@openbot/contracts/team-protocol/studio-share-v1";
+import { SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/sync-v1";
 import {
   BACKGROUND_COMPACTION_CAPABILITY,
   BACKGROUND_COMPACTION_CODECS,
@@ -412,6 +432,7 @@ import {
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
+  CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY,
   CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
@@ -422,6 +443,7 @@ import {
   TEAM_USAGE_READ_FAILED_CAPABILITY,
   TEAM_USAGE_READ_FAILED_REASON_CAPABILITY,
   teamCapabilitiesForProtocol,
+  TEAM_WATCH_CAPABILITIES,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
 import {
@@ -492,6 +514,11 @@ import {
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
+import {
+  decodeFollowUpControlsResponse,
+  FOLLOW_UP_CONTROLS_CAPABILITY,
+  FOLLOW_UP_CONTROLS_ROUTES,
+} from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import {
   decodeFollowUpsResponse,
   defaultFollowUpSettings,
@@ -608,6 +635,16 @@ import {
   MEMBER_MESSAGE_STATS_CAPABILITY,
   MEMBER_MESSAGE_STATS_ROUTE,
 } from "@openbot/contracts/team-protocol/member-message-stats-v1";
+import {
+  MEMBER_ACCOUNT_USAGE_CAPABILITY,
+  MEMBER_ACCOUNT_USAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/member-account-usage-v1";
+import {
+  AGENT_PUBLISH_CAPABILITY,
+  AGENT_PUBLISH_CODECS,
+  AGENT_PUBLISH_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-publish-v1";
+import { AGENT_SKILL_LIMIT_CAPABILITY, AGENT_SKILL_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-skill-limit-v1";
 import { MEMORY_REVIEW_CAPABILITY, MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -659,6 +696,10 @@ import {
   PROMPT_CACHE_TTL_PI_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
 import {
+  addPromptAnsweringAgents,
+  TEAM_PROMPT_ANSWERED_BY_CAPABILITY,
+} from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
+import {
   addPromptCloseReasons,
   TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
@@ -700,6 +741,8 @@ import {
   PROVIDER_ACCOUNTS_CODECS,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { DEFAULT_MODEL_CAPABILITY, DEFAULT_MODEL_ROUTES } from "@openbot/contracts/team-protocol/default-model-v1";
+import type { ProviderDefaultSetting } from "../src/main/team-api/dependencies";
 import {
   PROVIDER_DEFAULT_CAPABILITY,
   PROVIDER_DEFAULT_ROUTES,
@@ -789,6 +832,7 @@ import { ROUTINE_THREAD_TURN_CAPABILITY } from "@openbot/contracts/team-protocol
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
+import { USAGE_READING_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/usage-reading-markers-v1";
 import {
   SIDE_QUESTION_CAPABILITY,
   SIDE_QUESTION_ROUTES,
@@ -802,8 +846,16 @@ import {
 } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
+import {
+  SKILL_LONG_LISTS_CAPABILITY,
+  SKILLS_PER_FOLDER_WITHOUT_LONG_LISTS,
+} from "@openbot/contracts/team-protocol/skill-long-lists-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
-import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
+import {
+  SKILLS_ADMIN_CAPABILITY,
+  SKILLS_ADMIN_LIST_ROWS,
+  SKILLS_ADMIN_ROUTES,
+} from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_DISK_CAPABILITY, STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
 import {
   decodeT3CodeFindResponse,
@@ -838,6 +890,7 @@ import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-p
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import {
   CONNECTORS_CAPABILITY,
+  CONNECTORS_ROUTES,
   GITHUB_ACCOUNTS_CAPABILITY,
   GITHUB_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/connectors-v1";
@@ -974,7 +1027,9 @@ import { handleExternalMemoryTool } from "../src/backend/agent/external-memory";
 import { createAgentHostSettings } from "../src/main/agent-host-settings";
 import { AgentImportService } from "../src/main/agent-import-service";
 import { createAgentInstructionsFiles } from "../src/main/agent-instructions-files";
+import { AgentMarketplaceFailure } from "../src/main/agent-marketplace-service";
 import { AgentNotificationLevelStore } from "../src/main/agent-notification-level-store";
+import { AgentTemplateFailure } from "../src/main/agent-template-service";
 import {
   type BitwardenCliRunner,
   BitwardenConnectorService,
@@ -984,6 +1039,7 @@ import { BitwardenConnectorStore } from "../src/main/bitwarden-connector-store";
 import { createBrowserProfileService } from "../src/main/browser-profile-service";
 import { BrowsingMemoryPreferenceStore } from "../src/main/browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "../src/main/busy-message-mode-preference-store";
+import { appStudioControl, createAppStudioPreferenceStore } from "../src/main/app-studio-preference-store";
 import {
   backgroundCompactionControl,
   createBackgroundCompactionPreferenceStore,
@@ -1034,6 +1090,7 @@ import {
   createMediaApprovalCreditsPreferenceStore,
   mediaApprovalCreditsControl,
 } from "../src/main/media-approval-credits-preference-store";
+import { createAgentSkillLimitPreferenceStore } from "../src/main/agent-skill-limit-preference-store";
 import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preference-store";
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
 import { NearOperationError } from "../src/main/near-wallet-effects";
@@ -1092,9 +1149,16 @@ import { emptyInstanceTransferService } from "./instance-transfer-e2e-fixture";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/team-api-routes-e2e");
 const APP_VERSION = "0.43.0";
 const CLOSED_BY_MESSAGE_E2E = { status: "cancelled" as const, closedBy: "message" as const };
+const ANSWERED_BY_PERSON_E2E = {
+  status: "answered" as const,
+  responses: { send: { status: "answered" as const, answers: ["Yes"] } },
+};
+const ANSWERED_BY_TEAMMATE_E2E = { ...ANSWERED_BY_PERSON_E2E, answeredBy: "Lead" };
 const CLOSED_QUESTIONS_E2E: Record<string, AgentPromptResolution> = {
   "closed-by-message": CLOSED_BY_MESSAGE_E2E,
   "closed-by-person": { status: "cancelled" },
+  "answered-by-teammate": ANSWERED_BY_TEAMMATE_E2E,
+  "answered-by-person": ANSWERED_BY_PERSON_E2E,
 };
 const PROMPT_DETAIL_E2E_TEXT = "Run:\n```sh\necho hello\n```";
 const MIB = 1024 * 1024;
@@ -1256,10 +1320,7 @@ const DETECTED_SERVER = {
   models: [{ id: "llama3" }],
 };
 const DETECTED_AGENT = { id: "gemini", name: "Gemini CLI", command: "/usr/local/bin/gemini", args: ["--acp"] };
-let providerDefault: { provider: AgentProviderId | null; model: AgentModelId | null } = {
-  provider: "codex",
-  model: null,
-};
+let providerDefault: ProviderDefaultSetting = { provider: "codex", model: null, effort: null };
 
 function check(name: string, passed: boolean, detail: unknown = null): void {
   checks.push({ name, passed, detail });
@@ -1400,6 +1461,14 @@ const SPENT_WEEK = { usedPercent: 100, windowDurationMins: 10_080, resetsAt: 1_9
 
 const THREAD_LIMIT_START_TEXT = "A new topic";
 
+function installFailure(id: string): Error {
+  if (id === "known") return new Error(sourceText("error.marketplace.differentListing"));
+  if (id === "templated") return new Error(sourceText("error.skill.tooManyFiles", { limit: 200 }));
+  if (id === "offline") return new TypeError("fetch failed");
+  if (id.startsWith("folder")) return new Error(`ENOENT: no such file or directory, mkdir '/srv/${id}'`);
+  return new Error(`SQLITE_CONSTRAINT: UNIQUE constraint failed: agents.name (${id})`);
+}
+
 function unused(name: string): () => never {
   return () => {
     throw new Error(`${name} is not used by the Team API routes E2E run.`);
@@ -1535,6 +1604,14 @@ const folderChannels = new Map<string, Channel>([
 const transferAgent = agent("agent-transfer", "Tess", "claude", "claude-sonnet-4-5");
 mkdirSync(transferAgent.workspacePath, { recursive: true });
 writeFileSync(join(transferAgent.workspacePath, "random.bin"), randomBytes(INSTANCE_TRANSFER_CHUNK_BYTES + 4096));
+for (const folder of ["node_modules/left-pad", "src/.venv/lib", "src/__pycache__", ".git/objects"]) {
+  mkdirSync(join(transferAgent.workspacePath, folder), { recursive: true });
+  writeFileSync(join(transferAgent.workspacePath, folder, "rebuildable.txt"), "rebuildable");
+}
+writeFileSync(join(transferAgent.workspacePath, "src", "kept.txt"), "kept");
+writeFileSync(join(transferAgent.workspacePath, "src", ".venv", "pyvenv.cfg"), "home = /usr/bin");
+mkdirSync(join(transferAgent.workspacePath, "notes", "venv"), { recursive: true });
+writeFileSync(join(transferAgent.workspacePath, "notes", "venv", "idea.txt"), "idea");
 
 let activeQueueText = "open work";
 let activeQueueDeliveries = 1;
@@ -1566,9 +1643,11 @@ function activeQueue(agentId: string): QueueSnapshot {
 
 let queueSnapshotHold: { agentId: string; hold: QueueHold } | null = null;
 let queueSnapshotWelcomeAgentId: string | null = null;
+let queueSnapshotChannelRequests: QueueChannelRequest[] | null = null;
 
 let groupedUsageLimit: AccountUsageLimit | null = null;
 let readFailedUsageLimit: AccountUsageLimit | null = null;
+let moneyUsageLimits: AccountUsageLimit[] = [];
 
 const ANTIGRAVITY_GROUPS = [
   {
@@ -1589,6 +1668,7 @@ function queueSnapshot(agentId: string): QueueSnapshot {
   return {
     ...(queueSnapshotHold?.agentId === agentId ? { hold: queueSnapshotHold.hold } : {}),
     ...(queueSnapshotWelcomeAgentId === agentId ? { welcome: true as const } : {}),
+    ...(queueSnapshotChannelRequests ? { channelRequests: queueSnapshotChannelRequests } : {}),
     agentId,
     deliveries: [
       {
@@ -1670,6 +1750,7 @@ const PROVIDER_ACCOUNT_USAGE_LIMITS: AccountUsageLimit[] = [
   { ...ULTRA_ACCOUNT_USAGE, readFailedReason: "accountVerification" },
   FREE_ACCOUNT_USAGE,
 ];
+let providerAccountUsageLimits = PROVIDER_ACCOUNT_USAGE_LIMITS;
 const ARGON_MODEL: AgentModelOption = {
   provider: "antigravity",
   id: "gemini-4-argon",
@@ -1684,6 +1765,23 @@ const REFUSED_ACCOUNT_KEY = "key_e2e_refused";
 const ACCOUNT_KEY = "key_e2e_accepted";
 
 let antigravityPool: ProviderAccountPool | undefined;
+const CLAUDE_B = "a00000000000000b1";
+const CLAUDE_C = "a00000000000000c1";
+const memberAccountLimits = [CLAUDE_B, CLAUDE_C].map((accountId, index) => ({
+  id: "claude",
+  accountId,
+  primary: { usedPercent: 10 * (index + 1), windowDurationMins: 300, resetsAt: 1_900_000_000 },
+  secondary: null,
+  ...(index === 0 ? { creditsAvailable: true } : {}),
+}));
+const memberAccountGroups = [
+  {
+    name: "Opus",
+    models: ["opus"],
+    primary: { usedPercent: 40, windowDurationMins: 300, resetsAt: 1_900_000_000 },
+    secondary: null,
+  },
+];
 let codexLiveVoiceAccount: string | null = null;
 let codeSignInAccount: string | null = null;
 let agentStatus: AgentStatus | null = null;
@@ -2298,6 +2396,7 @@ const fakeAgents: TeamApiAgents = {
         { id: "codex", accountId: "a0123456789abcdef", primary: null, secondary: SPENT_WEEK, creditsAvailable: false },
         ...(groupedUsageLimit ? [groupedUsageLimit] : []),
         ...(readFailedUsageLimit ? [readFailedUsageLimit] : []),
+        ...moneyUsageLimits,
       ],
     }),
   getAnalytics: unused("getAnalytics"),
@@ -3192,6 +3291,10 @@ const browser: TeamApiBrowser = {
   reload: () =>
     Effect.fail(pageLoadFailure(browserFailure(new Error("Navigation failed (-102): ERR_CONNECTION_REFUSED")))),
   stop: unused("stop"),
+  clearSiteData: (tabId, origin) => {
+    record("clearSiteData", tabId, origin);
+    return Effect.void;
+  },
   answerPermission: (answer) => {
     record("answerPermission", answer);
     return Effect.void;
@@ -3227,6 +3330,7 @@ const browser: TeamApiBrowser = {
   dispatchViewInput: unused("dispatchViewInput"),
   copyViewSelection: unused("copyViewSelection"),
   answerViewDialog: unused("answerViewDialog"),
+  answerViewFileChooser: unused("answerViewFileChooser"),
   importSignIn: (tabId, cookies, storage = null) => {
     record("importSignIn", tabId, cookies.length, storage?.origin ?? null, storage?.entries.length ?? 0);
     return Effect.succeed({ cookies: cookies.length, storage: storage?.entries.length ?? 0 });
@@ -3417,6 +3521,7 @@ const protonPassDriver: PasswordManagerDriver = {
 };
 const passwordManagers = new PasswordManagersService([protonPassDriver]);
 const WHATSAPP_NUMBER = "48600100200";
+const TELEGRAM_LINK = "https://t.me/meetOpenBot?start=e2eLinkCode";
 const whatsappAccount: WhatsAppAccount = {
   failureNotices: DEFAULT_WHATSAPP_FAILURE_NOTICES,
   workspaceId: WHATSAPP_NUMBER,
@@ -3435,7 +3540,11 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
   telegramOverview: unused("telegramOverview"),
   connectSlackWorkspace: unused("connectSlackWorkspace"),
   connectDiscordGuild: unused("connectDiscordGuild"),
-  connectTelegramChat: unused("connectTelegramChat"),
+  connectTelegramChat: (place, opensPage) =>
+    Effect.sync(() => {
+      record("telegram.connect", place, opensPage);
+      return { url: TELEGRAM_LINK, nonce: null };
+    }),
   completeSlackWorkspace: unused("completeSlackWorkspace"),
   completeDiscordGuild: unused("completeDiscordGuild"),
   disconnectSlackWorkspace: unused("disconnectSlackWorkspace"),
@@ -3868,6 +3977,7 @@ let geminiSendGate: Promise<void> | null = null;
 let geminiSendsStarted = 0;
 const geminiSends: { agentId: string; relayed: LiveVoiceRelayed; senderId: string | null; privileged: boolean }[] = [];
 const geminiReplies = new Map<string, LiveVoiceReply>();
+const geminiTurns = new Map<string, string>();
 const geminiListeners = new Set<(event: GeminiLiveEvent, memberId: string | null) => void>();
 const geminiVoice = new GeminiLiveVoice({
   agent: (agentId) => {
@@ -3889,6 +3999,7 @@ const geminiVoice = new GeminiLiveVoice({
       ),
     ),
   reply: (_agentId, deliveryId) => geminiReplies.get(deliveryId) ?? null,
+  turn: (deliveryId) => geminiTurns.get(deliveryId) ?? null,
   emit: (event, memberId) => {
     for (const listener of geminiListeners) listener(event, memberId);
   },
@@ -3919,6 +4030,8 @@ const ROTATED_HOST_KEY = "-----BEGIN PUBLIC KEY-----\nrotated-e2e\n-----END PUBL
 let refuseHostKeyRotation = false;
 const localServerList: { serverId: string; name: string; published: boolean }[] = [];
 const memoryReview = new MemoryReviewPreferenceStore(memoryReviewFile);
+const skillLimitFile = join(root, "agent-skill-limit.json");
+const skillLimit = createAgentSkillLimitPreferenceStore(skillLimitFile);
 const sharedInstructionsFile = join(root, "shared-instructions.json");
 const sharedInstructions = new ServerSharedInstructionsPreferenceStore(sharedInstructionsFile);
 const sharedInstructionsChanges: string[] = [];
@@ -3948,6 +4061,7 @@ const githubReader = githubSkillSource(async (url) => {
   return json(404, { message: "Not Found" });
 });
 const LIBRARY_SKILL_ID = "local-skill-6445a000-0000-4000-8000-000000000001";
+let longInstalledList: InstalledSkill[] = [];
 const githubSkillsAdmin: Pick<
   SkillMarketplaceService,
   | "listInstalled"
@@ -3972,7 +4086,7 @@ const githubSkillsAdmin: Pick<
   deleteLibrarySkills: (skillIds) => Effect.sync(() => record("deleteLibrarySkills", [...skillIds])),
   readGithub: (link) =>
     githubReader.read(link).pipe(Effect.mapError((error) => new SkillMarketplaceFailure({ cause: error.cause }))),
-  listInstalled: () => Effect.succeed([]),
+  listInstalled: () => Effect.succeed(longInstalledList),
   install: (input) =>
     Effect.sync(() => {
       record("installSkill", input);
@@ -4341,6 +4455,7 @@ try {
     credits: googleAppsCreditsFake,
   });
   let followUpTime = Date.parse("2028-01-03T08:00:00Z");
+  let followUpConnections = false;
   const followUpAgents = agents.map((item) => ({ ...item, threadId: `main-${item.id}` }));
   database.replaceAgents("roster", followUpAgents, "agents.created");
   const followUps = new FollowUps({
@@ -4407,11 +4522,19 @@ try {
     sources: {
       active: (id) => !!store.getMember(id),
       canChat: () => true,
-      canUseConnectors: () => false,
+      canUseConnectors: () => followUpConnections,
       mailboxes: () => [],
       githubAvailable: () => false,
       readMail: () => Effect.fail("unavailable"),
       readPull: () => Effect.fail("unavailable"),
+      calendars: () => [{ id: "work-calendar", name: "Work", ready: true }],
+      readCalendar: () =>
+        Effect.succeed({
+          kind: "events" as const,
+          events: [
+            { id: "launch", title: "Private launch plan", startAt: "2028-01-04T12:00:00.000Z", people: ["Kim"] },
+          ],
+        }),
     },
   });
   fakeAgents.followUps = followUps;
@@ -4450,6 +4573,37 @@ try {
     skills: chatSkills,
     admin: {
       skills: githubSkillsAdmin,
+      marketplaceAgents: {
+        install: (input) => Effect.fail(new AgentMarketplaceFailure({ cause: installFailure(input.listingId) })),
+      },
+      agentTemplates: {
+        install: (input) => Effect.fail(new AgentTemplateFailure({ cause: installFailure(input.templateId) })),
+        preview: (agentId) =>
+          Effect.succeed({
+            agentId,
+            name: "Ada",
+            title: "",
+            description: "",
+            avatarSeed: "ada",
+            avatarHue: null,
+            avatarColor: null,
+            avatarUrl: null,
+            skills: Array.from({ length: 128 }, (_, index) => ({
+              kind: "marketplace" as const,
+              skillId: `skill-${index}`,
+              versionId: `version-${index}`,
+              slug: `skill-${index}`,
+              name: `Skill ${index}`,
+              version: 1,
+            })),
+            routines: [],
+            updatedAt: null,
+            publication: null,
+            skillsError: null,
+          }),
+        publish: unused("agentTemplates.publish"),
+        unpublish: unused("agentTemplates.unpublish"),
+      },
       modelVisibility: new ModelVisibility({
         path: join(root, "model-visibility.json"),
         catalog: new ModelReleaseCatalog({ XDG_CACHE_HOME: join(root, "cache") }, root),
@@ -4571,6 +4725,7 @@ try {
         busyMessageMode: busyMessageModePreferences,
       }),
       memoryReview,
+      skillLimit,
       sharedInstructions,
       skillLearning,
       browsingMemory,
@@ -4638,7 +4793,11 @@ try {
         set: (input) =>
           Effect.sync(() => {
             record("setDefaultProvider", input);
-            providerDefault = { provider: input.preferredProvider, model: input.preferredModel };
+            providerDefault = {
+              provider: input.preferredProvider,
+              model: input.preferredModel,
+              effort: input.preferredReasoningEffort ?? null,
+            };
             return providerDefault;
           }),
       },
@@ -4669,6 +4828,7 @@ try {
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
       ),
+      appStudio: appStudioControl(createAppStudioPreferenceStore(join(root, "app-studio.json"))),
       backgroundCompaction: backgroundCompactionControl(
         createBackgroundCompactionPreferenceStore(join(root, "background-compaction.json")),
         () => {},
@@ -4969,7 +5129,7 @@ try {
             codexLiveVoiceAccount = accountId;
             return accountModelsStatus();
           }),
-        getProviderAccountUsage: () => Effect.succeed({ limits: PROVIDER_ACCOUNT_USAGE_LIMITS }),
+        getProviderAccountUsage: () => Effect.succeed({ limits: providerAccountUsageLimits }),
         listAgents: () => [],
         updateAgent: unused("providerAccounts.updateAgent"),
         signInProviderAccountOnHost: unused("providerAccounts.signInProviderAccountOnHost"),
@@ -8296,6 +8456,57 @@ try {
   }
 
   {
+    const v9 = { capabilities: [AGENT_INSTALL_CAPABILITY, AGENT_UPDATE_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
+    const routes = [AGENT_INSTALL_ROUTES.marketplace, AGENT_INSTALL_ROUTES.template, AGENT_UPDATE_ROUTES.marketplace];
+    const install = (route: string, id: string) =>
+      call("POST", route, {
+        token: adaToken,
+        json:
+          route === AGENT_INSTALL_ROUTES.template
+            ? { templateId: id, timezone: "UTC", expectedUpdatedAt: "2026-12-09T00:00:00.000Z" }
+            : { listingId: id, agentId: "agent-ada", timezone: "UTC", receiptId: `receipt-${id}` },
+        ...v9,
+      });
+    const loggedBefore = logged.length;
+    const replies: { route: string; known: Reply; templated: Reply; offline: Reply; folder: Reply; broken: Reply }[] = [];
+    for (const [index, route] of routes.entries())
+      replies.push({
+        route,
+        known: await install(route, "known"),
+        templated: await install(route, "templated"),
+        offline: await install(route, "offline"),
+        folder: await install(route, `folder-${index}`),
+        broken: await install(route, `broken-${index}`),
+      });
+    const faults = logged.slice(loggedBefore).filter((line) => line.includes("Team API request failed"));
+    check(
+      "a known agent install failure keeps 409 with its reason on each install route, and an unexpected one is logged on the host and gets a generic 500",
+      faults.length === routes.length * 2 &&
+        replies.every(
+          ({ known, templated, offline, folder, broken }, index) =>
+            errorIs(known, 409, sourceText("error.marketplace.differentListing")) &&
+            errorIs(templated, 409, sourceText("error.skill.tooManyFiles", { limit: 200 })) &&
+            errorIs(offline, 409, "fetch failed") &&
+            errorIs(folder, 500, sourceText("error.team.requestFailed")) &&
+            faults.some((line) => line.includes(`/srv/folder-${index}`)) &&
+            errorIs(broken, 500, sourceText("error.team.requestFailed")) &&
+            faults.some((line) => line.includes(`UNIQUE constraint failed: agents.name (broken-${index})`)),
+        ),
+      {
+        replies: replies.map(({ route, known, templated, offline, folder, broken }) => ({
+          route,
+          known: summary(known),
+          templated: summary(templated),
+          offline: summary(offline),
+          folder: summary(folder),
+          broken: summary(broken),
+        })),
+        faults,
+      },
+    );
+  }
+
+  {
     const route = PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES;
     const pool = PROVIDER_ACCOUNT_POOL_ROUTES;
     const v10 = {
@@ -11460,6 +11671,7 @@ try {
               excludeSettingLinks: true,
               excludeDashboardPageEvents: true,
               excludeCustomWidgetEvents: true,
+              excludeUsageReadings: true,
             },
           ],
         ]),
@@ -11569,6 +11781,82 @@ try {
   }
 
   {
+    const preview = await call("POST", AGENT_PUBLISH_ROUTES.preview, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: [AGENT_PUBLISH_CAPABILITY],
+    });
+    const codec = AGENT_PUBLISH_CODECS.get(AGENT_PUBLISH_ROUTES.preview);
+    const skills = list(field(codec?.response(preview.status, preview.body), "skills"));
+    check(
+      "the publish preview of an agent with 128 skills passes the released codec and still shows more skills than a template can have",
+      preview.status === 200 && skills.length === 64 && skills.length > AGENT_TEMPLATE_LIMITS.skills,
+      summary(preview),
+    );
+  }
+
+  {
+    const v10 = { protocol: 10, capabilities: [AGENT_SKILL_LIMIT_CAPABILITY] };
+    const choices = [32, 64, 128, 256];
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 10 });
+    const adminRead = await call("POST", AGENT_SKILL_LIMIT_ROUTES.settings, { token: adaToken, json: {}, ...v10 });
+    check(
+      "the host advertises agent-skill-limit-v1, and an admin reads the default limit of 128 skills",
+      JSON.stringify(compatibility.body).includes(AGENT_SKILL_LIMIT_CAPABILITY) &&
+        adminRead.status === 200 &&
+        isDeepStrictEqual(adminRead.body, { limit: 128, choices }),
+      [summary(compatibility), summary(adminRead)],
+    );
+    const unsupported = await call("POST", AGENT_SKILL_LIMIT_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      protocol: 10,
+    });
+    const memberRead = await call("POST", AGENT_SKILL_LIMIT_ROUTES.settings, { token: bobToken, json: {}, ...v10 });
+    const memberSet = await call("POST", AGENT_SKILL_LIMIT_ROUTES.update, {
+      token: bobToken,
+      json: { limit: 256 },
+      ...v10,
+    });
+    const invalid = await call("POST", AGENT_SKILL_LIMIT_ROUTES.update, {
+      token: adaToken,
+      json: { limit: 100 },
+      ...v10,
+    });
+    check(
+      "a member cannot read or set the skill limit, a client without the capability gets 400, and a value that is not permitted saves nothing",
+      errorIs(unsupported, 400, sourceText("error.team.agentSkillLimitUnsupported")) &&
+        errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        invalid.status === 400 &&
+        skillLimit.get().limit === 128 &&
+        !existsSync(skillLimitFile),
+      [summary(unsupported), summary(memberRead), summary(memberSet), summary(invalid)],
+    );
+    const raised = await call("POST", AGENT_SKILL_LIMIT_ROUTES.update, {
+      token: adaToken,
+      json: { limit: 256 },
+      ...v10,
+    });
+    const reloaded = createAgentSkillLimitPreferenceStore(skillLimitFile);
+    await runCauseEffect(reloaded.load());
+    const lowered = await call("POST", AGENT_SKILL_LIMIT_ROUTES.update, {
+      token: adaToken,
+      json: { limit: 32 },
+      ...v10,
+    });
+    check(
+      "an admin raises the skill limit, a restart reads it, and the admin lowers it again",
+      raised.status === 200 &&
+        isDeepStrictEqual(raised.body, { limit: 256, choices }) &&
+        reloaded.get().limit === 256 &&
+        lowered.status === 200 &&
+        skillLimit.get().limit === 32,
+      [summary(raised), summary(lowered)],
+    );
+  }
+
+  {
     const capabilities = [HOST_SHARED_INSTRUCTIONS_CAPABILITY];
     const shared = { enabled: true, aboutUser: "I am Ada, an editor in Warsaw.", rules: "Write in British English." };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
@@ -11658,6 +11946,32 @@ try {
         isDeepStrictEqual(offRead.body, { ...shared, enabled: false }) &&
         isDeepStrictEqual(sharedInstructionsChanges, [shared.rules, shared.rules]),
       [summary(turnedOff), summary(offRead)],
+    );
+  }
+
+  {
+    const pagePath = `${TEAM_API_ROUTES.agent.conversationPage("agent-ada")}?around=usage-card`;
+    const pageExclusion = () => {
+      const options = callsOf("readConversationPageFor").at(-1)?.[4];
+      return options && typeof options === "object" && "excludeUsageReadings" in options
+        ? options.excludeUsageReadings
+        : undefined;
+    };
+    const withCards = await call("GET", pagePath, {
+      token: bobToken,
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [USAGE_READING_MARKERS_CAPABILITY],
+    });
+    const withCardsExcluded = pageExclusion();
+    const withoutCards = await call("GET", pagePath, { token: bobToken, protocol: TEAM_PROTOCOL_V10 });
+    const withoutCardsExcluded = pageExclusion();
+    check(
+      "a conversation page keeps the usage cards only for a client with usage-reading-markers-v1",
+      withCards.status === 200 &&
+        withCardsExcluded === false &&
+        withoutCards.status === 200 &&
+        withoutCardsExcluded === true,
+      [summary(withCards), withCardsExcluded, summary(withoutCards), withoutCardsExcluded],
     );
   }
 
@@ -12043,6 +12357,41 @@ try {
         isDeepStrictEqual(olderHostPage.restored, { status: "cancelled" }),
       { restoredPage, unknownPage, olderHostPage },
     );
+    const byTeammate = await readClosed("answered-by-teammate", [TEAM_PROMPT_ANSWERED_BY_CAPABILITY]);
+    const byUser = await readClosed("answered-by-person", [TEAM_PROMPT_ANSWERED_BY_CAPABILITY]);
+    const olderReader = await readClosed("answered-by-teammate", [TEAM_PROMPT_CLOSE_REASON_CAPABILITY]);
+    check(
+      "a conversation page names the agent that answered a question only with prompt-answered-by-v1, and not for a person",
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(TEAM_PROMPT_ANSWERED_BY_CAPABILITY) &&
+        teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(TEAM_PROMPT_ANSWERED_BY_CAPABILITY) &&
+        isDeepStrictEqual(closedResolution(byTeammate.body), ANSWERED_BY_TEAMMATE_E2E) &&
+        isDeepStrictEqual(closedResolution(byUser.body), ANSWERED_BY_PERSON_E2E) &&
+        isDeepStrictEqual(closedResolution(olderReader.body), ANSWERED_BY_PERSON_E2E),
+      [summary(byTeammate), summary(byUser), summary(olderReader)],
+    );
+    const readAnswer = (wire: Json | undefined) => {
+      const path = closedPagePath("answered-by-teammate");
+      const decoded = teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse("GET", path, 200, wire);
+      const frozen = closedResolution(parseJson(JSON.stringify(decoded)));
+      addPromptAnsweringAgents(decoded, wire);
+      return { frozen, restored: closedResolution(parseJson(JSON.stringify(decoded))) };
+    };
+    const longName = parseJson(
+      JSON.stringify(byTeammate.body).replace('"answeredBy":"Lead"', `"answeredBy":"${"L".repeat(129)}"`),
+    );
+    const readAnswers = [byTeammate.body, longName, olderReader.body].map(readAnswer);
+    check(
+      "a client copies the answering agent back after the frozen codec, and leaves out a name over the limit",
+      JSON.stringify(longName).includes("L".repeat(129)) &&
+        isDeepStrictEqual(
+          readAnswers,
+          [ANSWERED_BY_TEAMMATE_E2E, ANSWERED_BY_PERSON_E2E, ANSWERED_BY_PERSON_E2E].map((restored) => ({
+            frozen: ANSWERED_BY_PERSON_E2E,
+            restored,
+          })),
+        ),
+      readAnswers,
+    );
   }
 
   {
@@ -12388,6 +12737,61 @@ try {
       summary(cancelled),
     );
     browserTabs = savedTabs;
+  }
+
+  {
+    const v10 = { capabilities: [BROWSER_SITE_DATA_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises browser-site-data-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(BROWSER_SITE_DATA_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BROWSER_SITE_DATA_CAPABILITY),
+      [summary(compatibility).status, list(field(older.body, "capabilities")).length],
+    );
+    const clearsBefore = callsOf("clearSiteData").length;
+    const unsupported = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-site", origin: "https://files.example.com" },
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "clearing site data without the capability gets 400 browserSiteDataUnsupported",
+      errorIs(unsupported, 400, sourceText("error.backend.browserSiteDataUnsupported")),
+      summary(unsupported),
+    );
+    const hidden = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-private", origin: "https://private.example.com" },
+      ...v10,
+    });
+    check(
+      "a member cannot clear the site data of a tab hidden from them",
+      errorIs(hidden, 404, sourceText("error.backend.browserTabNotFound")),
+      summary(hidden),
+    );
+    const noOrigin = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-site" },
+      ...v10,
+    });
+    check(
+      "clearing site data without the expected origin gets 400 and clears nothing",
+      noOrigin.status === 400 && callsOf("clearSiteData").length === clearsBefore,
+      summary(noOrigin),
+    );
+    const cleared = await call("POST", BROWSER_SITE_DATA_ROUTES.clear, {
+      token: bobToken,
+      json: { tabId: "tab-site", origin: "https://files.example.com" },
+      ...v10,
+    });
+    check(
+      "a member clears the site data of a tab they can see",
+      cleared.status === 200 &&
+        isDeepStrictEqual(cleared.body, {}) &&
+        isDeepStrictEqual(callsOf("clearSiteData").slice(clearsBefore), [["tab-site", "https://files.example.com"]]),
+      summary(cleared),
+    );
   }
 
   {
@@ -12923,6 +13327,58 @@ try {
   }
 
   {
+    const path = TEAM_API_ROUTES.agents.usage;
+    const openRouter: AccountUsageLimit = {
+      id: "openrouter",
+      primary: { usedPercent: 75, windowDurationMins: 43_200, resetsAt: null },
+      secondary: null,
+      money: [{ kind: "spentThisMonth", amount: 7.25, currency: "USD" }],
+    };
+    const deepSeek: AccountUsageLimit = {
+      id: "deepseek",
+      primary: null,
+      secondary: null,
+      money: [{ kind: "balance", amount: 110, currency: "CNY" }],
+    };
+    const { money: _money, ...openRouterWithoutMoney } = openRouter;
+    moneyUsageLimits = [openRouter, deepSeek];
+    const read = (token: string, capabilities: readonly string[]) =>
+      call("GET", path, {
+        token,
+        protocol: TEAM_PROTOCOL_V10,
+        headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, capabilities),
+      });
+    const keyLimits = (body: unknown) =>
+      isDynamicRecord(body) && Array.isArray(body.limits)
+        ? body.limits.filter((limit) => isDynamicRecord(limit) && (limit.id === "openrouter" || limit.id === "deepseek"))
+        : "no limits";
+    const admin = await read(adaToken, TEAM_CURRENT_CAPABILITIES);
+    const member = await read(bobToken, TEAM_CURRENT_CAPABILITIES);
+    const olderAdmin = await read(
+      adaToken,
+      TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== TEAM_USAGE_MONEY_CAPABILITY),
+    );
+    const v9Admin = await call("GET", path, { token: adaToken, protocol: TEAM_PROTOCOL_V9 });
+    const decoded =
+      admin.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, admin.body) : null;
+    check(
+      "an admin with usage-money-v1 reads the spend and the balance, and the decoder keeps them",
+      admin.status === 200 &&
+        isAccountUsage(decoded) &&
+        isDeepStrictEqual(keyLimits(decoded), [openRouter, deepSeek]),
+      [summary(admin), decoded],
+    );
+    check(
+      "a member, and an admin without usage-money-v1, read the percentage only and no balance-only row",
+      [member, olderAdmin, v9Admin].every(
+        (answer) => answer.status === 200 && isDeepStrictEqual(keyLimits(answer.body), [openRouterWithoutMoney]),
+      ),
+      [summary(member), summary(olderAdmin), summary(v9Admin)],
+    );
+    moneyUsageLimits = [];
+  }
+
+  {
     const withSkillProblems = teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES);
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
       protocol: TEAM_PROTOCOL_V10,
@@ -12971,6 +13427,128 @@ try {
           { slug: "settlement-economy", problem: sourceText("error.skill.frontmatterMissing") },
         ]),
       summary(withProblems),
+    );
+
+    const names = Array.from({ length: 2_100 }, (_, index) => `many-${String(index).padStart(4, "0")}`);
+    for (const name of names) {
+      mkdirSync(join(adaSkills, name));
+      writeFileSync(
+        join(adaSkills, name, "SKILL.md"),
+        `---\nname: ${name}\ndescription: ${"Does one job. ".repeat(65)}\n---\n`,
+      );
+    }
+    const homeNames = Array.from({ length: 450 }, (_, index) => `home-${String(index).padStart(3, "0")}`);
+    longInstalledList = [
+      {
+        skillId: "workspace:broken",
+        slug: "broken",
+        name: "broken",
+        installedVersion: 1,
+        availableVersion: 1,
+        state: "installed" as const,
+        origin: "workspace" as const,
+        problem: sourceText("error.skill.frontmatterMissing"),
+      },
+      ...names.map((name) => ({
+        skillId: `workspace:${name}`,
+        slug: name,
+        name,
+        installedVersion: 1,
+        availableVersion: 1,
+        state: "installed" as const,
+        origin: "workspace" as const,
+        description: "é".repeat(1_000),
+        location: `.claude/skills/${name}`,
+      })),
+      ...homeNames.map((name) => ({
+        skillId: `home:${name}`,
+        slug: name,
+        name,
+        installedVersion: 1,
+        availableVersion: 1,
+        state: "installed" as const,
+        origin: "workspace" as const,
+        location: `~/.agents/skills/${name}`,
+      })),
+      {
+        skillId: "local-skill-zulu",
+        slug: "zulu",
+        name: "zulu",
+        installedVersion: 1,
+        availableVersion: 1,
+        state: "installed" as const,
+        origin: "local" as const,
+      },
+    ];
+    const withLongLists = teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES);
+    const withoutLongLists = teamCapabilityHeaders(
+      TEAM_PROTOCOL_V10,
+      TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== SKILL_LONG_LISTS_CAPABILITY),
+    );
+    const listed = async (method: string, route: string, headers: Record<string, string>) => {
+      const reply = await call(method, route, {
+        token: adaToken,
+        protocol: TEAM_PROTOCOL_V10,
+        headers,
+        ...(method === "POST" ? { json: { agentId: "agent-ada" } } : {}),
+      });
+      return {
+        status: reply.status,
+        skills: reply.status === 200 ? decodeInstalledSkills(reply.body) : [],
+        bytes: Buffer.byteLength(JSON.stringify(reply.body)),
+      };
+    };
+    const menu = await listed("GET", path, withLongLists);
+    const olderMenu = await listed("GET", path, withoutLongLists);
+    const admin = await listed("POST", SKILLS_ADMIN_ROUTES.list, withLongLists);
+    const olderAdmin = await listed("POST", SKILLS_ADMIN_ROUTES.list, withoutLongLists);
+    for (const name of names) rmSync(join(adaSkills, name), { recursive: true, force: true });
+    longInstalledList = [];
+    const counts = [menu, olderMenu, admin, olderAdmin].map(({ status, skills, bytes }) => [
+      status,
+      skills.length,
+      bytes,
+    ]);
+    const menuSlugs = new Set(menu.skills.map((skill) => skill.slug));
+    check(
+      "a client with skill-long-lists-v1 gets all 2,100 skills for the $ menu in one frame, and the last ones lose their description",
+      menu.status === 200 &&
+        names.every((name) => menuSlugs.has(name)) &&
+        menu.bytes <= WEBRTC_FRAME_BODY_BUDGET &&
+        menu.skills.find((skill) => skill.slug === names[0])?.description !== undefined &&
+        menu.skills.find((skill) => skill.slug === names.at(-1))?.description === undefined,
+      counts,
+    );
+    const perFolder = SKILLS_PER_FOLDER_WITHOUT_LONG_LISTS;
+    const slugsWith = (list: typeof menu, prefix: string) =>
+      list.skills.filter((skill) => skill.skillId.startsWith(prefix)).map((skill) => skill.slug);
+    check(
+      "an older client gets the first 200 skills of each folder, as before, so many home skills do not push out the skills of the agent",
+      olderMenu.status === 200 &&
+        isDeepStrictEqual(slugsWith(olderMenu, "workspace:").toSorted(), [
+          "bom-skill",
+          "good-skill",
+          ...names.slice(0, perFolder - 2),
+        ]) &&
+        olderAdmin.status === 200 &&
+        isDeepStrictEqual(slugsWith(olderAdmin, "home:"), homeNames.slice(0, perFolder)) &&
+        names.slice(0, perFolder).every((name) => slugsWith(olderAdmin, "workspace:").includes(name)),
+      counts,
+    );
+    check(
+      "a cut Skills list keeps the skills of the agent before the skills of the home folder",
+      slugsWith(admin, "workspace:").length === SKILLS_ADMIN_LIST_ROWS - 1 && slugsWith(admin, "home:").length === 0,
+      counts,
+    );
+    check(
+      "the Skills list of a joined server stays inside its released row limit and one frame, and keeps an installed skill before one with a problem",
+      admin.status === 200 &&
+        admin.skills.length === SKILLS_ADMIN_LIST_ROWS &&
+        admin.bytes <= WEBRTC_FRAME_BODY_BUDGET &&
+        admin.skills.at(-1)?.slug === "zulu" &&
+        !admin.skills.some((skill) => skill.slug === "broken") &&
+        olderAdmin.skills.at(-1)?.slug === "zulu",
+      counts,
     );
   }
 
@@ -14877,6 +15455,145 @@ try {
       } finally {
         withAssistance.socket.close();
       }
+      const controlOptions = {
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities: [FOLLOW_UPS_CAPABILITY, FOLLOW_UP_CONTROLS_CAPABILITY],
+      };
+      const readControls = async (token: string) =>
+        decodeFollowUpControlsResponse(
+          (await call("POST", FOLLOW_UP_CONTROLS_ROUTES.list, { ...controlOptions, token, json: {} })).body,
+        );
+      const changeControls = (token: string, json: unknown) =>
+        call("POST", FOLLOW_UP_CONTROLS_ROUTES.change, { ...controlOptions, token, json });
+      const missingControls = await call("POST", FOLLOW_UP_CONTROLS_ROUTES.list, {
+        ...options,
+        token: bobToken,
+        json: {},
+      });
+      const queriedControls = await call("POST", FOLLOW_UP_CONTROLS_ROUTES.list, {
+        ...controlOptions,
+        token: bobToken,
+        json: { memberId: adaId },
+      });
+      check(
+        "Proactivity controls need their own capability. A protocol 9 client does not get it, and a member ID in a list request has no effect",
+        list(field(compat.body, "capabilities")).includes(FOLLOW_UP_CONTROLS_CAPABILITY) &&
+          !list(field(old.body, "capabilities")).includes(FOLLOW_UP_CONTROLS_CAPABILITY) &&
+          missingControls.status === 400 &&
+          isDeepStrictEqual(queriedControls.body, await readControls(bobToken)),
+        [missingControls.status, queriedControls.status],
+      );
+      const adaBefore = await readControls(adaToken);
+      const adaItems = await readFollowUps(adaToken);
+      const initial = await readControls(bobToken);
+      const attention = { kind: "attention", revision: initial.revision, attention: "low" };
+      const quieter = await changeControls(bobToken, attention);
+      const staleControls = await changeControls(bobToken, { ...attention, attention: "high" });
+      const otherMemberControls = await changeControls(bobToken, {
+        ...attention,
+        revision: initial.revision + 1,
+        memberId: adaId,
+      });
+      const unknownLevel = await changeControls(bobToken, {
+        ...attention,
+        revision: initial.revision + 1,
+        attention: "loud",
+      });
+      const low = await readControls(bobToken);
+      check(
+        "A member changes only their own attention. The host refuses a stale revision, another member and an unknown level",
+        initial.attention === "normal" &&
+          quieter.status === 200 &&
+          low.attention === "low" &&
+          staleControls.status === 409 &&
+          otherMemberControls.status === 400 &&
+          unknownLevel.status === 400 &&
+          isDeepStrictEqual(await readControls(adaToken), adaBefore),
+        [quieter.status, staleControls.status, otherMemberControls.status, unknownLevel.status],
+      );
+      const calendarSources = {
+        kind: "sources",
+        revision: low.revision,
+        mailboxes: [],
+        calendars: [{ calendarId: "work-calendar", agentId: "agent-ada" }],
+      };
+      const lockedCalendar = await changeControls(bobToken, calendarSources);
+      followUpConnections = true;
+      const unknownMailbox = await changeControls(bobToken, {
+        ...calendarSources,
+        mailboxes: [{ mailboxId: "other-mailbox", agentId: "agent-ada" }],
+      });
+      accessLevels = { revision: 102, everyone: { "agent-ada": "view" }, roles: [] };
+      const viewOnlySource = await changeControls(bobToken, calendarSources);
+      accessLevels = beforeHidden;
+      const chosen = await changeControls(bobToken, calendarSources);
+      await runCauseEffect(followUps.processDue(new Date(followUpTime), () => true));
+      const planned = await readControls(bobToken);
+      const adaPlanned = await readControls(adaToken);
+      const meeting = planned.events[0];
+      assert.ok(meeting);
+      const plannedItems = await readFollowUps(bobToken);
+      check(
+        "A member with connections adds a calendar for an agent that they can use. Only that member and only a new client see its meetings",
+        lockedCalendar.status === 400 &&
+          unknownMailbox.status === 400 &&
+          viewOnlySource.status === 403 &&
+          chosen.status === 200 &&
+          isDeepStrictEqual(planned.calendars, calendarSources.calendars) &&
+          planned.events.length === 1 &&
+          meeting.startAt === "2028-01-04T12:00:00.000Z" &&
+          !JSON.stringify(plannedItems).includes("Private launch plan") &&
+          isDeepStrictEqual(adaPlanned, { ...adaBefore, calendarAccounts: planned.calendarAccounts }),
+        [lockedCalendar.status, unknownMailbox.status, viewOnlySource.status, chosen.status, planned.events.length],
+      );
+      const openItem = plannedItems.items.find((item) => item.state === "open");
+      assert.ok(openItem);
+      const clear = { kind: "clear", ids: [openItem.id, meeting.id], action: "done" };
+      const foreign = await changeControls(adaToken, clear);
+      accessLevels = { revision: 103, everyone: { "agent-ada": "view" }, roles: [] };
+      const viewOnlyClear = await changeControls(bobToken, clear);
+      const viewOnlyMeeting = await changeFollowUps(bobToken, { kind: "item", id: meeting.id, action: "done" });
+      const viewOnlyControls = await readControls(bobToken);
+      accessLevels = beforeHidden;
+      const untouched = await readControls(bobToken);
+      check(
+        "A member cannot clear the work of another member or of an agent that they can only view, also not through the first protocol",
+        foreign.status === 409 &&
+          viewOnlyClear.status === 403 &&
+          viewOnlyMeeting.status === 403 &&
+          !viewOnlyControls.events.length &&
+          !viewOnlyControls.calendars.length &&
+          isDeepStrictEqual(untouched.events, planned.events) &&
+          isDeepStrictEqual((await readFollowUps(bobToken)).items, plannedItems.items),
+        [foreign.status, viewOnlyClear.status, viewOnlyMeeting.status],
+      );
+      const clearedWork = await changeControls(bobToken, clear);
+      const afterClear = await readControls(bobToken);
+      const doneItem = (await readFollowUps(bobToken)).items.find((item) => item.id === openItem.id);
+      assert.ok(afterClear.cleared);
+      const restore = { kind: "restore", at: afterClear.cleared.at };
+      const foreignRestore = await changeControls(adaToken, restore);
+      const restoredWork = await changeControls(bobToken, restore);
+      const secondRestore = await changeControls(bobToken, restore);
+      const afterRestore = await readControls(bobToken);
+      const reopened = (await readFollowUps(bobToken)).items.find((item) => item.id === openItem.id);
+      check(
+        "One request clears work and a meeting together. One undo restores both for the same member, and other members keep their data",
+        clearedWork.status === 200 &&
+          afterClear.cleared.count === 2 &&
+          afterClear.events[0]?.state === "done" &&
+          doneItem?.state === "done" &&
+          foreignRestore.status === 409 &&
+          restoredWork.status === 200 &&
+          secondRestore.status === 409 &&
+          afterRestore.cleared === null &&
+          afterRestore.events[0]?.state === "open" &&
+          reopened?.state === "open" &&
+          isDeepStrictEqual(await readControls(adaToken), adaPlanned) &&
+          isDeepStrictEqual((await readFollowUps(adaToken)).items, adaItems.items),
+        [clearedWork.status, foreignRestore.status, restoredWork.status, secondRestore.status],
+      );
+      followUpConnections = false;
     } finally {
       bobFollow.socket.close();
       adaFollow.socket.close();
@@ -15343,6 +16060,47 @@ try {
           { preferredProvider: "deepseek", preferredModel: null },
         ]),
       [summary(adminSet), summary(readBack), summary(oldRead)],
+    );
+  }
+
+  {
+    const v10 = { protocol: 10, capabilities: [DEFAULT_MODEL_CAPABILITY] };
+    const read = (token: string) => call("POST", DEFAULT_MODEL_ROUTES.settings, { token, json: {}, ...v10 });
+    const set = (token: string, json: Json) => call("POST", DEFAULT_MODEL_ROUTES.update, { token, json, ...v10 });
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 10 });
+    const unsupported = await call("POST", DEFAULT_MODEL_ROUTES.settings, { token: adaToken, json: {}, protocol: 10 });
+    const writes = callsOf("setDefaultProvider").length;
+    const choice = { provider: "claude", model: "claude-opus-5-5", effort: "high" };
+    const memberSet = await set(bobToken, choice);
+    const badEffort = await set(adaToken, { ...choice, effort: "turbo" });
+    const effortAlone = await set(adaToken, { ...choice, model: null });
+    check(
+      "the host advertises default-model-v1, and a member, a bad effort or an effort with no model saves nothing",
+      JSON.stringify(compatibility.body).includes(DEFAULT_MODEL_CAPABILITY) &&
+        errorIs(unsupported, 400, sourceText("error.team.providerDefaultUnsupported")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        badEffort.status === 400 &&
+        effortAlone.status === 400 &&
+        callsOf("setDefaultProvider").length === writes,
+      [summary(unsupported), summary(memberSet), summary(badEffort), summary(effortAlone)],
+    );
+    const adminSet = await set(adaToken, choice);
+    const memberRead = await read(bobToken);
+    const olderRead = await call("POST", PROVIDER_DEFAULT_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      protocol: 8,
+      capabilities: [PROVIDER_DEFAULT_CAPABILITY],
+    });
+    const cleared = await set(adaToken, { ...choice, model: null, effort: null });
+    check(
+      "an admin sets the default model and effort, a member reads them, an older client reads no effort, and the admin clears them",
+      adminSet.status === 200 &&
+        isDeepStrictEqual(adminSet.body, choice) &&
+        isDeepStrictEqual(memberRead.body, choice) &&
+        isDeepStrictEqual(olderRead.body, { provider: "claude", model: "claude-opus-5-5" }) &&
+        isDeepStrictEqual(cleared.body, { provider: "claude", model: null, effort: null }),
+      [summary(adminSet), summary(memberRead), summary(olderRead), summary(cleared)],
     );
   }
 
@@ -16009,6 +16767,183 @@ try {
         isDeepStrictEqual(unchanged.body, { enabled: false }) &&
         isDeepStrictEqual(on.body, { enabled: true }),
       [summary(member), summary(memberRead), summary(noCapability), summary(on)],
+    );
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [APP_STUDIO_SETTING_CAPABILITY] };
+    const advertised = async () => {
+      const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+        protocol: TEAM_PROTOCOL_V10,
+        headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES),
+      });
+      const { capabilities } = decodeTeamProtocolSupportExpanded(compatibility.body);
+      return {
+        studio: capabilities.includes(STUDIO_HISTORY_CAPABILITY),
+        share: capabilities.includes(STUDIO_SHARE_CAPABILITY),
+        setting: capabilities.includes(APP_STUDIO_SETTING_CAPABILITY),
+      };
+    };
+    const read = () => call("POST", APP_STUDIO_SETTING_ROUTES.settings, { ...setup, json: {} });
+    const set = (enabled: boolean) => call("POST", APP_STUDIO_SETTING_ROUTES.update, { ...setup, json: { enabled } });
+    fakeAgents.studioHistory = () => Effect.die("This check does not read the versions.");
+    fakeAgents.studioShare = () => Effect.die("This check does not share a game.");
+    const shown = await advertised();
+    const before = await read();
+    const off = await set(false);
+    const hidden = await advertised();
+    const saved = parseJson(readFileSync(join(root, "app-studio.json"), "utf8"));
+    check(
+      "App Studio is on by default, and when an admin turns it off, the host saves it and does not advertise App Studio, but still advertises the switch",
+      isDeepStrictEqual(shown, { studio: true, share: true, setting: true }) &&
+        isDeepStrictEqual(before.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }) &&
+        isDeepStrictEqual(hidden, { studio: false, share: false, setting: true }) &&
+        isDeepStrictEqual(saved, { version: 1, enabled: false }) &&
+        APP_STUDIO_SETTING_CODECS.get(APP_STUDIO_SETTING_ROUTES.update)?.response(200, off.body) !== undefined,
+      [JSON.stringify({ shown, hidden }), summary(before), summary(off)],
+    );
+    const member = await call("POST", APP_STUDIO_SETTING_ROUTES.update, {
+      ...setup,
+      token: bobToken,
+      json: { enabled: true },
+    });
+    const memberRead = await call("POST", APP_STUDIO_SETTING_ROUTES.settings, { ...setup, token: bobToken, json: {} });
+    const noCapability = await call("POST", APP_STUDIO_SETTING_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { enabled: true },
+    });
+    const unchanged = await read();
+    const on = await set(true);
+    const again = await advertised();
+    delete fakeAgents.studioHistory;
+    delete fakeAgents.studioShare;
+    check(
+      "a member cannot read or set the App Studio switch (403), a client without app-studio-setting-v1 gets 400, and an admin turns App Studio on again",
+      member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.appStudioUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
+        again.studio &&
+        again.share,
+      [summary(member), summary(memberRead), summary(noCapability), summary(on)],
+    );
+  }
+
+  {
+    const setup = { token: bobToken, protocol: TEAM_PROTOCOL_V10, capabilities: [STUDIO_SHARE_CAPABILITY] };
+    const asked: StudioShareInput[] = [];
+    const link = { kind: "shared", url: "https://duck-hop.openbot.site/", expiresAt: 1_800_000_000_000, current: true };
+    fakeAgents.studioShare = (input) => {
+      asked.push(input);
+      return Effect.succeed(input.kind === "share" ? { ...link, kind: "shared" } : { kind: "private" });
+    };
+    const post = (json: Record<string, unknown>, options: Partial<typeof setup> = {}) =>
+      call("POST", STUDIO_SHARE_ROUTE, { ...setup, ...options, json });
+    accessLevels = { revision: 8, everyone: { "agent-ada": "chat" }, roles: [] };
+    const shared = await post({ kind: "share", agentId: "agent-ada" });
+    const stopped = await post({ kind: "stop", agentId: "agent-ada" });
+    const wrongKind = await post({ kind: "publish", agentId: "agent-ada" });
+    const unknownGame = await post({ kind: "share", agentId: "agent-that-is-gone" });
+    const older = await post({ kind: "share", agentId: "agent-ada" }, { capabilities: [] });
+    accessLevels = { revision: 9, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewer = await post({ kind: "share", agentId: "agent-ada" });
+    const viewerStatus = await post({ kind: "status", agentId: "agent-ada" });
+    accessLevels = { revision: 10, everyone: {}, roles: [] };
+    delete fakeAgents.studioShare;
+    check(
+      "a member who can chat with a game shares it and stops sharing it, a member who can only view it gets 403, and a wrong kind, an unknown game and a client without studio-share-v1 are refused before the host shares anything",
+      isDeepStrictEqual(shared.body, link) &&
+        STUDIO_SHARE_CODEC.response(200, shared.body) !== undefined &&
+        isDeepStrictEqual(stopped.body, { kind: "private" }) &&
+        wrongKind.status === 400 &&
+        unknownGame.status === 404 &&
+        older.status === 400 &&
+        viewer.status === 403 &&
+        viewerStatus.status === 403 &&
+        isDeepStrictEqual(asked, [
+          { kind: "share", agentId: "agent-ada" },
+          { kind: "stop", agentId: "agent-ada" },
+        ]),
+      [shared, stopped, wrongKind, unknownGame, older, viewer, viewerStatus].map(summary),
+    );
+  }
+
+  {
+    const game = { ...agent("agent-game", "Duck Hop", "claude", "claude-sonnet-4-5"), description: GAME_STUDIO_PROFILE };
+    const ownList = fakeAgents.listAgents;
+    const withGame = [...ownList(), game];
+    fakeAgents.listAgents = () => withGame;
+    const listed = async (capabilities: Iterable<string>, path: string = TEAM_API_ROUTES.agents.all) =>
+      call("GET", path, {
+        token: adaToken,
+        protocol: TEAM_PROTOCOL_V10,
+        headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, [...capabilities]),
+      });
+    const ids = (value: Json) => list(value).map((item) => field(item, "id"));
+    const heard = async (capabilities: Iterable<string>) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${adaToken}`,
+      ]);
+      const events: unknown[] = [];
+      const next = (type: string) =>
+        new Promise<boolean>((resolve) => {
+          const limit = setTimeout(() => resolve(false), 5_000);
+          socket.addEventListener("message", (message) => {
+            const event: unknown = JSON.parse(String(message.data));
+            if (!isDynamicRecord(event) || event.type !== type) return;
+            clearTimeout(limit);
+            resolve(true);
+          });
+        });
+      socket.addEventListener("message", (message) => events.push(JSON.parse(String(message.data))));
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      const declared = next("runtime-snapshot");
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: false,
+          capabilities: [...capabilities].filter((capability) => capability !== SYNC_CAPABILITY),
+        }),
+      );
+      await declared;
+      const settled = next("bots-changed");
+      return { socket, events, settled };
+    };
+    const computer = await heard(TEAM_CURRENT_CAPABILITIES);
+    const phone = await heard(TEAM_WATCH_CAPABILITIES);
+    for (const listener of agentEventListeners) {
+      listener({ type: "queue-changed", snapshot: { agentId: game.id, deliveries: [] } });
+      listener({ type: "agents-changed", agents: withGame });
+    }
+    const settled = await Promise.all([computer.settled, phone.settled]);
+    computer.socket.close();
+    phone.socket.close();
+    const computerList = await listed(TEAM_CURRENT_CAPABILITIES);
+    const phoneList = await listed(TEAM_WATCH_CAPABILITIES);
+    const phoneGame = await listed(TEAM_WATCH_CAPABILITIES, TEAM_API_ROUTES.agent.queue(game.id));
+    const hiddenFromPush = server.hiddenAgentIds(TEAM_PROTOCOL_V10, TEAM_WATCH_CAPABILITIES, adaId);
+    fakeAgents.listAgents = ownList;
+    const names = (events: unknown[]) => JSON.stringify(events).includes(game.id);
+    check(
+      "a computer gets the App Studio games in the agent list and in the events, and a phone or a watch gets no game in the list, the events, the notifications or a direct request",
+      ids(computerList.body).includes(game.id) &&
+        phoneList.status === 200 &&
+        ids(phoneList.body).length === ids(computerList.body).length - 1 &&
+        !ids(phoneList.body).includes(game.id) &&
+        phoneGame.status === 404 &&
+        hiddenFromPush.has(game.id) &&
+        !server.hiddenAgentIds(TEAM_PROTOCOL_V10, new Set(TEAM_CURRENT_CAPABILITIES), adaId).has(game.id) &&
+        settled.every(Boolean) &&
+        names(computer.events) &&
+        !names(phone.events),
+      [settled, summary(computerList), summary(phoneList), summary(phoneGame), JSON.stringify(phone.events).slice(0, 400)],
     );
   }
 
@@ -17128,6 +18063,84 @@ try {
       [list(field(advertised.body, "capabilities")).length, list(field(older.body, "capabilities")).length],
     );
 
+    {
+      const path = TEAM_API_ROUTES.agent.queue("agent-ada");
+      const request = (id: string, channel: string): QueueChannelRequest => ({
+        id,
+        channelId: channel,
+        channelName: channel,
+        taskId: null,
+        agentIds: ["agent-ada"],
+        state: "working",
+      });
+      const shown = request("request-shown", channelId);
+      queueSnapshotChannelRequests = [shown, request("request-hidden", "channel-not-listed")];
+      const read = (capabilities: readonly string[]) =>
+        call("GET", path, {
+          base: at,
+          token: adaToken,
+          protocol: TEAM_PROTOCOL_V10,
+          headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, [...capabilities]),
+        });
+      const [current, without, older] = await Promise.all([
+        read(TEAM_CURRENT_CAPABILITIES),
+        read(TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== AGENT_CHANNEL_REQUESTS_CAPABILITY)),
+        call("GET", path, { base: at, token: adaToken, protocol: TEAM_PROTOCOL_V9 }),
+      ]).finally(() => {
+        queueSnapshotChannelRequests = null;
+      });
+      const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { base: at, protocol: TEAM_PROTOCOL_V10 });
+      const hostCapabilities = decodeTeamProtocolSupportExpanded(compatibility.body).capabilities;
+      const decoded = teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse(
+        "GET",
+        path,
+        current.status,
+        current.body,
+        supportsQueueWelcome(TEAM_PROTOCOL_V10, hostCapabilities),
+      );
+      writeFileSync(
+        join(OUT, "agent-channel-requests.json"),
+        `${JSON.stringify({ current: current.body, without: without.body, older: older.body, decoded }, null, 2)}\n`,
+      );
+      check(
+        "a client with agent-channel-requests-v1 reads the open channel requests of an agent for the channels it sees, and its decoder keeps them",
+        hostCapabilities.includes(AGENT_CHANNEL_REQUESTS_CAPABILITY) &&
+          current.status === 200 &&
+          isDeepStrictEqual(field(current.body, "channelRequests"), [shown]) &&
+          isQueueSnapshot(decoded) &&
+          isDeepStrictEqual(decoded.channelRequests, [shown]),
+        [summary(current), decoded],
+      );
+      check(
+        "a client without agent-channel-requests-v1, and a protocol 9 client, read the queue without channel requests, as before",
+        without.status === 200 &&
+          field(without.body, "channelRequests") === undefined &&
+          isDeepStrictEqual(field(without.body, "deliveries"), field(current.body, "deliveries")) &&
+          older.status === 200 &&
+          field(older.body, "channelRequests") === undefined,
+        [summary(without), summary(older)],
+      );
+      const pushed = withQueueEventWelcome(
+        { type: "queue-changed", snapshot: { agentId: "agent-ada", deliveries: [] } },
+        { type: "queue-changed", snapshot: { agentId: "agent-ada", deliveries: [], channelRequests: [shown] } },
+      );
+      check(
+        "a queue push event does not carry channel requests: the client reads them from the queue route, which filters them for the member",
+        field(field(pushed, "snapshot"), "channelRequests") === undefined,
+        pushed,
+      );
+      const malformed = isDynamicRecord(current.body)
+        ? { ...current.body, channelRequests: [{ ...shown, agentIds: null }] }
+        : current.body;
+      let refused = false;
+      try {
+        teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse("GET", path, 200, malformed, true);
+      } catch {
+        refused = true;
+      }
+      check("a client refuses a queue response with a malformed channel request", refused, malformed);
+    }
+
     const set = await put(png);
     const version = versionOf(set);
     const read = await readImage(version);
@@ -18019,6 +19032,39 @@ try {
         pictures.store.get(channelId).parallelLimit === 4,
       [summary(limitUnsupported), summary(limitViewer), summary(limitInvalid), summary(limitSet)],
     );
+    const withAssignmentLimit = { ...withRetries, capabilities: [...pictured, CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY] };
+    const assignmentLimit = (limit: number) => ({
+      type: "set-assignment-limit",
+      channelId,
+      limit,
+      operationId: randomUUID(),
+    });
+    const handoffUnsupported = await call("POST", CHANNEL_ROUTES.command, { ...use, json: assignmentLimit(32) });
+    accessLevels = { revision: 24, everyone: { "agent-ada": "view" }, roles: [] };
+    const handoffViewer = await call("POST", CHANNEL_ROUTES.command, {
+      ...withAssignmentLimit,
+      token: bobToken,
+      json: assignmentLimit(32),
+    });
+    accessLevels = { revision: 25, everyone: {}, roles: [] };
+    const handoffInvalid = await call("POST", CHANNEL_ROUTES.command, { ...withAssignmentLimit, json: assignmentLimit(65) });
+    const handoffSet = await call("POST", CHANNEL_ROUTES.command, { ...withAssignmentLimit, json: assignmentLimit(32) });
+    const handoffList = await call("GET", CHANNEL_ROUTES.list, withAssignmentLimit);
+    const handoffLegacyList = await call("GET", CHANNEL_ROUTES.list, use);
+    const handoffPage = await call("POST", CHANNEL_ROUTES.read, { ...withAssignmentLimit, json: { channelId } });
+    check(
+      "Only a peer with channel-assignment-limit-v1 and chat access can set and read the channel's handoffs per request",
+      handoffUnsupported.status === 400 &&
+        handoffViewer.status === 403 &&
+        handoffInvalid.status === 400 &&
+        handoffSet.status === 200 &&
+        field(handoffSet.body, "assignmentLimit") === 32 &&
+        field(retryChannel(handoffList), "assignmentLimit") === 32 &&
+        field(handoffPage.body, "channel", "assignmentLimit") === 32 &&
+        !objectKeys(retryChannel(handoffLegacyList)).includes("assignmentLimit") &&
+        pictures.store.get(channelId).assignmentLimit === 32,
+      [summary(handoffUnsupported), summary(handoffViewer), summary(handoffInvalid), summary(handoffSet)],
+    );
     pictures.store.commit("page-tasks", {
       channel: pictures.store.get(channelId),
       messages: [],
@@ -18840,6 +19886,28 @@ try {
         ]),
       summary(unreadableRemoved),
     );
+    unreadableEndpoints = [{ key: "unreadable-list", name: null, wholeList: true }];
+    const wholeListed = await call("POST", CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList, {
+      ...unreadableAdmin,
+      json: {},
+    });
+    const wholeListOldPeer = await call("POST", CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList, {
+      ...settings,
+      json: {},
+    });
+    const wholeListRemoved = await call("POST", CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove, {
+      ...unreadableAdmin,
+      json: { key: "unreadable-list" },
+    });
+    check(
+      "a host that cannot read the full file says so, and a peer without the capability gets 400",
+      isDeepStrictEqual(unreadableDecoded(CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList, wholeListed), [
+        { key: "unreadable-list", name: null, wholeList: true },
+      ]) &&
+        errorIs(wholeListOldPeer, 400, sourceText("error.team.providersUnsupported")) &&
+        isDeepStrictEqual(unreadableDecoded(CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove, wholeListRemoved), []),
+      [summary(wholeListed), summary(wholeListOldPeer), summary(wholeListRemoved)],
+    );
 
     {
       const damagedPath = join(root, "damaged-custom-providers.json");
@@ -18949,9 +20017,113 @@ try {
         "a file of a newer version stays read-only and unchanged",
         newer.list().length === 0 &&
           newer.listUnreadable().length === 0 &&
-          refused === sourceText("error.provider.endpointsReadOnly") &&
+          refused === sourceText("error.provider.endpointsNewer") &&
           readFileSync(damagedPath, "utf8") === newerFile,
         [refused],
+      );
+      const validFile = JSON.stringify({ version: 1, providers: [good("one"), good("two")] });
+      const utf16 = Buffer.from(`${String.fromCharCode(0xfeff)}${validFile}`, "utf16le");
+      const loadedIds: string[][] = [];
+      for (const bytes of [Buffer.from(validFile), utf16, Buffer.from(utf16).swap16()]) {
+        writeFileSync(damagedPath, bytes);
+        const encoded = damagedStore();
+        await Effect.runPromise(encoded.load());
+        await Effect.runPromise(encoded.save(input("three")));
+        loadedIds.push(savedProviders().map((saved) => String(field(saved, "id"))));
+      }
+      check(
+        "a file in UTF-8 or in UTF-16 of either byte order loads, and a save keeps its endpoints",
+        loadedIds.length === 3 && loadedIds.every((saved) => isDeepStrictEqual(saved, ["one", "two", "three"])),
+        loadedIds,
+      );
+
+      const setAside = () => readdirSync(root).filter((name) => name.startsWith("damaged-custom-providers.json.unreadable-"));
+      const brokenFile = `${validFile.slice(0, -1)},${FAKE_SECRET}`;
+      writeFileSync(damagedPath, brokenFile);
+      const brokenLines: string[] = [];
+      const stopBrokenTee = teeLogLines(["custom-provider-store"], (line) => brokenLines.push(line));
+      const broken = damagedStore();
+      await Effect.runPromise(broken.load());
+      const brokenRefused = await messageOf(broken.save(input("four")));
+      const brokenRow = broken.listUnreadable();
+      const wrongKey = await messageOf(broken.removeUnreadable("another-key"));
+      check(
+        "a file that the host cannot read shows as one list, and each change is refused with the file unchanged",
+        broken.list().length === 0 &&
+          brokenRow.length === 1 &&
+          brokenRow[0]?.wholeList === true &&
+          brokenRow[0].name === null &&
+          brokenRefused === sourceText("error.provider.endpointsUnreadable") &&
+          wrongKey === brokenRefused &&
+          setAside().length === 0 &&
+          readFileSync(damagedPath, "utf8") === brokenFile,
+        [brokenRow, brokenRefused, wrongKey, setAside()],
+      );
+      const afterStart = await Effect.runPromise(broken.removeUnreadable(brokenRow[0]?.key ?? ""));
+      stopBrokenTee();
+      const [keptName] = setAside();
+      const fileGone = !existsSync(damagedPath);
+      await Effect.runPromise(broken.save(input("four")));
+      const sentAgain = await Effect.runPromise(broken.removeUnreadable(brokenRow[0]?.key ?? ""));
+      check(
+        "a new list keeps the old file under another name, a save works at once, and the same request again changes nothing",
+        afterStart.length === 0 &&
+          sentAgain.length === 0 &&
+          fileGone &&
+          setAside().length === 1 &&
+          readFileSync(join(root, keptName ?? ""), "utf8") === brokenFile &&
+          isDeepStrictEqual(
+            savedProviders().map((saved) => field(saved, "id")),
+            ["four"],
+          ) &&
+          brokenLines.length > 0 &&
+          brokenLines.every((line) => !line.includes(FAKE_SECRET)),
+        [afterStart, setAside(), brokenLines],
+      );
+
+      const startNewListAfter = async (contents: string) => {
+        writeFileSync(damagedPath, brokenFile);
+        const changed = damagedStore();
+        await Effect.runPromise(changed.load());
+        writeFileSync(damagedPath, contents);
+        const reloaded: string[] = [];
+        const changes = createCustomProviderChanges({
+          service: {
+            saveCustomProvider: () => Effect.die("unused"),
+            updateCustomProvider: () => Effect.die("unused"),
+            removeCustomProvider: () => Effect.die("unused"),
+            reloadCustomProviderConfig: (harness) =>
+              Effect.sync(() => {
+                reloaded.push(harness);
+                return "restarted" as const;
+              }),
+            startHarnessForMovedAgents: () => Effect.void,
+          },
+          customProviders: changed,
+          providerRuntimes: { startCustomProviderHarness: () => Effect.void },
+        });
+        const message = await Effect.runPromise(
+          changes.removeUnreadable(changed.listUnreadable()[0]?.key ?? "").pipe(
+            Effect.as(""),
+            Effect.catch(({ cause }) => Effect.succeed(cause instanceof Error ? cause.message : String(cause))),
+          ),
+        );
+        return { message, reloaded, ids: changed.list().map((endpoint) => endpoint.id) };
+      };
+      const repaired = await startNewListAfter(validFile);
+      const repairedKept = readFileSync(damagedPath, "utf8") === validFile;
+      const replacedByNewer = await startNewListAfter(newerFile);
+      check(
+        "a new list does not move a file that was repaired or that a newer version wrote in the meantime",
+        repaired.message === "" &&
+          repairedKept &&
+          isDeepStrictEqual(repaired.ids, ["one", "two"]) &&
+          isDeepStrictEqual(repaired.reloaded, ["opencode"]) &&
+          replacedByNewer.message === sourceText("error.provider.endpointsNewer") &&
+          replacedByNewer.reloaded.length === 0 &&
+          readFileSync(damagedPath, "utf8") === newerFile &&
+          setAside().length === 1,
+        [repaired, replacedByNewer, setAside()],
       );
     }
 
@@ -19272,6 +20444,60 @@ try {
         }),
       summary(memberList),
     );
+  }
+
+  {
+    const unsupported = await call("POST", MEMBER_ACCOUNT_USAGE_ROUTES.list, { token: bobToken, json: {} });
+    check(
+      "the member account usage route without the capability gets 400 providersUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.providersUnsupported")),
+      summary(unsupported),
+    );
+    const ada = agents.find((candidate) => candidate.id === "agent-ada");
+    if (!ada) throw new Error("agent-ada is missing.");
+    const claudeRow = { id: "claude" as const, state: "available" as const, version: "2.1.0", message: null };
+    const read = (...extra: string[]) =>
+      call("POST", MEMBER_ACCOUNT_USAGE_ROUTES.list, {
+        token: bobToken,
+        json: {},
+        capabilities: [MEMBER_ACCOUNT_USAGE_CAPABILITY, ...extra],
+      });
+    const accountsOf = (response: Awaited<ReturnType<typeof read>>) =>
+      list(field(response.body, "limits")).map((limit) => field(limit, "accountId"));
+    try {
+      providerAccountUsageLimits = memberAccountLimits.map((limit) => ({ ...limit, groups: memberAccountGroups }));
+      agentStatus = { ...NO_STATUS, providers: [claudeRow] };
+      const onDefault = await read();
+      ada.providerAccountId = CLAUDE_B;
+      const onB = await read();
+      const withGroups = await read(PROVIDER_ACCOUNT_USAGE_CAPABILITY);
+      agentStatus = {
+        ...NO_STATUS,
+        providers: [{ ...claudeRow, accountPool: { leftOut: [CLAUDE_C], inUse: CLAUDE_B } }],
+      };
+      ada.providerAccountId = "default";
+      const pooled = await read();
+      check(
+        "a member reads the usage of the extra accounts that the visible agents use, or that their pool can use",
+        onDefault.status === 200 &&
+          accountsOf(onDefault).length === 0 &&
+          onB.status === 200 &&
+          isDeepStrictEqual(onB.body, { limits: [memberAccountLimits[0]] }) &&
+          pooled.status === 200 &&
+          isDeepStrictEqual(accountsOf(pooled), [CLAUDE_B]),
+        [summary(onDefault), summary(onB), summary(pooled)],
+      );
+      check(
+        "a member with provider-account-usage-v1 also reads the usage groups of the extra account",
+        withGroups.status === 200 &&
+          isDeepStrictEqual(withGroups.body, { limits: [{ ...memberAccountLimits[0], groups: memberAccountGroups }] }),
+        summary(withGroups),
+      );
+    } finally {
+      delete ada.providerAccountId;
+      agentStatus = null;
+      providerAccountUsageLimits = PROVIDER_ACCOUNT_USAGE_LIMITS;
+    }
   }
 
   {
@@ -19634,6 +20860,19 @@ try {
         isDeepStrictEqual(callsOf("whatsapp.reconnect"), [["whatsapp", WHATSAPP_NUMBER, false]]) &&
         isDeepStrictEqual(callsOf("whatsapp.disconnect"), [[WHATSAPP_NUMBER]]),
       [summary(pause), summary(reconnect), summary(disconnect)],
+    );
+    const telegramLink = await call("POST", CONNECTORS_ROUTES.messagingConnect, {
+      token: adaToken,
+      json: { platform: "telegram", place: "direct" },
+      capabilities: [CONNECTORS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+    });
+    check(
+      "an admin gets the one-use Telegram link of the host, so the client can show it",
+      telegramLink.status === 200 &&
+        isDeepStrictEqual(telegramLink.body, { url: TELEGRAM_LINK, nonce: null }) &&
+        isDeepStrictEqual(callsOf("telegram.connect"), [["direct", false]]),
+      [summary(telegramLink)],
     );
   }
 
@@ -21156,6 +22395,32 @@ try {
         summary(otherPart),
         summary(missingPart),
       ],
+    );
+    const workspacePrefix = "agents/agent-transfer/workspace/";
+    const exportedWorkspace = Object.keys(unzipSync(whole))
+      .filter((name) => name.startsWith(workspacePrefix))
+      .map((name) => name.slice(workspacePrefix.length))
+      .sort();
+    const [firstSummary, secondSummary] = await Promise.all([
+      call("POST", INSTANCE_TRANSFER_ROUTES.summary, { token: adaToken, json: {}, capabilities }),
+      call("POST", INSTANCE_TRANSFER_ROUTES.summary, { token: adaToken, json: {}, capabilities }),
+    ]);
+    const summaryAgents = field(firstSummary.body, "agents");
+    const summaryAgent = Array.isArray(summaryAgents)
+      ? summaryAgents.find((agent) => field(agent, "id") === transferAgent.id)
+      : undefined;
+    const exportWarnings = field(exported.body, "warnings");
+    check(
+      "the summary and the export leave out dependency, cache and virtual environment folders at any depth, keep a user folder named venv, and the export says so",
+      isDeepStrictEqual(exportedWorkspace, ["notes/venv/idea.txt", "random.bin", "src/kept.txt"]) &&
+        Array.isArray(exportWarnings) &&
+        exportWarnings.includes(sourceText("error.import.transferFoldersLeftOut")) &&
+        firstSummary.status === 200 &&
+        secondSummary.status === 200 &&
+        isDeepStrictEqual(firstSummary.body, secondSummary.body) &&
+        field(summaryAgent, "fileCount") === 3 &&
+        field(summaryAgent, "fileBytes") === INSTANCE_TRANSFER_CHUNK_BYTES + 4096 + "kept".length + "idea".length,
+      [exportedWorkspace, exportWarnings, summary(firstSummary), summary(secondSummary)],
     );
     const done = await partsCall(adaToken, INSTANCE_TRANSFER_CHUNKS_ROUTES.exportDone, { exportId });
     const afterDone = await readPart(adaToken, exportId, 0);
@@ -23573,17 +24838,20 @@ try {
       () => bobSocket.events.filter((event) => event.kind === "answer").length >= 2,
     );
     check(
-      "when the agent answers, both waiting calls get the redacted answer, only on the member's event connection",
+      "when the agent answers, only the repeated call gets the redacted answer, and the first call has the answered mark",
       answered &&
         isDeepStrictEqual(
           bobSocket.events.filter((event) => event.kind === "answer"),
-          ["call-1", "call-1b"].map((callId) => ({
+          [
+            { callId: "call-1", text: GEMINI_LIVE_ANSWERED_MARK },
+            { callId: "call-1b", text: "Milk and REDACTED." },
+          ].map(({ callId, text }) => ({
             type: GEMINI_LIVE_VOICE_EVENT,
             kind: "answer",
             sessionId,
             callId,
             success: true,
-            text: "Milk and REDACTED.",
+            text,
           })),
         ),
       bobSocket.events,
@@ -23627,21 +24895,77 @@ try {
       const [one, two] = await Promise.all([firstAsk, secondAsk]);
       geminiReplies.set(`gemini-delivery-${sendsBefore + 1}`, { success: true, text: "Booked." });
       geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
-      const bothAnswered = await bobSocket.until(
-        () => bobSocket.events.filter((event) => event.kind === "answer" && event.text === "Booked.").length >= 2,
-      );
+      const raceTexts = () =>
+        bobSocket.events.flatMap((event) =>
+          event.kind === "answer" && event.sessionId === raceSessionId ? [event.text] : [],
+        );
+      await bobSocket.until(() => raceTexts().length >= 2);
       check(
-        "two calls with the same request at the same time send it to the agent once, and both get the answer",
+        "two calls with the same request at the same time send it to the agent once, and one gets the answer",
         raceStart.status === 200 &&
           answeredFirst.status === 200 &&
           one.status === 200 &&
           two.status === 200 &&
           geminiSendsStarted === startedBefore + 1 &&
           geminiSends.length === sendsBefore + 1 &&
-          bothAnswered,
-        [summary(raceStart), geminiSendsStarted - startedBefore, geminiSends.length - sendsBefore],
+          isDeepStrictEqual(raceTexts(), [GEMINI_LIVE_ANSWERED_MARK, "Booked."]),
+        [summary(raceStart), raceTexts(), geminiSendsStarted - startedBefore, geminiSends.length - sendsBefore],
       );
       await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId: raceSessionId } });
+    }
+    {
+      const sharedStart = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+      const sharedSessionId = String(field(sharedStart.body, "sessionId"));
+      const askShared = async (callId: string, request: string, turnId: string, reply: LiveVoiceReply) => {
+        await call("POST", route.ask, {
+          token: bobToken,
+          ...v10,
+          json: { sessionId: sharedSessionId, callId, request, heard: [] },
+        });
+        const deliveryId = `gemini-delivery-${geminiSends.length}`;
+        geminiTurns.set(deliveryId, turnId);
+        return () => geminiReplies.set(deliveryId, reply);
+      };
+      const done: LiveVoiceReply = { success: true, text: "Done." };
+      const stoppedReply: LiveVoiceReply = { success: false, text: "The user stopped the agent." };
+      const settle = [
+        await askShared("shared-1", "Check my mail", "turn-1", done),
+        await askShared("shared-2", "I signed in, go on", "turn-1", done),
+        await askShared("shared-3", "Water the plants", "turn-2", done),
+        await askShared("shared-4", "Call a taxi", "turn-3", stoppedReply),
+        await askShared("shared-5", "Make it a big one", "turn-3", stoppedReply),
+        await askShared("shared-6", "Send it", "turn-3", { success: false, text: "The mail server refused it." }),
+        await askShared("shared-7", "Find a hotel", "turn-4", done),
+        await askShared("shared-8", "Near the station", "turn-4", done),
+      ];
+      await call("POST", route.ask, {
+        token: bobToken,
+        ...v10,
+        json: { sessionId: sharedSessionId, callId: "shared-9", request: "find a hotel", heard: [] },
+      });
+      for (const answer of settle) answer();
+      geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
+      const sharedAnswers = () =>
+        bobSocket.events.flatMap((event) =>
+          event.kind === "answer" && event.sessionId === sharedSessionId ? [[event.callId, event.text]] : [],
+        );
+      await bobSocket.until(() => sharedAnswers().length > settle.length);
+      check(
+        "the newest call of one agent turn gets its answer or failure; another turn and another failure are still said",
+        isDeepStrictEqual(sharedAnswers(), [
+          ["shared-7", GEMINI_LIVE_ANSWERED_MARK],
+          ["shared-1", GEMINI_LIVE_ANSWERED_MARK],
+          ["shared-2", "Done."],
+          ["shared-3", "Done."],
+          ["shared-4", GEMINI_LIVE_ANSWERED_MARK],
+          ["shared-5", "The user stopped the agent."],
+          ["shared-6", "The mail server refused it."],
+          ["shared-8", GEMINI_LIVE_ANSWERED_MARK],
+          ["shared-9", "Done."],
+        ]),
+        sharedAnswers(),
+      );
+      await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId: sharedSessionId } });
     }
     await call("POST", route.key, { token: adaToken, json: { key: "rejected-key" }, ...v10 });
     const rejected = await call("POST", route.start, { token: bobToken, ...v10, json: start });
@@ -30153,6 +31477,22 @@ try {
         unpublishCall?.call === "delete" &&
         dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-card")?.published === undefined,
       [notAdmin, notOwner, shortPassword, notPublished, agentPublished, agentRewrite, agentOpened, agentUnpublished],
+    );
+    const republished = await agentTool("agent-ada", { action: "publish", pageId: "page-card" }, true);
+    const oldServerSites = siteCalls.length;
+    await Effect.runPromise(publisher.forgetPublications());
+    const afterForget = dashboardPagesStore.getSnapshot().pages.filter((page) => page.published);
+    const publishedAgain = await agentTool("agent-ada", { action: "publish", pageId: "page-card" }, true);
+    const newServerUpload = siteCalls.at(-1);
+    await agentTool("agent-ada", { action: "unpublish", pageId: "page-card" }, true);
+    check(
+      "after the computer becomes a new server, its pages forget the sites of the old server with no site call and can be published again",
+      republished.success &&
+        afterForget.length === 0 &&
+        siteCalls.length === oldServerSites + 2 &&
+        publishedAgain.success &&
+        newServerUpload?.call === "publish",
+      [republished, afterForget, publishedAgain, newServerUpload?.call],
     );
     const pendingEdit = () =>
       runDashboardPageTool(

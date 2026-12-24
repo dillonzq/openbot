@@ -72,6 +72,12 @@ export const messages = {
     "نموذج الوكيل المحدد «{model}» غير متاح: لا يُدرجه {provider}. استخدم إحدى هذه القيم التي يُدرجها {provider} لهذا النموذج: {models}.",
   "error.agent.modelProviderMismatch": "النموذج المحدد لا ينتمي إلى هذا المزوّد.",
   "error.agent.modelNotListed": "النموذج «{model}» غير متاح. النماذج المتاحة: {models}.",
+  "error.agent.modelEndpointLoading": "النموذج «{model}» غير متاح بعد. {reason} ثم حاول مرة أخرى.",
+  "error.agent.endpointLoading": "يقرأ {runner} آخر تغيير لنقطة النهاية هذه عندما تنتهي مهمته الحالية.",
+  "error.agent.endpointWaitsForAgents":
+    "لا يزال لدى {runner} عمل في الخلفية (أمر في الخلفية أو وكيل فرعي) في دردشات {agents}. يقرأ {runner} آخر تغيير لنقطة النهاية هذه عندما ينتهي ذلك العمل، خلال 30 دقيقة على الأكثر بعد أن يهدأ. إعادة تشغيل {runner} في {settings} تقرأ التغيير الآن وتوقف ذلك العمل.",
+  "error.agent.endpointWaitsForWork":
+    "لا يزال لدى {runner} عمل في الخلفية (أمر في الخلفية أو وكيل فرعي) في دردشاته. يقرأ {runner} آخر تغيير لنقطة النهاية هذه عندما ينتهي ذلك العمل، خلال 30 دقيقة على الأكثر بعد أن يهدأ. إعادة تشغيل {runner} في {settings} تقرأ التغيير الآن وتوقف ذلك العمل.",
   "error.agent.providerNotListed": "لا يتوفر أي نموذج من {provider} الآن. استدعِ list_models لعرض النماذج المتاحة.",
   "error.agent.providerNotReady": "لا يمكن تشغيل {provider} الآن: {reason} يصلح المستخدم ذلك في {settings}.",
   "error.agent.providerOff": "{provider} متوقف. يشغّله المستخدم في {settings}.",
@@ -118,6 +124,10 @@ export const messages = {
   "error.agent.repetitionStopped":
     "كتب {provider} النص نفسه مرارًا وتكرارًا، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
   "error.agent.answerCutOff": "توقف الوكيل قبل أن ينهي إجابته، لذلك الإجابة غير كاملة. أرسل الرسالة مرة أخرى.",
+  "error.agent.routineProviderStopped":
+    "توقفت هذه المهمة الدورية لأن {provider} توقف بشكل غير متوقع. قد لا يكون عملها مكتملًا. اطلب من الوكيل إكماله، أو شغّل المهمة الدورية مرة أخرى.",
+  "error.agent.routineRestarted":
+    "توقفت هذه المهمة الدورية لأن OpenBot أُعيد تشغيله. قد لا يكون عملها مكتملًا. اطلب من الوكيل إكماله، أو شغّل المهمة الدورية مرة أخرى.",
   "error.agent.compactionConnectionLost":
     "توقف الاتصال أثناء ضغط الوكيل لسياقه، لذلك توقفت المهمة. تحقق من اتصالك بالإنترنت، ثم أرسل رسالة للمتابعة.",
   "error.agent.compactionConnectionLostAddress":
@@ -172,6 +182,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "يحتاج البحث في الويب إلى تسجيل الدخول إلى Codex بحساب ChatGPT.",
   "error.agent.webSearchBusy": "تعمل عمليات بحث وأسئلة جانبية كثيرة جدًا. حاول مرة أخرى بعد قليل.",
   "error.agent.webSearchFailed": "لم يكتمل البحث في الويب. حاول مرة أخرى.",
+  "error.agent.webSearchAccount":
+    "لا يمكن لحساب {provider} هذا استخدام البحث في الويب. تحقق من خطته، أو سجّل الدخول إلى {provider} بحساب آخر.",
+  "error.agent.webSearchRefused":
+    "رفض {provider} البحث في الويب. قد يحظر هذه الشبكة: بعض الخدمات تحظر شبكات VPN أو الخوادم الوكيلة أو بعض البلدان. وقد لا يُسمح للحساب بالبحث أيضًا. أوقف VPN أو استخدم شبكة أخرى، ثم ابحث مرة أخرى. إذا فشل البحث مجددًا، فتحقق من حساب {provider}.",
+  "error.agent.webSearchProviderBusy": "{provider} مشغول. انتظر بضع دقائق، ثم ابحث مرة أخرى.",
+  "error.agent.webSearchOffline":
+    "تعذّر على OpenBot الاتصال بـ {provider} للبحث في الويب. تحقق من الاتصال بالإنترنت، ثم ابحث مرة أخرى.",
+  "error.agent.webSearchUnavailable": "تعذّر على {provider} إجراء البحث في الويب.",
   "error.agent.busyMessageModeLocalOnly":
     "لا يمكن تحديد ما تفعله الرسائل أثناء عمل الوكيل إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.backupModelsLocalOnly": "لا يمكن تعيين النماذج الاحتياطية إلا على الحاسوب الذي يشغّل الوكيل.",
@@ -192,6 +210,8 @@ export const messages = {
   "error.agent.lowMemory":
     "ذاكرة هذا الخادم منخفضة. تنتظر رسالتك في قائمة الانتظار وتبدأ عند توفر الذاكرة. تمنح الخطة الأكبر الخادمَ ذاكرة أكثر.",
   "error.agent.lowMemoryServer": "ذاكرة هذا الخادم منخفضة. تنتظر رسالتك في قائمة الانتظار وتبدأ عند توفر الذاكرة.",
+  "error.agent.lowMemoryComputer":
+    "ذاكرة هذا الحاسوب منخفضة. تنتظر رسالتك في قائمة الانتظار وتبدأ عند توفر الذاكرة. أغلق التطبيقات التي لا تستخدمها لتحرير الذاكرة.",
   "error.agent.workspaceOnlyToolMissing":
     "يحتاج خيار «مساحة العمل فقط» إلى {tool}، ولم يجده OpenBot. ثبّته، أو اختر الوصول الكامل في إعدادات الوكيل.",
   "error.agent.codexSandboxUnavailable":

@@ -32,6 +32,7 @@ export interface McpToolRuntimes {
 interface McpCatalogCommand {
   command: string;
   args: readonly string[];
+  environment?: Readonly<Record<string, string>>;
 }
 
 export const NO_MCP_TOOL_RUNTIMES: McpToolRuntimes = { binDirectories: [], commandAliases: {} };
@@ -95,6 +96,7 @@ export type UsableMcpServer =
       args: string[];
       workingDirectory: string;
       path: string | null;
+      runtimeEnvironment?: Readonly<Record<string, string>>;
       url: string;
       authorization: string | null;
       proxied: boolean;
@@ -107,6 +109,7 @@ export type UsableMcpServer =
       args?: undefined;
       workingDirectory?: undefined;
       path?: undefined;
+      runtimeEnvironment?: undefined;
       url?: undefined;
       authorization?: undefined;
       proxied?: undefined;
@@ -169,6 +172,7 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       args: [...catalog.args, ...config.args],
       workingDirectory: expandHomePath(config.workingDirectory),
       path,
+      ...(catalog.environment ? { runtimeEnvironment: catalog.environment } : {}),
       url: "",
       authorization: null,
       proxied: false,
@@ -335,7 +339,7 @@ export const needsManagedRuntime = Effect.fn("McpShape.needsManagedRuntime")(fun
 });
 
 export function mcpLaunchEnvironment(server: UsableMcpServer): Record<string, string> {
-  const environment = mcpEnvironment(server.config);
+  const environment = { ...server.runtimeEnvironment, ...mcpEnvironment(server.config) };
   if (server.path) environment.PATH = server.path;
   return environment;
 }
@@ -410,12 +414,18 @@ export function grokMcpServerName(name: string): string {
   return /^[A-Za-z_]/u.test(joined) ? joined : `_${joined}`;
 }
 
+function ownMcpConnectionUrl(url: string, owner: readonly string[]): string {
+  const id = createHash("sha256").update(JSON.stringify(owner)).digest("hex").slice(0, 16);
+  return `${url}${url.includes("#") ? "-" : "#"}connection-${id}`;
+}
+
 export function acpMcpServers(
   servers: readonly UsableMcpServer[],
   own: readonly string[] = [],
   form?: (name: string) => string,
   relaysStdio = false,
   limit = Number.POSITIVE_INFINITY,
+  connectionOwner: readonly string[] | null = null,
 ): McpHandoff<AcpMcpServer[]> {
   const entries: AcpMcpServer[] = [];
   const dropped: McpServerDrop[] = [];
@@ -462,7 +472,10 @@ export function acpMcpServers(
       entries.push({
         type: "http",
         name,
-        url: server.url,
+        url:
+          connectionOwner && !server.proxied
+            ? ownMcpConnectionUrl(server.url, [config.id, ...connectionOwner])
+            : server.url,
         headers: Object.entries(mcpHandoffHeaders(server)).map(([name, value]) => ({ name, value })),
       });
     }

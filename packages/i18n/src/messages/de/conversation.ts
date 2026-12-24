@@ -56,6 +56,7 @@ export const messages = {
   "conversation.header.modelAfterThreadsDetail":
     "{next} startet, wenn die Neben-Threads fertig sind. Bis dahin warten neue Nachrichten.",
   "conversation.header.modelKeepRunning": "{running} behalten",
+  "conversation.header.modelSwitching": "Wird gewechselt…",
   "conversation.sidePanel.label": "Seitenleiste",
   "conversation.sidePanel.open": "Seitenleiste öffnen",
   "conversation.sidePanel.close": "Seitenleiste schließen",
@@ -101,6 +102,9 @@ export const messages = {
   "conversation.threads.toSide": "Neben dem Chat öffnen",
   "conversation.threads.toChat": "Im Chat öffnen",
   "conversation.threads.archive": "Archivieren",
+  "conversation.threads.archiveCard.done": { one: "{count} Thread archiviert", other: "{count} Threads archiviert" },
+  "conversation.threads.archiveCard.showAll": "Alle {count} zeigen",
+  "conversation.threads.archiveCard.undone": "Rückgängig gemacht",
   "conversation.threads.archived": "Archiviert",
   "conversation.threads.archivedOlder": "Ältere Threads zeigen",
   "conversation.threads.restore": "Wiederherstellen",
@@ -167,6 +171,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "Zum Sprechen drücken",
   "conversation.voice.holdToTalk": "Zum Sprechen halten",
   "conversation.voice.downloading": "Wird vorbereitet {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Codex-Live-Sprache kann nicht starten",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT ist auf dem Computer, auf dem dieser Agent läuft, nicht heruntergeladen. Dieses Gespräch nutzt die OpenBot-Stimme.",
   "conversation.voice.spaceKey": "Leertaste",
   "conversation.voice.key.ctrl": "Strg",
   "conversation.voice.key.alt": "Alt",

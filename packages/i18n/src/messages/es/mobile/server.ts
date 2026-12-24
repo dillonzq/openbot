@@ -306,6 +306,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "En pausa",
   "mobile.server.routines.status.failed": "Fallida",
   "mobile.server.routines.status.completed": "Completada",
+  "mobile.server.routines.zoneTime": "Hora de {city}",
   "mobile.server.threads.unsupported": "Este host no admite hilos. Actualiza OpenBot en el host.",
   "mobile.server.threads.agentLabel": "Iniciar el hilo con {name}",
   "mobile.server.threads.section.needsYou": "Te necesita",
@@ -688,6 +689,12 @@ export const messages = {
   "mobile.server.settings.memoryReviewOff": "Desactivada",
   "mobile.server.settings.memoryReviewTurns": { one: "Cada {count} turno", other: "Cada {count} turnos" },
   "mobile.server.settings.memoryReviewLoadFailed": "No se pudo cargar el ajuste de revisión de recuerdos.",
+  "mobile.server.settings.skillLimit": "Habilidades por agente",
+  "mobile.server.settings.skillLimitDescription": "Cuántas habilidades puede tener cada agente en este servidor.",
+  "mobile.server.settings.skillLimitLoadFailed": "No se pudo cargar el límite de habilidades de este servidor.",
+  "mobile.server.settings.skillLimitSaveFailed": "No se pudo guardar el límite de habilidades. Inténtalo de nuevo.",
+  "mobile.server.settings.skillLimitUnsupported":
+    "Actualiza OpenBot en este servidor para cambiar aquí su límite de habilidades.",
   "mobile.server.settings.skillLearning": "Aprendizaje de habilidades",
   "mobile.server.settings.skillLearningDescription":
     "Si los agentes de este servidor guardan lo que aprenden como habilidades.",
@@ -882,7 +889,7 @@ export const messages = {
     "{host} elimina la clave de API y la contraseña maestra. Los agentes de {host} ya no pueden rellenar inicios de sesión desde Bitwarden.",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "Todos los agentes de {host} pueden usar tus repositorios, incidencias y solicitudes de incorporación de GitHub, además de gh y git.",
+    "Los agentes de {host} pueden usar tus repositorios, incidencias y solicitudes de incorporación de GitHub, además de gh y git.",
   "mobile.server.connectors.github.unavailable": "OpenBot en este servidor no puede conectar GitHub.",
   "mobile.server.connectors.github.connect": "Conectar GitHub",
   "mobile.server.connectors.github.codeTitle": "Escribe este código en GitHub",
@@ -891,6 +898,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "Copiar código y abrir GitHub",
   "mobile.server.connectors.github.accountTitle": "Cuenta",
   "mobile.server.connectors.github.connectedAs": "Conectado como @{login}",
+  "mobile.server.connectors.github.agentsFooter":
+    "Incluye las herramientas de GitHub, gh y git. Un agente aún puede encontrar un inicio de sesión de GitHub guardado en el equipo donde se ejecuta.",
   "mobile.server.connectors.github.chooseRepositories": "Elegir repositorios",
   "mobile.server.connectors.github.repositoriesFooter":
     "Los agentes solo pueden usar los repositorios donde está instalada la aplicación de GitHub de OpenBot.",
@@ -1530,6 +1539,13 @@ export const messages = {
     "OpenBot no puede leer este endpoint guardado, así que los agentes no pueden usar sus modelos. Elimínalo y vuelve a añadirlo.",
   "mobile.server.customProviders.unreadableRemoveBody":
     "Se eliminan su dirección, sus modelos y su clave de API guardados. No puedes deshacerlo.",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot no puede leer el archivo con tus endpoints guardados, así que los agentes no pueden usar sus modelos. Empieza una lista nueva y vuelve a añadir tus endpoints. OpenBot conserva el archivo antiguo.",
+  "mobile.server.customProviders.newList": "Empezar una lista nueva",
+  "mobile.server.customProviders.newListTitle": "¿Empezar una lista nueva?",
+  "mobile.server.customProviders.newListBody":
+    "La lista nueva está vacía, así que debes volver a añadir tus endpoints y sus claves de API. OpenBot conserva el archivo antiguo.",
+  "mobile.server.customProviders.newListFailed": "No se pudo empezar una lista nueva.",
   "mobile.server.mcp.unsupported": "Actualiza OpenBot en este servidor para gestionar sus servidores MCP aquí.",
   "mobile.server.mcp.accessUnsupported":
     "Actualiza OpenBot en este servidor para elegir quién recibe sus servidores MCP.",
@@ -1683,6 +1699,8 @@ export const messages = {
   "mobile.server.planLimits.window.total": "Total",
   "mobile.server.planLimits.window.cursorModels": "Modelos de Cursor",
   "mobile.server.planLimits.window.otherModels": "Otros modelos",
+  "mobile.server.planLimits.money.balance": "Saldo",
+  "mobile.server.planLimits.money.spentThisMonth": "Gastado este mes",
   "mobile.server.settings.updates": "Actualizaciones",
   "mobile.server.settings.updateAvailable": "Actualización disponible",
   "mobile.server.route.updates": "Actualizaciones",

@@ -25,10 +25,15 @@ export const messages = {
     "{provider} ทำงานกับข้อความนี้โดยไม่มีเครื่องมือของ OpenBot เอเจนต์จึงติดต่อเพื่อนร่วมทีม ใช้เบราว์เซอร์ หรือแนบไฟล์ไม่ได้ ลองอีกครั้ง",
   "error.provider.acpToolsMissingInChat":
     "{provider} ไม่ได้โหลดเครื่องมือของ OpenBot ในแชตนี้ เอเจนต์จึงติดต่อเพื่อนร่วมทีม ใช้เบราว์เซอร์ หรือแนบไฟล์ในแชตนี้ไม่ได้ เริ่มแชตใหม่เพื่อโหลดอีกครั้ง",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} ไม่รับเครื่องมือของ OpenBot เอเจนต์นี้จึงทำงานโดยไม่มีเครื่องมือเหล่านั้น และติดต่อเพื่อนร่วมทีม ใช้เบราว์เซอร์ แนบไฟล์ หรือใช้เซิร์ฟเวอร์ MCP ของคุณไม่ได้",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ การตอบกลับจึงหยุด เซิร์ฟเวอร์นี้อยู่ในการตั้งค่า {provider} ของคุณเอง ไม่ได้อยู่ใน OpenBot นำเซิร์ฟเวอร์ออกหรือซ่อมแซมที่นั่น แล้วเริ่มแชทใหม่",
   "error.provider.endpointsReadOnly":
     "เอนด์พอยต์ที่บันทึกไว้ถูกเขียนโดย OpenBot เวอร์ชันที่ใหม่กว่า หรืออ่านไฟล์ไม่ได้ อัปเดต OpenBot เพื่อเปลี่ยนแปลง",
+  "error.provider.endpointsNewer": "OpenBot เวอร์ชันที่ใหม่กว่าเขียนเอนด์พอยต์ที่บันทึกไว้ อัปเดต OpenBot เพื่อเปลี่ยนแปลง",
+  "error.provider.endpointsUnreadable":
+    "OpenBot อ่านเอนด์พอยต์ที่บันทึกไว้ไม่ได้ จึงไม่ได้บันทึกการเปลี่ยนแปลง ไปที่การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ → ผู้ให้บริการแบบกำหนดเอง แล้วเริ่มรายการใหม่ จากนั้นลองอีกครั้ง",
   "error.provider.endpointNoSecureStorage":
     "คอมพิวเตอร์เครื่องนี้ไม่มีที่เก็บข้อมูลที่ปลอดภัย จึงบันทึก API key หรือเฮดเดอร์ไม่ได้ นำออก หรือใช้เอนด์พอยต์ที่ไม่ต้องใช้ข้อมูลรับรอง",
   "error.provider.endpointDuplicate": "มีเอนด์พอยต์ที่ใช้ ID ผู้ให้บริการนี้บันทึกไว้แล้ว นำออกก่อน หรือใช้ ID อื่น",
@@ -135,6 +140,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "ชื่อเฮดเดอร์ยาวเกินไป",
   "error.provider.headerNameDuplicate": "มีสองเฮดเดอร์ที่ใช้ชื่อเดียวกัน",
   "error.provider.headerValueInvalid": "ค่าเฮดเดอร์หายไปหรือยาวเกินไป",
+  "error.provider.headerValueCharacter": "ค่าเฮดเดอร์มีอักขระที่ HTTP ไม่อนุญาต",
   "error.provider.headerValueMissing": "เฮดเดอร์ {name} ต้องมีค่า",
   "error.provider.apiKeyTooLong": "API key ยาวเกินไป",
   "error.provider.localOnly": "เปลี่ยนผู้ให้บริการได้เฉพาะบนคอมพิวเตอร์ที่รันเอเจนต์เท่านั้น",
@@ -156,6 +162,8 @@ export const messages = {
   "error.provider.claudeNotStartedHint": "พบ Claude CLI แต่เริ่มทำงานไม่ได้ รัน `claude --version` ในเทอร์มินัลใหม่",
   "error.provider.claudeManagedNotStarted": "ดาวน์โหลด Claude แล้วแต่เริ่มทำงานไม่ได้ ดาวน์โหลดอีกครั้งใน OpenBot",
   "error.provider.claudeMissing": "ยังไม่ได้ดาวน์โหลด Claude ดาวน์โหลดใน OpenBot เพื่อดำเนินการต่อ",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    'Claude Code นี้เปิดไฟล์ที่ OpenBot ส่งให้ไม่ได้ ซึ่งอาจเกิดขึ้นเมื่อทำงานใน WSL หากในผู้ให้บริการมี "ใช้เวอร์ชันของ OpenBot" สำหรับ Claude ให้เลือกปุ่มนั้น หากไม่มี ให้นำ Claude Code นี้ออกจาก PATH ในคอมพิวเตอร์ที่รัน OpenBot แล้วรีสตาร์ท OpenBot',
   "error.provider.grokOutdated": "Grok CLI {version} เก่าเกินไป OpenBot ต้องใช้เวอร์ชัน 1.0.5 ขึ้นไป",
   "error.provider.grokNotStarted": "พบ Grok CLI แต่เริ่มทำงานไม่ได้",
   "error.provider.grokNotStartedHint": "พบ Grok CLI แต่เริ่มทำงานไม่ได้ รัน `grok --version` ในเทอร์มินัลใหม่",
@@ -245,6 +253,8 @@ export const messages = {
     "เอนด์พอยต์ “{provider}” ที่ {host} ไม่ยอมรับการเชื่อมต่อ หรือปิดการเชื่อมต่อ ตรวจสอบว่าเซิร์ฟเวอร์ของเอนด์พอยต์ทำงานอยู่ และไม่มีไฟร์วอลล์หรือพร็อกซีบล็อกไว้ แล้วลองอีกครั้ง\n{detail}",
   "error.provider.customEndpointCertificate":
     "คอมพิวเตอร์ที่เรียกใช้ OpenBot ไม่เชื่อถือใบรับรองความปลอดภัยของเอนด์พอยต์ “{provider}” ที่ {host} ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ ให้ใช้ที่อยู่ที่มีใบรับรองที่เชื่อถือได้ หรือเพิ่มใบรับรองลงในคอมพิวเตอร์เครื่องนั้น แล้วลองอีกครั้ง\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "เอนด์พอยต์ “{provider}” ที่ {host} ไม่พบโมเดลนี้หรือที่อยู่ของคำขอ ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ ให้ตรวจสอบ URL ฐาน และ ID โมเดลของ “{provider}” หรือเลือกโมเดลอื่น แล้วลองอีกครั้ง\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot เชื่อมต่อกับเอนด์พอยต์ “{provider}” ที่ {host} ไม่ได้ ตรวจสอบ URL ฐาน ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ และการเชื่อมต่อเครือข่ายของคอมพิวเตอร์ที่เรียกใช้ OpenBot แล้วลองอีกครั้ง\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -283,6 +293,8 @@ export const messages = {
   "error.provider.opencodeProviderFailed":
     "ผู้ให้บริการโมเดลเกิดข้อผิดพลาดฝั่งของตน การเชื่อมต่อของคุณไม่ใช่สาเหตุ ลองอีกครั้งภายหลังหรือเลือกโมเดลอื่น\n{detail}",
   "error.provider.opencodeModelUnavailable": "คุณใช้โมเดลนี้ไม่ได้ เลือกโมเดลอื่นให้เอเจนต์นี้\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "ผู้ให้บริการโมเดลไม่พบโมเดลนี้หรือที่อยู่ของคำขอ เลือกโมเดลอื่น แล้วส่งข้อความอีกครั้ง\n{detail}",
   "error.provider.opencodeIncompleteReply": "คำตอบของโมเดลถูกตัดหรือไม่ถูกต้อง ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น\n{detail}",
   "error.provider.opencodeOutputLimit":
     "คำตอบของโมเดลยาวเกินขีดจำกัดเอาต์พุตสามครั้ง รอบนี้จึงหยุด เลือกระดับที่ต่ำลงหรือโมเดลอื่น แล้วส่งข้อความอีกครั้ง",
@@ -320,6 +332,7 @@ export const messages = {
   "error.provider.grokDefaultModelNotAllowed":
     "Grok ไม่เริ่มทำงานเพราะการตั้งค่า allowed_models ในการกำหนดค่าไม่มีโมเดลเริ่มต้น เพิ่มโมเดลเริ่มต้นใน allowed_models หรือนำ allowed_models ออก แล้วลองอีกครั้ง",
   "error.provider.opencodeNoAnswer": "โมเดล OpenCode จบรอบโดยไม่มีคำตอบ ลองอีกครั้ง หรือเลือกโมเดลอื่น",
+  "error.provider.opencodeSubagentNoAnswer": "เอเจนต์ย่อยจบการทำงานโดยไม่มีคำตอบ ขอให้เอเจนต์เรียกใช้อีกครั้ง",
   "error.provider.opencodeReasoningWithoutAnswer":
     "โมเดล OpenCode จบรอบหลังจากใช้เหตุผลโดยไม่มีคำตอบ ลองอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.provider.opencodeToolCallsAsText": "โมเดล OpenCode เขียนการกระทำเป็นข้อความและไม่ได้ทำจริง ลองอีกครั้ง หรือเลือกโมเดลอื่น",
@@ -340,6 +353,8 @@ export const messages = {
     "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง แพ็กเกจที่ใหญ่กว่าจะให้หน่วยความจำแก่เซิร์ฟเวอร์มากขึ้น",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} หยุดทำงานขณะที่คอมพิวเตอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง",
   "error.provider.chatgptPageFailed": "OpenBot ไม่สามารถเปิดหน้าการเชื่อมต่อ ChatGPT ได้",
   "error.provider.noneReady": "ยังไม่มีผู้ให้บริการเอเจนต์ที่พร้อมใช้งาน",
   "error.provider.claudeTurnActive": "รอให้รอบของ Claude ที่ทำงานอยู่เสร็จก่อนรีเฟรชบริบท",
@@ -432,6 +447,8 @@ export const messages = {
   "error.provider.mistralSignIn": "ลงชื่อเข้าใช้ด้วย Mistral หรือตั้งค่า MISTRAL_API_KEY เพื่อใช้ Mistral",
   "error.provider.hermesMissing": "ยังไม่ได้ติดตั้ง Hermes Agent ติดตั้งแล้วลองอีกครั้ง",
   "error.provider.hermesNotStarted": "Hermes Agent เริ่มทำงานไม่ได้ รัน `hermes --version` ในเทอร์มินัล",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} เชื่อมต่อกับ OpenBot บน Windows ไม่ได้ รัน `hermes update` ในเทอร์มินัลเพื่ออัปเดตเป็นเวอร์ชัน 0.23.6 ขึ้นไป แล้วรีสตาร์ท OpenBot",
   "error.provider.hermesVersionUnreadable": "อ่านเวอร์ชันของ Hermes Agent ไม่ได้",
   "error.provider.hermesSignIn": "ลงชื่อเข้าใช้ด้วย Nous Portal หรือรัน `hermes setup` ในเทอร์มินัล เพื่อใช้ Hermes",
   "error.provider.hermesImageRejected": "โมเดลใช้รูปภาพในแชตนี้ไม่ได้ ส่งรูปภาพที่เล็กลงหรือใช้ไฟล์อื่น",
@@ -533,6 +550,8 @@ export const messages = {
     "แชทนี้ใหญ่เกินกว่าจะส่งไปยังโมเดล รูปภาพในแชทมักเป็นสาเหตุ OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.opencodeSessionRejected":
     "OpenCode ปฏิเสธคำขอโดยไม่บอกสาเหตุ อาจเกิดขึ้นในแชทยาวหรือหลังเปลี่ยนโมเดล OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เลือกโมเดลอื่นหรือระดับที่ต่ำลง",
+  "error.provider.opencodeRequestRefused":
+    "ผู้ให้บริการโมเดลปฏิเสธแชทนี้ OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชทแล้ว หากข้อผิดพลาดนี้แสดงอีก ให้ส่งข้อความในเธรดใหม่ หรือเลือกโมเดลอื่น\n{detail}",
   "error.provider.opencodeInputRefused":
     "โมเดลปฏิเสธเนื้อหาของแชทนี้โดยไม่บอกสาเหตุ ไฟล์ในแชท เช่น PDF หรือรูปภาพ อาจเป็นสาเหตุ OpenBot เริ่มเซสชัน OpenCode ใหม่พร้อมประวัติแชท ส่งข้อความอีกครั้งโดยไม่มีไฟล์ หรือเลือกโมเดลอื่น",
   "error.provider.opencodeImageRequestCancelled":

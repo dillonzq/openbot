@@ -28,10 +28,16 @@ export const messages = defineMessages("error.provider", {
     "{provider} ran this message without OpenBot's tools, so the agent could not reach its teammates, use the browser or attach files. Try again.",
   "error.provider.acpToolsMissingInChat":
     "{provider} did not load OpenBot's tools in this chat, so the agent cannot reach its teammates, use the browser or attach files here. Start a new chat to load them again.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} does not accept OpenBot's tools, so this agent works without them. It cannot reach its teammates, use the browser, attach files or use your MCP servers.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} could not start the MCP server {name}, so the reply stopped. This server is in your own {provider} settings, not in OpenBot. Remove the server there or repair it, then start a new chat.",
   "error.provider.endpointsReadOnly":
     "The saved endpoints were written by a newer version of OpenBot, or the file cannot be read. Update OpenBot to change them.",
+  "error.provider.endpointsNewer":
+    "A newer version of OpenBot wrote the saved endpoints. Update OpenBot to change them.",
+  "error.provider.endpointsUnreadable":
+    "OpenBot cannot read the saved endpoints, so it did not save the change. In Server settings → Providers → Custom provider, start a new list. Then try again.",
   "error.provider.endpointNoSecureStorage":
     "This computer has no secure storage, so an API key or a header cannot be saved. Remove them, or use an endpoint that needs no credentials.",
   "error.provider.endpointDuplicate":
@@ -147,6 +153,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.headerNameTooLong": "A header name is too long.",
   "error.provider.headerNameDuplicate": "Two headers have the same name.",
   "error.provider.headerValueInvalid": "A header value is missing or too long.",
+  "error.provider.headerValueCharacter": "A header value has a character HTTP does not allow.",
   "error.provider.headerValueMissing": "The header {name} needs a value.",
   "error.provider.apiKeyTooLong": "The API key is too long.",
   "error.provider.localOnly": "Providers can only be changed on the computer that runs the agents.",
@@ -172,6 +179,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.claudeManagedNotStarted":
     "Claude was downloaded but could not be started. Download it again in OpenBot.",
   "error.provider.claudeMissing": "Claude is not downloaded. Download it in OpenBot to continue.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    'This Claude Code cannot open the files that OpenBot gives it. This can occur when it runs in WSL. If Providers shows "Use OpenBot\'s version" for Claude, select it. If not, remove this Claude Code from PATH on the computer that runs OpenBot, then restart OpenBot.',
   "error.provider.grokOutdated": "Grok CLI {version} is too old. OpenBot requires 1.0.5 or newer.",
   "error.provider.grokNotStarted": "Grok CLI was found but could not be started.",
   "error.provider.grokNotStartedHint":
@@ -266,6 +275,8 @@ export const messages = defineMessages("error.provider", {
     'The endpoint "{provider}" at {host} did not accept the connection, or closed it. Make sure that its server runs and that a firewall or proxy does not block it. Then try again.\n{detail}',
   "error.provider.customEndpointCertificate":
     'The security certificate of the endpoint "{provider}" at {host} is not trusted on the computer that runs OpenBot. In Server settings → Providers, use an address with a trusted certificate, or add the certificate to that computer. Then try again.\n{detail}',
+  "error.provider.customEndpointRequestNotFound":
+    'The endpoint "{provider}" at {host} could not find this model or the address of the request. In Server settings → Providers, check the Base URL and the model ID of "{provider}". Or choose another model. Then try again.\n{detail}',
   "error.provider.customEndpointUnreachable":
     'OpenBot could not connect to the endpoint "{provider}" at {host}. Check its Base URL in Server settings → Providers, and the network connection of the computer that runs OpenBot. Then try again.\n{detail}',
   "error.provider.opencodeKeyExpired":
@@ -305,6 +316,8 @@ export const messages = defineMessages("error.provider", {
     "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "This model is not available to you. Select a different model for this agent.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "The model provider could not find this model or the address of the request. Choose another model, then send your message again.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "The model's reply was cut off or was not valid. Send your message again, or choose another model.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -346,6 +359,7 @@ export const messages = defineMessages("error.provider", {
     "Grok did not start because the allowed_models setting in its config does not include its default model. Add the default model to allowed_models, or remove allowed_models, then try again.",
   "error.provider.opencodeNoAnswer":
     "The OpenCode model ended the turn with no answer. Try again, or choose another model.",
+  "error.provider.opencodeSubagentNoAnswer": "The subagent ended with no answer. Ask the agent to run it again.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "The OpenCode model ended the turn after its reasoning, with no answer. Try again, or choose another model.",
   "error.provider.opencodeToolCallsAsText":
@@ -372,6 +386,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again. A larger plan gives the server more memory.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} stopped while this computer was low on memory. Let fewer agents work at the same time, then send the message again.",
   "error.provider.chatgptPageFailed": "OpenBot could not open the ChatGPT connection page.",
   "error.provider.noneReady": "No agent provider is ready.",
   "error.provider.claudeTurnActive": "Wait for the active Claude turn before refreshing its context.",
@@ -473,6 +489,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.mistralSignIn": "Sign in with Mistral or set MISTRAL_API_KEY to use Mistral.",
   "error.provider.hermesMissing": "Hermes Agent is not installed. Install it, then try again.",
   "error.provider.hermesNotStarted": "Hermes Agent could not start. Run `hermes --version` in a terminal.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} cannot connect to OpenBot on Windows. Run `hermes update` in a terminal to update it to 0.23.6 or later, then restart OpenBot.",
   "error.provider.hermesVersionUnreadable": "Unable to read the Hermes Agent version.",
   "error.provider.hermesSignIn": "Sign in with Nous Portal, or run `hermes setup` in a terminal, to use Hermes.",
   "error.provider.hermesImageRejected":
@@ -578,6 +596,8 @@ export const messages = defineMessages("error.provider", {
     "This chat became too large to send to the model. Images in the chat often cause this. OpenBot started a new {provider} session with the chat history. Try again.",
   "error.provider.opencodeSessionRejected":
     "OpenCode refused the request and did not give the cause. This can occur in a long chat or after a model change. OpenBot started a new OpenCode session with the chat history. Try again. If the error continues, select a different model or a lower effort.",
+  "error.provider.opencodeRequestRefused":
+    "The model provider refused this chat. OpenBot started a new OpenCode session with the chat history. If this error shows again, send your message in a new thread, or select a different model.\n{detail}",
   "error.provider.opencodeInputRefused":
     "The model refused the content of this chat and did not give the cause. A file in the chat, such as a PDF or an image, can cause this. OpenBot started a new OpenCode session with the chat history. Send your message again without the file, or select a different model.",
   "error.provider.opencodeImageRequestCancelled":

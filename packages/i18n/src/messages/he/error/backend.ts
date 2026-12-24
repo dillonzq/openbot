@@ -61,6 +61,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "האתר הזה מבקש שם משתמש וסיסמה משלו. OpenBot לא יכול לשלוח סוג כזה של התחברות מהמחשב הזה.",
   "error.backend.browserStopUnsupported": "המארח המרוחק הזה אינו יכול לעצור טעינת דף.",
+  "error.backend.browserSiteDataUnsupported": "המארח המרוחק הזה אינו יכול לנקות נתוני אתר.",
+  "error.backend.browserSiteDataUnavailable": "הכרטיסייה הזו לא מציגה אתר, לכן אין בה נתוני אתר לניקוי.",
+  "error.backend.browserSiteDataMoved":
+    "הכרטיסייה הזו מציגה עכשיו אתר אחר, לכן שום דבר לא נוקה. פתחו שוב את התפריט של הכרטיסייה.",
   "error.backend.browserLocationFailed": "לא ניתן להגדיר את המיקום עבור הדף.",
   "error.backend.browserPermissionsUnsupported": "המארח המרוחק הזה לא יכול להשיב לבקשות מיקום.",
   "error.backend.browserLocationRequired": "שלח את מיקום המכשיר כדי לאשר את הבקשה.",
@@ -178,6 +182,7 @@ export const messages = {
     "הבקשות לספק נכשלו בשלוש ההפעלות המתוזמנות האחרונות של ״{name}״. התזמון עדיין פעיל. יש לבדוק את היסטוריית ההפעלות ואת המודל של הסוכן.",
   "error.backend.routineRunFailedNoReason":
     "ההרצה נעצרה עם שגיאה, אך לא התקבלה סיבה. פתחו את ההרצה כדי לראות מה הסוכן עשה.",
+  "error.backend.routineRunNotStarted": "OpenBot לא הצליח לפתוח את התיקייה של הסוכן, ולכן ההרצה הזו לא התחילה.",
   "error.backend.turnNotStarted": "הספק לא התחיל את התור הזה.",
   "error.backend.turnStartUnconfirmed":
     "{provider} לא אישר בזמן שהוא התחיל את ההודעה הזו. OpenBot לא שולח אותה שוב, כדי שהעבודה לא תרוץ פעמיים. OpenBot ממתין עד 5 דקות שהסוכן יתחיל.",
@@ -237,6 +242,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "יצירת הסרטון נכשלה.",
   "error.backend.videoGenerationNoVideo": "יצירת הסרטון לא החזירה סרטון.",
   "error.backend.videoGenerationInterrupted": "יצירת הסרטון הופסקה.",
+  "error.backend.imageGenerationNoReason": "הספק לא יצר את התמונה ולא ציין סיבה. יש לנסות שוב.",
+  "error.backend.imageGenerationNoImage": "יצירת התמונה לא החזירה תמונה.",
+  "error.backend.imageGenerationInterrupted": "יצירת התמונה הופסקה.",
   "error.backend.grokVideoNoQuota": "חשבון ה-Grok הזה לא יכול ליצור סרטונים. אפשר ליצור את הסרטון באמצעות קרדיטים.",
   "error.backend.attachmentNotRegularFile": "אפשר לצרף רק קבצים רגילים: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot לא הצליח להעתיק את {name}.",
@@ -300,6 +308,8 @@ export const messages = {
   "error.backend.messagePinNotFound": "ההודעה הזו אינה בצ׳אט.",
   "error.backend.messagePinLimit": "בצ׳אט הזה יש 50 הודעות מוצמדות. בטלו הצמדה של אחת לפני הצמדת הודעה נוספת.",
   "error.backend.routineFlowHandoffFailed": "השגרה לא הצליחה להעביר את העבודה לסוכן הזה.",
+  "error.backend.routineFlowNoReport": "הסוכן הקודם סיים בלי דוח, ולכן הסוכן הזה לא התחיל.",
+  "error.backend.routineFlowEarlierAgentEnded": "הסוכן הקודם לא סיים את העבודה שלו, ולכן הסוכן הזה לא התחיל.",
   "error.backend.mcpServerLimit": "OpenBot שומר עד {limit} שרתי MCP.",
   "error.backend.mcpServerNameTaken": "כבר קיים שרת MCP בשם {name}.",
   "error.backend.mcpServerInvalid": "OpenBot אינו יכול לשמור את תצורת שרת ה-MCP הזו.",
@@ -423,6 +433,8 @@ export const messages = {
     "אין שרת שעונה בכתובת {address} במחשב הזה. יש להפעיל את השרת, או להדליק אותו באפליקציה שמריצה אותו, ולנסות שוב.",
   "error.backend.mcpServerBlocked":
     "המחשב הזה חסם את החיבור אל השרת. יש לבדוק את חומת האש או את תוכנת האבטחה ולנסות שוב.",
+  "error.backend.mcpServerCookieCheck":
+    "השרת הזה דורש בדיקת דפדפן ששומרת קובץ Cookie. OpenBot לא יכול לשמור את הקובץ הזה, ולכן הוא לא יכול להתחבר. יש לבקש מבעל השרת להסיר את הבדיקה הזו עבור הכתובת הזו, או להשתמש בכתובת אחרת.",
   "error.backend.mcpServerIncompatible":
     "משהו ענה בכתובת הזו, אבל לא כשרת MCP דרך Streamable HTTP. יש לבדוק את ה-URL ולעדכן את האפליקציה שמריצה את השרת.",
   "error.backend.mcpServerKeyNotAccepted": "השרת לא קיבל את מפתח ה-API. יש לבדוק את המפתח ולנסות שוב.",
@@ -588,6 +600,7 @@ export const messages = {
   "error.backend.mcpSignInAppNoServer": "יש לשמור את שרת ה-MCP הזה כשרת URL לפני הוספת אפליקציית התחברות.",
   "error.backend.mcpSignInAppUnavailable": "המחשב הזה אינו יכול לשמור אפליקציית התחברות.",
   "error.backend.taskMoveRefused": "רק הודעה ששלחת לסוכן הזה לבדו יכולה לרוץ כמשימה.",
+  "error.backend.archiveThreadsInUse": "השרשורים האלה שוב בשימוש, ולכן הם נשארים פתוחים.",
   "error.backend.taskNotFound": "המשימה הזו אינה זמינה.",
   "error.backend.taskClosed": "המשימה הזו סגורה. יש לפתוח אותה שוב כדי לשלוח הודעה.",
   "error.backend.taskStillRunning": "המשימה הזו עדיין רצה. יש להמתין עד שתיעצר ואז לסגור אותה.",

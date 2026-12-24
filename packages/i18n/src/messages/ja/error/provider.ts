@@ -32,10 +32,16 @@ export const messages = {
     "{provider} が OpenBot のツールなしでこのメッセージを実行したため、エージェントはチームメイトへの連絡、ブラウザの使用、ファイルの添付ができませんでした。もう一度お試しください。",
   "error.provider.acpToolsMissingInChat":
     "{provider} がこのチャットで OpenBot のツールを読み込まなかったため、ここではエージェントはチームメイトへの連絡、ブラウザの使用、ファイルの添付ができません。新しいチャットを始めると、もう一度読み込まれます。",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} は OpenBot のツールを受け付けないため、このエージェントはツールなしで動作します。チームメイトへの連絡、ブラウザの使用、ファイルの添付、MCP サーバーの使用はできません。",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} が MCP サーバー {name} を起動できなかったため、応答が止まりました。このサーバーは OpenBot ではなく、ご自身の {provider} の設定にあります。そこでサーバーを削除するか修復してから、新しいチャットを始めてください。",
   "error.provider.endpointsReadOnly":
     "保存されたエンドポイントは新しいバージョンの OpenBot で書き込まれたか、ファイルを読み取れません。変更するには OpenBot を更新してください。",
+  "error.provider.endpointsNewer":
+    "保存されたエンドポイントは新しいバージョンの OpenBot で書き込まれました。変更するには OpenBot を更新してください。",
+  "error.provider.endpointsUnreadable":
+    "OpenBot は保存済みエンドポイントを読み取れないため、変更を保存しませんでした。サーバー設定 → プロバイダー → カスタムプロバイダーで新しいリストを開始してから、もう一度お試しください。",
   "error.provider.endpointNoSecureStorage":
     "このコンピューターには安全なストレージがないため、API キーやヘッダーを保存できません。それらを削除するか、認証情報が不要なエンドポイントを使用してください。",
   "error.provider.endpointDuplicate":
@@ -155,6 +161,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "ヘッダー名が長すぎます。",
   "error.provider.headerNameDuplicate": "2 つのヘッダーの名前が同じです。",
   "error.provider.headerValueInvalid": "ヘッダーの値がないか、長すぎます。",
+  "error.provider.headerValueCharacter": "ヘッダーの値に HTTP で使用できない文字が含まれています。",
   "error.provider.headerValueMissing": "ヘッダー {name} の値を入力してください。",
   "error.provider.apiKeyTooLong": "API キーが長すぎます。",
   "error.provider.localOnly": "プロバイダーは、エージェントを実行しているコンピューターでのみ変更できます。",
@@ -184,6 +191,8 @@ export const messages = {
     "Claude はダウンロード済みですが、起動できませんでした。OpenBot でもう一度ダウンロードしてください。",
   "error.provider.claudeMissing":
     "Claude はダウンロードされていません。続けるには OpenBot でダウンロードしてください。",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "この Claude Code は、OpenBot が渡すファイルを開けません。WSL で動いている場合に起こることがあります。「プロバイダー」の Claude に「OpenBot 版を使う」が表示される場合は、それを選んでください。表示されない場合は、OpenBot を実行しているコンピューターの PATH からこの Claude Code を外し、OpenBot を再起動してください。",
   "error.provider.grokOutdated": "Grok CLI {version} は古すぎます。OpenBot には 1.0.5 以降が必要です。",
   "error.provider.grokNotStarted": "Grok CLI は見つかりましたが、起動できませんでした。",
   "error.provider.grokNotStartedHint":
@@ -285,6 +294,8 @@ export const messages = {
     "{host} のエンドポイント「{provider}」が接続を受け付けなかったか、接続を閉じました。そのサーバーが動作していること、ファイアウォールやプロキシがブロックしていないことを確認してください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.customEndpointCertificate":
     "OpenBot を実行しているコンピューターが、{host} のエンドポイント「{provider}」のセキュリティ証明書を信頼していません。サーバー設定 → プロバイダーで信頼された証明書のアドレスを使うか、そのコンピューターに証明書を追加してください。そのあと、もう一度お試しください。\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "{host} のエンドポイント「{provider}」が、このモデルまたはリクエストのアドレスを見つけられませんでした。サーバー設定 → プロバイダーで「{provider}」のベース URL とモデル ID を確認してください。または別のモデルを選んでください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot が {host} のエンドポイント「{provider}」に接続できませんでした。サーバー設定 → プロバイダーでベース URL を確認し、OpenBot を実行しているコンピューターのネットワーク接続も確認してください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -325,6 +336,8 @@ export const messages = {
     "モデルプロバイダー側で障害が発生しました。お使いの接続は原因ではありません。後でもう一度試すか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "このモデルは利用できません。このエージェントに別のモデルを選んでください。\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "モデルプロバイダーが、このモデルまたはリクエストのアドレスを見つけられませんでした。別のモデルを選んでから、もう一度メッセージを送ってください。\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "モデルの応答が途中で切れたか、無効でした。メッセージをもう一度送信するか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -367,6 +380,8 @@ export const messages = {
     "Grok の設定の allowed_models に既定のモデルが含まれていないため、Grok は起動しませんでした。既定のモデルを allowed_models に追加するか、allowed_models を削除してから、もう一度お試しください。",
   "error.provider.opencodeNoAnswer":
     "OpenCode のモデルが、回答がないままターンを終了しました。もう一度お試しいただくか、別のモデルを選択してください。",
+  "error.provider.opencodeSubagentNoAnswer":
+    "サブエージェントが回答なしで終了しました。エージェントにもう一度実行するよう依頼してください。",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode のモデルが、推論のあと回答がないままターンを終了しました。もう一度お試しいただくか、別のモデルを選択してください。",
   "error.provider.opencodeToolCallsAsText":
@@ -393,6 +408,8 @@ export const messages = {
     "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。",
   "error.provider.lowMemoryStoppedHosted":
     "このサーバーのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。より大きいプランにすると、サーバーのメモリーが増えます。",
+  "error.provider.lowMemoryStoppedComputer":
+    "このコンピューターのメモリーが不足している間に {provider} が停止しました。同時に動かすエージェントを減らしてから、メッセージをもう一度送信してください。",
   "error.provider.chatgptPageFailed": "OpenBot は ChatGPT の接続ページを開けませんでした。",
   "error.provider.noneReady": "準備ができているエージェントのプロバイダーがありません。",
   "error.provider.claudeTurnActive": "コンテキストを更新する前に、実行中の Claude のターンが終わるまでお待ちください。",
@@ -501,6 +518,8 @@ export const messages = {
     "Hermes Agent がインストールされていません。インストールしてから、もう一度お試しください。",
   "error.provider.hermesNotStarted":
     "Hermes Agent を起動できませんでした。ターミナルで `hermes --version` を実行してください。",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} は Windows で OpenBot に接続できません。ターミナルで `hermes update` を実行して 0.23.6 以降に更新してから、OpenBot を再起動してください。",
   "error.provider.hermesVersionUnreadable": "Hermes Agent のバージョンを読み取れません。",
   "error.provider.hermesSignIn":
     "Hermes を使うには、Nous Portal でサインインするか、ターミナルで `hermes setup` を実行してください。",
@@ -607,6 +626,8 @@ export const messages = {
     "このチャットは大きくなりすぎて、モデルに送信できません。多くの場合、チャット内の画像が原因です。OpenBot はチャット履歴を引き継いだ新しい {provider} セッションを開始しました。もう一度お試しください。",
   "error.provider.opencodeSessionRejected":
     "OpenCode がリクエストを拒否しましたが、原因は示されていません。長いチャットやモデルの変更後に起こることがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。エラーが続く場合は、別のモデルを選ぶか推論レベルを下げてください。",
+  "error.provider.opencodeRequestRefused":
+    "モデルのプロバイダーがこのチャットを拒否しました。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。このエラーがもう一度表示された場合は、新しいスレッドでメッセージを送信するか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeInputRefused":
     "モデルがこのチャットの内容を拒否しましたが、原因は示されていません。PDF や画像など、チャット内のファイルが原因のことがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。ファイルを外してもう一度メッセージを送るか、別のモデルを選んでください。",
   "error.provider.opencodeImageRequestCancelled":

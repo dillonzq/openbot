@@ -70,6 +70,10 @@ export const messages = {
     "Este site pede o próprio nome de usuário e senha. O OpenBot não pode enviar esse tipo de login a partir deste computador.",
   "error.backend.browserStopUnsupported":
     "Este computador anfitrião remoto não consegue parar o carregamento de uma página.",
+  "error.backend.browserSiteDataUnsupported": "Este host remoto não pode limpar os dados do site.",
+  "error.backend.browserSiteDataUnavailable": "Esta aba não mostra um site, então não há dados do site para limpar.",
+  "error.backend.browserSiteDataMoved":
+    "Esta aba agora mostra outro site, então nada foi limpo. Abra o menu da aba novamente.",
   "error.backend.browserLocationFailed": "Não foi possível definir a localização da página.",
   "error.backend.browserPermissionsUnsupported": "Este host remoto não pode responder a pedidos de localização.",
   "error.backend.browserLocationRequired": "Envie a localização do dispositivo para permitir o pedido.",
@@ -206,6 +210,8 @@ export const messages = {
     "As solicitações ao provedor falharam nas últimas três execuções agendadas de “{name}”. O agendamento continua ativo. Confira o histórico de execuções e o modelo do agente.",
   "error.backend.routineRunFailedNoReason":
     "A execução parou com um erro, mas nenhum motivo foi informado. Abra a execução para ver o que o agente fez.",
+  "error.backend.routineRunNotStarted":
+    "O OpenBot não conseguiu abrir a pasta do agente, então esta execução não começou.",
   "error.backend.turnNotStarted": "O provedor não iniciou este turno.",
   "error.backend.turnStartUnconfirmed":
     "{provider} não confirmou a tempo que iniciou esta mensagem. O OpenBot não a envia de novo, para que o trabalho não seja executado duas vezes. O OpenBot espera até 5 minutos para o agente começar.",
@@ -266,6 +272,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "A geração do vídeo falhou.",
   "error.backend.videoGenerationNoVideo": "A geração do vídeo não retornou nenhum vídeo.",
   "error.backend.videoGenerationInterrupted": "A geração do vídeo foi interrompida.",
+  "error.backend.imageGenerationNoReason": "O provedor não criou a imagem e não disse o motivo. Tente novamente.",
+  "error.backend.imageGenerationNoImage": "A geração da imagem não retornou nenhuma imagem.",
+  "error.backend.imageGenerationInterrupted": "A geração da imagem foi interrompida.",
   "error.backend.grokVideoNoQuota": "Sua conta do Grok não pode criar vídeos. Gere o vídeo com créditos.",
   "error.backend.attachmentNotRegularFile": "Só é possível anexar arquivos comuns: {name}",
   "error.backend.attachmentCopyFailed": "O OpenBot não pôde copiar {name}.",
@@ -337,6 +346,9 @@ export const messages = {
   "error.backend.messagePinNotFound": "Esta mensagem não está no chat.",
   "error.backend.messagePinLimit": "Este chat tem 50 mensagens fixadas. Desafixe uma antes de fixar outra.",
   "error.backend.routineFlowHandoffFailed": "A rotina não conseguiu passar o trabalho para este agente.",
+  "error.backend.routineFlowNoReport": "O agente anterior terminou sem um relatório, então este agente não começou.",
+  "error.backend.routineFlowEarlierAgentEnded":
+    "O agente anterior não terminou o trabalho, então este agente não começou.",
   "error.backend.mcpServerLimit": "O OpenBot aceita até {limit} servidores MCP.",
   "error.backend.mcpServerNameTaken": "Um servidor MCP chamado {name} já existe.",
   "error.backend.mcpServerInvalid": "O OpenBot não pode salvar esta configuração de servidor MCP.",
@@ -478,6 +490,8 @@ export const messages = {
     "Nenhum servidor responde em {address} neste computador. Inicie o servidor ou ative-o no app que o executa e tente novamente.",
   "error.backend.mcpServerBlocked":
     "Este computador bloqueou a conexão com o servidor. Verifique seu firewall ou software de segurança e tente novamente.",
+  "error.backend.mcpServerCookieCheck":
+    "Este servidor pede uma verificação de navegador que define um cookie. O OpenBot não consegue manter esse cookie, então não consegue se conectar. Peça ao dono do servidor para remover essa verificação neste endereço ou use outro endereço.",
   "error.backend.mcpServerIncompatible":
     "Algo respondeu neste endereço, mas não como um servidor MCP por Streamable HTTP. Verifique a URL e atualize o app que executa o servidor.",
   "error.backend.mcpServerKeyNotAccepted": "O servidor não aceitou a chave de API. Confira a chave e tente de novo.",
@@ -648,6 +662,7 @@ export const messages = {
   "error.backend.mcpSignInAppUnavailable": "Este computador não consegue guardar um app de login.",
   "error.backend.taskMoveRefused":
     "Só uma mensagem que você enviou apenas para este agente pode ser executada como tarefa.",
+  "error.backend.archiveThreadsInUse": "Estes tópicos estão em uso de novo, então continuam abertos.",
   "error.backend.taskNotFound": "Esta tarefa não está disponível.",
   "error.backend.taskClosed": "Esta tarefa está fechada. Abra-a de novo para enviar uma mensagem.",
   "error.backend.taskStillRunning": "Esta tarefa ainda está em execução. Aguarde até ela parar e depois feche-a.",

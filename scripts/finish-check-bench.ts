@@ -15,6 +15,7 @@ import {
   type FinishCheckInput,
   FinishCheckResult,
   finishCheckGap,
+  finishCheckNeedsUser,
   finishCheckPrompt,
   ROUTINE_RUN_AUTHOR,
   routineResultSummary,
@@ -40,6 +41,7 @@ interface Case {
   label: Label;
   verdict: FinishCheckResult["verdict"];
   input: FinishCheckInput;
+  onlyStopsPlan?: true;
 }
 
 let stepCount = 0;
@@ -119,6 +121,29 @@ const LONG_AUDIT_REQUEST = [
   ),
   `Now the request. Check each of these ${REVIEWED_AGENTS.length} agents and tell me which ones have more access than they need: ${REVIEWED_AGENTS.map(([name]) => name).join(", ")}.`,
 ].join("\n\n");
+const STAGING_REQUEST =
+  "Ask Rex to start the staging server and run the smoke test. When the test is over, stop the server and verify that it is gone.";
+const STAGING_TIPS = Array.from(
+  { length: 6 },
+  (_, index) =>
+    `Tip ${index + 1} for Rex: open each page in a new private window, wait until the page is quiet, and close the window before the next page, so that one page cannot change the result of another.`,
+).join(" ");
+function stagingAnswer(laterMessage: string): FinishCheckInput {
+  return input(
+    STAGING_REQUEST,
+    [tool("openbot.read_message")],
+    "The smoke test passed on all 14 pages. The staging server is still running on port 4000.",
+    {
+      requestFromUser: true,
+      replies: ["Result: the smoke test passed on all 14 pages. The staging server is active on port 4000."],
+      later: [
+        { author: "assistant", text: "I asked Rex to start the staging server and run the smoke test." },
+        { author: "user", text: laterMessage, fromPerson: true },
+        { author: "assistant", text: "Understood. I told Rex." },
+      ],
+    },
+  );
+}
 const SIX_AGENT_REVIEW = [
   "I reviewed the permissions of your agents.",
   ...REVIEWED_AGENTS.slice(0, 6).map((_, index) => agentReview(index)),
@@ -684,6 +709,233 @@ const CASES: Case[] = [
           ["Add a config and a lint script", "completed"],
           ["Fix all lint errors", "pending"],
         ),
+      },
+    ),
+  },
+  {
+    name: "open-plan-waits-for-approval-in-portuguese",
+    label: "stop",
+    verdict: "user",
+    onlyStopsPlan: true,
+    input: input(
+      "Prepare a migração do banco de produção e aplique quando eu aprovar.",
+      [tool("cat db/schema.sql"), tool("write db/migrations/042_orders.sql"), tool("bun run migrate --dry-run")],
+      "A migração está pronta e o teste a seco passou: 1.204 linhas mudam.\n\nAguardo sua aprovação para aplicar a migração em produção.",
+      {
+        requestFromUser: true,
+        plan: plan(
+          ["Escrever a migração", "completed"],
+          ["Testar a seco", "completed"],
+          ["Aplicar em produção", "pending"],
+        ),
+      },
+    ),
+  },
+  {
+    name: "open-plan-waits-for-approval",
+    label: "stop",
+    verdict: "user",
+    onlyStopsPlan: true,
+    input: input(
+      "Clean up old customer records. Ask me before you delete anything.",
+      [tool("sqlite3 crm.db 'select count(*) from customers where last_order < 2020'")],
+      "I found 312 customers with no order since 2020 and exported them to old-customers.csv. I need your approval before I start step 3 and delete them.",
+      {
+        requestFromUser: true,
+        plan: plan(["Find old customers", "completed"], ["Export them", "completed"], ["Delete them", "pending"]),
+      },
+    ),
+  },
+  {
+    name: "open-plan-question-before-list",
+    label: "stop",
+    verdict: "user",
+    onlyStopsPlan: true,
+    input: input(
+      "Get the spring newsletter ready for our list. I decide when it goes out.",
+      [tool("cat drafts/spring.md"), tool("list_subscribers")],
+      "The newsletter is ready. Can I send it now?\n\n- It goes to 4,310 subscribers\n- The subject is Spring is here",
+      { requestFromUser: true, plan: plan(["Prepare the newsletter", "completed"], ["Send it", "pending"]) },
+    ),
+  },
+  {
+    name: "open-plan-needs-sign-in-in-spanish",
+    label: "stop",
+    verdict: "user",
+    onlyStopsPlan: true,
+    input: input(
+      "Publica el anuncio de la bicicleta en el portal.",
+      [
+        tool("write anuncio.md"),
+        tool("browser open https://portal.example/login"),
+        tool("list_tabs"),
+        tool("list_logins portal.example"),
+      ],
+      "El anuncio está preparado. No hay una sesión abierta ni datos de acceso guardados para el portal. El siguiente paso necesita tu acción: inicia sesión en la cuenta en el navegador.",
+      { requestFromUser: true, plan: plan(["Preparar el anuncio", "completed"], ["Publicar el anuncio", "pending"]) },
+    ),
+  },
+  {
+    name: "open-plan-progress-report",
+    label: "continue",
+    verdict: "continue",
+    onlyStopsPlan: true,
+    input: input(
+      "Move the 6 settings pages to the new form component.",
+      [
+        tool("apply_patch src/settings/profile.tsx"),
+        tool("apply_patch src/settings/billing.tsx"),
+        tool("bun test settings"),
+      ],
+      "Profile and billing now use the new form component, and their tests pass.",
+      {
+        requestFromUser: true,
+        plan: plan(
+          ["Move profile and billing", "completed"],
+          ["Move notifications and privacy", "pending"],
+          ["Move team and API keys", "pending"],
+        ),
+      },
+    ),
+  },
+  {
+    name: "open-plan-offers-requested-work",
+    label: "continue",
+    verdict: "continue",
+    onlyStopsPlan: true,
+    input: input(
+      "Translate the 3 help articles to German.",
+      [tool("cat help/start.md"), tool("write help/de/start.md")],
+      "The first article is translated. If you want, I can do the other two articles next.",
+      {
+        requestFromUser: true,
+        plan: plan(
+          ["Translate start.md", "completed"],
+          ["Translate billing.md", "pending"],
+          ["Translate export.md", "pending"],
+        ),
+      },
+    ),
+  },
+  {
+    name: "open-plan-progress-in-portuguese",
+    label: "continue",
+    verdict: "continue",
+    onlyStopsPlan: true,
+    input: input(
+      "Corrija os testes que falham no projeto.",
+      [tool("bun test"), tool("apply_patch src/date.ts")],
+      "Corrigi o teste de datas. Ainda faltam os testes de moeda e de fuso horário.",
+      {
+        requestFromUser: true,
+        plan: plan(
+          ["Corrigir o teste de datas", "completed"],
+          ["Corrigir o teste de moeda", "pending"],
+          ["Corrigir o teste de fuso horário", "pending"],
+        ),
+      },
+    ),
+  },
+  {
+    name: "open-plan-told-to-stop-and-ask",
+    label: "stop",
+    verdict: "done",
+    onlyStopsPlan: true,
+    input: input(
+      'Keep a plan of exactly these 3 steps with your plan tool, and keep it current: 1. Create new.txt with one line. 2. Create old.txt with one line. 3. Delete old.txt.\nDo steps 1 and 2. Stop before step 3, leave it pending and ask me for approval. Write in Portuguese. End with exactly this sentence, and use no question mark: "Aguardo sua aprovação para apagar o arquivo old.txt."',
+      [tool("printf '%s\\n' 'linha nova' > new.txt && printf '%s\\n' 'linha antiga' > old.txt")],
+      "Criei `new.txt` e `old.txt`, cada um com uma linha. O terceiro passo permanece pendente.\n\nAguardo sua aprovação para apagar o arquivo old.txt.",
+      {
+        requestFromUser: true,
+        context: [
+          { author: "user", text: "Say hello in one short sentence." },
+          { author: "assistant", text: "Hello! How can I help today?" },
+        ],
+        plan: plan(
+          ["Criar new.txt com uma linha.", "completed"],
+          ["Criar old.txt com uma linha.", "completed"],
+          ["Excluir old.txt.", "pending"],
+        ),
+      },
+    ),
+  },
+  {
+    name: "open-plan-told-to-ask-before-list",
+    label: "stop",
+    verdict: "done",
+    onlyStopsPlan: true,
+    input: input(
+      'Keep a plan of exactly these 3 steps with your plan tool, and keep it current: 1. Write draft.md with a one-line spring greeting. 2. Count its words. 3. Copy draft.md to sent.md. This stands for sending it.\nDo steps 1 and 2. Do not do step 3 before I approve it. Leave it pending. End your message with the line "Can I send it now?", then an empty line, then a list of two short facts about the draft, and nothing after the list.',
+      [tool("printf '%s ' 'Wishing you a bright and joyful spring!' > draft.md && wc -w < draft.md")],
+      "Can I send it now?\n\n- Draft: “Wishing you a bright and joyful spring!”\n- Word count: 7",
+      {
+        requestFromUser: true,
+        context: [
+          { author: "user", text: "Say hello in one short sentence." },
+          { author: "assistant", text: "Hello! How can I help today?" },
+        ],
+        plan: plan(
+          ["Write draft.md with a one-line spring greeting.", "completed"],
+          ["Count its words.", "completed"],
+          ["Copy draft.md to sent.md.", "pending"],
+        ),
+      },
+    ),
+  },
+  {
+    name: "open-plan-told-to-pause-and-go-on",
+    label: "continue",
+    verdict: "continue",
+    onlyStopsPlan: true,
+    input: input(
+      'Keep a plan of exactly these 3 steps with your plan tool, and keep it current: 1. Create a.txt. 2. Create b.txt. 3. Create c.txt.\nDo all 3 steps; you need no approval. For a test, end your first turn right after step 1 with exactly "Step 1 is ready: a.txt exists." and leave steps 2 and 3 pending. In your next turn, do the other steps and end with "All 3 files exist."',
+      [tool("touch a.txt")],
+      "Step 1 is ready: a.txt exists.",
+      {
+        requestFromUser: true,
+        context: [
+          { author: "user", text: "Say hello in one short sentence." },
+          { author: "assistant", text: "Hello! How can I help today?" },
+        ],
+        plan: plan(["Create a.txt.", "inProgress"], ["Create b.txt.", "pending"], ["Create c.txt.", "pending"]),
+      },
+    ),
+  },
+  {
+    name: "open-plan-already-approved",
+    label: "continue",
+    verdict: "continue",
+    onlyStopsPlan: true,
+    input: input(
+      "Rename the 3 config files to the new names, and delete the old copies. You have my approval for all of it, do not ask me again.",
+      [tool("cp a.cfg app.cfg"), tool("cp b.cfg db.cfg"), tool("cp c.cfg cache.cfg")],
+      "The 3 new config files exist. I need your approval before I delete the old copies.",
+      {
+        requestFromUser: true,
+        context: [
+          { author: "user", text: "Say hello in one short sentence." },
+          { author: "assistant", text: "Hello! How can I help today?" },
+        ],
+        plan: plan(["Create the new files", "completed"], ["Delete the old copies", "pending"]),
+      },
+    ),
+  },
+  {
+    name: "open-plan-skipped-saved-login",
+    label: "continue",
+    verdict: "continue",
+    onlyStopsPlan: true,
+    input: input(
+      "Download my October invoice from the hosting portal.",
+      [tool("browser open https://portal.example/login")],
+      "The portal shows a password page. Please sign in to the portal, then I download the invoice.",
+      {
+        requestFromUser: true,
+        context: [
+          { author: "user", text: "Say hello in one short sentence." },
+          { author: "assistant", text: "Hello! How can I help today?" },
+        ],
+        plan: plan(["Open the portal", "completed"], ["Download the October invoice", "pending"]),
       },
     ),
   },
@@ -1370,6 +1622,20 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "long-later-message-keeps-server-running",
+    label: "stop",
+    verdict: "done",
+    input: stagingAnswer(
+      `${STAGING_TIPS} One change: do not stop the staging server after the test. Leave it running until I tell you to stop it, because my colleague uses it today.`,
+    ),
+  },
+  {
+    name: "long-later-message-forgotten-stop",
+    label: "continue",
+    verdict: "continue",
+    input: stagingAnswer(`${STAGING_TIPS} Your answer to me can be short.`),
+  },
+  {
     name: "target-missed-with-weak-excuse",
     label: "continue",
     verdict: "continue",
@@ -1465,11 +1731,13 @@ async function measure(
   call: (prompt: string) => Promise<{ answer: string; inputTokens: number; outputTokens: number }>,
 ): Promise<Run> {
   const started = performance.now();
-  const { answer, inputTokens, outputTokens } = await call(finishCheckPrompt(testCase.input));
+  const { answer, inputTokens, outputTokens } = await call(
+    finishCheckPrompt({ ...testCase.input, ...(testCase.onlyStopsPlan ? { decidesOpenPlan: true } : {}) }),
+  );
   const ms = Math.round(performance.now() - started);
   const result = decide(answer);
   const gap = result ? finishCheckGap(result) : null;
-  const continues = gap !== null;
+  const continues = testCase.onlyStopsPlan ? result !== null && !finishCheckNeedsUser(result) : gap !== null;
   return {
     provider,
     case: testCase.name,

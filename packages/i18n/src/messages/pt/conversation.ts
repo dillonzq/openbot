@@ -56,6 +56,7 @@ export const messages = {
   "conversation.header.modelAfterThreadsDetail":
     "{next} começa quando as threads laterais terminarem. Até lá, as novas mensagens aguardam.",
   "conversation.header.modelKeepRunning": "Manter {running}",
+  "conversation.header.modelSwitching": "Trocando…",
   "conversation.sidePanel.label": "Painel lateral",
   "conversation.sidePanel.open": "Abrir painel lateral",
   "conversation.sidePanel.close": "Fechar painel lateral",
@@ -101,6 +102,9 @@ export const messages = {
   "conversation.threads.toSide": "Abrir ao lado do chat",
   "conversation.threads.toChat": "Abrir no chat",
   "conversation.threads.archive": "Arquivar",
+  "conversation.threads.archiveCard.done": { one: "{count} tópico arquivado", other: "{count} tópicos arquivados" },
+  "conversation.threads.archiveCard.showAll": "Ver todos ({count})",
+  "conversation.threads.archiveCard.undone": "Desfeito",
   "conversation.threads.archived": "Arquivados",
   "conversation.threads.archivedOlder": "Ver tópicos anteriores",
   "conversation.threads.restore": "Restaurar",
@@ -164,6 +168,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "Apertar para falar",
   "conversation.voice.holdToTalk": "Segure para falar",
   "conversation.voice.downloading": "Preparando {progress}%",
+  "conversation.voice.liveCodexMissing.title": "A voz ao vivo do Codex não pode começar",
+  "conversation.voice.liveCodexMissing.description":
+    "O ChatGPT não foi baixado no computador que executa este agente. Esta conversa usa a voz do OpenBot.",
   "conversation.voice.spaceKey": "Espaço",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

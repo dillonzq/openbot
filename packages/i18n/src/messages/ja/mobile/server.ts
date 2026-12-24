@@ -305,6 +305,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "一時停止中",
   "mobile.server.routines.status.failed": "失敗",
   "mobile.server.routines.status.completed": "完了",
+  "mobile.server.routines.zoneTime": "{city} 時間",
   "mobile.server.threads.unsupported": "このホストはスレッドに対応していません。ホストの OpenBot を更新してください。",
   "mobile.server.threads.agentLabel": "{name} とスレッドを始める",
   "mobile.server.threads.section.needsYou": "要対応",
@@ -679,6 +680,12 @@ export const messages = {
   "mobile.server.settings.memoryReviewOff": "オフ",
   "mobile.server.settings.memoryReviewTurns": { other: "{count} ターンごと" },
   "mobile.server.settings.memoryReviewLoadFailed": "メモリーの見直しの設定を読み込めませんでした。",
+  "mobile.server.settings.skillLimit": "エージェントごとのスキル数",
+  "mobile.server.settings.skillLimitDescription": "このサーバーの各エージェントが持てるスキルの数です。",
+  "mobile.server.settings.skillLimitLoadFailed": "このサーバーのスキル数の上限を読み込めませんでした。",
+  "mobile.server.settings.skillLimitSaveFailed": "スキル数の上限を保存できませんでした。もう一度お試しください。",
+  "mobile.server.settings.skillLimitUnsupported":
+    "ここでスキル数の上限を変更するには、このサーバーの OpenBot を更新してください。",
   "mobile.server.settings.skillLearning": "スキル学習",
   "mobile.server.settings.skillLearningDescription":
     "このサーバーのエージェントが学んだことをスキルとして保存するかどうか。",
@@ -872,7 +879,7 @@ export const messages = {
     "{host} は API キーとマスターパスワードを削除します。{host} のエージェントは Bitwarden からログインを入力できなくなります。",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "{host} のすべてのエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
+    "{host} のエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
   "mobile.server.connectors.github.unavailable": "このサーバーの OpenBot は GitHub を接続できません。",
   "mobile.server.connectors.github.connect": "GitHub を接続",
   "mobile.server.connectors.github.codeTitle": "このコードを GitHub に入力してください",
@@ -881,6 +888,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "コードをコピーして GitHub を開く",
   "mobile.server.connectors.github.accountTitle": "アカウント",
   "mobile.server.connectors.github.connectedAs": "@{login} として接続済み",
+  "mobile.server.connectors.github.agentsFooter":
+    "GitHub ツール、gh、git が対象です。エージェントは、実行中のコンピューターに保存された GitHub のサインイン情報を見つけられる場合があります。",
   "mobile.server.connectors.github.chooseRepositories": "リポジトリを選ぶ",
   "mobile.server.connectors.github.repositoriesFooter":
     "エージェントが使えるのは、OpenBot GitHub App がインストールされたリポジトリだけです。",
@@ -1484,6 +1493,13 @@ export const messages = {
     "OpenBot はこの保存済みエンドポイントを読み取れないため、エージェントはそのモデルを使用できません。削除してから、もう一度追加してください。",
   "mobile.server.customProviders.unreadableRemoveBody":
     "保存されたアドレス、モデル、API キーが削除されます。この操作は取り消せません。",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot は保存済みエンドポイントのファイルを読み取れないため、エージェントはそのモデルを使用できません。新しいリストを開始してから、エンドポイントをもう一度追加してください。古いファイルは OpenBot が保管します。",
+  "mobile.server.customProviders.newList": "新しいリストを開始",
+  "mobile.server.customProviders.newListTitle": "新しいリストを開始しますか？",
+  "mobile.server.customProviders.newListBody":
+    "新しいリストは空のため、エンドポイントと API キーをもう一度追加する必要があります。古いファイルは OpenBot が保管します。",
+  "mobile.server.customProviders.newListFailed": "新しいリストを開始できませんでした。",
   "mobile.server.mcp.unsupported": "ここで MCP サーバーを管理するには、このサーバーの OpenBot を更新してください。",
   "mobile.server.mcp.accessUnsupported":
     "MCP サーバーを受け取る相手を選ぶには、このサーバーの OpenBot を更新してください。",
@@ -1637,6 +1653,8 @@ export const messages = {
   "mobile.server.planLimits.window.total": "合計",
   "mobile.server.planLimits.window.cursorModels": "Cursor モデル",
   "mobile.server.planLimits.window.otherModels": "その他のモデル",
+  "mobile.server.planLimits.money.balance": "残高",
+  "mobile.server.planLimits.money.spentThisMonth": "今月の利用額",
   "mobile.server.settings.updates": "アップデート",
   "mobile.server.settings.updateAvailable": "アップデートあり",
   "mobile.server.route.updates": "アップデート",

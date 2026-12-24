@@ -68,6 +68,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Ce site demande son propre nom d’utilisateur et son mot de passe. OpenBot ne peut pas envoyer ce type de connexion depuis cet ordinateur.",
   "error.backend.browserStopUnsupported": "Cet hôte distant ne peut pas arrêter le chargement d’une page.",
+  "error.backend.browserSiteDataUnsupported": "Cet hôte distant ne peut pas effacer les données du site.",
+  "error.backend.browserSiteDataUnavailable":
+    "Cet onglet n’affiche pas de site web, il n’a donc aucune donnée de site à effacer.",
+  "error.backend.browserSiteDataMoved":
+    "Cet onglet affiche maintenant un autre site, donc rien n’a été effacé. Ouvrez de nouveau le menu de l’onglet.",
   "error.backend.browserLocationFailed": "Impossible de définir la position pour la page.",
   "error.backend.browserPermissionsUnsupported": "Cet hôte distant ne peut pas répondre aux demandes de position.",
   "error.backend.browserLocationRequired": "Envoyez la position de l’appareil pour autoriser la demande.",
@@ -207,6 +212,8 @@ export const messages = {
     "Les demandes au fournisseur ont échoué lors des trois dernières exécutions planifiées de « {name} ». La planification reste active. Vérifiez l’historique des exécutions et le modèle de l’agent.",
   "error.backend.routineRunFailedNoReason":
     "L’exécution s’est arrêtée sur une erreur, sans raison indiquée. Ouvrez l’exécution pour voir ce que l’agent a fait.",
+  "error.backend.routineRunNotStarted":
+    "OpenBot n’a pas pu ouvrir le dossier de l’agent, donc cette exécution n’a pas démarré.",
   "error.backend.turnNotStarted": "Le fournisseur n’a pas démarré ce tour.",
   "error.backend.turnStartUnconfirmed":
     "{provider} n’a pas confirmé à temps qu’il a démarré ce message. OpenBot ne le renvoie pas, pour que le travail ne s’exécute pas deux fois. OpenBot attend jusqu’à 5 minutes que l’agent démarre.",
@@ -270,6 +277,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "La génération de la vidéo a échoué.",
   "error.backend.videoGenerationNoVideo": "La génération de la vidéo n’a renvoyé aucune vidéo.",
   "error.backend.videoGenerationInterrupted": "La génération de la vidéo a été interrompue.",
+  "error.backend.imageGenerationNoReason": "Le fournisseur n’a pas créé l’image et n’a pas dit pourquoi. Réessayez.",
+  "error.backend.imageGenerationNoImage": "La génération de l’image n’a renvoyé aucune image.",
+  "error.backend.imageGenerationInterrupted": "La génération de l’image a été interrompue.",
   "error.backend.grokVideoNoQuota":
     "Votre compte Grok ne peut pas créer de vidéos. Générez plutôt la vidéo avec des crédits.",
   "error.backend.attachmentNotRegularFile": "Seuls les fichiers ordinaires peuvent être joints : {name}",
@@ -343,6 +353,9 @@ export const messages = {
   "error.backend.messagePinLimit":
     "Cette discussion contient 50 messages épinglés. Désépinglez-en un avant d’en épingler un autre.",
   "error.backend.routineFlowHandoffFailed": "La routine n’a pas pu transmettre le travail à cet agent.",
+  "error.backend.routineFlowNoReport": "L’agent précédent a terminé sans rapport, donc cet agent n’a pas démarré.",
+  "error.backend.routineFlowEarlierAgentEnded":
+    "L’agent précédent n’a pas terminé son travail, donc cet agent n’a pas démarré.",
   "error.backend.mcpServerLimit": "OpenBot garde jusqu’à {limit} serveurs MCP.",
   "error.backend.mcpServerNameTaken": "Un serveur MCP nommé {name} existe déjà.",
   "error.backend.mcpServerInvalid": "OpenBot ne peut pas enregistrer cette configuration de serveur MCP.",
@@ -474,6 +487,8 @@ export const messages = {
     "Aucun serveur ne répond à {address} sur cet ordinateur. Démarrez le serveur ou activez-le dans l’app qui l’exécute, puis réessayez.",
   "error.backend.mcpServerBlocked":
     "Cet ordinateur a bloqué la connexion au serveur. Vérifiez votre pare-feu ou votre logiciel de sécurité, puis réessayez.",
+  "error.backend.mcpServerCookieCheck":
+    "Ce serveur demande une vérification de navigateur qui dépose un cookie. OpenBot ne peut pas conserver ce cookie, il ne peut donc pas se connecter. Demandez au propriétaire du serveur de retirer cette vérification pour cette adresse, ou utilisez une autre adresse.",
   "error.backend.mcpServerIncompatible":
     "Quelque chose a répondu à cette adresse, mais pas comme un serveur MCP en Streamable HTTP. Vérifiez l’URL et mettez à jour l’app qui exécute le serveur.",
   "error.backend.mcpServerKeyNotAccepted": "Le serveur n’a pas accepté la clé API. Vérifiez la clé, puis réessayez.",
@@ -652,6 +667,7 @@ export const messages = {
     "Enregistrez ce serveur MCP comme serveur URL avant d’ajouter une app de connexion.",
   "error.backend.mcpSignInAppUnavailable": "Cet ordinateur ne peut pas conserver d’app de connexion.",
   "error.backend.taskMoveRefused": "Seul un message envoyé uniquement à cet agent peut s’exécuter comme tâche.",
+  "error.backend.archiveThreadsInUse": "Ces fils sont de nouveau utilisés, ils restent donc ouverts.",
   "error.backend.taskNotFound": "Cette tâche n’est pas disponible.",
   "error.backend.taskClosed": "Cette tâche est fermée. Rouvrez-la pour envoyer un message.",
   "error.backend.taskStillRunning": "Cette tâche est toujours en cours. Attendez qu’elle s’arrête, puis fermez-la.",

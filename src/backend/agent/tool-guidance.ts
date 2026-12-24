@@ -3,6 +3,8 @@ import { SIDEBAR_FOLDER_LEVELS, workflowTriggerFields } from "@openbot/contracts
 import { browserRefusesPasskeys, OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import { ROUTINE_INSTRUCTION_RULE } from "../routine-tool-schema";
 import { CUSTOM_WIDGET_GUIDANCE } from "./custom-widget-tools";
+import { PROACTIVITY_GUIDANCE, PROACTIVITY_TOOL } from "./proactivity-tools";
+import { READ_USAGE_TOOL } from "./usage-tool";
 
 export interface ToolGuidanceOptions {
   passwordVault?: boolean;
@@ -182,6 +184,8 @@ function openbotGuidance(namespace: string, tool: string): string {
       return "Use dashboard for recurring numbers, dashboard_page for reports. List first and update a match. chart takes bare lines; a refresh replaces them all. Add change, trend (with sparkline labels and unit) or progress. Fewer errors is down and good. Follow openbot-charts.";
     case "set_backdrop":
       return "Check the page with openbot.html_preview first when you can. Give matching bubbles colors unless the user wants the page only.";
+    case PROACTIVITY_TOOL:
+      return PROACTIVITY_GUIDANCE;
     case "home_screen_widget":
       return CUSTOM_WIDGET_GUIDANCE;
     case "react_to_user_message":
@@ -228,6 +232,8 @@ function openbotGuidance(namespace: string, tool: string): string {
       return "Gmail search_threads costs 10 calls: use one precise search and reuse its results. Send email with openbot.send_gmail_draft after create_draft; it always shows a Send card, so do not ask to confirm in text. Read attachments after openbot.save_gmail_attachments.";
     case "send_outlook_draft":
       return "Send Outlook email with openbot.send_outlook_draft after Outlook Mail create_draft; it shows a Send card, so do not ask to confirm in text.";
+    case READ_USAGE_TOOL:
+      return "For a limit that the user set, read before each large step, not in a loop. To go on after a reset, create a one-time routine.";
     case "interrupt_agent":
       return "openbot.list_agents reports each agent's status, queuedMessages, turnStartedAt, and lastActivityAt. openbot.interrupt_agent takes the agent id and a short reason. It stops only a turn that works on your message, cancels your requests still queued for that agent, and sends the agent a notice. Do not interrupt work only because it is slow.";
     case "list_agents":

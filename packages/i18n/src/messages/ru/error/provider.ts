@@ -30,10 +30,16 @@ export const messages = {
     "{provider} выполнил это сообщение без инструментов OpenBot, поэтому агент не смог связаться с коллегами, воспользоваться браузером или прикрепить файлы. Повторите попытку.",
   "error.provider.acpToolsMissingInChat":
     "{provider} не загрузил инструменты OpenBot в этом чате, поэтому здесь агент не может связаться с коллегами, воспользоваться браузером или прикрепить файлы. Начните новый чат, чтобы загрузить их снова.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} не принимает инструменты OpenBot, поэтому этот агент работает без них. Он не может связаться с коллегами, воспользоваться браузером, прикрепить файлы или использовать ваши MCP-серверы.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} не удалось запустить MCP-сервер {name}, поэтому ответ остановлен. Этот сервер находится в ваших собственных настройках {provider}, а не в OpenBot. Удалите или исправьте его там, затем начните новый чат.",
   "error.provider.endpointsReadOnly":
     "Сохранённые эндпоинты записаны более новой версией OpenBot, или файл не читается. Обновите OpenBot, чтобы их изменить.",
+  "error.provider.endpointsNewer":
+    "Сохранённые эндпоинты записаны более новой версией OpenBot. Обновите OpenBot, чтобы их изменить.",
+  "error.provider.endpointsUnreadable":
+    "OpenBot не может прочитать сохранённые эндпоинты, поэтому изменение не сохранено. В разделе «Настройки сервера → Провайдеры → Собственный провайдер» начните новый список. Затем повторите попытку.",
   "error.provider.endpointNoSecureStorage":
     "На этом компьютере нет защищённого хранилища, поэтому ключ API и заголовок сохранить нельзя. Удалите их или используйте эндпоинт без учётных данных.",
   "error.provider.endpointDuplicate":
@@ -148,6 +154,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "Имя заголовка чрезмерно длинное.",
   "error.provider.headerNameDuplicate": "У двух заголовков одинаковые имена.",
   "error.provider.headerValueInvalid": "Значение заголовка не задано или чрезмерно длинное.",
+  "error.provider.headerValueCharacter": "Значение заголовка содержит символ, который HTTP не допускает.",
   "error.provider.headerValueMissing": "Введите значение заголовка {name}.",
   "error.provider.apiKeyTooLong": "Ключ API слишком длинный.",
   "error.provider.localOnly": "Провайдеров можно менять только на компьютере, на котором работают агенты.",
@@ -175,6 +182,8 @@ export const messages = {
   "error.provider.claudeManagedNotStarted":
     "Claude загружен, но запустить его не удалось. Загрузите его заново в OpenBot.",
   "error.provider.claudeMissing": "Claude не скачан. Скачайте его в OpenBot, чтобы продолжить.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "Этот Claude Code не может открыть файлы, которые передаёт ему OpenBot. Так бывает, когда он работает в WSL. Если в разделе «Провайдеры» у Claude есть «Использовать от OpenBot», выберите это. Если нет, удалите этот Claude Code из PATH на компьютере с OpenBot и перезапустите OpenBot.",
   "error.provider.grokOutdated": "Grok CLI {version} устарел. OpenBot требует версию 1.0.5 или новее.",
   "error.provider.grokNotStarted": "Grok CLI найден, но его не удалось запустить.",
   "error.provider.grokNotStartedHint":
@@ -270,6 +279,8 @@ export const messages = {
     "Эндпоинт «{provider}» по адресу {host} не принял подключение или закрыл его. Убедитесь, что его сервер работает и что брандмауэр или прокси его не блокирует. Затем повторите попытку.\n{detail}",
   "error.provider.customEndpointCertificate":
     "Компьютер, на котором работает OpenBot, не доверяет сертификату безопасности эндпоинта «{provider}» по адресу {host}. В разделе «Настройки сервера → Провайдеры» укажите адрес с доверенным сертификатом или добавьте сертификат на этот компьютер. Затем повторите попытку.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "Эндпоинт «{provider}» на {host} не нашёл эту модель или адрес запроса. В разделе «Настройки сервера → Провайдеры» проверьте базовый URL и ID модели «{provider}». Или выберите другую модель. Затем повторите попытку.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot не удалось подключиться к эндпоинту «{provider}» по адресу {host}. Проверьте его базовый URL в разделе «Настройки сервера → Провайдеры» и сетевое подключение компьютера, на котором работает OpenBot. Затем повторите попытку.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -309,6 +320,8 @@ export const messages = {
     "У провайдера модели произошёл сбой на его стороне. Причина не в вашем подключении. Повторите попытку позже или выберите другую модель.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Эта модель вам недоступна. Выберите другую модель для этого агента.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "Провайдер модели не нашёл эту модель или адрес запроса. Выберите другую модель и отправьте сообщение снова.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "Ответ модели оборвался или был некорректным. Отправьте сообщение ещё раз или выберите другую модель.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -351,6 +364,8 @@ export const messages = {
     "Grok не запустился, потому что параметр allowed_models в его настройках не включает его модель по умолчанию. Добавьте модель по умолчанию в allowed_models или удалите allowed_models, затем повторите попытку.",
   "error.provider.opencodeNoAnswer":
     "Модель OpenCode завершила ход без ответа. Повторите попытку или выберите другую модель.",
+  "error.provider.opencodeSubagentNoAnswer":
+    "Субагент завершил работу без ответа. Попросите агента запустить его снова.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "Модель OpenCode завершила ход после рассуждения, без ответа. Повторите попытку или выберите другую модель.",
   "error.provider.opencodeToolCallsAsText":
@@ -377,6 +392,8 @@ export const messages = {
     "{provider} остановился, когда на этом сервере было мало памяти. Пусть одновременно работает меньше агентов, затем отправьте сообщение ещё раз.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} остановился, когда на этом сервере было мало памяти. Пусть одновременно работает меньше агентов, затем отправьте сообщение ещё раз. Более крупный тариф даёт серверу больше памяти.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} остановился, когда на этом компьютере было мало памяти. Пусть одновременно работает меньше агентов, затем отправьте сообщение ещё раз.",
   "error.provider.chatgptPageFailed": "OpenBot не удалось открыть страницу подключения ChatGPT.",
   "error.provider.noneReady": "Нет готового провайдера агентов.",
   "error.provider.claudeTurnActive": "Дождитесь завершения активного хода Claude, прежде чем обновлять его контекст.",
@@ -479,6 +496,8 @@ export const messages = {
   "error.provider.mistralSignIn": "Войдите через Mistral или задайте MISTRAL_API_KEY, чтобы использовать Mistral.",
   "error.provider.hermesMissing": "Hermes Agent не установлен. Установите его и повторите попытку.",
   "error.provider.hermesNotStarted": "Не удалось запустить Hermes Agent. Выполните `hermes --version` в терминале.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} не может подключиться к OpenBot в Windows. Выполните `hermes update` в терминале, чтобы обновить его до версии 0.23.6 или новее, затем перезапустите OpenBot.",
   "error.provider.hermesVersionUnreadable": "Не удаётся прочитать версию Hermes Agent.",
   "error.provider.hermesSignIn":
     "Войдите через Nous Portal или выполните `hermes setup` в терминале, чтобы использовать Hermes.",
@@ -585,6 +604,8 @@ export const messages = {
     "Этот чат стал слишком большим, чтобы отправить его модели. Часто причина — изображения в чате. OpenBot начал новый сеанс {provider} с историей чата. Попробуйте снова.",
   "error.provider.opencodeSessionRejected":
     "OpenCode отклонил запрос и не указал причину. Это может произойти в длинном чате или после смены модели. OpenBot начал новый сеанс OpenCode с историей чата. Повторите попытку. Если ошибка не исчезнет, выберите другую модель или меньший уровень усилий.",
+  "error.provider.opencodeRequestRefused":
+    "Поставщик модели отклонил этот чат. OpenBot начал новый сеанс OpenCode с историей чата. Если эта ошибка появится снова, отправьте сообщение в новой ветке или выберите другую модель.\n{detail}",
   "error.provider.opencodeInputRefused":
     "Модель отклонила содержимое этого чата и не указала причину. Причиной может быть файл в чате, например PDF или изображение. OpenBot начал новый сеанс OpenCode с историей чата. Отправьте сообщение ещё раз без файла или выберите другую модель.",
   "error.provider.opencodeImageRequestCancelled":

@@ -2,8 +2,15 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { AgentSummary, GeminiLiveAsk, GeminiLiveEvent, GeminiLiveSession } from "@openbot/contracts/ipc";
+import {
+  type AgentSummary,
+  GEMINI_LIVE_ANSWERED_MARK,
+  type GeminiLiveAsk,
+  type GeminiLiveEvent,
+  type GeminiLiveSession,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { voiceCallEnding } from "@openbot/contracts/voice-call-ending";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import { GeminiLiveVoice } from "../src/backend/agent/gemini-live-voice";
@@ -62,6 +69,7 @@ function geminiVoice(refuseTurnEnd: boolean): GeminiLiveVoice {
     apiKey: () => "gemini-test-key",
     send: () => Effect.succeed("delivery"),
     reply: () => null,
+    turn: () => null,
     emit: () => undefined,
     redact: (text) => text,
     fetch: async (_input, init) => {
@@ -187,7 +195,7 @@ class SocketStub {
   close(): void {
     this.readyState = 3;
   }
-  emit(type: string, event: { data?: string } = {}): void {
+  emit(type: string, event: { data?: string; code?: number; reason?: string } = {}): void {
     for (const listener of this.#listeners.get(type) ?? []) listener(event);
   }
   open(): void {
@@ -204,6 +212,7 @@ const { createRoot } = await import("solid-js");
 
 const asks: GeminiLiveAsk[] = [];
 const stops: string[] = [];
+let hostEvent: (event: GeminiLiveEvent) => void = () => undefined;
 let lastAskArrived: () => void = () => undefined;
 let holdAsk: Promise<void> | undefined;
 const session: GeminiLiveSession = { sessionId: "gemini-session", token: tuned.token, setup: tuned.setup };
@@ -216,12 +225,21 @@ const port = {
   stopGeminiLive: async ({ sessionId }: { sessionId: string }) => {
     stops.push(sessionId);
   },
-  onGeminiLiveEvent: (_listener: (event: GeminiLiveEvent) => void) => () => undefined,
+  onGeminiLiveEvent: (listener: (event: GeminiLiveEvent) => void) => {
+    hostEvent = listener;
+    return () => undefined;
+  },
 };
 
 let disposeConversation: () => void = () => undefined;
 interface GeminiLiveStoreModule {
-  createGeminiLiveConversation(deps: { agentId: string; serverId: string; port: typeof port }): unknown;
+  createGeminiLiveConversation(deps: {
+    agentId: string;
+    serverId: string;
+    agentName: () => string;
+    end: () => void;
+    port: typeof port;
+  }): unknown;
 }
 function isGeminiLiveStoreModule(value: unknown): value is GeminiLiveStoreModule {
   return isDynamicRecord(value) && typeof value.createGeminiLiveConversation === "function";
@@ -232,15 +250,29 @@ function geminiLiveStoreModule(value: unknown): GeminiLiveStoreModule {
 }
 const { createGeminiLiveConversation } = geminiLiveStoreModule(await import(pathToFileURL(GEMINI_LIVE_STORE).href));
 
-const socket = await new Promise<SocketStub>((resolveSocket) => {
-  socketOpened = resolveSocket;
-  createRoot((dispose) => {
-    createGeminiLiveConversation({ agentId: agent.id, serverId: "local", port });
-    disposeConversation = dispose;
+let endings = 0;
+async function startCall(): Promise<SocketStub> {
+  const opened = await new Promise<SocketStub>((resolveSocket) => {
+    socketOpened = resolveSocket;
+    createRoot((dispose) => {
+      createGeminiLiveConversation({
+        agentId: agent.id,
+        serverId: "local",
+        agentName: () => agent.name,
+        end: () => {
+          endings += 1;
+          dispose();
+        },
+        port,
+      });
+      disposeConversation = dispose;
+    });
   });
-});
-socket.open();
-socket.receive({ setupComplete: {} });
+  opened.open();
+  opened.receive({ setupComplete: {} });
+  return opened;
+}
+const socket = await startCall();
 check(
   "the call sends the turn-end setting to Google",
   field(JSON.parse(socket.sent[0] ?? "null"), "setup", "realtimeInputConfig", "automaticActivityDetection") !==
@@ -362,6 +394,161 @@ check(
   asks.length === 8 && stops.length === 1 && stops[0] === session.sessionId,
   { asks: asks.length, stops },
 );
+
+const endingPhrases = [
+  "Bye!",
+  "Okay, bye Ada.",
+  "Hang up",
+  "End the call, please.",
+  "That's all, thanks.",
+  "Thanks, I'm good.",
+  "Tschüss!",
+  "Do widzenia",
+  "Dobra, na razie",
+  "Пока!",
+];
+const otherPhrases = [
+  "Thanks",
+  "Thanks for the help.",
+  "Say bye to Tom in the chat",
+  "Hang up the poster in the plan",
+  "Bye the way, check the build",
+  "Don't hang up",
+  "No thanks, I'm good.",
+  "Yes, that's it, thanks.",
+  "Ja, bis morgen",
+  "Nie, na razie nie",
+  "Нет, пока нет",
+  "好的，先这样吧",
+  "",
+];
+check(
+  "a clear goodbye ends the call",
+  endingPhrases.every((phrase) => voiceCallEnding(phrase, agent.name) !== null),
+  endingPhrases.filter((phrase) => !voiceCallEnding(phrase, agent.name)),
+);
+check(
+  "thanks alone and a request with a goodbye word do not end the call",
+  otherPhrases.every((phrase) => voiceCallEnding(phrase, agent.name) === null),
+  otherPhrases.filter((phrase) => voiceCallEnding(phrase, agent.name)),
+);
+
+const goodbyeSocket = await startCall();
+goodbyeSocket.receive(transcript("thanks for the help"));
+goodbyeSocket.receive(turnComplete);
+advance(10_000);
+check("thanks alone keeps the call and the microphone on", endings === 0 && track.enabled, endings);
+goodbyeSocket.receive(transcript("okay, "));
+goodbyeSocket.receive(toolCall("call-9", "end the call"));
+goodbyeSocket.receive(transcript("bye Ada"));
+advance(700);
+check(
+  "a spoken goodbye is not sent to the agent and turns the microphone off",
+  asks.length === 8 && !track.enabled && goodbyeSocket.sent.some((message) => message.includes("call-9")),
+  { asks: asks.length, microphone: track.enabled },
+);
+advance(10_000);
+await Bun.sleep(0);
+check(
+  "the call ends once after the goodbye",
+  endings === 1 && stops.length === 2 && timers.size === 0 && goodbyeSocket.readyState === 3,
+  { endings, stops, timers: timers.size },
+);
+
+track.enabled = true;
+const failingSocket = await startCall();
+failingSocket.receive(transcript("hang up"));
+failingSocket.receive(turnComplete);
+failingSocket.emit("close");
+await Bun.sleep(0);
+check(
+  "a connection that closes during the goodbye ends the call without an error",
+  endings === 2 && stops.length === 3 && timers.size === 0,
+  { endings, stops, timers: timers.size },
+);
+
+track.enabled = true;
+const continuedSocket = await startCall();
+continuedSocket.receive(transcript("bye"));
+continuedSocket.receive(toolCall("call-10", "Bye"));
+continuedSocket.receive({ voiceActivity: { type: "ACTIVITY_START" } });
+check(
+  "a goodbye is not sent to the agent when the user continues to speak",
+  asks.length === 8 && endings === 2 && continuedSocket.sent.some((message) => message.includes("call-10")),
+  { asks: asks.length, endings },
+);
+continuedSocket.receive(transcript("check the mail"));
+continuedSocket.receive(turnComplete);
+continuedSocket.receive(toolCall("call-11", "Check the mail"));
+continuedSocket.receive(transcript("bye"));
+advance(700);
+check(
+  "a request before the goodbye is sent to the agent",
+  asks.length === 9 && asks.at(-1)?.request === "Check the mail" && !track.enabled,
+  { asks: asks.length, microphone: track.enabled },
+);
+advance(10_000);
+await Bun.sleep(0);
+check("the call ends after the request and the goodbye", endings === 3 && timers.size === 0, {
+  endings,
+  timers: timers.size,
+});
+
+track.enabled = true;
+const answeredSocket = await startCall();
+const answerCall = (callId: string, text: string) => {
+  answeredSocket.receive(toolCall(callId, `request ${callId}`));
+  advance(700);
+  hostEvent({ type: "answer", sessionId: session.sessionId, callId, success: true, text });
+};
+const toolResponses = (from: SocketStub): Json[] =>
+  from.sent.flatMap((message) => {
+    const responses = field(JSON.parse(message), "toolResponse", "functionResponses");
+    return Array.isArray(responses) ? responses : [];
+  });
+answerCall("call-12", "You have two mails.");
+answeredSocket.receive({ sessionResumptionUpdate: { newHandle: "resume-1", resumable: true } });
+answerCall("call-13", GEMINI_LIVE_ANSWERED_MARK);
+answerCall("call-14", "Your table is booked.");
+const [spoken, silent] = toolResponses(answeredSocket);
+check(
+  "Google speaks the agent's answer, and starts no speech for a call that another call answers",
+  field(spoken, "response", "result") === "You have two mails." &&
+    field(spoken, "scheduling") === undefined &&
+    field(silent, "id") === "call-13" &&
+    field(silent, "response", "result") === GEMINI_LIVE_ANSWERED_MARK &&
+    field(silent, "scheduling") === "SILENT",
+  toolResponses(answeredSocket),
+);
+const endingsBeforeRefusal = endings;
+const resumed = new Promise<SocketStub>((resolveSocket) => {
+  socketOpened = resolveSocket;
+});
+answeredSocket.emit("close", {
+  code: 1007,
+  reason: "Function response scheduling is not supported for this model",
+});
+const resumedSocket = await resumed;
+resumedSocket.open();
+resumedSocket.receive({ setupComplete: {} });
+hostEvent({ type: "answer", sessionId: session.sessionId, callId: "call-13", success: true, text: "twice" });
+check(
+  "a Google refusal of a silent result resumes the call and sends the refused result and the answers after it again",
+  JSON.stringify(toolResponses(resumedSocket)) ===
+    JSON.stringify([
+      { id: "call-13", name: "ask_agent", response: { result: GEMINI_LIVE_ANSWERED_MARK } },
+      {
+        id: "call-14",
+        name: "ask_agent",
+        response: { result: "Your table is booked.", scheduling: "WHEN_IDLE" },
+      },
+    ]) &&
+    field(JSON.parse(resumedSocket.sent[0] ?? "null"), "setup", "sessionResumption", "handle") === "resume-1" &&
+    endings === endingsBeforeRefusal,
+  resumedSocket.sent,
+);
+disposeConversation();
+await Bun.sleep(0);
 
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks, asks }, null, 2)}\n`);

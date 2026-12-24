@@ -11,9 +11,10 @@ import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
+import { shownFailureDetail } from "../acp-flavor";
 import {
   type AgentProvider,
   MissingClaudeSessionError,
@@ -286,11 +287,12 @@ export function isCodexContextOverflow(provider: AgentProvider, message: string,
   );
 }
 
+function runsOnPiClient(provider: AgentProvider): boolean {
+  return provider === "pi" || isKeyOnlyProvider(provider);
+}
+
 function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
-  return (
-    (provider === "pi" || isKeyOnlyProvider(provider)) &&
-    (classifyFailure(message) === "context_too_long" || isUnreadRequestBody(message))
-  );
+  return runsOnPiClient(provider) && (classifyFailure(message) === "context_too_long" || isUnreadRequestBody(message));
 }
 
 function isUnreadRequestBody(message: string): boolean {
@@ -377,6 +379,35 @@ export function refusedSessionFailure(
   if (isPiContextOverflow(provider, message))
     return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
   return null;
+}
+
+export function refusesUnreadableFile(provider: AgentProvider | undefined, refusedFailure: string | null): boolean {
+  if (provider !== "antigravity") return false;
+  const values = { provider: providerLabel(provider) };
+  return (
+    refusedFailure === sourceText("error.provider.mediaUnreadable", values) ||
+    refusedFailure === sourceText("error.provider.imageUnreadable", values)
+  );
+}
+
+export function continuesInNewSession(provider: AgentProvider, refusedFailure: string | null): boolean {
+  return (
+    refusesUnreadableFile(provider, refusedFailure) ||
+    refusedFailure === sourceText("error.provider.antigravitySessionRejected") ||
+    (runsOnPiClient(provider) &&
+      refusedFailure === sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) }))
+  );
+}
+
+const REFUSED_REQUEST_REASON_LIMIT = 150;
+
+export function refusedRequestFailure(message: string): string {
+  const reason = sourceTextValues(message, "error.provider.opencodeProviderFailed")?.detail ?? message;
+  const detail = shownFailureDetail(
+    reason.replace(/^RequestError:\s*Internal error:\s*/u, ""),
+    REFUSED_REQUEST_REASON_LIMIT,
+  );
+  return sourceText("error.provider.opencodeRequestRefused", { detail });
 }
 
 export function isMissingProviderSessionError(error: unknown, provider: AgentProvider): boolean {
@@ -895,6 +926,8 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (openBot === "dashboard" || openBot === "dashboard_page")
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
   if (openBot === "set_backdrop") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.backdropSetting");
+  if (openBot === "proactivity_items")
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.followUpsUpdating");
   if (openBot === "home_screen_widget")
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.widgetUpdating");
   if (openBot === "read_local_skill") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.skillReading");

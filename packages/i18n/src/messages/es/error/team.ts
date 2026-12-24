@@ -11,6 +11,8 @@ export const messages = {
   "error.team.notConfigured": "Este OpenBot no se ha configurado.",
   "error.team.keyRotationMissing": "No hay ningún cambio de clave del servidor pendiente.",
   "error.team.serverNotActive": "Este servidor ya no es el activo para la cuenta con sesión iniciada.",
+  "error.team.newServerHasWallet":
+    "Solo el servidor anterior puede usar la cartera cripto conectada aquí. Mueve los fondos que necesites, selecciona Desconectar cartera en Vault y vuelve a intentarlo.",
   "error.team.logoInvalid": "Elige una imagen PNG, JPEG o WebP válida de hasta 512 KB.",
   "error.team.ownerMembershipConflict":
     "La membresía del propietario en el plano de control entra en conflicto con este host.",
@@ -20,6 +22,10 @@ export const messages = {
   "error.team.activeInviteLimit": "Un host puede tener hasta {limit} invitaciones activas.",
   "error.team.inviteInvalid": "La invitación no es válida o caducó.",
   "error.team.inviteEmailMismatch": "Esta invitación pertenece a otra dirección de correo.",
+  "error.team.inviteEmailRateLimited": {
+    one: "OpenBot no puede enviar más correos ahora. Espera {count} minuto y vuelve a enviar la invitación.",
+    other: "OpenBot no puede enviar más correos ahora. Espera {count} minutos y vuelve a enviar la invitación.",
+  },
   "error.team.memberDisabled": "Este miembro del equipo está desactivado.",
   "error.team.memberLimit": "Un host puede tener hasta {limit} miembros.",
   "error.team.accountNotMember": "Esta cuenta de OpenBot no es miembro del equipo.",
@@ -165,6 +171,7 @@ export const messages = {
   "error.team.hostKeyRotationUnsupported": "Esta conexión no admite cambiar la clave del servidor.",
   "error.team.localServersUnsupported": "Esta conexión no admite servidores en este ordenador.",
   "error.team.routineResultsUnsupported": "Esta conexión no admite destinos de rutinas.",
+  "error.team.agentSkillLimitUnsupported": "Esta conexión no admite el límite de habilidades de los agentes.",
   "error.team.agentMemoryLimitUnsupported": "Esta conexión no admite el límite de recuerdos de los agentes.",
   "error.team.retentionUnsupported": "Esta conexión no admite los ajustes de conservación de datos.",
   "error.team.agentMemoryArchiveUnsupported": "Este servidor no puede archivar recuerdos. Actualiza el servidor.",
@@ -180,6 +187,7 @@ export const messages = {
   "error.team.contextCompactionSizesUnsupported":
     "Esta conexión no admite el tamaño de compactación de este proveedor.",
   "error.team.cacheExpiryCompactionUnsupported": "Esta conexión no admite compactar antes de que caduque la caché.",
+  "error.team.appStudioUnsupported": "Esta conexión no admite el ajuste de App Studio.",
   "error.team.backgroundCompactionUnsupported": "Esta conexión no admite la compactación en segundo plano.",
   "error.team.promptSuggestionsUnsupported": "Esta conexión no admite sugerencias del siguiente mensaje.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexión no admite el límite de aprobación de créditos.",

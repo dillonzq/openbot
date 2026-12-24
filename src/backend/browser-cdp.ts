@@ -11,7 +11,11 @@ import type {
   BrowserTarget,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
-import { BROWSER_VIEW_MAX_CLIPBOARD_TEXT } from "@openbot/contracts/team-protocol/browser-view-v1";
+import {
+  BROWSER_VIEW_FILE_CHOOSER_ACCEPT_MAX,
+  BROWSER_VIEW_MAX_CLIPBOARD_TEXT,
+  type BrowserViewFileChooser,
+} from "@openbot/contracts/team-protocol/browser-view-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Deferred, Effect, Exit, Fiber, Option, Result, Scope } from "effect";
@@ -56,6 +60,7 @@ import {
   CardValueScrub,
   collectBoundedSnapshot,
   collectFocus,
+  collectionElements,
   controlIdentity,
   cssObjectMatch,
   describeTargetCandidates,
@@ -158,6 +163,9 @@ const BROWSER_LOCATION_DEFAULT_ACCURACY = 50;
 const PAGE_ANSWER_WAIT_MS = 2_000;
 const PAGE_ANSWER_RETRY_MS = 100;
 const SNAPSHOT_CONTROL_RESERVE_MS = 2_500;
+const MAX_CONTROL_LABELS = 4;
+const INTERACTIVE_CONTENT_SELECTOR =
+  'a[href], area[href], button, details, embed, iframe, input:not([type="hidden"]), select, textarea, summary, audio[controls], video[controls], [contenteditable=""], [contenteditable="true" i], [tabindex]:not([tabindex^="-"]), [role="link" i], [role="button" i], [role="checkbox" i], [role="radio" i], [role="switch" i], [role="menuitem" i], [role="tab" i], [role="option" i], [role="combobox" i], [role="textbox" i]';
 const MAX_RESULT_BYTES = 64 * 1024;
 const DOCUMENT_ID_PROPERTY = "__openbot_browser_document_id__";
 const MAX_SNAPSHOT_FRAMES = 12;
@@ -168,6 +176,8 @@ const REQUEST_POLL_MS = 25;
 const SNAPSHOT_REDIRECTS = 2;
 const SNAPSHOT_REDIRECT_WAIT_MS = 5_000;
 const CHOOSER_WAIT_MS = 5_000;
+const CHOOSER_ARM_WAIT_MS = 250;
+const CHOOSER_CLOSED_ERROR = "The page no longer waits for files.";
 const DROP_FRAME_WAIT_MS = 1_500;
 const SCALE_PROBE_SIZE = 100;
 const NEXT_FRAME_SCRIPT =
@@ -225,6 +235,17 @@ export interface BrowserPageStatus {
 export interface BrowserUploadAssignment {
   inputId: string;
   documentId: string;
+}
+
+export type BrowserFileChooserReport = (chooser: BrowserViewFileChooser | null) => void;
+
+interface PersonFileChooser {
+  id: string;
+  backendNodeId: number;
+  sessionId: string | undefined;
+  multiple: boolean;
+  report: BrowserFileChooserReport;
+  heldInput: string | undefined;
 }
 
 export interface SnapshotContext {
@@ -558,6 +579,11 @@ function requestedOption(index: number, values: string[], labels: string[]): Req
     uniqueValue: values.filter((candidate) => candidate === value).length === 1,
     optionCount: values.length,
   };
+}
+
+function opensFileChooser(input: BrowserViewportInput): boolean {
+  if (input.type === "key") return input.action === "down";
+  return input.type === "pointer" && (input.action === "down" || input.action === "up");
 }
 
 export class BrowserCdpEngine {
@@ -1201,6 +1227,12 @@ export class BrowserCdpEngine {
   #personInputAt = Number.NEGATIVE_INFINITY;
   #highlightSessionId: string | undefined;
   readonly #uploadDocumentIds = new Set<string>();
+  readonly #chooserSessions = new Set<string | undefined>();
+  #chooserReport: BrowserFileChooserReport | undefined;
+  #chooserArmedUntil = 0;
+  #chooserDisarm: ReturnType<typeof setTimeout> | undefined;
+  #agentChoosers = 0;
+  #chooser: PersonFileChooser | undefined;
   readonly #targetSessions = new Map<string, { sessionId: string; url: string }>();
 
   constructor(contents: WebContents, cardScrub = new CardValueScrub(), pageRequests = new BrowserPageRequests()) {
@@ -1236,7 +1268,10 @@ export class BrowserCdpEngine {
     });
     contents.on("did-start-navigation", (details) => {
       if (details.isMainFrame) this.#navigationGeneration += 1;
-      if (details.isMainFrame && !details.isSameDocument) this.#documentGeneration += 1;
+      if (details.isMainFrame && !details.isSameDocument) {
+        this.#documentGeneration += 1;
+        this.#dropFileChooser();
+      }
       if (!details.isSameDocument) this.#frameDocumentGeneration += 1;
       if (details.isMainFrame) {
         this.#targets.clear();
@@ -1260,6 +1295,7 @@ export class BrowserCdpEngine {
       }
       if (method === "Page.javascriptDialogOpening" && !sessionId && isRecord(params)) this.#dialogOpened(params);
       if (method === "Page.javascriptDialogClosed" && !sessionId) this.#dialogClosed();
+      if (method === "Page.fileChooserOpened" && isRecord(params)) this.#fileChooserOpened(params, sessionId);
       if (method === "Target.detachedFromTarget" && isRecord(params)) {
         this.#forgetTargetSession(stringValue(params.sessionId));
       }
@@ -1277,6 +1313,8 @@ export class BrowserCdpEngine {
   }
 
   #forgetTargetSession(sessionId: string): void {
+    this.#chooserSessions.delete(sessionId);
+    if (this.#chooser?.sessionId === sessionId) this.#dropFileChooser();
     for (const [targetId, target] of this.#targetSessions) {
       if (target.sessionId === sessionId) this.#targetSessions.delete(targetId);
     }
@@ -1488,7 +1526,7 @@ export class BrowserCdpEngine {
         for (let attempt = 1; ; attempt += 1) {
           yield* browserSync(() => assertBeforeDeadline(deadline));
           const point = element
-            ? yield* this.#elementPointEffect(send, element, true, resolved.sessionId)
+            ? yield* this.#elementPointEffect(send, element, true, resolved.sessionId, true, button === "left")
             : { x: resolved.x, y: resolved.y };
           const { sessionId, ...coordinates } = point;
           yield* browserSync(() => assertBeforeDeadline(deadline));
@@ -2225,7 +2263,14 @@ export class BrowserCdpEngine {
         if (state.checked !== checked) {
           yield* browserSync(() => assertBeforeDeadline(deadline));
           onDispatch?.();
-          const point = yield* this.#elementPointEffect(send, resolved.backendNodeId, true, resolved.sessionId);
+          const point = yield* this.#elementPointEffect(
+            send,
+            resolved.backendNodeId,
+            true,
+            resolved.sessionId,
+            true,
+            true,
+          );
           const { sessionId, ...coordinates } = point;
           yield* send(
             "Input.dispatchMouseEvent",
@@ -2480,6 +2525,7 @@ export class BrowserCdpEngine {
       if (!ownSessionId) return yield* browserFailure(new Error("Unable to intercept the file chooser."));
       return ownSessionId;
     });
+    this.#agentChoosers += 1;
     yield* Effect.acquireUseRelease(
       attachOwnSession,
       (ownSessionId) =>
@@ -2541,6 +2587,148 @@ export class BrowserCdpEngine {
         }),
       (ownSessionId) =>
         ownSessionId ? send("Target.detachFromTarget", { sessionId: ownSessionId }).pipe(Effect.ignore) : Effect.void,
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          this.#agentChoosers -= 1;
+          if (sessionId !== undefined) this.#chooserSessions.delete(sessionId);
+        }),
+      ),
+    );
+  });
+
+  readonly #armFileChooser = Effect.fn("BrowserCdp.armFileChooser")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    report: BrowserFileChooserReport,
+  ): Effect.fn.Return<void> {
+    this.#chooserReport = report;
+    this.#chooserArmedUntil = Date.now() + PERSON_ACTIVATION_MS;
+    this.#chooserDisarm ??= setTimeout(() => this.#disarmFileChooser(), PERSON_ACTIVATION_MS);
+    const sessionIds = this.#snapshotTargets(Number.POSITIVE_INFINITY)
+      .map((target) => target.sessionId)
+      .filter((sessionId) => !this.#chooserSessions.has(sessionId));
+    if (sessionIds.length === 0) return;
+    for (const sessionId of sessionIds) this.#chooserSessions.add(sessionId);
+    if (sessionIds.includes(undefined)) this.#pageEnabled = true;
+    yield* Effect.forEach(
+      sessionIds.flatMap((sessionId) => [
+        send("Page.enable", {}, sessionId),
+        send("Page.setInterceptFileChooserDialog", { enabled: true }, sessionId),
+      ]),
+      (command) => command.pipe(Effect.ignore),
+      { concurrency: "unbounded", discard: true },
+    ).pipe(Effect.timeoutOption(CHOOSER_ARM_WAIT_MS), Effect.asVoid);
+  });
+
+  #disarmFileChooser(): void {
+    this.#chooserDisarm = undefined;
+    const remaining = this.#agentChoosers > 0 ? CHOOSER_WAIT_MS : this.#chooserArmedUntil - Date.now();
+    if (remaining > 0 && !this.#tabClosed()) {
+      this.#chooserDisarm = setTimeout(() => this.#disarmFileChooser(), remaining);
+      return;
+    }
+    this.#chooserReport = undefined;
+    const sessionIds = [...this.#chooserSessions];
+    this.#chooserSessions.clear();
+    if (this.#tabClosed() || !this.#contents.debugger.isAttached()) return;
+    for (const sessionId of sessionIds) {
+      void this.#contents.debugger
+        .sendCommand("Page.setInterceptFileChooserDialog", { enabled: false }, sessionId)
+        .catch(() => undefined);
+    }
+  }
+
+  #fileChooserOpened(params: DynamicRecord, session: string | undefined): void {
+    const report = this.#chooserReport;
+    const sessionId = session || undefined;
+    const backendNodeId = numberValue(params.backendNodeId);
+    if (!report || !backendNodeId || this.#agentChoosers > 0 || !this.#chooserSessions.has(sessionId)) return;
+    this.#dropFileChooser();
+    const id = randomUUID();
+    const multiple = params.mode === "selectMultiple";
+    const chooser: PersonFileChooser = { id, backendNodeId, sessionId, multiple, report, heldInput: undefined };
+    this.#chooser = chooser;
+    Effect.runFork(
+      this.#leaseEffect(
+        (send) =>
+          Effect.gen({ self: this }, function* () {
+            yield* this.#holdChooserInput(send, chooser);
+            return yield* this.#callOnNode(send, backendNodeId, "function() { return this.accept; }", [], sessionId);
+          }),
+        false,
+      ).pipe(
+        Effect.catch(() => Effect.succeed("")),
+        Effect.flatMap((accept) =>
+          Effect.sync(() => {
+            if (this.#chooser?.id !== id) return;
+            report({
+              id,
+              multiple,
+              accept: isString(accept) && accept.length <= BROWSER_VIEW_FILE_CHOOSER_ACCEPT_MAX ? accept : "",
+            });
+          }),
+        ),
+      ),
+    );
+  }
+
+  readonly #holdChooserInput = Effect.fn("BrowserCdp.holdChooserInput")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    chooser: PersonFileChooser,
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    chooser.heldInput = yield* this.#resolveObject(send, chooser.backendNodeId, chooser.sessionId, undefined);
+    if (this.#chooser !== chooser) this.#releaseChooserInput(chooser);
+  });
+
+  #releaseChooserInput(chooser: PersonFileChooser): void {
+    const objectId = chooser.heldInput;
+    chooser.heldInput = undefined;
+    if (!objectId || this.#tabClosed() || !this.#contents.debugger.isAttached()) return;
+    void this.#contents.debugger
+      .sendCommand("Runtime.releaseObject", { objectId }, chooser.sessionId)
+      .catch(() => undefined);
+  }
+
+  #dropFileChooser(): void {
+    const chooser = this.#chooser;
+    if (!chooser) return;
+    this.#chooser = undefined;
+    this.#releaseChooserInput(chooser);
+    chooser.report(null);
+  }
+
+  readonly answerFileChooser = Effect.fn("BrowserCdp.answerFileChooser")(function* (
+    this: BrowserCdpEngine,
+    id: string,
+    paths: readonly string[],
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    const chooser = this.#chooser;
+    if (chooser?.id !== id) return yield* browserFailure(new Error(CHOOSER_CLOSED_ERROR));
+    this.#chooser = undefined;
+    const { backendNodeId, sessionId, multiple } = chooser;
+    const assign = this.#leaseEffect(
+      (send) =>
+        Effect.gen({ self: this }, function* () {
+          if (paths.length === 0) {
+            yield* this.#callOnNode(
+              send,
+              backendNodeId,
+              "function() { this.dispatchEvent(new Event('cancel', { bubbles: true })); }",
+              [],
+              sessionId,
+            );
+            return;
+          }
+          yield* this.#clearFileInputEffect(send, backendNodeId, sessionId);
+          yield* send("DOM.setFileInputFiles", { backendNodeId, files: [...paths] }, sessionId);
+        }),
+      false,
+    );
+    const tooMany = browserFailure(new Error("The file chooser accepts only one file."));
+    yield* (!multiple && paths.length > 1 ? tooMany : assign).pipe(
+      Effect.ensuring(Effect.sync(() => this.#releaseChooserInput(chooser))),
     );
   });
 
@@ -3264,10 +3452,13 @@ export class BrowserCdpEngine {
   readonly dispatchViewportInput = Effect.fn("BrowserCdp.dispatchViewportInput")(function* (
     this: BrowserCdpEngine,
     input: BrowserViewportInput,
+    onFileChooser?: BrowserFileChooserReport,
   ): Effect.fn.Return<void, BrowserOperationError> {
+    const chooserReport = opensFileChooser(input) ? onFileChooser : undefined;
     yield* this.#leaseEffect(
       (send) =>
         Effect.gen({ self: this }, function* () {
+          if (chooserReport) yield* this.#armFileChooser(send, chooserReport);
           if (input.type === "paste") {
             const world = yield* this.#focusedWorld(send);
             const result = yield* send(
@@ -3367,7 +3558,7 @@ export class BrowserCdpEngine {
             ),
           );
         }),
-      input.type === "paste" || input.type === "cut",
+      input.type === "paste" || input.type === "cut" || chooserReport !== undefined,
     );
   });
 
@@ -4334,7 +4525,18 @@ export class BrowserCdpEngine {
     hitTest: boolean,
     sessionId?: string,
     scrollIntoView = true,
+    viaLabels = false,
+    labelFor?: number,
   ): Effect.fn.Return<{ x: number; y: number; sessionId?: string | undefined }, BrowserOperationError> {
+    if (viaLabels) {
+      return yield* this.#elementPointEffect(send, backendNodeId, hitTest, sessionId, scrollIntoView).pipe(
+        Effect.catch((error) =>
+          this.#labelPointEffect(send, backendNodeId, sessionId, scrollIntoView).pipe(
+            Effect.flatMap((point) => (point ? Effect.succeed(point) : Effect.fail(error))),
+          ),
+        ),
+      );
+    }
     if (scrollIntoView) yield* send("DOM.scrollIntoViewIfNeeded", { backendNodeId }, sessionId);
     const box = yield* send("DOM.getBoxModel", { backendNodeId }, sessionId);
     const model = recordValue(box.model);
@@ -4378,7 +4580,10 @@ export class BrowserCdpEngine {
         sessionId,
       );
       const hitId = numberValue(hit.backendNodeId);
-      if (hitId && (yield* hitActivatesTarget(send, hitId, backendNodeId, sessionId))) {
+      if (
+        hitId &&
+        (yield* hitActivatesTarget(send, hitId, labelFor ?? backendNodeId, sessionId, labelFor !== undefined))
+      ) {
         return { ...point, ...session };
       }
       blockerId ||= hitId;
@@ -4392,6 +4597,78 @@ export class BrowserCdpEngine {
         `Target is covered by ${name} (backendNodeId ${blockerId}). Dismiss the covering layer or choose a visible point.`,
       ),
     );
+  });
+
+  readonly #labelPointEffect = Effect.fn("BrowserCdp.labelPoint")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    backendNodeId: number,
+    sessionId?: string,
+    scrollIntoView = true,
+  ): Effect.fn.Return<{ x: number; y: number; sessionId?: string | undefined } | undefined, BrowserOperationError> {
+    const labelIds = yield* this.#controlLabelIdsEffect(send, backendNodeId, sessionId).pipe(
+      Effect.catch(() => Effect.succeed([])),
+    );
+    for (const labelId of labelIds) {
+      const labelPoint = yield* this.#elementPointEffect(
+        send,
+        labelId,
+        true,
+        sessionId,
+        scrollIntoView,
+        false,
+        backendNodeId,
+      ).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      if (labelPoint) return labelPoint;
+    }
+    return undefined;
+  });
+
+  readonly #controlLabelIdsEffect = Effect.fn("BrowserCdp.controlLabelIds")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    backendNodeId: number,
+    sessionId?: string,
+  ): Effect.fn.Return<number[], BrowserOperationError> {
+    const executionContextId = yield* automationContextId(send, sessionId);
+    const resolved = yield* send("DOM.resolveNode", { backendNodeId, executionContextId }, sessionId);
+    const objectId = stringValue(recordValue(resolved.object)?.objectId);
+    if (!objectId) return [];
+    return yield* Effect.gen(function* () {
+      const collection = yield* send(
+        "Runtime.callFunctionOn",
+        {
+          objectId,
+          functionDeclaration: `function(limit) {
+            const checkable = this.localName === 'input' && (this.type === 'checkbox' || this.type === 'radio');
+            return checkable && !this.matches(':disabled') ? Array.from(this.labels ?? []).slice(0, limit) : [];
+          }`,
+          arguments: [{ value: MAX_CONTROL_LABELS }],
+          returnByValue: false,
+        },
+        sessionId,
+      );
+      const labels = yield* collectionElements(
+        send,
+        stringValue(recordValue(collection.result)?.objectId),
+        sessionId,
+        MAX_CONTROL_LABELS,
+      );
+      const ids = yield* Effect.forEach(labels, (label) =>
+        send("DOM.describeNode", { objectId: label, depth: 0 }, sessionId).pipe(
+          Effect.map((described) => numberValue(recordValue(described.node)?.backendNodeId)),
+        ),
+      ).pipe(
+        Effect.ensuring(
+          Effect.forEach(
+            labels,
+            (label) => send("Runtime.releaseObject", { objectId: label }, sessionId).pipe(Effect.ignore),
+            { discard: true },
+          ),
+        ),
+      );
+      return ids.filter((id) => id > 0);
+    }).pipe(Effect.ensuring(send("Runtime.releaseObject", { objectId }, sessionId).pipe(Effect.ignore)));
   });
 
   readonly #elementClipEffect = Effect.fn("BrowserCdp.elementClip")(function* (
@@ -4730,6 +5007,8 @@ export class BrowserCdpEngine {
     this.#targetSessions.clear();
     this.#highlightSessionId = undefined;
     this.#pageEnabled = false;
+    this.#chooserSessions.clear();
+    this.#dropFileChooser();
     if (this.#dialog) {
       this.#dialog = undefined;
       this.#signalDialogChange();
@@ -4883,6 +5162,7 @@ const hitActivatesTarget = Effect.fn("Browser.hitActivatesTarget")(function* (
   candidate: number,
   target: number,
   sessionId?: string,
+  viaOwnLabel = false,
 ) {
   if (candidate === target) return true;
   const executionContextId = yield* automationContextId(send, sessionId);
@@ -4898,15 +5178,16 @@ const hitActivatesTarget = Effect.fn("Browser.hitActivatesTarget")(function* (
       "Runtime.callFunctionOn",
       {
         objectId: objectIds[0],
-        functionDeclaration: `function(candidate) {
+        functionDeclaration: `function(candidate, viaOwnLabel, interactive) {
           const start = candidate instanceof CSSPseudoElement ? candidate.element : candidate;
           for (let node = start; node; node = node.assignedSlot || node.parentNode || node.host) {
             if (node === this) return true;
             if (node.localName === 'label' && node.control === this) return true;
+            if (viaOwnLabel && (node.localName === 'label' || (node.nodeType === Node.ELEMENT_NODE && node.matches(interactive)))) return false;
           }
           return false;
         }`,
-        arguments: [{ objectId: objectIds[1] }],
+        arguments: [{ objectId: objectIds[1] }, { value: viaOwnLabel }, { value: INTERACTIVE_CONTENT_SELECTOR }],
         returnByValue: true,
       },
       sessionId,

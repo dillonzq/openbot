@@ -56,6 +56,7 @@ export const messages = {
   "conversation.header.modelAfterThreadsDetail":
     "{next} zacznie, gdy boczne wątki się skończą. Do tego czasu nowe wiadomości czekają.",
   "conversation.header.modelKeepRunning": "Zostaw {running}",
+  "conversation.header.modelSwitching": "Przełączanie…",
   "conversation.sidePanel.label": "Panel boczny",
   "conversation.sidePanel.open": "Otwórz panel boczny",
   "conversation.sidePanel.close": "Zamknij panel boczny",
@@ -106,6 +107,14 @@ export const messages = {
   "conversation.threads.toSide": "Otwórz obok czatu",
   "conversation.threads.toChat": "Otwórz w czacie",
   "conversation.threads.archive": "Archiwizuj",
+  "conversation.threads.archiveCard.done": {
+    one: "Zarchiwizowano {count} wątek",
+    few: "Zarchiwizowano {count} wątki",
+    many: "Zarchiwizowano {count} wątków",
+    other: "Zarchiwizowane wątki: {count}",
+  },
+  "conversation.threads.archiveCard.showAll": "Pokaż wszystkie ({count})",
+  "conversation.threads.archiveCard.undone": "Cofnięto",
   "conversation.threads.archived": "Zarchiwizowane",
   "conversation.threads.archivedOlder": "Pokaż starsze wątki",
   "conversation.threads.restore": "Przywróć",
@@ -171,6 +180,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "Naciśnij i mów",
   "conversation.voice.holdToTalk": "Przytrzymaj i mów",
   "conversation.voice.downloading": "Przygotowanie {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Nie można uruchomić głosu na żywo Codex",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT nie jest pobrany na komputerze, na którym działa ten agent. Ta rozmowa używa głosu OpenBot.",
   "conversation.voice.spaceKey": "Spacja",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

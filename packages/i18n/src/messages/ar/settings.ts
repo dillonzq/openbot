@@ -153,6 +153,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "استخدام",
   "settings.externalLinks.fallback.title": "تعذّر فتح {name}",
   "settings.externalLinks.fallback.description": "فُتح الرابط في المتصفح الافتراضي.",
+  "settings.linkSource.title": "إخبار المواقع بأنك أتيت من OpenBot",
+  "settings.linkSource.description": "يضيف utm_source=openbot إلى روابط الويب التي تفتحها من الدردشة.",
   "settings.sendShortcut.title": "اختصار الإرسال",
   "settings.sendShortcut.description": "اختر المفاتيح التي ترسل رسالة على هذا الجهاز والمتصفح.",
   "settings.chatOrder.description":
@@ -439,11 +441,14 @@ export const messages = {
   "settings.notch.xwayland.title": "يلزم إعادة التشغيل",
   "settings.notch.xwayland.description":
     "على Wayland، يجب أن يستخدم OpenBot ‏XWayland ليعرض Dynamic Island فوق التطبيقات الأخرى. حتى ذلك الحين، لا تظهر الجزيرة.",
+  "settings.notch.xwayland.unsupportedTitle": "غير معروض على سطح المكتب هذا",
   "settings.notch.xwayland.unsupported":
     "على سطح مكتب Wayland هذا، لا يمكن أن تظهر Dynamic Island فوق التطبيقات الأخرى.",
   "settings.notch.xwayland.restart": "إعادة التشغيل",
   "settings.notch.idle.title": "عرض الجزيرة في وضع الخمول",
   "settings.notch.idle.description": "عرض شعار OpenBot والتحية عند عدم وجود حالة نشطة.",
+  "settings.notch.idle.descriptionNotch":
+    "عرض شعار OpenBot والتحية عند عدم وجود حالة نشطة. على شاشة ذات نتوء، حرّك المؤشر إلى النتوء لرؤيتهما.",
   "settings.notch.displays.title": "العرض على شاشات إضافية",
   "settings.notch.displays.description": "عرض Dynamic Island على الشاشات الخارجية المتصلة.",
   "settings.notch.haptics.title": "الاستجابة اللمسية",

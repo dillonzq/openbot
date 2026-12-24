@@ -6,11 +6,11 @@ import {
   type ConversationMessage,
   type ConversationSnapshot,
   type ConversationTurnTrace,
+  isTeammateRequest,
   type QueueDelivery,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   type RoutineRun,
   routineQuietStepsItemId,
-  isTeammateRequest as teammateRequest,
 } from "@openbot/contracts/ipc";
 import { piOpenBotToolName } from "../pi-mcp-names";
 import { bridgedToolName, getString, type ThreadItem } from "../protocol";
@@ -78,14 +78,19 @@ export function answeredRequestId(delivery: QueueDelivery): string | null {
     : null;
 }
 
-export { teammateRequest };
+export function teammateRequest(delivery: QueueDelivery, followsUpOwnAnswer: FollowsUpOwnAnswer): boolean {
+  return isTeammateRequest(followsUpOwnAnswer(delivery) ? { ...delivery, replyToMessageId: null } : delivery);
+}
 
 export function quietTeammateTurnDelivery(
   delivery: QueueDelivery,
   answered: (delivery: QueueDelivery) => boolean,
   followsUpOwnAnswer: FollowsUpOwnAnswer,
 ): boolean {
-  return quietTeammateDelivery(delivery, followsUpOwnAnswer) || (teammateRequest(delivery) && answered(delivery));
+  return (
+    quietTeammateDelivery(delivery, followsUpOwnAnswer) ||
+    (teammateRequest(delivery, followsUpOwnAnswer) && answered(delivery))
+  );
 }
 
 export function isNoUpdateAnswer(text: string): boolean {
@@ -106,6 +111,10 @@ export function isFillerAnswer(text: string): boolean {
 
 export function isNoResponseRequestedAnswer(text: string): boolean {
   return fillerPhrase(text) === NO_RESPONSE_REQUESTED;
+}
+
+export function mayBecomeNoResponseRequestedAnswer(text: string): boolean {
+  return NO_RESPONSE_REQUESTED.startsWith(fillerPhrase(text));
 }
 
 export function teammateUpdate(delivery: QueueDelivery): boolean {
@@ -151,13 +160,14 @@ export function settleQuietRoutineTurn(
   routineRun = false,
 ): boolean {
   const own = (message: ConversationMessage) => message.turnId === turnId && message.author === "assistant";
+  const isMarker = (text: string) => isNoUpdateAnswer(text) || (routineRun && isNoResponseRequestedAnswer(text));
   let quietSignal = noUpdateCalled;
   let reported = false;
   const markers = new Set<ConversationMessage>();
   for (const message of snapshot.messages) {
     if (!own(message) || isWorkNote(message)) continue;
     if (isTextAnswer(message)) {
-      if (noUpdateCalled || isNoUpdateAnswer(message.text)) {
+      if (noUpdateCalled || isMarker(message.text)) {
         markers.add(message);
         quietSignal = true;
         continue;
@@ -175,7 +185,7 @@ export function settleQuietRoutineTurn(
   let kept = 0;
   for (const message of snapshot.messages) {
     if (!reported && own(message)) {
-      if (keptQuietAnswer(message) || narration(message)) {
+      if ((keptQuietAnswer(message) && !isMarker(message.text)) || narration(message)) {
         snapshot.messages[kept++] = { ...message, itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE };
       }
     } else if (!markers.has(message)) {

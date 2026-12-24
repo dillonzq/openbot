@@ -30,10 +30,16 @@ export const messages = {
     "{provider} ejecutó este mensaje sin las herramientas de OpenBot, así que el agente no pudo comunicarse con sus compañeros, usar el navegador ni adjuntar archivos. Vuelve a intentarlo.",
   "error.provider.acpToolsMissingInChat":
     "{provider} no cargó las herramientas de OpenBot en este chat, así que aquí el agente no puede comunicarse con sus compañeros, usar el navegador ni adjuntar archivos. Inicia un chat nuevo para cargarlas otra vez.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} no acepta las herramientas de OpenBot, así que este agente funciona sin ellas. No puede comunicarse con sus compañeros, usar el navegador, adjuntar archivos ni usar tus servidores MCP.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} no pudo iniciar el servidor MCP {name}, así que la respuesta se detuvo. Este servidor está en tu propia configuración de {provider}, no en OpenBot. Quítalo o repáralo allí y luego inicia un chat nuevo.",
   "error.provider.endpointsReadOnly":
     "Los endpoints guardados se escribieron con una versión más reciente de OpenBot o el archivo no se puede leer. Actualiza OpenBot para cambiarlos.",
+  "error.provider.endpointsNewer":
+    "Una versión más reciente de OpenBot escribió los endpoints guardados. Actualiza OpenBot para cambiarlos.",
+  "error.provider.endpointsUnreadable":
+    "OpenBot no puede leer los endpoints guardados, así que no guardó el cambio. En Ajustes del servidor → Proveedores → Proveedor personalizado, empieza una lista nueva. Después, inténtalo de nuevo.",
   "error.provider.endpointNoSecureStorage":
     "Este equipo no tiene almacenamiento seguro, por lo que no se puede guardar una clave de API ni una cabecera. Elimínalas o usa un endpoint que no necesite credenciales.",
   "error.provider.endpointDuplicate":
@@ -154,6 +160,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "El nombre de una cabecera es demasiado largo.",
   "error.provider.headerNameDuplicate": "Dos cabeceras tienen el mismo nombre.",
   "error.provider.headerValueInvalid": "Falta el valor de una cabecera o es demasiado largo.",
+  "error.provider.headerValueCharacter": "El valor de una cabecera contiene un carácter que HTTP no permite.",
   "error.provider.headerValueMissing": "Introduce un valor para la cabecera {name}.",
   "error.provider.apiKeyTooLong": "La clave de API es demasiado larga.",
   "error.provider.localOnly": "Los proveedores solo se pueden cambiar en el equipo que ejecuta los agentes.",
@@ -182,6 +189,8 @@ export const messages = {
   "error.provider.claudeManagedNotStarted":
     "Claude se descargó, pero no se pudo iniciar. Vuelve a descargarlo en OpenBot.",
   "error.provider.claudeMissing": "Claude no está descargado. Descárgalo en OpenBot para continuar.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "Este Claude Code no puede abrir los archivos que OpenBot le da. Puede ocurrir cuando se ejecuta en WSL. Si en Proveedores aparece «Usar la de OpenBot» para Claude, elígelo. Si no, quita este Claude Code del PATH en el ordenador que ejecuta OpenBot y reinicia OpenBot.",
   "error.provider.grokOutdated": "Grok CLI {version} es demasiado antiguo. OpenBot requiere 1.0.5 o posterior.",
   "error.provider.grokNotStarted": "Se encontró Grok CLI, pero no se pudo iniciar.",
   "error.provider.grokNotStartedHint":
@@ -282,6 +291,8 @@ export const messages = {
     "El endpoint «{provider}» en {host} no aceptó la conexión o la cerró. Comprueba que su servidor esté en marcha y que ningún firewall ni proxy lo bloquee. Luego inténtalo de nuevo.\n{detail}",
   "error.provider.customEndpointCertificate":
     "El equipo que ejecuta OpenBot no confía en el certificado de seguridad del endpoint «{provider}» en {host}. En Ajustes del servidor → Proveedores, usa una dirección con un certificado de confianza, o añade el certificado a ese equipo. Luego inténtalo de nuevo.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "El endpoint «{provider}» en {host} no encontró este modelo ni la dirección de la solicitud. En Ajustes del servidor → Proveedores, revisa la URL base y el ID del modelo de «{provider}». O elige otro modelo. Luego inténtalo de nuevo.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot no pudo conectarse al endpoint «{provider}» en {host}. Revisa su URL base en Ajustes del servidor → Proveedores y la conexión de red del equipo que ejecuta OpenBot. Luego inténtalo de nuevo.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -321,6 +332,8 @@ export const messages = {
     "El proveedor del modelo tuvo un fallo interno. Tu conexión no es la causa. Inténtalo más tarde o elige otro modelo.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Este modelo no está disponible para ti. Elige otro modelo para este agente.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "El proveedor del modelo no encontró este modelo ni la dirección de la solicitud. Elige otro modelo y envía tu mensaje de nuevo.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "La respuesta del modelo se cortó o no era válida. Envía tu mensaje de nuevo o elige otro modelo.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -362,6 +375,8 @@ export const messages = {
     "Grok no se inició porque el ajuste allowed_models de su configuración no incluye su modelo predeterminado. Añade el modelo predeterminado a allowed_models, o elimina allowed_models, y vuelve a intentarlo.",
   "error.provider.opencodeNoAnswer":
     "El modelo de OpenCode terminó el turno sin respuesta. Inténtalo de nuevo o elige otro modelo.",
+  "error.provider.opencodeSubagentNoAnswer":
+    "El subagente terminó sin respuesta. Pide al agente que lo ejecute de nuevo.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "El modelo de OpenCode terminó el turno después de razonar, sin respuesta. Inténtalo de nuevo o elige otro modelo.",
   "error.provider.opencodeToolCallsAsText":
@@ -388,6 +403,8 @@ export const messages = {
     "{provider} se detuvo mientras este servidor tenía poca memoria disponible. Haz que trabajen menos agentes a la vez y luego envía el mensaje de nuevo.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} se detuvo mientras este servidor tenía poca memoria disponible. Haz que trabajen menos agentes a la vez y luego envía el mensaje de nuevo. Un plan superior proporciona más memoria al servidor.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} se detuvo mientras este ordenador tenía poca memoria disponible. Haz que trabajen menos agentes a la vez y luego envía el mensaje de nuevo.",
   "error.provider.chatgptPageFailed": "OpenBot no pudo abrir la página de conexión de ChatGPT.",
   "error.provider.noneReady": "Ningún proveedor de agentes está listo.",
   "error.provider.claudeTurnActive": "Espera a que termine el turno activo de Claude antes de actualizar su contexto.",
@@ -491,6 +508,8 @@ export const messages = {
   "error.provider.mistralSignIn": "Inicia sesión con Mistral o define MISTRAL_API_KEY para usar Mistral.",
   "error.provider.hermesMissing": "Hermes Agent no está instalado. Instálalo y vuelve a intentarlo.",
   "error.provider.hermesNotStarted": "Hermes Agent no se pudo iniciar. Ejecuta `hermes --version` en una terminal.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version} no puede conectarse a OpenBot en Windows. Ejecuta `hermes update` en una terminal para actualizarlo a 0.23.6 o posterior y luego reinicia OpenBot.",
   "error.provider.hermesVersionUnreadable": "No se puede leer la versión de Hermes Agent.",
   "error.provider.hermesSignIn":
     "Inicia sesión con Nous Portal o ejecuta `hermes setup` en una terminal para usar Hermes.",
@@ -597,6 +616,8 @@ export const messages = {
     "Este chat se volvió demasiado grande para enviarlo al modelo. Las imágenes del chat suelen causarlo. OpenBot inició una nueva sesión de {provider} con el historial del chat. Inténtalo de nuevo.",
   "error.provider.opencodeSessionRejected":
     "OpenCode rechazó la solicitud y no indicó la causa. Esto puede ocurrir en un chat largo o después de cambiar de modelo. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Inténtalo de nuevo. Si el error continúa, elige otro modelo o un esfuerzo menor.",
+  "error.provider.opencodeRequestRefused":
+    "El proveedor del modelo rechazó este chat. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Si este error vuelve a aparecer, envía tu mensaje en un hilo nuevo o elige otro modelo.\n{detail}",
   "error.provider.opencodeInputRefused":
     "El modelo rechazó el contenido de este chat y no indicó la causa. Un archivo del chat, como un PDF o una imagen, puede causarlo. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Envía tu mensaje de nuevo sin el archivo o elige otro modelo.",
   "error.provider.opencodeImageRequestCancelled":

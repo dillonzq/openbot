@@ -158,6 +158,7 @@ export const messages = defineMessages("provider", {
   "provider.picker.usageLimitResets": "{limit} · Resets {time}",
   "provider.picker.usageLimitLabel": "{name}, usage limit reached",
   "provider.picker.usageLimitResetsLabel": "{name}, usage limit reached, resets {time}",
+  "provider.picker.thinking": "Thinking",
   "provider.picker.effort": "Effort",
   "provider.picker.effortLabel": "Agent reasoning effort",
   "provider.picker.effortFixed": "{effort}, set by {provider}",
@@ -318,6 +319,9 @@ export const messages = defineMessages("provider", {
   "provider.settings.noMatch": 'No provider matches "{query}".',
   "provider.settings.noConnectedMatch": 'No connected provider matches "{query}".',
   "provider.settings.defaultHint": "New agents start with this provider.",
+  "provider.settings.defaultModel": "Default model",
+  "provider.settings.defaultModelHint": "New agents start with this model.",
+  "provider.settings.useRecommended": "Use recommended",
   "provider.settings.accountsWaiting": {
     one: "{accounts} · {count} needs sign-in",
     other: "{accounts} · {count} need sign-in",

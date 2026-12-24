@@ -379,7 +379,10 @@ the first mention in `recipientAgentId` reaches all of them, and the Team API wi
 A message that opens with typed "@Name"s and no tag ("@Ana @Ben, ideas?") goes to each member with
 that exact name (case-insensitive, the longest name wins), also with no routing turn. The host reads it; the contract
 parser does not change. A routine run reads its text in the same way. A request to more than one
-member does not continue the task of the message it replies to. "continue" (or "resume", "go on",
+member does not continue the task of the message it replies to. A reply that names one member does not
+move a task that another member works on (`workForRecipient`): the named member gets the message in its own
+open part of that task, or in a new task, and the other member goes on. A stopped or failed task, and
+a task that waits for a retry or for a usage limit, moves to the named member. "continue" (or "resume", "go on",
 "keep going") continues each stopped root task of the newest request that has one. A failed root
 task continues only when no root task is stopped. When the message has a recipient, that member's
 own stopped (or else failed) task continues first. Older open work does not block it, and a member
@@ -398,13 +401,32 @@ request is queued, running or waiting: another task made it post the same answer
 that root task is completed, a call is refused too, and the refusal gives the member's answer and the id of
 that task, because the caller's packet leaves the answer out. A call with that id in `dependencies` starts
 a later step, such as a deploy after a merge (#36362). After the member has completed such a step, more
-steps need no id. The packet of the step tells the member not to write its earlier answer again. The limit is eight automatic assignments per root request and, by default, two active assignments
+steps need no id. The packet of the step tells the member not to write its earlier answer again. By default, the limit is eight automatic assignments per root request and two active assignments
 per channel (`CHANNEL_PARALLEL_LIMIT`). A person who can chat with every member sets 1 to 8 for one
 channel in Channel settings > Agents at once (command `set-parallel-limit`, stored as
 `parallelLimit`). A higher limit starts queued work at once; a lower limit lets running work finish.
 A joined server has the setting with the optional `channel-parallel-limit-v1` capability.
+The same person sets the automatic assignments per root request for one channel in Channel
+settings > Handoffs per request (8, 16, 32 or 64; command `set-assignment-limit`, stored as
+`assignmentLimit`, 1 to 64 on the wire, capability `channel-assignment-limit-v1`). The next
+handoff reads the new limit; a stopped task stays stopped until a person continues it. **Continue
+for longer** on the stopped-task card saves a higher limit for the channel and then continues the
+tasks that the limit stopped (#4857).
+The limit and **Stop** pause only the queued, running and waiting subtasks: a
+subtask that had already failed or paused keeps its state and its own reason. **Continue** and
+**Reassign** on a parent task skip a subtask, with its own subtasks, that a person's follow-up replaced
+(`The parent request changed.`) and that the parent no longer has in its `dependencies` (#19970). They
+do not skip it when a task that starts again depends on it, or after a person continued it.
+
+A failed subtask holds its parent until a person continues it or the parent's agent replaces it. When
+an agent calls `channel_assign` while its task waits for a failed subtask, the host refuses the call
+one time in that turn and lists the failed subtasks with their reasons. The agent calls again with
+`replacesTaskIds`. The host cancels each named subtask with its own open subtasks, and puts the new
+subtask in its place in the `dependencies` of the parent and of each other open task. An empty list
+replaces nothing. A second call with no list also replaces nothing, because a thread that is open
+during an upgrade can have the old tool schema.
 A follow-up from a person that continues a task sets the count of its root
-task to 0, as **Continue** does, so the agents get eight new assignments for the changed request (#27349).
+task to 0, as **Continue** does, so the agents get the full limit again for the changed request (#27349).
 A handoff or a routine request does not change the count.
 
 An agent can also give work to a channel from another conversation, such as its direct chat with
@@ -559,13 +581,17 @@ The change is a `save` through the command queue (`ChannelService.agentSave`), w
 from the stored channel when its turn comes, and the actor id `agent:<agentId>`. A new channel's id
 comes from the tool call id, so a retried call makes no second channel. Members must exist and not
 be hidden, and the lead must be a member; an icon removes an image, as in the channel settings.
-These changes write no `channel-change` note. Outside a channel, they need a turn of only this
-computer's user's messages, in the agent's own chat or in a side thread that the person opened or
-branched (no routine or messaging link): an external chat, a routine run or an agent message can
-carry text from outside, and the Team API checks a team member's agent access. Inside a channel task,
-they need a task whose request this computer's user wrote (`ChannelService.requestedByLocalPerson`):
-the same `channelRequester` check as the channel tools, which refuses a routine run, an agent's
-request and a member reply, and also a team member. There, `update_channel` does not change the
+These changes write no `channel-change` note. Outside a channel, they need a turn of only messages
+from the owner or admins of the server (`personCanAdminister`), in the agent's own chat or in a side
+thread that the person opened or branched (no routine or messaging link): an external chat, a routine
+run or an agent message can carry text from outside, and the Team API checks a plain member's agent
+access. Inside a channel task, they need a task whose request a person wrote
+(`ChannelService.requestedByPerson`): the same `channelRequester` check as the channel tools, which
+refuses a routine run, an agent's request and a member reply. Each person who wrote a part of that
+request (`ChannelService.remoteRequesterIds`) must be the owner or an admin. That includes the people
+behind the tasks above it: `channel_assign` keeps only the source messages that the agent names, so the
+check reads each parent task, and `channel_transfer` keeps the source messages that people wrote. Each refusal names its
+cause and the next step (#37020). There, `update_channel` does not change the
 task's own channel: the channel tools change it, write the note, and keep the caller's work from
 stopping. Webhook routines still need the agent's own chat.
 
@@ -795,7 +821,7 @@ the capability only when its channel service is connected. When a host does not 
 client, a `channels-changed` event of the open channel reads the list and the page; an event of
 another channel reads only the list. The six channels the reader left last keep their page, so a
 visit shows it at once while the read brings it up to date; a change in such a channel drops its page.
-A stopped-task card names the owner and the start of the request, so several cards differ (#5413). For a run that the assignment limit stopped, the card compares the reason with `CHANNEL_ASSIGNMENT_LIMIT_ERROR` and names the members that passed the work between them. Saved tasks and every host version keep that exact English. The mobile app still shows the English reason. The account API and Signal service add no channel storage or routing.
+A stopped-task card names the owner and the start of the request, so several cards differ (#5413). For a run that the assignment limit stopped, the card compares the reason with `CHANNEL_ASSIGNMENT_LIMIT_ERROR` and shows the number of handoffs (`assignmentCount` of the root task). Saved tasks and every host version keep that exact English. The mobile app still shows the English reason. The account API and Signal service add no channel storage or routing.
 
 Mobile shows channels only on a host that advertises `channel-chats-v1`, and Delete and Restore only
 with `channel-delete-v1`, and Cancel task only with `channel-task-cancel-v1`. It uses the same host channel IDs and commands. The host database stores
@@ -1068,7 +1094,8 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   instructions of an agent, and `messaging_post` refuses a text that is only one of these tokens.
   `finalPost` then keeps the reaction and posts
   nothing, and the adapter's `remove` deletes the status post. An adapter without `remove` edits it
-  to the no-answer text.
+  to the no-answer text. A follow-up turn that ends quiet with no answer, such as a wake after background
+  work with nothing to tell (#37414), ends in the same way. A person's own request keeps the no-answer text.
 - **Quiet end.** On a personal WhatsApp number, a post in another person's chat shows as the
   owner's own message (`WhatsAppConnect.postsAsOwner`). There OpenBot posts no waiting or
   "Working on it…" post: WhatsApp shows "This message was deleted" for each deleted post, and a

@@ -177,6 +177,10 @@ export class OpenBotDatabase {
     return this.#core.dispatch(commandId, events, project);
   }
 
+  deleteEventsAndReceipt(commandId: string): void {
+    this.#core.deleteEventsAndReceipt(commandId);
+  }
+
   commandResult(commandId: string): unknown | undefined {
     return this.#core.commandResult(commandId);
   }
@@ -257,6 +261,10 @@ export class OpenBotDatabase {
     return this.#conversations.readActiveTurnId(agentId, threadId);
   }
 
+  readLastSessionTurnId(providerSessionId: string): string | null {
+    return this.#conversations.readLastSessionTurnId(providerSessionId);
+  }
+
   readLatestMessageTimes(notAfter: string): Map<string, number> {
     return this.#conversations.readLatestMessageTimes(notAfter);
   }
@@ -328,6 +336,10 @@ export class OpenBotDatabase {
 
   readConversationMessagesOfItemType(agentId: string, threadId: string, itemType: string): ConversationMessage[] {
     return this.#conversations.readConversationMessagesOfItemType(agentId, threadId, itemType);
+  }
+
+  readLatestSkillSuggestions(agentId: string, limit: number): ConversationMessage[] {
+    return this.#conversations.readLatestSkillSuggestions(agentId, limit);
   }
 
   readConversationRecoveryMessages(agentId: string, threadId: string | null): ConversationMessage[] {

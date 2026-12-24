@@ -55,6 +55,7 @@ export const messages = defineMessages("conversation", {
   "conversation.header.modelAfterThreadsDetail":
     "{next} starts when the side threads finish. Until then, new messages wait.",
   "conversation.header.modelKeepRunning": "Keep {running}",
+  "conversation.header.modelSwitching": "Switching…",
   "conversation.sidePanel.label": "Side panel",
   "conversation.sidePanel.open": "Open side panel",
   "conversation.sidePanel.close": "Close side panel",
@@ -100,6 +101,9 @@ export const messages = defineMessages("conversation", {
   "conversation.threads.toSide": "Open beside the chat",
   "conversation.threads.toChat": "Open in the chat",
   "conversation.threads.archive": "Archive",
+  "conversation.threads.archiveCard.done": { one: "{count} thread archived", other: "{count} threads archived" },
+  "conversation.threads.archiveCard.showAll": "Show all {count}",
+  "conversation.threads.archiveCard.undone": "Undone",
   "conversation.threads.archived": "Archived",
   "conversation.threads.archivedOlder": "Show older threads",
   "conversation.threads.restore": "Restore",
@@ -163,6 +167,9 @@ export const messages = defineMessages("conversation", {
   "conversation.voice.talkMode.push": "Push to talk",
   "conversation.voice.holdToTalk": "Hold to talk",
   "conversation.voice.downloading": "Getting ready {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Codex live voice cannot start",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT is not downloaded on the computer that runs this agent. This conversation uses the OpenBot voice.",
   "conversation.voice.spaceKey": "Space",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

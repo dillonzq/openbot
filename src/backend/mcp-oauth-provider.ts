@@ -53,12 +53,14 @@ import {
 import type { GoogleMcpUsage } from "./google-mcp-usage";
 import { readLimitedBody } from "./limited-body";
 import { McpOperationError, mcpCall, mcpFailure, mcpSync, toMcpOperationError } from "./mcp-effects";
+import { withHostSignInMetadata } from "./mcp-host-sign-in-metadata";
 import {
   isMicrosoftEntraIssuer,
   isMicrosoftSignInApp,
   type MicrosoftSignIn,
   microsoftIssuersMatch,
   microsoftScopeForResource,
+  withMicrosoftAccountChoice,
   withMicrosoftProtectedResourceMetadata,
 } from "./microsoft-mcp-sign-in";
 import {
@@ -137,6 +139,10 @@ const HIDDEN_FRAME_RETURN_MCP_SERVERS: readonly McpSignInServer[] = [
   { resource: "https://mcp.octoparse.com", issuer: "https://identity.octoparse.com" },
 ];
 
+const KNOWN_APPS_ONLY_MCP_SERVERS: readonly McpSignInServer[] = [
+  { resource: "https://mcp.godaddy.com", issuer: "https://oauth.api.godaddy.com" },
+];
+
 function listsSignInServer(servers: readonly McpSignInServer[], resource: string, issuer: string | undefined): boolean {
   if (!issuer) return false;
   const key = builtInResourceKey(resource);
@@ -168,7 +174,9 @@ export const mcpOAuthRecordSchema = z.object({
     })
     .optional(),
   lostAt: z.number().optional(),
+  signInAskedAt: z.number().optional(),
   neededScope: z.string().optional(),
+  replacedAppScope: z.string().optional(),
   renewalFailedAt: z.number().optional(),
 });
 
@@ -221,7 +229,7 @@ const MCP_REVOCATION_TIMEOUT_MS = 5_000;
 
 const MAX_NEEDED_SCOPE_LENGTH = 1_024;
 
-export type McpSignInOffer = "none" | "offered" | "refused";
+export type McpSignInOffer = "none" | "offered" | "refused" | "known-apps-only";
 
 export interface McpSignIn {
   readonly provider: OAuthClientProvider;
@@ -265,6 +273,8 @@ export interface McpOAuthAuthority {
   needsSignIn: (url: string) => boolean;
   additionalScopes: (url: string) => string[] | undefined;
   hasSignIn: (url: string) => boolean;
+  asksForSignIn: (url: string) => boolean;
+  recordSignInAsked: (url: string, asked: boolean) => Effect.Effect<void, McpOperationError>;
   signInOffer: (url: string) => Effect.Effect<McpSignInOffer>;
   signOut: (url: string) => Effect.Effect<void, McpOperationError>;
   forget: (url: string) => Effect.Effect<void, McpOperationError>;
@@ -444,8 +454,11 @@ export class McpOAuth implements McpOAuthAuthority {
   #fetch(key: string, signal: AbortSignal): FetchLike {
     const { lookup, googleSignIn } = this.#options;
     const resource = mcpOAuthServerUrl(key);
-    const base = withMicrosoftProtectedResourceMetadata(
-      secureOAuthFetch({ signal, resource, ...(lookup ? { lookup } : {}) }),
+    const base = withHostSignInMetadata(
+      withMicrosoftProtectedResourceMetadata(
+        secureOAuthFetch({ signal, resource, ...(lookup ? { lookup } : {}) }),
+        resource,
+      ),
       resource,
     );
     if (!googleSignIn) return base;
@@ -570,7 +583,8 @@ export class McpOAuth implements McpOAuthAuthority {
           const serverLookup = stored?.neededScope === undefined && !refusedAccount ? lookup : "this-server-or-origin";
           return yield* withTimeout(
             Effect.gen(function* () {
-              if (!(yield* namesAuthorizationServer(resource, fetchFn, serverLookup))) return false;
+              const signedInBefore = stored?.tokens !== undefined && stored.replacedAppScope !== undefined;
+              if (!signedInBefore && !(yield* namesAuthorizationServer(resource, fetchFn, serverLookup))) return false;
               return (yield* mcpCall(() => auth(provider, { serverUrl: resource, fetchFn }))) === "REDIRECT";
             }),
             this.#options.refreshTimeoutMs ?? MCP_TOKEN_TIMEOUT_MS,
@@ -633,7 +647,8 @@ export class McpOAuth implements McpOAuthAuthority {
       registrationStatus: () => provider.registrationStatus,
       registrationRedirectRefused: () => provider.redirectRefused,
       signInServerHost: () => provider.signInServerHost,
-      watchRegistration: (fetch) => provider.watchRegistration(this.#googleDiscovery(key, resource, fetch)),
+      watchRegistration: (fetch) =>
+        provider.watchRegistration(this.#googleDiscovery(key, resource, withHostSignInMetadata(fetch, resource))),
       cancelled: () => cancelled,
       exchangeFailed: () => exchangeFailed,
     };
@@ -751,6 +766,24 @@ export class McpOAuth implements McpOAuthAuthority {
     return record?.tokens !== undefined || record?.lostAt !== undefined || record?.app !== undefined;
   }
 
+  asksForSignIn(url: string): boolean {
+    const key = mcpOAuthAccountKey(url);
+    const record = key === null ? undefined : this.#options.storage.read(key);
+    return record?.signInAskedAt !== undefined && !this.hasSignIn(url);
+  }
+
+  readonly recordSignInAsked = Effect.fn("McpOAuth.recordSignInAsked")(function* (
+    this: McpOAuth,
+    url: string,
+    asked: boolean,
+  ) {
+    const key = mcpOAuthAccountKey(url);
+    if (key === null || (asked && (this.hasSignIn(url) || this.#attempts.has(key)))) return;
+    const { signInAskedAt, ...kept } = this.#options.storage.read(key) ?? {};
+    if ((signInAskedAt !== undefined) === asked) return;
+    yield* this.#options.storage.write(key, asked ? { ...kept, signInAskedAt: Date.now() } : kept);
+  }).bind(this);
+
   readonly signInOffer = Effect.fn("McpOAuth.signInOffer")(function* (this: McpOAuth, url: string) {
     const key = mcpOAuthAccountKey(url);
     const record = key === null ? undefined : this.#options.storage.read(key);
@@ -764,6 +797,8 @@ export class McpOAuth implements McpOAuthAuthority {
         Effect.catch(() => Effect.succeed(null)),
       );
       if (!issuer) return "none";
+      if (!record?.app && listsSignInServer(KNOWN_APPS_ONLY_MCP_SERVERS, mcpOAuthServerUrl(key), issuer))
+        return "known-apps-only";
       const client = record?.client;
       if (record?.app || (client && (typeof client.issuer !== "string" || issuersMatch(client.issuer, issuer))))
         return "offered";
@@ -869,7 +904,13 @@ export class McpOAuth implements McpOAuthAuthority {
         : undefined;
     const boundApp = { ...app, ...(issuer ? { issuer } : {}) };
     if (sameClient) {
-      yield* this.#options.storage.write(key, { ...record, app: boundApp });
+      const defaultScope = microsoftScopeForResource(mcpOAuthServerUrl(key)) ?? "";
+      const savedScope = scope || defaultScope;
+      const currentScope = record.app?.scope ?? defaultScope;
+      if (!sameScopes(savedScope, currentScope)) this.#cancelAttempts(key);
+      const signedInScope = record.replacedAppScope ?? currentScope;
+      const replacedAppScope = record.tokens && !sameScopes(savedScope, signedInScope) ? signedInScope : undefined;
+      yield* this.#options.storage.write(key, { ...record, app: boundApp, replacedAppScope });
       return false;
     }
     this.#invalidate(key);
@@ -1171,6 +1212,8 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         token_endpoint_auth_method: "none",
         issuer: builtIn.issuer,
       };
+    if (listsSignInServer(KNOWN_APPS_ONLY_MCP_SERVERS, this.#options.resource, this.#activeIssuer))
+      throw new Error(sourceText("error.backend.mcpRegistrationRefused"));
     const authorized = this.#exchangingCode ? this.#authorizedClient : undefined;
     const client = this.#registeredClient ?? authorized ?? this.#credential(record.client);
     this.recordSecret(record.client?.client_secret);
@@ -1459,8 +1502,9 @@ class McpOAuthClientProvider implements OAuthClientProvider {
           tokens,
           obtainedAt: Date.now(),
           lostAt: undefined,
+          signInAskedAt: undefined,
           renewalFailedAt: undefined,
-          ...(this.#exchangingCode ? { neededScope: undefined } : {}),
+          ...(this.#exchangingCode ? { neededScope: undefined, replacedAppScope: undefined } : {}),
         });
         this.#registeredClient = undefined;
       }),
@@ -1573,7 +1617,8 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         const scoped = app?.scope
           ? withAppScope(serverPromptUrl, app)
           : withOfflineAccess(serverPromptUrl, this.#discoveryState?.authorizationServerMetadata);
-        const url = withGoogleOfflineAccess(withNeededScope(scoped, neededScope, tokens?.scope));
+        const prompted = serverPublishesPrompt(authorizationUrl) ? scoped : withMicrosoftAccountChoice(scoped);
+        const url = withGoogleOfflineAccess(withNeededScope(prompted, neededScope, tokens?.scope));
         const clientId = url.searchParams.get("client_id");
         const google = this.#options.googleSignIn;
         if (google && clientId === google.clientId) {
@@ -1921,6 +1966,12 @@ function describeUnusableRedirectUrl(redirectUrl: string): string | null {
   return null;
 }
 
+function serverPublishesPrompt(authorizationUrl: URL): boolean {
+  const { searchParams } = authorizationUrl;
+  const sdkPrompts = searchParams.get("scope")?.includes("offline_access") ? 1 : 0;
+  return searchParams.getAll("prompt").length > sdkPrompts;
+}
+
 function withServerPrompt(authorizationUrl: URL): URL {
   const [serverPrompt, ...addedPrompts] = authorizationUrl.searchParams.getAll("prompt");
   if (serverPrompt === undefined || addedPrompts.length === 0) return authorizationUrl;
@@ -1950,6 +2001,11 @@ function scopesWithoutCredentials(record: McpOAuthRecord, scopes: string): strin
 
 function scopeUnion(...scopes: ReadonlyArray<string | null | undefined>): string {
   return [...new Set(scopes.flatMap((scope) => scope?.split(/\s+/).filter(Boolean) ?? []))].join(" ");
+}
+
+function sameScopes(first: string, second: string): boolean {
+  const sorted = (scope: string) => scopeUnion(scope).split(" ").sort().join(" ");
+  return sorted(first) === sorted(second);
 }
 
 function withNeededScope(authorizationUrl: URL, needed: string | undefined, granted: string | undefined): URL {
@@ -2147,7 +2203,7 @@ function isAuthorizationUrlSafe(url: URL): boolean {
 
 const MAX_OAUTH_REDIRECTS = 5;
 
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+export const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export function secureOAuthFetch(options: SecureOAuthFetchOptions = {}): FetchLike {
   const resource = options.resource === undefined ? null : new URL(options.resource);
@@ -2290,7 +2346,7 @@ function isJsonObject(body: string): boolean {
 
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 
-function withoutHash(url: URL): string {
+export function withoutHash(url: URL): string {
   return url.href.replace(/#.*$/, "");
 }
 
@@ -2395,7 +2451,9 @@ function errorKind(error: unknown): string {
 }
 
 function needsNewGrant(record: McpOAuthRecord): boolean {
-  return record.neededScope !== undefined || record.renewalFailedAt !== undefined;
+  return (
+    record.neededScope !== undefined || record.replacedAppScope !== undefined || record.renewalFailedAt !== undefined
+  );
 }
 
 function expiringSoon(record: McpOAuthRecord, marginMs = TOKEN_REFRESH_MARGIN_MS): boolean {

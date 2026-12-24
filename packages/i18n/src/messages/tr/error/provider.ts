@@ -31,10 +31,16 @@ export const messages = {
     "{provider} bu mesajı OpenBot araçları olmadan çalıştırdı; bu yüzden ajan takım arkadaşlarına ulaşamadı, tarayıcıyı kullanamadı ve dosya ekleyemedi. Yeniden deneyin.",
   "error.provider.acpToolsMissingInChat":
     "{provider} bu sohbette OpenBot araçlarını yüklemedi; bu yüzden ajan burada takım arkadaşlarına ulaşamaz, tarayıcıyı kullanamaz ve dosya ekleyemez. Araçları yeniden yüklemek için yeni bir sohbet başlatın.",
+  "error.provider.acpRefusesOpenBotTools":
+    "{provider} OpenBot araçlarını kabul etmiyor; bu yüzden bu ajan onlar olmadan çalışır. Takım arkadaşlarına ulaşamaz, tarayıcıyı kullanamaz, dosya ekleyemez ve MCP sunucularınızı kullanamaz.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider}, {name} MCP sunucusunu başlatamadı, bu yüzden yanıt durdu. Bu sunucu OpenBot'ta değil, kendi {provider} ayarlarınızda. Sunucuyu orada kaldırın veya onarın, ardından yeni bir sohbet başlatın.",
   "error.provider.endpointsReadOnly":
     "Kayıtlı uç noktalar OpenBot'un daha yeni bir sürümüyle yazılmış veya dosya okunamıyor. Değiştirmek için OpenBot'u güncelleyin.",
+  "error.provider.endpointsNewer":
+    "Kayıtlı uç noktaları OpenBot'un daha yeni bir sürümü yazdı. Değiştirmek için OpenBot'u güncelleyin.",
+  "error.provider.endpointsUnreadable":
+    "OpenBot kayıtlı uç noktaları okuyamıyor, bu yüzden değişikliği kaydetmedi. Sunucu ayarları → Sağlayıcılar → Kendi sağlayıcınız bölümünde yeni bir liste başlatın. Sonra yeniden deneyin.",
   "error.provider.endpointNoSecureStorage":
     "Bu bilgisayarda güvenli depolama yok, bu yüzden bir API anahtarı veya üstbilgi kaydedilemez. Onları kaldırın veya kimlik bilgisi gerektirmeyen bir uç nokta kullanın.",
   "error.provider.endpointDuplicate":
@@ -151,6 +157,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "Bir başlığın adı fazla uzun.",
   "error.provider.headerNameDuplicate": "İki üstbilginin adı aynı.",
   "error.provider.headerValueInvalid": "Bir başlığın değeri yok ya da fazla uzun.",
+  "error.provider.headerValueCharacter": "Bir üstbilgi değerinde HTTP'nin izin vermediği bir karakter var.",
   "error.provider.headerValueMissing": "{name} başlığı için bir değer girin.",
   "error.provider.apiKeyTooLong": "API anahtarı fazla uzun.",
   "error.provider.localOnly": "Sağlayıcıları yalnızca ajanları çalıştıran bilgisayardan değiştirebilirsiniz.",
@@ -176,6 +183,8 @@ export const messages = {
     "Claude CLI bulundu ama başlatılamadı. Yeni bir terminalde `claude --version` çalıştırın.",
   "error.provider.claudeManagedNotStarted": "Claude indirildi ancak başlatılamadı. OpenBot içinde yeniden indirin.",
   "error.provider.claudeMissing": "Claude indirilmemiş. Devam etmek için OpenBot'ta indirin.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "Bu Claude Code, OpenBot’un verdiği dosyaları açamıyor. Bu, WSL içinde çalıştığında olabilir. Sağlayıcılar’da Claude için “OpenBot sürümünü kullan” görünüyorsa onu seçin. Görünmüyorsa OpenBot’u çalıştıran bilgisayarda bu Claude Code’u PATH’ten kaldırın ve OpenBot’u yeniden başlatın.",
   "error.provider.grokOutdated":
     "Grok CLI {version} eski kalmış. OpenBot için 1.0.5 ya da daha yeni bir sürüm gerekir.",
   "error.provider.grokNotStarted": "Grok CLI bulundu ama başlatılamadı.",
@@ -275,6 +284,8 @@ export const messages = {
     '{host} adresindeki "{provider}" uç noktası bağlantıyı kabul etmedi veya kapattı. Sunucusunun çalıştığından ve bir güvenlik duvarının ya da proxy\'nin onu engellemediğinden emin olun. Ardından tekrar deneyin.\n{detail}',
   "error.provider.customEndpointCertificate":
     'OpenBot\'u çalıştıran bilgisayar, {host} adresindeki "{provider}" uç noktasının güvenlik sertifikasına güvenmiyor. Sunucu ayarları → Sağlayıcılar bölümünde güvenilir sertifikası olan bir adres kullanın veya sertifikayı o bilgisayara ekleyin. Ardından tekrar deneyin.\n{detail}',
+  "error.provider.customEndpointRequestNotFound":
+    '{host} adresindeki "{provider}" uç noktası bu modeli veya isteğin adresini bulamadı. Sunucu ayarları → Sağlayıcılar bölümünde "{provider}" için Temel URL\'yi ve model kimliğini kontrol edin. Ya da başka bir model seçin. Ardından tekrar deneyin.\n{detail}',
   "error.provider.customEndpointUnreachable":
     "OpenBot, {host} adresindeki \"{provider}\" uç noktasına bağlanamadı. Sunucu ayarları → Sağlayıcılar bölümünde Temel URL'sini ve OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin. Ardından tekrar deneyin.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -314,6 +325,8 @@ export const messages = {
     "Model sağlayıcısında kendi tarafında bir hata oluştu. Sebep sizin bağlantınız değil. Daha sonra tekrar deneyin veya başka bir model seçin.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Bu model sizin için kullanılamıyor. Bu ajan için başka bir model seçin.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "Model sağlayıcısı bu modeli veya isteğin adresini bulamadı. Başka bir model seçin, ardından mesajınızı tekrar gönderin.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "Modelin yanıtı yarıda kesildi veya geçerli değildi. Mesajınızı tekrar gönderin veya başka bir model seçin.\n{detail}",
   "error.provider.opencodeOutputLimit":
@@ -356,6 +369,8 @@ export const messages = {
     "Grok başlamadı, çünkü yapılandırmasındaki allowed_models ayarı varsayılan modelini içermiyor. Varsayılan modeli allowed_models listesine ekleyin veya allowed_models ayarını kaldırın, sonra yeniden deneyin.",
   "error.provider.opencodeNoAnswer":
     "OpenCode modeli turu yanıt vermeden bitirdi. Tekrar deneyin veya başka bir model seçin.",
+  "error.provider.opencodeSubagentNoAnswer":
+    "Alt ajan yanıt vermeden bitti. Ajandan onu yeniden çalıştırmasını isteyin.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode modeli turu akıl yürütmesinden sonra yanıt vermeden bitirdi. Tekrar deneyin veya başka bir model seçin.",
   "error.provider.opencodeToolCallsAsText":
@@ -382,6 +397,8 @@ export const messages = {
     "{provider}, bu sunucunun belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider}, bu sunucunun belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin. Daha büyük bir plan sunucuya daha fazla bellek sağlar.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider}, bu bilgisayarın belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin.",
   "error.provider.chatgptPageFailed": "ChatGPT bağlantı sayfası OpenBot tarafından açılamadı.",
   "error.provider.noneReady": "Hazır bir ajan sağlayıcısı yok.",
   "error.provider.claudeTurnActive": "Bağlamını yenilemeden önce etkin Claude turunu bekleyin.",
@@ -488,6 +505,8 @@ export const messages = {
   "error.provider.hermesMissing": "Hermes Agent yüklü değil. Yükleyin ve yeniden deneyin.",
   "error.provider.hermesNotStarted":
     "Hermes Agent başlatılamadı. Bir terminalde `hermes --version` komutunu çalıştırın.",
+  "error.provider.hermesOutdated":
+    "Hermes Agent {version}, Windows'ta OpenBot'a bağlanamıyor. 0.23.6 veya daha yenisine güncellemek için bir terminalde `hermes update` komutunu çalıştırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.hermesVersionUnreadable": "Hermes Agent sürümü okunamıyor.",
   "error.provider.hermesSignIn":
     "Hermes'i kullanmak için Nous Portal ile oturum açın veya bir terminalde `hermes setup` komutunu çalıştırın.",
@@ -594,6 +613,8 @@ export const messages = {
     "Bu sohbet, modele gönderilemeyecek kadar büyüdü. Bunun nedeni çoğu zaman sohbetteki görsellerdir. OpenBot, sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Tekrar deneyin.",
   "error.provider.opencodeSessionRejected":
     "OpenCode isteği reddetti ve nedenini belirtmedi. Bu, uzun bir sohbette veya model değişikliğinden sonra olabilir. OpenBot, sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Yeniden deneyin. Hata sürerse başka bir model veya daha düşük bir efor seçin.",
+  "error.provider.opencodeRequestRefused":
+    "Model sağlayıcısı bu sohbeti reddetti. OpenBot, sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Bu hata yeniden görünürse mesajınızı yeni bir mesaj dizisinde gönderin veya başka bir model seçin.\n{detail}",
   "error.provider.opencodeInputRefused":
     "Model bu sohbetin içeriğini reddetti ve nedenini belirtmedi. Buna sohbetteki bir dosya, örneğin bir PDF veya görsel neden olabilir. OpenBot, sohbet geçmişiyle yeni bir OpenCode oturumu başlattı. Mesajınızı dosya olmadan yeniden gönderin veya başka bir model seçin.",
   "error.provider.opencodeImageRequestCancelled":

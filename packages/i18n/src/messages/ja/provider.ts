@@ -162,6 +162,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · {time} にリセット",
   "provider.picker.usageLimitLabel": "{name}、使用量の上限に達しました",
   "provider.picker.usageLimitResetsLabel": "{name}、使用量の上限に達しました、{time} にリセット",
+  "provider.picker.thinking": "思考",
   "provider.picker.effort": "推論の強さ",
   "provider.picker.effortLabel": "エージェントの推論の強さ",
   "provider.picker.effortFixed": "{effort}（{provider} が固定）",
@@ -305,6 +306,9 @@ export const messages = {
   "provider.account.poolChip": "プール",
   "provider.account.poolCount": "{accounts}のプール",
   "provider.account.poolInUse": "{pool} · {name} を使用中",
+  "provider.settings.defaultModel": "デフォルトのモデル",
+  "provider.settings.defaultModelHint": "新しいエージェントはこのモデルで始まります。",
+  "provider.settings.useRecommended": "おすすめを使用",
   "provider.settings.accountsPooledDescription":
     "{max} 件中 {count} 件。エージェントはこれらのアカウントを共有します。",
   "provider.settings.disconnectTitle": "{name} を切断しますか？",

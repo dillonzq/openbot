@@ -175,6 +175,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · يُعاد التعيين {time}",
   "provider.picker.usageLimitLabel": "{name}، تم بلوغ حد الاستخدام",
   "provider.picker.usageLimitResetsLabel": "{name}، تم بلوغ حد الاستخدام، يُعاد التعيين {time}",
+  "provider.picker.thinking": "التفكير",
   "provider.picker.effort": "الجهد",
   "provider.picker.effortLabel": "جهد التفكير لدى الوكيل",
   "provider.picker.effortFixed": "{effort}، يحدده {provider}",
@@ -343,6 +344,9 @@ export const messages = {
   "provider.settings.noMatch": "لا يوجد مزوّد يطابق «{query}».",
   "provider.settings.noConnectedMatch": "لا يوجد مزوّد متصل يطابق «{query}».",
   "provider.settings.defaultHint": "تبدأ الوكلاء الجدد بهذا المزوّد.",
+  "provider.settings.defaultModel": "النموذج الافتراضي",
+  "provider.settings.defaultModelHint": "تبدأ الوكلاء الجدد بهذا النموذج.",
+  "provider.settings.useRecommended": "استخدام الموصى به",
   "provider.settings.accountsWaiting": {
     zero: "{accounts}",
     one: "{accounts} · حساب واحد يحتاج إلى تسجيل الدخول",

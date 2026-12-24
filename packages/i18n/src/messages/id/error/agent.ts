@@ -85,6 +85,12 @@ export const messages = {
     "Model agen “{model}” yang dipilih tidak tersedia karena tidak tercantum di {provider}. Gunakan salah satu nilai yang dicantumkan {provider} untuk model ini: {models}.",
   "error.agent.modelProviderMismatch": "Model yang dipilih bukan milik penyedia itu.",
   "error.agent.modelNotListed": "Model “{model}” tidak tersedia. Model yang tersedia: {models}.",
+  "error.agent.modelEndpointLoading": "Model “{model}” belum tersedia. {reason} Setelah itu, coba lagi.",
+  "error.agent.endpointLoading": "{runner} membaca perubahan terakhir endpoint ini setelah tugasnya saat ini selesai.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} masih menjalankan pekerjaan latar belakang (perintah latar belakang atau subagen) di obrolan {agents}. {runner} membaca perubahan terakhir endpoint ini setelah pekerjaan itu berhenti, paling lama 30 menit setelah tidak ada aktivitas. Memulai ulang {runner} di {settings} akan langsung membaca perubahan itu dan menghentikan pekerjaan tersebut.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} masih menjalankan pekerjaan latar belakang (perintah latar belakang atau subagen) di obrolannya. {runner} membaca perubahan terakhir endpoint ini setelah pekerjaan itu berhenti, paling lama 30 menit setelah tidak ada aktivitas. Memulai ulang {runner} di {settings} akan langsung membaca perubahan itu dan menghentikan pekerjaan tersebut.",
   "error.agent.providerNotListed":
     "Saat ini tidak ada model {provider} yang tersedia. Panggil list_models untuk melihat model yang tersedia.",
   "error.agent.providerNotReady":
@@ -136,6 +142,10 @@ export const messages = {
     "{provider} terus-menerus menulis teks yang sama sehingga OpenBot menghentikan giliran ini. Kirim ulang pesan atau pilih model lain.",
   "error.agent.answerCutOff":
     "Agen berhenti sebelum menyelesaikan jawabannya sehingga jawaban tidak lengkap. Kirim ulang pesan.",
+  "error.agent.routineProviderStopped":
+    "Rutinitas ini berhenti karena {provider} berhenti secara tak terduga. Pekerjaannya mungkin belum selesai. Minta agen untuk menyelesaikannya, atau jalankan lagi rutinitas ini.",
+  "error.agent.routineRestarted":
+    "Rutinitas ini berhenti karena OpenBot dimulai ulang. Pekerjaannya mungkin belum selesai. Minta agen untuk menyelesaikannya, atau jalankan lagi rutinitas ini.",
   "error.agent.compactionConnectionLost":
     "Koneksi terputus saat agen memadatkan konteksnya sehingga tugas berhenti. Periksa koneksi internet, lalu kirim pesan untuk melanjutkan.",
   "error.agent.compactionConnectionLostAddress":
@@ -194,6 +204,14 @@ export const messages = {
   "error.agent.webSearchBusy":
     "Terlalu banyak pencarian dan pertanyaan sampingan sedang diproses. Coba lagi sebentar lagi.",
   "error.agent.webSearchFailed": "Pencarian web belum selesai. Coba lagi.",
+  "error.agent.webSearchAccount":
+    "Akun {provider} ini tidak dapat menggunakan pencarian web. Periksa paketnya, atau masuk ke {provider} dengan akun lain.",
+  "error.agent.webSearchRefused":
+    "{provider} menolak pencarian web. Layanan ini mungkin memblokir jaringan ini: beberapa layanan memblokir VPN, proksi, atau negara tertentu. Akun ini mungkin juga tidak diizinkan untuk mencari. Nonaktifkan VPN atau gunakan jaringan lain, lalu cari lagi. Jika gagal lagi, periksa akun {provider}.",
+  "error.agent.webSearchProviderBusy": "{provider} sedang sibuk. Tunggu beberapa menit, lalu cari lagi.",
+  "error.agent.webSearchOffline":
+    "OpenBot gagal terhubung ke {provider} untuk pencarian web. Periksa koneksi internet, lalu cari lagi.",
+  "error.agent.webSearchUnavailable": "{provider} gagal melakukan pencarian web.",
   "error.agent.busyMessageModeLocalOnly":
     "Cara menangani pesan saat agen bekerja hanya dapat diatur di komputer yang menjalankan agen.",
   "error.agent.backupModelsLocalOnly": "Model cadangan hanya dapat diatur di komputer yang menjalankan agen.",
@@ -215,6 +233,8 @@ export const messages = {
     "Memori server ini hampir habis. Pesan Anda masuk antrean dan mulai diproses saat memori tersedia. Paket yang lebih besar menyediakan lebih banyak memori untuk server.",
   "error.agent.lowMemoryServer":
     "Memori server ini hampir habis. Pesan Anda masuk antrean dan mulai diproses saat memori tersedia.",
+  "error.agent.lowMemoryComputer":
+    "Memori komputer ini hampir habis. Pesan Anda masuk antrean dan mulai diproses saat memori tersedia. Tutup aplikasi yang tidak Anda gunakan untuk membebaskan memori.",
   "error.agent.workspaceOnlyToolMissing":
     "Izin Hanya ruang kerja memerlukan {tool}, tetapi OpenBot tidak menemukannya. Instal alat tersebut atau pilih Akses penuh di pengaturan agen.",
   "error.agent.codexSandboxUnavailable":

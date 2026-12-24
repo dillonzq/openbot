@@ -56,6 +56,7 @@ export const messages = {
   "conversation.header.modelAfterThreadsDetail":
     "사이드 스레드가 끝나면 {next}이(가) 시작돼요. 그때까지 새 메시지는 기다려요.",
   "conversation.header.modelKeepRunning": "{running} 유지",
+  "conversation.header.modelSwitching": "전환 중…",
   "conversation.sidePanel.label": "사이드 패널",
   "conversation.sidePanel.open": "사이드 패널 열기",
   "conversation.sidePanel.close": "사이드 패널 닫기",
@@ -101,6 +102,9 @@ export const messages = {
   "conversation.threads.toSide": "채팅 옆에 열기",
   "conversation.threads.toChat": "채팅에서 열기",
   "conversation.threads.archive": "보관",
+  "conversation.threads.archiveCard.done": { other: "스레드 {count}개를 보관했습니다" },
+  "conversation.threads.archiveCard.showAll": "{count}개 모두 보기",
+  "conversation.threads.archiveCard.undone": "실행 취소됨",
   "conversation.threads.archived": "보관됨",
   "conversation.threads.archivedOlder": "이전 스레드 보기",
   "conversation.threads.restore": "복원",
@@ -164,6 +168,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "누르고 말하기",
   "conversation.voice.holdToTalk": "길게 눌러 말하기",
   "conversation.voice.downloading": "준비 중 {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Codex 라이브 음성을 시작할 수 없어요",
+  "conversation.voice.liveCodexMissing.description":
+    "이 에이전트를 실행하는 컴퓨터에 ChatGPT가 다운로드되어 있지 않아요. 이 대화는 OpenBot 음성을 사용해요.",
   "conversation.voice.spaceKey": "스페이스 바",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

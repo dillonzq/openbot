@@ -149,6 +149,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · รีเซ็ต {time}",
   "provider.picker.usageLimitLabel": "{name} ถึงขีดจำกัดการใช้งานแล้ว",
   "provider.picker.usageLimitResetsLabel": "{name} ถึงขีดจำกัดการใช้งานแล้ว รีเซ็ต {time}",
+  "provider.picker.thinking": "การคิด",
   "provider.picker.effort": "ระดับความพยายาม",
   "provider.picker.effortLabel": "ระดับความพยายามในการคิดของเอเจนต์",
   "provider.picker.effortFixed": "{effort} กำหนดโดย {provider}",
@@ -304,6 +305,9 @@ export const messages = {
   "provider.settings.noMatch": "ไม่มีผู้ให้บริการที่ตรงกับ “{query}”",
   "provider.settings.noConnectedMatch": "ไม่มีผู้ให้บริการที่เชื่อมต่อแล้วที่ตรงกับ “{query}”",
   "provider.settings.defaultHint": "เอเจนต์ใหม่จะเริ่มต้นด้วยผู้ให้บริการนี้",
+  "provider.settings.defaultModel": "โมเดลเริ่มต้น",
+  "provider.settings.defaultModelHint": "เอเจนต์ใหม่จะเริ่มต้นด้วยโมเดลนี้",
+  "provider.settings.useRecommended": "ใช้ที่แนะนำ",
   "provider.settings.accountsWaiting": {
     other: "{accounts} · {count} บัญชีต้องลงชื่อเข้าใช้",
   },

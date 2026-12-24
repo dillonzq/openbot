@@ -86,6 +86,12 @@ export const messages = {
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} biedt het niet aan. Gebruik een van deze waarden die {provider} voor dit model aanbiedt: {models}.",
   "error.agent.modelProviderMismatch": "Het gekozen model hoort niet bij die aanbieder.",
   "error.agent.modelNotListed": "Model “{model}” is niet beschikbaar. Beschikbare modellen: {models}.",
+  "error.agent.modelEndpointLoading": "Model “{model}” is nog niet beschikbaar. {reason} Probeer het daarna opnieuw.",
+  "error.agent.endpointLoading": "{runner} leest de laatste wijziging van dit endpoint wanneer de huidige taak stopt.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} heeft nog achtergrondwerk (een achtergrondopdracht of subagent) in de chats van {agents}. {runner} leest de laatste wijziging van dit endpoint wanneer dat werk stopt, tot 30 minuten nadat het stil wordt. Een herstart van {runner} in {settings} leest hem nu en stopt dat werk.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} heeft nog achtergrondwerk (een achtergrondopdracht of subagent) in zijn chats. {runner} leest de laatste wijziging van dit endpoint wanneer dat werk stopt, tot 30 minuten nadat het stil wordt. Een herstart van {runner} in {settings} leest hem nu en stopt dat werk.",
   "error.agent.providerNotListed":
     "Er is nu geen model van {provider} beschikbaar. Roep list_models aan om de beschikbare modellen te zien.",
   "error.agent.providerNotReady": "{provider} kan nu niet werken: {reason} De gebruiker lost dit op in {settings}.",
@@ -142,6 +148,10 @@ export const messages = {
     "{provider} schreef steeds opnieuw dezelfde tekst, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
   "error.agent.answerCutOff":
     "De agent stopte voordat het antwoord klaar was, dus het antwoord is niet volledig. Stuur het bericht opnieuw.",
+  "error.agent.routineProviderStopped":
+    "Deze routine is gestopt omdat {provider} onverwacht stopte. Het werk is misschien niet klaar. Vraag de agent om het af te maken, of voer de routine opnieuw uit.",
+  "error.agent.routineRestarted":
+    "Deze routine is gestopt omdat OpenBot opnieuw is gestart. Het werk is misschien niet klaar. Vraag de agent om het af te maken, of voer de routine opnieuw uit.",
   "error.agent.compactionConnectionLost":
     "De verbinding viel weg terwijl de agent zijn context comprimeerde, dus de taak is gestopt. Controleer je internetverbinding en stuur dan een bericht om verder te gaan.",
   "error.agent.compactionConnectionLostAddress":
@@ -201,6 +211,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "Zoeken op het web vereist een Codex-aanmelding met een ChatGPT-account.",
   "error.agent.webSearchBusy": "Er lopen te veel zoekopdrachten en zijvragen. Probeer het zo opnieuw.",
   "error.agent.webSearchFailed": "De webzoekopdracht is niet voltooid. Probeer het opnieuw.",
+  "error.agent.webSearchAccount":
+    "Dit {provider}-account kan zoeken op het web niet gebruiken. Controleer het abonnement, of meld je met een ander account aan bij {provider}.",
+  "error.agent.webSearchRefused":
+    "{provider} heeft de webzoekopdracht geweigerd. Misschien blokkeert de dienst dit netwerk: sommige diensten blokkeren vpn's, proxy's of bepaalde landen. Misschien mag het account ook niet zoeken. Zet de vpn uit of gebruik een ander netwerk en zoek dan opnieuw. Mislukt het weer, controleer dan het {provider}-account.",
+  "error.agent.webSearchProviderBusy": "{provider} is bezet. Wacht een paar minuten en zoek dan opnieuw.",
+  "error.agent.webSearchOffline":
+    "OpenBot kon voor de webzoekopdracht geen verbinding maken met {provider}. Controleer de internetverbinding en zoek dan opnieuw.",
+  "error.agent.webSearchUnavailable": "{provider} kon de webzoekopdracht niet uitvoeren.",
   "error.agent.busyMessageModeLocalOnly":
     "Wat berichten doen terwijl de agent werkt, kun je alleen instellen op de computer waarop de agent draait.",
   "error.agent.backupModelsLocalOnly": "Reservemodellen kun je alleen instellen op de computer waarop de agent draait.",
@@ -222,6 +240,8 @@ export const messages = {
     "Deze server heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is. Met een groter abonnement krijgt de server meer geheugen.",
   "error.agent.lowMemoryServer":
     "Deze server heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is.",
+  "error.agent.lowMemoryComputer":
+    "Deze computer heeft weinig geheugen. Je bericht wacht in de wachtrij en start zodra er geheugen vrij is. Sluit apps die je niet gebruikt om geheugen vrij te maken.",
   "error.agent.workspaceOnlyToolMissing":
     "Alleen werkruimte heeft {tool} nodig, maar OpenBot heeft dit niet gevonden. Installeer het, of kies Volledige toegang in de instellingen van de agent.",
   "error.agent.codexSandboxUnavailable":

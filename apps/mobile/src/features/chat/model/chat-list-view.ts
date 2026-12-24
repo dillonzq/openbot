@@ -12,7 +12,7 @@ import {
 } from "./chat-messages";
 import { startOfDay } from "./message-time";
 
-type ChatListRow = ChatMessage | ChatMarkerGroup;
+export type ChatListRow = ChatMessage | ChatMarkerGroup;
 
 export interface ChatListViewInput {
   messages: readonly ChatMessage[];
@@ -85,6 +85,7 @@ const UNGROUPED_KINDS: ReadonlySet<ChatMessage["kind"]> = new Set([
   "plan-stopped",
   "app-suggestion",
   "proactivity-setting",
+  "usage-reading",
   "mcp-sign-in",
   "skill-suggestion",
   "custom-widget",

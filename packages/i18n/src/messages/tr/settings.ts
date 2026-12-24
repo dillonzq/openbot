@@ -157,6 +157,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Kullan",
   "settings.externalLinks.fallback.title": "{name} açılamadı",
   "settings.externalLinks.fallback.description": "Bağlantı varsayılan tarayıcıda açıldı.",
+  "settings.linkSource.title": "Sitelere OpenBot'tan geldiğinizi bildir",
+  "settings.linkSource.description": "Sohbetten açtığınız web bağlantılarına utm_source=openbot ekler.",
   "settings.sendShortcut.title": "Gönderme kısayolu",
   "settings.sendShortcut.description": "Bu cihazda ve tarayıcıda mesaj gönderen tuşları seçin.",
   "settings.chatOrder.description":
@@ -391,10 +393,13 @@ export const messages = {
   "settings.notch.xwayland.title": "Yeniden başlatma gerekli",
   "settings.notch.xwayland.description":
     "Wayland'de OpenBot, Dynamic Island'ı diğer uygulamaların üstünde göstermek için XWayland kullanmalıdır. O zamana kadar ada görünmez.",
+  "settings.notch.xwayland.unsupportedTitle": "Bu masaüstünde gösterilmiyor",
   "settings.notch.xwayland.unsupported": "Bu Wayland masaüstünde Dynamic Island diğer uygulamaların üstünde görünemez.",
   "settings.notch.xwayland.restart": "Yeniden başlat",
   "settings.notch.idle.title": "Boşta adayı göster",
   "settings.notch.idle.description": "Etkin durum yokken OpenBot logosunu ve karşılamayı göster.",
+  "settings.notch.idle.descriptionNotch":
+    "Etkin durum yokken OpenBot logosunu ve karşılamayı göster. Çentikli bir ekranda bunları görmek için işaretçiyi çentiğe getirin.",
   "settings.notch.displays.title": "Diğer ekranlarda da göster",
   "settings.notch.displays.description": "Bağlı harici ekranlarda Dynamic Island'ı gösterin.",
   "settings.notch.haptics.title": "Titreşimli geri bildirim",

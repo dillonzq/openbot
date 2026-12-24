@@ -153,6 +153,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · Reset op {time}",
   "provider.picker.usageLimitLabel": "{name}, gebruikslimiet bereikt",
   "provider.picker.usageLimitResetsLabel": "{name}, gebruikslimiet bereikt, reset op {time}",
+  "provider.picker.thinking": "Denken",
   "provider.picker.effort": "Denkniveau",
   "provider.picker.effortLabel": "Redeneerniveau van de agent",
   "provider.picker.effortFixed": "{effort}, vastgezet door {provider}",
@@ -305,6 +306,9 @@ export const messages = {
   "provider.settings.noMatch": "Geen aanbieder komt overeen met “{query}”.",
   "provider.settings.noConnectedMatch": "Geen verbonden aanbieder komt overeen met “{query}”.",
   "provider.settings.defaultHint": "Nieuwe agents starten met deze aanbieder.",
+  "provider.settings.defaultModel": "Standaardmodel",
+  "provider.settings.defaultModelHint": "Nieuwe agents starten met dit model.",
+  "provider.settings.useRecommended": "Aanbevolen gebruiken",
   "provider.settings.accountsWaiting": {
     one: "{accounts} · {count} moet inloggen",
     other: "{accounts} · {count} moeten inloggen",

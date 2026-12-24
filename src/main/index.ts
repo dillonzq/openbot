@@ -47,6 +47,7 @@ import { setDiskRestoreProbe } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { LATEST_SCHEMA_VERSION, NewerDatabaseError } from "../backend/openbot-database-schema";
 import { perfTime } from "../backend/perf-probe-hooks";
+import type { ClosedPeriod } from "../backend/routine-store";
 import { OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { watchAppArchive } from "./app-archive-watch";
 import { readAppVariant, resolveAppIconPath, resolveLogoColorIconPath, resolveMenuBarIconPath } from "./app-icon";
@@ -77,6 +78,8 @@ import { tintDevelopmentIcon } from "./development-worktree-icon";
 import { removeDevinDesktopShellEnvironment } from "./devin-desktop-environment";
 import { stopStuckExitAfterLimit } from "./exit-watchdog";
 import { filePreviewPages } from "./file-preview-pages";
+import { GAME_ENGINE_SCHEME } from "./game-engine-protocol";
+import { watchGpuInfo } from "./gpu-compositing";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
 import { hostedDiskRestoreProbe, takeHostedServerEnvironment } from "./hosted-server-bootstrap";
 import { takeHostingDeveloperKey } from "./hosted-server-service";
@@ -99,6 +102,7 @@ import { browserIpcHandlers } from "./ipc/browser-handlers";
 import { channelFolderIpcHandlers } from "./ipc/channel-folder-handlers";
 import { channelMemoryIpcHandlers } from "./ipc/channel-memory-handlers";
 import { channelRoutineIpcHandlers } from "./ipc/channel-routine-handlers";
+import { chatLinkIpcHandlers } from "./ipc/chat-link-handlers";
 import { computerUseIpcHandlers } from "./ipc/computer-use-handlers";
 import { creditsIpcHandlers } from "./ipc/credits-handlers";
 import { crmIpcHandlers } from "./ipc/crm-handlers";
@@ -109,6 +113,7 @@ import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
 import { emailIpcHandlers } from "./ipc/email-handlers";
 import { emailLinkIpcHandlers } from "./ipc/email-link-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
+import { gameStudioIpcHandlers } from "./ipc/game-studio-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
 import { hostedServerIpcHandlers } from "./ipc/hosted-server-handlers";
@@ -149,6 +154,7 @@ import { vaultIpcHandlers } from "./ipc/vault-handlers";
 import { voiceIpcHandlers } from "./ipc/voice-handlers";
 import { workflowIpcHandlers } from "./ipc/workflow-handlers";
 import { KeepAwake } from "./keep-awake";
+import { leaveUnusableWorkingDirectory, pinUserDataDirectory } from "./launch-working-directory";
 import { stopAppImageCrashpadHandlerAtExit } from "./linux-appimage-crashpad";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import { installLinuxDesktopEntry } from "./linux-desktop-entry";
@@ -164,9 +170,11 @@ import {
 } from "./linux-wayland-output";
 import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
 import { hideMacDockWithoutWindow, setDockIcon } from "./mac-dock";
+import { configureMacGpu } from "./mac-gpu-recovery";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
   BlockedWindowError,
+  bringBackMainWindow,
   configureApplicationMenu,
   createMainWindowController,
   createMainWindowHolder,
@@ -185,6 +193,7 @@ import { flushMainLog, startMainLog } from "./provider-log";
 import { notifyRemoteControlStarted } from "./remote-control-question";
 import { watchRemoteHostDirectory } from "./remote-server-host-directory";
 import { predatesRemoteChatContent } from "./remote-server-summaries";
+import { holdRendererEntry } from "./renderer-entry-hold";
 import { createRendererForwarders } from "./renderer-forwarders";
 import { sendToRenderer } from "./renderer-ipc";
 import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
@@ -203,7 +212,12 @@ import {
   writeStartHalt,
 } from "./server-start-halt";
 import { applyServerTimezone, SERVER_TIMEZONE_PREFERENCE_FILE } from "./server-timezone-preference-store";
-import { configureContentSecurityPolicy, configureRendererPermissions } from "./session-configuration";
+import {
+  configureApplicationProtocol,
+  configureContentSecurityPolicy,
+  configureRendererPermissions,
+  RENDERER_ROOT,
+} from "./session-configuration";
 import { OWNER_PIN_KEY } from "./sidebar-pin-store";
 import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-instance-owner";
 import {
@@ -242,6 +256,7 @@ const logger = createOpenBotLogger("main");
 let crashTrace: TraceFile | null = null;
 let runMarker: RunMarker | null = null;
 let previousUncleanExit: UncleanExitProperties | null = null;
+let closedPeriod: ClosedPeriod | undefined;
 let startAttempts: StartAttempts | null = null;
 let previousStartHalt: StartHaltRecord | null = null;
 let startHaltExitCode: number | null = null;
@@ -367,6 +382,13 @@ if (commandLineUserDataDirectory) {
     ),
   );
 }
+const launchWorkingDirectory = leaveUnusableWorkingDirectory();
+if (launchWorkingDirectory === "moved") {
+  if (commandLineUserDataDirectory) pinUserDataDirectory(app.commandLine, app.getPath("userData"));
+  logger.warn("OpenBot could not open its start folder, so it runs in the home folder or the temporary folder.");
+}
+if (launchWorkingDirectory === "unusable")
+  logger.warn("OpenBot could not open its start folder, the home folder or the temporary folder.");
 app.setName("OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
@@ -388,6 +410,7 @@ if (
 )
   process.exit(0);
 const startedOnXWayland = takeXWaylandRestartMarker(process.env, process.argv);
+const movedForSoftwareRendering = startedOnXWayland === "software-rendering";
 if (
   app.isPackaged &&
   !(serverMode || hostedServer || localServerChildEnvironment) &&
@@ -395,7 +418,7 @@ if (
     (await Effect.runPromise(
       restartOnXWaylandForSoftwareRendering(
         process.env,
-        !readLinuxGpuMode(app.getPath("userData"), false).hardwareAcceleration,
+        !readLinuxGpuMode(app.getPath("userData"), false, movedForSoftwareRendering).hardwareAcceleration,
       ),
     )) ||
     (await Effect.runPromise(restartOnXWaylandWithoutMonitor(process.env))))
@@ -419,15 +442,17 @@ const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (hasSingleInstanceLock) {
   startMainLog(join(app.getPath("userData"), "logs"));
   crashReporter.start({ uploadToServer: false });
-  if (!localServerChild)
-    ({ marker: runMarker, previous: previousUncleanExit } = RunMarker.start({
-      userDataPath: app.getPath("userData"),
-      crashDumpsPath: app.getPath("crashDumps"),
-      appVersion: app.getVersion(),
-      server: hostedServer !== null || serverMode !== null,
-      now: Date.now(),
-      bootedAt: Date.now() - uptime() * 1_000,
-    }));
+  const run = RunMarker.start({
+    userDataPath: app.getPath("userData"),
+    crashDumpsPath: app.getPath("crashDumps"),
+    appVersion: app.getVersion(),
+    server: hostedServer !== null || serverMode !== null,
+    now: Date.now(),
+    bootedAt: Date.now() - uptime() * 1_000,
+  });
+  runMarker = run.marker;
+  closedPeriod = run.closedPeriod;
+  if (!localServerChild) previousUncleanExit = run.previous;
   if (previousUncleanExit)
     logger.warn(
       `The previous run did not quit cleanly (${previousUncleanExit.phase}, ${previousUncleanExit.uptime_class}, ${previousUncleanExit.crash_dump_count} crash dumps).`,
@@ -462,14 +487,21 @@ if (hasSingleInstanceLock) {
     logger.warn("The Wayland session had no monitor, so OpenBot uses XWayland until the next start.");
   if (startedOnXWayland === "above-apps")
     logger.info("The agent dock or the Dynamic Island shows above other apps, so OpenBot uses XWayland.");
-  if (startedOnXWayland === "software-rendering")
-    logger.info("Software rendering is on, so OpenBot uses XWayland: on Wayland its window can stay empty.");
 }
-configureLinuxGpu({
+watchGpuInfo();
+const linuxGpuMode = configureLinuxGpu({
   userDataPath: app.getPath("userData"),
   ownsInstance: hasSingleInstanceLock,
   server: hostedServer !== null || serverMode !== null,
+  movedForSoftwareRendering,
 });
+configureMacGpu({ ownsInstance: hasSingleInstanceLock });
+if (hasSingleInstanceLock && movedForSoftwareRendering)
+  logger.info(
+    linuxGpuMode.hardwareAcceleration
+      ? "The GPU failed on Wayland, so OpenBot uses XWayland with the GPU."
+      : "Software rendering is on, so OpenBot uses XWayland: on Wayland its window can stay empty.",
+  );
 const windowsGpu = configureWindowsGpu({
   ownsInstance: hasSingleInstanceLock,
   userDataPath: app.getPath("userData"),
@@ -503,6 +535,10 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: "openbot-remote-visual",
     privileges: { standard: true, secure: true },
+  },
+  {
+    scheme: GAME_ENGINE_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
   },
   {
     scheme: "openbot-video",
@@ -591,6 +627,7 @@ const {
   forwardVoiceLiveEvent,
   forwardGeminiLiveEvent,
   forwardSpeechModelStatus,
+  forwardGameEngineStatus,
   forwardVoiceServerSettings,
   forwardProviderRuntimeStatus,
   forwardGitHubConnectorStatus,
@@ -874,6 +911,7 @@ function registerIpcHandlers({
   busyMessageMode,
   agentDefaults,
   agentMemoryLimit,
+  agentSkillLimit,
   retention,
   memoryReview,
   skillLearning,
@@ -893,6 +931,7 @@ function registerIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   backgroundCompaction,
+  appStudio,
   promptSuggestions,
   voiceAudio,
   mediaApprovalCredits,
@@ -946,6 +985,7 @@ function registerIpcHandlers({
   voice,
   hostVoiceModel,
   hostSignalHome,
+  gameStudio,
   speech,
   voiceServer,
   geminiLive,
@@ -1017,6 +1057,19 @@ function registerIpcHandlers({
       trace,
       resources: resourceMonitor,
       startup,
+    }),
+    ...gameStudioIpcHandlers({
+      service,
+      engineStatus: gameStudio.engineStatus,
+      saveApp: gameStudio.saveApp,
+      remoteServers,
+      isGameWindow: (contents) => windowHolder.current?.webContents === contents || windows.isGameWindow(contents),
+      windows: {
+        targets: windows.gameWindowTargets,
+        open: windows.openGameWindow,
+        close: windows.closeGameWindow,
+        toggleFullScreen: windows.toggleGameFullScreen,
+      },
     }),
     ...dynamicIslandIpcHandlers({
       dynamicIsland,
@@ -1184,6 +1237,10 @@ function registerIpcHandlers({
       takePending: () => takePendingDeepLink("email")?.link ?? null,
       openInMainWindow: (link) => acceptDeepLink({ kind: "email", link }),
     }),
+    ...chatLinkIpcHandlers({
+      takePending: () => takePendingDeepLink("chat")?.link ?? null,
+      openInMainWindow: (link) => acceptDeepLink({ kind: "chat", link }),
+    }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
     ...routineIpcHandlers({ service, remoteServers, workflows }),
@@ -1225,6 +1282,7 @@ function registerIpcHandlers({
       serverPersonality,
       serverSharedInstructions,
       agentMemoryLimit,
+      agentSkillLimit,
       retention,
       memoryReview,
       skillLearning,
@@ -1235,6 +1293,7 @@ function registerIpcHandlers({
       claudeUserSetup,
       cacheExpiryCompaction,
       backgroundCompaction,
+      appStudio,
       promptSuggestions,
       voiceAudio,
       mediaApprovalCredits,
@@ -1295,6 +1354,7 @@ function registerIpcHandlers({
       dashboardPages: dashboardPagesService,
       machine: machineAlerts,
       providerRuntimes,
+      gameEngine: gameStudio.engine,
       mailbox,
       remoteServers,
       getMainWindow: getDialogParent,
@@ -1315,7 +1375,7 @@ function registerIpcHandlers({
       messageLinks: new MessageLinkRelay({
         remoteServers,
         relay: signInRelayClient,
-        openUrl: (url) => openMessageLink(url, openLink),
+        openUrl: (url, showSource) => openMessageLink(url, showSource, openLink),
       }),
       openExternal: openLink,
       modelVisibility,
@@ -1557,6 +1617,8 @@ function sendDeepLink(window: BrowserWindow, link: RendererDeepLink): boolean {
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openListing, link.link);
     case "email":
       return sendToRenderer(window, IPC_ENDPOINTS.emailLinks.open, link.link);
+    case "chat":
+      return sendToRenderer(window, IPC_ENDPOINTS.chatLinks.open, link.link);
     case "mcp-install":
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openMcpInstall, link.request);
   }
@@ -1688,7 +1750,8 @@ if (!hasSingleInstanceLock) {
       hasMainWindow,
       started: services !== null,
     });
-    if (response === "present" && window) showMainWindow(window);
+    if (response === "present" && window && deepLink) showMainWindow(window);
+    else if (response === "present" && window) void bringBackMainWindow(window);
     else if (response === "reopen") reopenMainWindow();
     else if (response === "relaunch" && !relaunchRequested) {
       relaunchRequested = true;
@@ -1747,6 +1810,11 @@ if (!hasSingleInstanceLock) {
         );
       const mainWindow = windows.openMainWindow();
       recovery?.close();
+      const loadsRendererEarly =
+        !localServerChild && !serverMode && !hostedServer && !process.env.ELECTRON_RENDERER_URL;
+      const rendererEntryHold = loadsRendererEarly ? await Effect.runPromise(holdRendererEntry(RENDERER_ROOT)) : null;
+      configureApplicationProtocol(rendererEntryHold);
+      const earlyRenderer = rendererEntryHold && windows.loadRendererEarly(mainWindow, rendererEntryHold);
 
       const built = await createApplicationServices({
         mainWindow,
@@ -1763,6 +1831,7 @@ if (!hasSingleInstanceLock) {
         localServerControl,
         systemTimezone,
         previousUncleanExit,
+        closedPeriod,
         macHapticFeedback,
         teardown,
         forwardCentralAuth,
@@ -1771,6 +1840,7 @@ if (!hasSingleInstanceLock) {
         forwardVoiceModelStatus,
         forwardVoiceStreamTranscript,
         forwardSpeechModelStatus,
+        forwardGameEngineStatus,
         forwardVoiceServerSettings,
         forwardWorkflowNotice,
         forwardAccountCreditsChanged: () => forwardAgentEvent(LOCAL_SERVER_ID, { type: "openbot-credits-changed" }),
@@ -1892,6 +1962,9 @@ if (!hasSingleInstanceLock) {
             status: "completed",
           });
       });
+      const stopProactivity = service.followUps.observe((memberId, activity) => {
+        if (memberId === host.channelActor().id) built.analytics.handleProactivity(activity);
+      });
       let webhookPrincipalId = built.webhookPrincipal();
       built.eventsRuntime.setAccountPrincipal(webhookPrincipalId);
       const refreshWebhookRoutes = (): void => {
@@ -1916,6 +1989,7 @@ if (!hasSingleInstanceLock) {
       };
       teardown.push(0, "event service listeners", () => {
         stopFollowUps();
+        stopProactivity();
         service.off("event", onAgentEvent);
         remoteServers.off("agent", forwardAgentEvent);
         remoteServers.off("changed", forwardServers);
@@ -2198,7 +2272,8 @@ if (!hasSingleInstanceLock) {
           logger.error("Unable to reconcile Dynamic Island displays:", toLogValue(error)),
         );
       reconcileDynamicIsland();
-      await windows.loadRenderer(mainWindow);
+      earlyRenderer?.release();
+      await (earlyRenderer ? earlyRenderer.loaded : windows.loadRenderer(mainWindow));
       performance.mark("openbot:renderer-loaded");
       startAttempts?.finished();
       built.startup?.rendererLoaded();
@@ -2448,7 +2523,7 @@ function reopenMainWindow(page?: "settings" | "updates"): void {
   void windows
     .ensureMainWindow()
     .then((window) => {
-      showMainWindow(window);
+      void bringBackMainWindow(window);
       if (page === "settings") sendToRenderer(window, IPC_ENDPOINTS.app.openSettings);
       if (page === "updates") sendToRenderer(window, IPC_ENDPOINTS.app.openUpdateSettings);
     })

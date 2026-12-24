@@ -160,6 +160,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "Gunakan",
   "settings.externalLinks.fallback.title": "Gagal membuka {name}",
   "settings.externalLinks.fallback.description": "Tautan dibuka di browser bawaan.",
+  "settings.linkSource.title": "Beri tahu situs bahwa Anda datang dari OpenBot",
+  "settings.linkSource.description": "Menambahkan utm_source=openbot ke tautan web yang Anda buka dari obrolan.",
   "settings.sendShortcut.title": "Pintasan kirim",
   "settings.sendShortcut.description": "Pilih tombol untuk mengirim pesan di perangkat dan browser ini.",
   "settings.chatOrder.description":
@@ -393,11 +395,14 @@ export const messages = {
   "settings.notch.xwayland.title": "Perlu dimulai ulang",
   "settings.notch.xwayland.description":
     "Di Wayland, OpenBot harus menggunakan XWayland agar Dynamic Island tampil di atas aplikasi lain. Sebelum itu, Dynamic Island tidak muncul.",
+  "settings.notch.xwayland.unsupportedTitle": "Tidak tampil di desktop ini",
   "settings.notch.xwayland.unsupported":
     "Di desktop Wayland ini, Dynamic Island tidak dapat tampil di atas aplikasi lain.",
   "settings.notch.xwayland.restart": "Mulai ulang",
   "settings.notch.idle.title": "Tampilkan saat tidak aktif",
   "settings.notch.idle.description": "Tampilkan logo dan sapaan OpenBot saat tidak ada status aktif.",
+  "settings.notch.idle.descriptionNotch":
+    "Tampilkan logo dan sapaan OpenBot saat tidak ada status aktif. Pada layar berponi, arahkan kursor ke poni untuk melihatnya.",
   "settings.notch.displays.title": "Tampilkan di layar tambahan",
   "settings.notch.displays.description": "Tampilkan Dynamic Island di layar eksternal yang terhubung.",
   "settings.notch.haptics.title": "Umpan balik haptik",

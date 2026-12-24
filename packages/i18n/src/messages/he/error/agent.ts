@@ -73,6 +73,12 @@ export const messages = {
     'מודל הסוכן שנבחר "{model}" אינו זמין: {provider} אינו מפרסם אותו. יש להשתמש באחד מהערכים ש-{provider} מפרסם עבור המודל הזה: {models}.',
   "error.agent.modelProviderMismatch": "המודל שנבחר אינו שייך לספק הזה.",
   "error.agent.modelNotListed": 'המודל "{model}" אינו זמין. המודלים הזמינים: {models}.',
+  "error.agent.modelEndpointLoading": "המודל ״{model}״ עדיין אינו זמין. {reason} לאחר מכן יש לנסות שוב.",
+  "error.agent.endpointLoading": "{runner} קורא את השינוי האחרון של נקודת הקצה הזו כשהמשימה הנוכחית שלו מסתיימת.",
+  "error.agent.endpointWaitsForAgents":
+    "ל־{runner} עדיין יש עבודה ברקע (פקודת רקע או תת-סוכן) בצ'אטים של {agents}. {runner} קורא את השינוי האחרון של נקודת הקצה הזו כשהעבודה הזו מסתיימת, עד 30 דקות אחרי שהיא נרגעת. הפעלה מחדש של {runner} ב־{settings} קוראת אותו עכשיו ועוצרת את העבודה הזו.",
+  "error.agent.endpointWaitsForWork":
+    "ל־{runner} עדיין יש עבודה ברקע (פקודת רקע או תת-סוכן) בצ'אטים שלו. {runner} קורא את השינוי האחרון של נקודת הקצה הזו כשהעבודה הזו מסתיימת, עד 30 דקות אחרי שהיא נרגעת. הפעלה מחדש של {runner} ב־{settings} קוראת אותו עכשיו ועוצרת את העבודה הזו.",
   "error.agent.providerNotListed":
     "אין עכשיו מודל זמין של {provider}. אפשר לקרוא ל-list_models כדי לראות את המודלים הזמינים.",
   "error.agent.providerNotReady": "{provider} לא יכול לפעול עכשיו: {reason} המשתמש מתקן זאת ב-{settings}.",
@@ -118,6 +124,10 @@ export const messages = {
   "error.agent.repetitionStopped":
     "{provider} כתב את אותו הטקסט שוב ושוב, ולכן OpenBot עצר את התור הזה. שלחו את ההודעה שוב, או בחרו מודל אחר.",
   "error.agent.answerCutOff": "הסוכן נעצר לפני שסיים את התשובה שלו, ולכן התשובה אינה מלאה. שלחו את ההודעה שוב.",
+  "error.agent.routineProviderStopped":
+    "השגרה הזו נעצרה כי {provider} נעצר באופן בלתי צפוי. ייתכן שהעבודה שלה לא הושלמה. בקשו מהסוכן לסיים אותה, או הריצו את השגרה שוב.",
+  "error.agent.routineRestarted":
+    "השגרה הזו נעצרה כי OpenBot הופעל מחדש. ייתכן שהעבודה שלה לא הושלמה. בקשו מהסוכן לסיים אותה, או הריצו את השגרה שוב.",
   "error.agent.compactionConnectionLost":
     "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו, ולכן המשימה נעצרה. יש לבדוק את חיבור האינטרנט ולשלוח הודעה כדי להמשיך.",
   "error.agent.compactionConnectionLostAddress":
@@ -172,6 +182,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "חיפוש באינטרנט דורש התחברות ל-Codex עם חשבון ChatGPT.",
   "error.agent.webSearchBusy": "פועלים יותר מדי חיפושים ושאלות צד. נסו שוב בעוד רגע.",
   "error.agent.webSearchFailed": "החיפוש באינטרנט לא הסתיים. נסו שוב.",
+  "error.agent.webSearchAccount":
+    "החשבון הזה של {provider} לא יכול להשתמש בחיפוש באינטרנט. בדקו את התוכנית שלו, או התחברו ל-{provider} עם חשבון אחר.",
+  "error.agent.webSearchRefused":
+    "{provider} דחה את החיפוש באינטרנט. ייתכן שהוא חוסם את הרשת הזו: חלק מהשירותים חוסמים VPN, שרתי Proxy או מדינות מסוימות. ייתכן גם שהחשבון לא מורשה לחפש. כבו את ה-VPN או השתמשו ברשת אחרת, ואז חפשו שוב. אם זה נכשל שוב, בדקו את חשבון {provider}.",
+  "error.agent.webSearchProviderBusy": "{provider} עסוק. המתינו כמה דקות, ואז חפשו שוב.",
+  "error.agent.webSearchOffline":
+    "OpenBot לא הצליח להתחבר ל-{provider} לחיפוש באינטרנט. בדקו את החיבור לאינטרנט, ואז חפשו שוב.",
+  "error.agent.webSearchUnavailable": "{provider} לא הצליח לבצע את החיפוש באינטרנט.",
   "error.agent.busyMessageModeLocalOnly": "אפשר להגדיר מה קורה להודעות בזמן שהסוכן עובד רק במחשב שמריץ את הסוכן.",
   "error.agent.backupModelsLocalOnly": "אפשר להגדיר מודלי גיבוי רק במחשב שמריץ את הסוכן.",
   "error.agent.backupModelsAtLimit":
@@ -191,6 +209,8 @@ export const messages = {
   "error.agent.lowMemory":
     "בשרת הזה חסר זיכרון. ההודעה שלך ממתינה בתור ותתחיל כשיתפנה זיכרון. תוכנית גדולה יותר נותנת לשרת יותר זיכרון.",
   "error.agent.lowMemoryServer": "בשרת הזה חסר זיכרון. ההודעה שלך ממתינה בתור ותתחיל כשיתפנה זיכרון.",
+  "error.agent.lowMemoryComputer":
+    "במחשב הזה חסר זיכרון. ההודעה שלך ממתינה בתור ותתחיל כשיתפנה זיכרון. יש לסגור אפליקציות שאינן בשימוש כדי לפנות זיכרון.",
   "error.agent.workspaceOnlyToolMissing":
     "מצב סביבת עבודה בלבד דורש את {tool}, ש-OpenBot לא מצא. יש להתקין אותו, או לבחור גישה מלאה בהגדרות הסוכן.",
   "error.agent.codexSandboxUnavailable":

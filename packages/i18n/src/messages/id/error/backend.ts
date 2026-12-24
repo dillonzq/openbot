@@ -67,6 +67,11 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Situs ini meminta nama pengguna dan kata sandi tersendiri. OpenBot tidak dapat mengirim data masuk jenis ini dari komputer ini.",
   "error.backend.browserStopUnsupported": "Host jarak jauh ini tidak dapat menghentikan pemuatan halaman.",
+  "error.backend.browserSiteDataUnsupported": "Host jarak jauh ini tidak dapat menghapus data situs.",
+  "error.backend.browserSiteDataUnavailable":
+    "Tab ini tidak menampilkan situs web, jadi tidak ada data situs untuk dihapus.",
+  "error.backend.browserSiteDataMoved":
+    "Tab ini sekarang menampilkan situs lain, jadi tidak ada yang dihapus. Buka lagi menu tab.",
   "error.backend.browserLocationFailed": "Gagal menetapkan lokasi untuk halaman ini.",
   "error.backend.browserPermissionsUnsupported": "Host jarak jauh ini tidak dapat menjawab permintaan lokasi.",
   "error.backend.browserLocationRequired": "Kirim lokasi perangkat untuk mengizinkan permintaan ini.",
@@ -197,6 +202,8 @@ export const messages = {
     "Permintaan ke penyedia gagal dalam tiga pelaksanaan terjadwal terakhir “{name}”. Jadwal masih aktif. Periksa riwayat pelaksanaan dan model agen.",
   "error.backend.routineRunFailedNoReason":
     "Pelaksanaan terhenti karena kesalahan tanpa keterangan penyebab. Buka pelaksanaan untuk melihat tindakan agen.",
+  "error.backend.routineRunNotStarted":
+    "OpenBot tidak dapat membuka folder agen, sehingga pelaksanaan ini tidak dimulai.",
   "error.backend.turnNotStarted": "Penyedia tidak memulai giliran ini.",
   "error.backend.turnStartUnconfirmed":
     "{provider} tidak mengonfirmasi tepat waktu bahwa pesan ini mulai diproses. OpenBot tidak mengirim ulang pesan agar pekerjaan tidak dijalankan dua kali. OpenBot menunggu hingga 5 menit agar agen mulai bekerja.",
@@ -258,6 +265,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "Gagal membuat video.",
   "error.backend.videoGenerationNoVideo": "Proses pembuatan video tidak menghasilkan video.",
   "error.backend.videoGenerationInterrupted": "Pembuatan video terputus.",
+  "error.backend.imageGenerationNoReason": "Penyedia tidak membuat gambar dan tidak menyebutkan alasannya. Coba lagi.",
+  "error.backend.imageGenerationNoImage": "Proses pembuatan gambar tidak menghasilkan gambar.",
+  "error.backend.imageGenerationInterrupted": "Pembuatan gambar terputus.",
   "error.backend.grokVideoNoQuota": "Akun Grok Anda tidak dapat membuat video. Gunakan kredit untuk membuat video.",
   "error.backend.attachmentNotRegularFile": "Hanya file biasa yang dapat dilampirkan: {name}",
   "error.backend.attachmentCopyFailed": "OpenBot gagal menyalin {name}.",
@@ -329,6 +339,9 @@ export const messages = {
   "error.backend.messagePinLimit":
     "Sudah ada 50 pesan yang disematkan di obrolan ini. Lepas satu sematan sebelum menyematkan pesan lain.",
   "error.backend.routineFlowHandoffFailed": "Rutinitas gagal meneruskan pekerjaan ke agen ini.",
+  "error.backend.routineFlowNoReport": "Agen sebelumnya selesai tanpa laporan, jadi agen ini tidak dimulai.",
+  "error.backend.routineFlowEarlierAgentEnded":
+    "Agen sebelumnya tidak menyelesaikan pekerjaannya, jadi agen ini tidak dimulai.",
   "error.backend.mcpServerLimit": "OpenBot menyimpan hingga {limit} server MCP.",
   "error.backend.mcpServerNameTaken": "Server MCP bernama {name} sudah ada.",
   "error.backend.mcpServerInvalid": "OpenBot tidak dapat menyimpan konfigurasi server MCP ini.",
@@ -480,6 +493,8 @@ export const messages = {
     "Tidak ada server yang merespons di {address} pada komputer ini. Mulai server atau aktifkan di aplikasi yang menjalankannya, lalu coba lagi.",
   "error.backend.mcpServerBlocked":
     "Komputer ini memblokir koneksi ke server. Periksa firewall atau perangkat lunak keamanan, lalu coba lagi.",
+  "error.backend.mcpServerCookieCheck":
+    "Server ini meminta pemeriksaan browser yang menyetel cookie. OpenBot tidak dapat menyimpan cookie ini, jadi tidak dapat terhubung. Minta pemilik server menghapus pemeriksaan ini untuk alamat ini, atau gunakan alamat lain.",
   "error.backend.mcpServerIncompatible":
     "Ada respons dari alamat ini, tetapi bukan dari server MCP melalui Streamable HTTP. Periksa URL dan perbarui aplikasi yang menjalankan server.",
   "error.backend.mcpServerKeyNotAccepted": "Server tidak menerima kunci API. Periksa kunci, lalu coba lagi.",
@@ -660,6 +675,7 @@ export const messages = {
   "error.backend.mcpSignInAppUnavailable": "Komputer ini tidak dapat menyimpan aplikasi masuk.",
   "error.backend.taskMoveRefused":
     "Hanya pesan yang Anda kirim khusus kepada agen ini yang dapat dijalankan sebagai tugas.",
+  "error.backend.archiveThreadsInUse": "Utas ini sedang dipakai lagi, jadi tetap terbuka.",
   "error.backend.taskNotFound": "Tugas ini tidak tersedia.",
   "error.backend.taskClosed": "Tugas ini ditutup. Buka kembali untuk mengirim pesan.",
   "error.backend.taskStillRunning": "Tugas ini masih berjalan. Tunggu hingga berhenti, lalu tutup.",

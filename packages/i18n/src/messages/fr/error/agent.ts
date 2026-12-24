@@ -86,6 +86,13 @@ export const messages = {
     "Le modèle d’agent sélectionné « {model} » est indisponible : {provider} ne le liste pas. Utilisez une de ces valeurs que {provider} liste pour ce modèle : {models}.",
   "error.agent.modelProviderMismatch": "Le modèle sélectionné n’appartient pas à ce fournisseur.",
   "error.agent.modelNotListed": "Le modèle « {model} » n’est pas disponible. Modèles disponibles : {models}.",
+  "error.agent.modelEndpointLoading": "Le modèle « {model} » n’est pas encore disponible. {reason} Réessayez ensuite.",
+  "error.agent.endpointLoading":
+    "{runner} lit la dernière modification de ce point de terminaison quand sa tâche en cours se termine.",
+  "error.agent.endpointWaitsForAgents":
+    "{runner} a encore du travail en arrière-plan (une commande en arrière-plan ou un sous-agent) dans les discussions de {agents}. {runner} lit la dernière modification de ce point de terminaison quand ce travail se termine, jusqu’à 30 minutes après qu’il devient inactif. Un redémarrage de {runner} dans {settings} la lit tout de suite et arrête ce travail.",
+  "error.agent.endpointWaitsForWork":
+    "{runner} a encore du travail en arrière-plan (une commande en arrière-plan ou un sous-agent) dans ses discussions. {runner} lit la dernière modification de ce point de terminaison quand ce travail se termine, jusqu’à 30 minutes après qu’il devient inactif. Un redémarrage de {runner} dans {settings} la lit tout de suite et arrête ce travail.",
   "error.agent.providerNotListed":
     "Aucun modèle {provider} n’est disponible pour le moment. Appelez list_models pour voir les modèles disponibles.",
   "error.agent.providerNotReady":
@@ -143,6 +150,10 @@ export const messages = {
     "{provider} a écrit le même texte encore et encore, donc OpenBot a arrêté ce tour. Renvoyez le message ou choisissez un autre modèle.",
   "error.agent.answerCutOff":
     "L’agent s’est arrêté avant de terminer sa réponse, donc la réponse n’est pas complète. Renvoyez le message.",
+  "error.agent.routineProviderStopped":
+    "Cette routine s’est arrêtée, car {provider} s’est arrêté de façon inattendue. Son travail n’est peut-être pas terminé. Demandez à l’agent de le terminer ou relancez la routine.",
+  "error.agent.routineRestarted":
+    "Cette routine s’est arrêtée, car OpenBot a redémarré. Son travail n’est peut-être pas terminé. Demandez à l’agent de le terminer ou relancez la routine.",
   "error.agent.compactionConnectionLost":
     "La connexion s’est interrompue pendant que l’agent compactait son contexte, la tâche s’est donc arrêtée. Vérifiez votre connexion internet, puis envoyez un message pour continuer.",
   "error.agent.compactionConnectionLostAddress":
@@ -204,6 +215,14 @@ export const messages = {
   "error.agent.webSearchSignIn": "La recherche web nécessite une connexion à Codex avec un compte ChatGPT.",
   "error.agent.webSearchBusy": "Trop de recherches et de questions annexes sont en cours. Réessayez dans un instant.",
   "error.agent.webSearchFailed": "La recherche web n’a pas abouti. Réessayez.",
+  "error.agent.webSearchAccount":
+    "Ce compte {provider} ne peut pas utiliser la recherche web. Vérifiez son forfait, ou connectez-vous à {provider} avec un autre compte.",
+  "error.agent.webSearchRefused":
+    "{provider} a refusé la recherche web. Il bloque peut-être ce réseau : certains services bloquent les VPN, les proxys ou certains pays. Le compte n’a peut-être pas non plus le droit de faire des recherches. Désactivez le VPN ou utilisez un autre réseau, puis relancez la recherche. Si elle échoue encore, vérifiez le compte {provider}.",
+  "error.agent.webSearchProviderBusy": "{provider} est occupé. Attendez quelques minutes, puis relancez la recherche.",
+  "error.agent.webSearchOffline":
+    "OpenBot n’a pas pu se connecter à {provider} pour la recherche web. Vérifiez la connexion internet, puis relancez la recherche.",
+  "error.agent.webSearchUnavailable": "{provider} n’a pas pu faire la recherche web.",
   "error.agent.busyMessageModeLocalOnly":
     "Le comportement des messages pendant le travail de l’agent ne peut être réglé que sur l’ordinateur qui exécute l’agent.",
   "error.agent.backupModelsLocalOnly":
@@ -226,6 +245,8 @@ export const messages = {
     "Ce serveur manque de mémoire. Votre message attend dans la file et démarre quand la mémoire est libre. Une offre supérieure donne plus de mémoire au serveur.",
   "error.agent.lowMemoryServer":
     "Ce serveur manque de mémoire. Votre message attend dans la file et démarre quand la mémoire est libre.",
+  "error.agent.lowMemoryComputer":
+    "Cet ordinateur manque de mémoire. Votre message attend dans la file et démarre quand la mémoire est libre. Fermez les apps que vous n’utilisez pas pour libérer de la mémoire.",
   "error.agent.workspaceOnlyToolMissing":
     "« Espace de travail uniquement » nécessite {tool}, qu’OpenBot n’a pas trouvé. Installez-le, ou choisissez « Accès complet » dans les réglages de l’agent.",
   "error.agent.codexSandboxUnavailable":

@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, PLAN_CONTINUATION_ITEM_TYPE, TURN_FAILURE_NOTICE_ITEM_TYPE } from "@openbot/contracts/ipc";
+import {
+  AGENT_PROVIDERS,
+  type ConversationMessage,
+  PLAN_CONTINUATION_ITEM_TYPE,
+  TURN_FAILURE_NOTICE_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat-messages";
 import { AcpAgentClient } from "../src/backend/acp-client";
-import { type AcpFlavor, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
+import { type AcpFlavor, CURSOR_ACP_FLAVOR, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
+import { turnAnswerOrAnnouncement } from "../src/backend/agent/next-step-note";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -27,6 +34,13 @@ import {
   waitForProvider,
   xorCipher,
 } from "./provider-fakes/host";
+
+const DESKTOP_PROJECTION_MODULE = "../src/renderer/src/app-message-projection";
+const {
+  toAgentMessages,
+}: { toAgentMessages(messages: readonly ConversationMessage[]): { kind: string; body: string }[] } = await import(
+  DESKTOP_PROJECTION_MODULE
+);
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
@@ -89,6 +103,24 @@ const NO_WORK_CASES = [
   ["TEXT_ONLY", null, null],
 ] as const;
 
+const CURSOR_SSL_ERROR =
+  "RetriableError: [internal] 00D311FC01000000:error:0A000119:SSL routines:tls_get_more_records:decryption failed or bad record mac:../deps/openssl/openssl/ssl/record/methods/tls_common.c:874:";
+const CURSOR_LOST = sourceText("error.provider.acpServerLost", { provider: "Cursor" });
+const CURSOR_CONNECTION_CASES = [
+  ["SSL reply", `SAY:Error: ${CURSOR_SSL_ERROR}`, true],
+  ["SSL refusal", `REFUSE:${CURSOR_SSL_ERROR}`, true],
+  ["reset reply", "SAY:Error: RetriableError: [aborted] read ECONNRESET", true],
+  ["agent loop reply", "SAY:Error: RetriableError: [internal] Failed to run step, exceeded max retries", false],
+  ["quoted SSL error", `SAY:The last run stopped with Error: ${CURSOR_SSL_ERROR}`, false],
+  ["explained SSL error", `SAY:Error: ${CURSOR_SSL_ERROR}\nThis means that the connection broke.`, false],
+] as const;
+const {
+  mcpServersLoadWithSession: _waitsForMcpServers,
+  enableMcpServers: _changesCursorSettings,
+  trustFolder: _writesCursorTrust,
+  ...CURSOR_FAKE_FLAVOR
+} = CURSOR_ACP_FLAVOR;
+
 interface CaseResult {
   command: (typeof COMMANDS)[number];
   loadError: LoadError;
@@ -114,6 +146,15 @@ const HERMES_TURNS = [
   { prompt: "TOOL ANSWER", answerOptional: false, status: "completed", reply: "Done.", error: null },
   { prompt: "PARTIAL", answerOptional: false, status: "completed", reply: PARTIAL_WITH_NOTICE, error: null },
 ] as const;
+
+const HERMES_ACCEPTED_MODEL = "openai-codex:gpt-6.2-astra";
+const HERMES_REFUSED_MODELS = {
+  "openai-codex:gpt-6.2-luna": "a model that Hermes does not know",
+  "openai-codex:gpt-6.2-sol": "a provider whose sign-in expired",
+  "openai-codex:gpt-6.2-terra": "a model change that was not confirmed",
+  "custom:removed:qwen": "a model of an endpoint that Hermes no longer has",
+};
+const HERMES_NEVER_ASKED_MODEL = "custom:removed:qwen";
 
 const HERMES_FAILURES = [
   ["context_overflow", "context_too_long"],
@@ -212,6 +253,24 @@ interface HermesCase {
   error: string | null;
 }
 
+interface HermesUnlistedModel {
+  flavor: string;
+  ranOn: string[];
+  sets: number;
+  refusals: Record<string, string | null>;
+}
+
+interface NextStepNotes {
+  kind: string;
+  desktop: string[];
+  phone: string[];
+  notes: string[];
+  checked: string[];
+  history: string[];
+  preview: string;
+  hiddenNotes: number;
+}
+
 interface RelayPlanContinuation {
   status: string | null;
   prompts: number;
@@ -219,7 +278,20 @@ interface RelayPlanContinuation {
   notes: string[];
   unansweredErrors: string[];
   teammateResult: { status: string; teammateWorks: boolean; errors: string[] } | null;
+  nextSteps: NextStepNotes[];
+  chatAppAnswers: (string | null)[];
 }
+
+const NOTHING_CONTINUED: RelayPlanContinuation = {
+  status: null,
+  prompts: 0,
+  errors: [],
+  notes: [],
+  unansweredErrors: [],
+  teammateResult: null,
+  nextSteps: [],
+  chatAppAnswers: [],
+};
 
 interface Report {
   passed: boolean;
@@ -227,9 +299,19 @@ interface Report {
   hermesEmptyReply: HermesCase[];
   hermesFailures: { flavor: string; reason: string; cause: string | null }[];
   noWorkNotices: { flavor: string; reply: string; status: string | null; cause: string | null; error: string | null }[];
+  cursorConnection: {
+    name: string;
+    status: string | null;
+    cause: string | null;
+    reply: string;
+    error: string | null;
+  }[];
   hermesReasoningBlocks: HermesBlockCase[];
+  hermesUnlistedModels: HermesUnlistedModel[];
   relayPlanContinuation: RelayPlanContinuation | null;
   cursorPlanContinuation: RelayPlanContinuation | null;
+  checkedRelay: RelayPlanContinuation | null;
+  antigravityStepList: RelayPlanContinuation | null;
 }
 
 const RELAY_AGENT_ID = "relay-agent";
@@ -237,6 +319,7 @@ const RELAY_MODEL = `${RELAY_AGENT_ID}/relay`;
 const RELAY_REQUEST = "DISPATCH the report job";
 const UNANSWERED_REQUEST = "Stay silent";
 const CURSOR_VERSION = "2026.12.02-5c6ebdc";
+const ANTIGRAVITY_VERSION = "1.6.1";
 const SETTLED = ["completed", "failed", "interrupted", "cancelled"];
 
 const unusedBrowserCall = () => Effect.die(new Error("Not used by this check."));
@@ -263,10 +346,11 @@ const noBrowser: AgentBrowserHost = {
 
 async function runRelayPlanContinuation(
   parent: string,
-  provider: "acp" | "cursor",
+  provider: "acp" | "cursor" | "antigravity",
   model: string,
+  finishCheck = false,
 ): Promise<RelayPlanContinuation> {
-  const root = join(parent, `${provider}-relay`);
+  const root = join(parent, `${provider}-relay${finishCheck ? "-check" : ""}`);
   const executable = join(root, "bin", "relay");
   const log = join(root, "relay.jsonl");
   const release = join(root, "release");
@@ -274,9 +358,11 @@ async function runRelayPlanContinuation(
   await installFakeAgent(executable, "acp-plan-relay", {
     FAKE_LOG: log,
     FAKE_RELEASE: release,
-    FAKE_VERSION: CURSOR_VERSION,
+    FAKE_VERSION: provider === "antigravity" ? ANTIGRAVITY_VERSION : CURSOR_VERSION,
   });
   process.env.OPENBOT_CURSOR_PATH = executable;
+  process.env.OPENBOT_ANTIGRAVITY_PATH = executable;
+  process.env.GEMINI_HOME = join(root, "gemini");
   process.env.CURSOR_DATA_DIR = join(root, "cursor-data");
   const customAgents = new CustomAgentStore({ path: join(root, "agents.json"), cipher: xorCipher });
   await runCauseEffect(customAgents.load());
@@ -298,6 +384,7 @@ async function runRelayPlanContinuation(
       customAgents: () => customAgents.configs(),
     },
     cacheExpiryCompaction: () => false,
+    finishCheck,
   });
   const errors: string[] = [];
   agents.on("event", (event) => {
@@ -329,6 +416,63 @@ async function runRelayPlanContinuation(
       );
       return created;
     };
+    const readNotesTurns = async (kind: string): Promise<NextStepNotes> => {
+      const reader = await createAgent(`Reader ${kind}`);
+      const readerThread = store.list().find((item) => item.id === reader.id)?.threadId ?? "";
+      const readerPrompts = (await prompts()).length;
+      const text = `READ ${kind}`;
+      await runCauseEffect(agents.sendMessage({ agentId: reader.id, text }));
+      if (kind === "LATER" || kind === "STOP") {
+        const turnId = await waitForProvider(
+          "the reader to continue",
+          async () =>
+            (await prompts()).at(-1)?.text?.includes("Automatic continuation 1 of 30") &&
+            database.readActiveTurnId(reader.id, readerThread),
+        );
+        if (kind === "STOP") await runCauseEffect(agents.interrupt(reader.id, turnId));
+        else {
+          await runCauseEffect(agents.sendMessage({ agentId: reader.id, text: "ANSWER this first" }));
+          await writeFile(release, "");
+        }
+      }
+      const messages = () => {
+        const page = database.readConversationPage(reader.id, readerThread, { type: "latest" }, 200).messages;
+        return page.slice(page.findLastIndex((message) => message.author === "user" && message.text === text) + 1);
+      };
+      if (finishCheck)
+        await waitForProvider("the final answer", () => messages().some(({ text }) => text === "The notes say hello."));
+      await waitForProvider(`the request "${text}" to settle`, () => {
+        const found = agents.listQueue(reader.id).deliveries.find((item) => item.text === text);
+        return found && SETTLED.includes(found.status) && idle(reader.id);
+      });
+      const saved = messages();
+      return {
+        kind,
+        desktop: toAgentMessages(saved).flatMap((row) => (row.kind === "text" ? [row.body] : [])),
+        phone: projectChatMessages(saved).flatMap((row) => (row.kind === "message" ? [row.body] : [])),
+        notes: saved.flatMap((message) => (message.itemType === "commentary" ? [message.text] : [])),
+        checked: [...new Set(saved.flatMap((message) => message.turnId ?? []))].flatMap(
+          (turnId) => turnAnswerOrAnnouncement(saved, turnId, provider)?.text ?? [],
+        ),
+        history: database
+          .readAgentHistory(reader.id, readerThread, { limit: 50, progressNotes: true })
+          .messages.map((row) => row.message.text),
+        preview: store.list().find((item) => item.id === reader.id)?.preview ?? "",
+        hiddenNotes: (await prompts())
+          .slice(readerPrompts)
+          .filter((prompt) => prompt.text?.includes("Your last message does not stay in the chat")).length,
+      };
+    };
+    const nextSteps: NextStepNotes[] = [];
+    if (finishCheck) {
+      for (const kind of ["NOTES", "QUOTE", "PLAN", "PRICE"]) nextSteps.push(await readNotesTurns(kind));
+      return { ...NOTHING_CONTINUED, nextSteps };
+    }
+    if (provider === "antigravity") {
+      for (const kind of ["STEPS", "OPENSTEPS", "CLOSEDSTEPS", "CLOSEDWORKEDSTEPS", "WORKEDSTEPS", "RESULTSTEPS"])
+        nextSteps.push(await readNotesTurns(kind));
+      return { ...NOTHING_CONTINUED, nextSteps };
+    }
     const agent = await createAgent("Relay");
     const threadId = store.list().find((item) => item.id === agent.id)?.threadId;
     if (!threadId) throw new Error("The relay agent has no chat thread.");
@@ -366,12 +510,49 @@ async function runRelayPlanContinuation(
       return teammate;
     };
     const teammateResult = provider === "cursor" ? await readTeammateResult() : null;
+    if (provider === "acp")
+      for (const kind of ["NOTES", "RESULT", "EMPTY", "FAIL", "STOP", "LATER"])
+        nextSteps.push(await readNotesTurns(kind));
+    const readMainChatLinkAnswers = async () => {
+      const reader = await createAgent("Reader CHAT");
+      const answers: (string | null)[] = [];
+      agents.messaging.onActivity((activity) => {
+        if (activity.type === "finished") answers.push(activity.answer);
+      });
+      const { connectionId } = agents.messaging.store.ensureConnection("telegram", "bot-e2e", "OpenBot e2e");
+      const place = {
+        connectionId,
+        agentId: reader.id,
+        platformChannelId: "chat-e2e",
+        threadKey: "chat-e2e",
+        isDirect: true,
+        title: "Relay chat",
+      };
+      const { linkId } = agents.messaging.store.ensureLink(place);
+      database.connection
+        .prepare("UPDATE projection_messaging_threads SET thread_id = ? WHERE link_id = ?")
+        .run(store.list().find((item) => item.id === reader.id)?.threadId ?? "", linkId);
+      await runCauseEffect(
+        agents.messaging.receive({
+          ...place,
+          text: "READ NOTES",
+          sourcePaths: [],
+          origin: { authorId: "author-e2e", authorName: "Author", platformMessageId: "message-1" },
+          idempotencyKey: "messaging:chat-e2e:message-1",
+        }),
+      );
+      await waitForProvider("the chat app to get the result", () => answers.includes("The notes say hello."));
+      return answers;
+    };
+    const chatAppAnswers = provider === "acp" ? await readMainChatLinkAnswers() : [];
     return {
       status: delivery.status,
       prompts: promptCount,
       errors: errors.slice(errorsBefore, errorsAfterPlan),
       unansweredErrors,
       teammateResult,
+      nextSteps,
+      chatAppAnswers,
       notes: shown
         .slice(turnStart + 1)
         .filter(
@@ -392,10 +573,14 @@ const report: Report = {
   cases: [],
   hermesEmptyReply: [],
   hermesFailures: [],
+  cursorConnection: [],
   hermesReasoningBlocks: [],
+  hermesUnlistedModels: [],
   noWorkNotices: [],
   relayPlanContinuation: null,
   cursorPlanContinuation: null,
+  checkedRelay: null,
+  antigravityStepList: null,
 };
 const clients: AgentClient[] = [];
 
@@ -499,6 +684,8 @@ try {
 
   const hermes = join(root, "hermes", "bin", "hermes");
   await installFakeAgent(hermes, "hermes-empty-reply", { FAKE_LOG: join(root, "hermes.jsonl") });
+  for (const command of ["/opt/hermes/bin/hermes-acp", "C:\\hermes\\bin\\hermes-acp.cmd"])
+    assert.equal(customAgentFlavor(command), customAgentFlavor("hermes"), `${command} gets the custom Hermes rules.`);
   for (const entry of HERMES_FLAVORS) {
     const hermesClient = new AcpAgentClient({ executable: hermes, version: "0.23.3", source: "managed" }, 20_000, {
       provider: entry.provider,
@@ -588,6 +775,60 @@ try {
     assert.equal(cause, "network");
   }
 
+  for (const entry of HERMES_FLAVORS) {
+    const executable = join(root, `hermes-unlisted-${entry.name}`, "bin", "hermes");
+    const log = join(root, `hermes-unlisted-${entry.name}.jsonl`);
+    await installFakeAgent(executable, "hermes-unlisted-model", { FAKE_LOG: log });
+    const client = new AcpAgentClient({ executable, version: "0.23.5", source: "managed" }, 20_000, {
+      provider: entry.provider,
+      flavor: entry.flavor,
+      argv: ["acp"],
+      env: {},
+      label: HERMES_LABEL,
+      signInMessage: "Sign in to the fake Hermes.",
+    });
+    clients.push(client);
+    client.start();
+    const accepted = await startThread(client, { cwd: workspace, model: HERMES_ACCEPTED_MODEL });
+    const turns = [
+      await runTurn(client, accepted, { model: HERMES_ACCEPTED_MODEL, timeoutMs: 10_000 }),
+      await runTurn(client, accepted, { model: HERMES_ACCEPTED_MODEL, timeoutMs: 10_000 }),
+    ];
+    const refusals: HermesUnlistedModel["refusals"] = {};
+    for (const model of Object.keys(HERMES_REFUSED_MODELS)) {
+      const refused = await startThread(client, { cwd: workspace, model });
+      refusals[model] = await runTurn(client, refused, { model, timeoutMs: 10_000 }).then(
+        () => null,
+        (error: unknown) => String(error),
+      );
+    }
+    const allSets = await readJsonl<{ sessionId: string; value: string }>(log);
+    const sets = allSets.filter(({ sessionId }) => sessionId === accepted);
+    const probeSession = allSets.find(({ sessionId }) => sessionId.endsWith("-1"))?.sessionId;
+    report.hermesUnlistedModels.push({
+      flavor: entry.name,
+      ranOn: turns.map(({ reply }) => reply),
+      sets: sets.length,
+      refusals,
+    });
+    assert.deepEqual(
+      turns.map(({ status, reply }) => ({ status, reply })),
+      Array(2).fill({ status: "completed", reply: HERMES_ACCEPTED_MODEL }),
+      `${entry.name} Hermes: a model that the session leaves out runs when Hermes accepts it.`,
+    );
+    assert.equal(sets.length, 1, `${entry.name} Hermes: the next turn does not set the same model again.`);
+    assert.ok(
+      !allSets.some(({ sessionId, value }) => sessionId !== probeSession && value === HERMES_NEVER_ASKED_MODEL),
+      `${entry.name} Hermes: OpenBot does not ask for a model that Hermes would send to its default endpoint.`,
+    );
+    for (const [model, reason] of Object.entries(HERMES_REFUSED_MODELS))
+      assert.equal(
+        refusals[model],
+        `ProviderModelNotOfferedError: ${sourceText("error.provider.acpModelNotOffered", { provider: HERMES_LABEL, model })}`,
+        `${entry.name} Hermes: ${reason} keeps the clear message and can move to the backup.`,
+      );
+  }
+
   for (const flavor of NO_WORK_FLAVORS) {
     const client = new AcpAgentClient({ executable: hermes, version: "0.23.3", source: "managed" }, 20_000, {
       provider: "acp",
@@ -626,8 +867,47 @@ try {
     }
   }
 
+  const cursor = join(root, "cursor", "cursor-agent");
+  await installFakeAgent(cursor, "acp-plan-relay", { FAKE_LOG: join(root, "cursor.jsonl") });
+  const cursorClient = new AcpAgentClient({ executable: cursor, version: CURSOR_VERSION, source: "managed" }, 20_000, {
+    provider: "cursor",
+    flavor: CURSOR_FAKE_FLAVOR,
+    argv: ["acp"],
+    env: {},
+    label: "Cursor",
+    signInMessage: "Sign in to the fake Cursor.",
+  });
+  clients.push(cursorClient);
+  cursorClient.start();
+  const cursorThread = await startThread(cursorClient, { cwd: workspace });
+  let cursorCause: string | null = null;
+  cursorClient.on("notification", (n) => {
+    if (n.method === "error") cursorCause = getString(n.params, "causeCode");
+  });
+  for (const [name, text, lost] of CURSOR_CONNECTION_CASES) {
+    cursorCause = null;
+    const result = await runTurn(cursorClient, cursorThread, { text, timeoutMs: 10_000 });
+    report.cursorConnection.push({ name, cause: cursorCause, ...result });
+    assert.equal(result.status, lost ? "failed" : "completed", `Cursor ${name}: the turn status.`);
+    assert.equal(cursorCause, lost ? "network" : null, `Cursor ${name}: the failure cause.`);
+    assert.equal(result.error, lost ? CURSOR_LOST : null, `Cursor ${name}: the turn error.`);
+    assert.equal(result.reply.trim(), lost ? "" : text.slice("SAY:".length), `Cursor ${name}: the agent's reply.`);
+  }
+
   report.relayPlanContinuation = await runRelayPlanContinuation(root, "acp", RELAY_MODEL);
+  report.checkedRelay = await runRelayPlanContinuation(root, "acp", RELAY_MODEL, true);
   report.cursorPlanContinuation = await runRelayPlanContinuation(root, "cursor", "relay");
+  report.antigravityStepList = await runRelayPlanContinuation(root, "antigravity", "relay");
+  for (const { kind, desktop, phone, preview } of report.antigravityStepList.nextSteps) {
+    const laterResult = new Map([
+      ["WORKEDSTEPS", "I marked OPS-12 as done."],
+      ["RESULTSTEPS", "The plan was updated on 3 May."],
+    ]).get(kind);
+    const shown = laterResult ? ["Part 1 is ready.", laterResult] : ["The notes say hello."];
+    assert.deepEqual(desktop, shown, `${kind}: the desktop chat shows the reply before the last step list.`);
+    assert.deepEqual(phone, shown, `${kind}: the phone chat shows the reply before the last step list.`);
+    assert.equal(preview, shown.at(-1), `${kind}: the preview shows the reply.`);
+  }
   for (const [provider, plan] of [
     ["Relay", report.relayPlanContinuation],
     ["Cursor", report.cursorPlanContinuation],
@@ -652,6 +932,58 @@ try {
     { status: "completed", teammateWorks: true, errors: [] },
     "Cursor: an empty turn for a teammate result ends quietly while another teammate still works.",
   );
+
+  const announced = (part: number) => `The user wants the notes. Now I will check part ${part} of the file.`;
+  const results = [1, 2, 3, 4].map((part) => `Part ${part} costs 42 EUR. Now I will check the next part.`);
+  const checkedSteps = new Map(report.checkedRelay.nextSteps.map((found) => [found.kind, found]));
+  const nextSteps = new Map(report.relayPlanContinuation.nextSteps.map((found) => [found.kind, found]));
+  for (const [kind, shown, hiddenNotes] of [
+    ["NOTES", ["The notes say hello."], 4],
+    ["RESULT", [...results, "The notes say hello."], 0],
+    ["EMPTY", [announced(5)], 4],
+    ["FAIL", [announced(3)], 2],
+    ["STOP", [announced(2)], 1],
+    ["LATER", [announced(3), "ANSWER this first", "Done."], 1],
+  ] as const) {
+    const found = nextSteps.get(kind);
+    assert.ok(found, `${kind}: the case ran.`);
+    const rows = (texts: readonly string[]) => (kind === "LATER" ? texts.toSorted() : texts);
+    assert.deepEqual(rows(found.desktop), rows(shown), `${kind}: the messages of the desktop chat.`);
+    assert.deepEqual(rows(found.phone), rows(shown), `${kind}: the messages of the phone chat.`);
+    assert.equal(found.hiddenNotes, hiddenNotes, `${kind}: the agent knows which messages do not stay in the chat.`);
+    assert.ok(found.preview === shown.at(-1), `${kind}: the preview shows the answer.`);
+  }
+  const prices = [1, 2, 3, 4].map(
+    (part) => `The user asked for the price of part ${part} and it is 42 EUR. Now I will check the next part.`,
+  );
+  for (const [kind, shown] of [
+    ["NOTES", ["The notes say hello."]],
+    ["QUOTE", ["The notes say hello."]],
+    ["PLAN", ["The notes say hello."]],
+    ["PRICE", [...prices, "The notes say hello."]],
+  ] as const) {
+    const found = checkedSteps.get(kind);
+    assert.deepEqual(found?.desktop, shown, `${kind} with a finish check: the messages of the desktop chat.`);
+    assert.deepEqual(found?.phone, shown, `${kind} with a finish check: the messages of the phone chat.`);
+  }
+  const announcements = [2, 3, 4, 5].map(announced);
+  const kept = nextSteps.get("NOTES");
+  assert.deepEqual(
+    kept?.notes.filter((note) => note.startsWith("The user")),
+    announcements,
+    "The announcements are step notes.",
+  );
+  assert.deepEqual(
+    kept?.checked,
+    [...announcements, "The notes say hello."],
+    "The finish check gets the announcements.",
+  );
+  assert.deepEqual(
+    report.relayPlanContinuation.chatAppAnswers,
+    [...announcements, "The notes say hello."],
+    "A chat app linked to the main chat gets the text of each turn, and no missing answer.",
+  );
+  for (const note of announcements) assert.ok(kept?.history.includes(note), "The agent can read its announcements.");
 
   report.passed = true;
 } finally {

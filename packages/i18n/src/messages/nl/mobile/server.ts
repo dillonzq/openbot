@@ -305,6 +305,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "Gepauzeerd",
   "mobile.server.routines.status.failed": "Mislukt",
   "mobile.server.routines.status.completed": "Voltooid",
+  "mobile.server.routines.zoneTime": "Tijd in {city}",
   "mobile.server.threads.unsupported": "Deze host ondersteunt geen threads. Werk OpenBot op de host bij.",
   "mobile.server.threads.agentLabel": "Start de thread met {name}",
   "mobile.server.threads.section.needsYou": "Wacht op jou",
@@ -683,6 +684,12 @@ export const messages = {
   "mobile.server.settings.memoryReviewOff": "Uit",
   "mobile.server.settings.memoryReviewTurns": { one: "Elke {count} beurt", other: "Elke {count} beurten" },
   "mobile.server.settings.memoryReviewLoadFailed": "Kan de instelling voor geheugencontrole niet laden.",
+  "mobile.server.settings.skillLimit": "Vaardigheden per agent",
+  "mobile.server.settings.skillLimitDescription": "Hoeveel vaardigheden elke agent op deze server kan hebben.",
+  "mobile.server.settings.skillLimitLoadFailed": "Kan de vaardighedenlimiet van deze server niet laden.",
+  "mobile.server.settings.skillLimitSaveFailed": "Kan de vaardighedenlimiet niet opslaan. Probeer het opnieuw.",
+  "mobile.server.settings.skillLimitUnsupported":
+    "Werk OpenBot bij op deze server om de vaardighedenlimiet hier te wijzigen.",
   "mobile.server.settings.skillLearning": "Vaardigheden leren",
   "mobile.server.settings.skillLearningDescription": "Of agents op deze server wat ze leren als vaardigheden opslaan.",
   "mobile.server.settings.skillLearningAutomatic": "Automatisch",
@@ -851,7 +858,7 @@ export const messages = {
   "mobile.server.connectors.bitwarden.title": "Bitwarden",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "Elke agent op {host} kan je GitHub-repository’s, issues en pull requests gebruiken, en gh en git.",
+    "Agents op {host} kunnen je GitHub-repository’s, issues en pull requests gebruiken, en gh en git.",
   "mobile.server.connectors.github.unavailable": "OpenBot op deze server kan GitHub niet verbinden.",
   "mobile.server.connectors.github.connect": "GitHub verbinden",
   "mobile.server.connectors.github.codeTitle": "Typ deze code op GitHub",
@@ -860,6 +867,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "Kopieer code en open GitHub",
   "mobile.server.connectors.github.accountTitle": "Account",
   "mobile.server.connectors.github.connectedAs": "Verbonden als @{login}",
+  "mobile.server.connectors.github.agentsFooter":
+    "Geldt voor de GitHub-tools, gh en git. Een agent kan nog steeds een GitHub-aanmelding vinden die is opgeslagen op de computer waarop hij draait.",
   "mobile.server.connectors.github.chooseRepositories": "Kies repository’s",
   "mobile.server.connectors.github.repositoriesFooter":
     "Agents kunnen alleen de repository’s gebruiken waarop de OpenBot GitHub App is geïnstalleerd.",
@@ -1483,6 +1492,13 @@ export const messages = {
     "OpenBot kan dit opgeslagen endpoint niet lezen, dus agents kunnen de modellen ervan niet gebruiken. Verwijder het en voeg het daarna opnieuw toe.",
   "mobile.server.customProviders.unreadableRemoveBody":
     "Het opgeslagen adres, de modellen en de API-sleutel worden verwijderd. Je kunt dit niet ongedaan maken.",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot kan het bestand met je opgeslagen endpoints niet lezen, dus agents kunnen de modellen ervan niet gebruiken. Begin een nieuwe lijst en voeg je endpoints daarna opnieuw toe. OpenBot bewaart het oude bestand.",
+  "mobile.server.customProviders.newList": "Nieuwe lijst beginnen",
+  "mobile.server.customProviders.newListTitle": "Nieuwe lijst beginnen?",
+  "mobile.server.customProviders.newListBody":
+    "De nieuwe lijst is leeg, dus je moet je endpoints en hun API-sleutels opnieuw toevoegen. OpenBot bewaart het oude bestand.",
+  "mobile.server.customProviders.newListFailed": "Kan geen nieuwe lijst beginnen.",
   "mobile.server.mcp.unsupported": "Werk OpenBot bij op deze server om de MCP-servers hier te beheren.",
   "mobile.server.mcp.accessUnsupported": "Werk OpenBot bij op deze server om te kiezen wie de MCP-servers krijgt.",
   "mobile.server.mcp.loading": "MCP-servers laden…",
@@ -1636,6 +1652,8 @@ export const messages = {
   "mobile.server.planLimits.window.total": "Totaal",
   "mobile.server.planLimits.window.cursorModels": "Cursor-modellen",
   "mobile.server.planLimits.window.otherModels": "Andere modellen",
+  "mobile.server.planLimits.money.balance": "Saldo",
+  "mobile.server.planLimits.money.spentThisMonth": "Deze maand uitgegeven",
   "mobile.server.settings.updates": "Updates",
   "mobile.server.settings.updateAvailable": "Update beschikbaar",
   "mobile.server.route.updates": "Updates",

@@ -347,6 +347,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "متوقفة مؤقتًا",
   "mobile.server.routines.status.failed": "فشلت",
   "mobile.server.routines.status.completed": "مكتملة",
+  "mobile.server.routines.zoneTime": "توقيت {city}",
   "mobile.server.threads.unsupported": "لا يدعم هذا المضيف السلاسل. حدّث OpenBot على المضيف.",
   "mobile.server.threads.agentLabel": "بدء السلسلة مع {name}",
   "mobile.server.threads.section.needsYou": "تحتاج إليك",
@@ -786,6 +787,11 @@ export const messages = {
     other: "كل {count} دور",
   },
   "mobile.server.settings.memoryReviewLoadFailed": "تعذّر تحميل إعداد مراجعة الذاكرة.",
+  "mobile.server.settings.skillLimit": "المهارات لكل وكيل",
+  "mobile.server.settings.skillLimitDescription": "عدد المهارات التي يمكن أن يمتلكها كل وكيل على هذا الخادم.",
+  "mobile.server.settings.skillLimitLoadFailed": "تعذّر تحميل حد المهارات لهذا الخادم.",
+  "mobile.server.settings.skillLimitSaveFailed": "تعذّر حفظ حد المهارات. أعد المحاولة.",
+  "mobile.server.settings.skillLimitUnsupported": "حدّث OpenBot على هذا الخادم لتغيير حد المهارات من هنا.",
   "mobile.server.settings.skillLearning": "تعلّم المهارات",
   "mobile.server.settings.skillLearningDescription": "هل يحفظ الوكلاء على هذا الخادم ما يتعلمونه كمهارات.",
   "mobile.server.settings.skillLearningAutomatic": "تلقائي",
@@ -1160,7 +1166,7 @@ export const messages = {
     "يزيل {host} مفتاح API وكلمة المرور الرئيسية. لن يتمكن الوكلاء على {host} من ملء بيانات تسجيل الدخول من Bitwarden بعد الآن.",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "يمكن لكل وكيل على {host} استخدام مستودعات GitHub ومشكلاتك وطلبات السحب، وكذلك gh وgit.",
+    "يمكن للوكلاء على {host} استخدام مستودعات GitHub ومشكلاتك وطلبات السحب، وكذلك gh وgit.",
   "mobile.server.connectors.github.unavailable": "لا يستطيع OpenBot على هذا الخادم ربط GitHub.",
   "mobile.server.connectors.github.connect": "ربط GitHub",
   "mobile.server.connectors.github.codeTitle": "اكتب هذا الرمز على GitHub",
@@ -1169,6 +1175,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "نسخ الرمز وفتح GitHub",
   "mobile.server.connectors.github.accountTitle": "الحساب",
   "mobile.server.connectors.github.connectedAs": "متصل باسم @{login}",
+  "mobile.server.connectors.github.agentsFooter":
+    "يشمل ذلك أدوات GitHub وgh وgit. لا يزال بإمكان الوكيل العثور على تسجيل دخول إلى GitHub محفوظ على الحاسوب الذي يعمل عليه.",
   "mobile.server.connectors.github.chooseRepositories": "اختيار المستودعات",
   "mobile.server.connectors.github.repositoriesFooter":
     "يمكن للوكلاء استخدام المستودعات المثبّت عليها OpenBot GitHub App فقط.",
@@ -1999,6 +2007,13 @@ export const messages = {
     "لا يستطيع OpenBot قراءة نقطة النهاية المحفوظة هذه، لذلك لا يمكن للوكلاء استخدام نماذجها. أزلها، ثم أضفها مرة أخرى.",
   "mobile.server.customProviders.unreadableRemoveBody":
     "يؤدي هذا إلى حذف عنوانها ونماذجها ومفتاح API المحفوظ. لا يمكنك التراجع عن ذلك.",
+  "mobile.server.customProviders.unreadableList":
+    "لا يستطيع OpenBot قراءة ملف نقاط النهاية المحفوظة، لذلك لا يمكن للوكلاء استخدام نماذجها. ابدأ قائمة جديدة، ثم أضف نقاط النهاية مرة أخرى. يحتفظ OpenBot بالملف القديم.",
+  "mobile.server.customProviders.newList": "بدء قائمة جديدة",
+  "mobile.server.customProviders.newListTitle": "بدء قائمة جديدة؟",
+  "mobile.server.customProviders.newListBody":
+    "تكون القائمة الجديدة فارغة، لذلك يجب أن تضيف نقاط النهاية ومفاتيح API الخاصة بها مرة أخرى. يحتفظ OpenBot بالملف القديم.",
+  "mobile.server.customProviders.newListFailed": "تعذّر بدء قائمة جديدة.",
   "mobile.server.mcp.unsupported": "حدّث OpenBot على هذا الخادم لإدارة خوادم MCP من هنا.",
   "mobile.server.mcp.accessUnsupported": "حدّث OpenBot على هذا الخادم لاختيار من يحصل على خوادم MCP.",
   "mobile.server.mcp.loading": "جارٍ تحميل خوادم MCP…",
@@ -2165,6 +2180,8 @@ export const messages = {
   "mobile.server.planLimits.window.total": "الإجمالي",
   "mobile.server.planLimits.window.cursorModels": "نماذج Cursor",
   "mobile.server.planLimits.window.otherModels": "نماذج أخرى",
+  "mobile.server.planLimits.money.balance": "الرصيد",
+  "mobile.server.planLimits.money.spentThisMonth": "المنفَق هذا الشهر",
   "mobile.server.settings.updates": "التحديثات",
   "mobile.server.settings.updateAvailable": "يتوفر تحديث",
   "mobile.server.route.updates": "التحديثات",

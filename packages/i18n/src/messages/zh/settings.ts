@@ -148,6 +148,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "使用",
   "settings.externalLinks.fallback.title": "无法打开 {name}",
   "settings.externalLinks.fallback.description": "链接已在默认浏览器中打开。",
+  "settings.linkSource.title": "告诉网站你来自 OpenBot",
+  "settings.linkSource.description": "在你从聊天中打开的网页链接中添加 utm_source=openbot。",
   "settings.sendShortcut.title": "发送消息的快捷键",
   "settings.sendShortcut.description": "选择在此设备和浏览器上发送消息的按键。",
   "settings.chatOrder.description": "选择此设备的侧栏如何排列聊天。选择手动或最近活动会关闭未读分组。",
@@ -367,10 +369,13 @@ export const messages = {
   "settings.notch.xwayland.title": "需要重新启动",
   "settings.notch.xwayland.description":
     "在 Wayland 上，OpenBot 必须使用 XWayland 才能在其他应用上方显示灵动岛。在此之前，灵动岛不会显示。",
+  "settings.notch.xwayland.unsupportedTitle": "在此桌面上不显示",
   "settings.notch.xwayland.unsupported": "在此 Wayland 桌面上，灵动岛无法显示在其他应用上方。",
   "settings.notch.xwayland.restart": "重新启动",
   "settings.notch.idle.title": "显示空闲状态的灵动岛",
   "settings.notch.idle.description": "没有活动状态时，显示 OpenBot 徽标和问候语。",
+  "settings.notch.idle.descriptionNotch":
+    "没有活动状态时，显示 OpenBot 徽标和问候语。在有刘海的显示器上，将指针移到刘海即可看到。",
   "settings.notch.displays.title": "在其他屏幕上也显示",
   "settings.notch.displays.description": "在连接的外部显示器上也显示灵动岛。",
   "settings.notch.haptics.title": "触感反馈",

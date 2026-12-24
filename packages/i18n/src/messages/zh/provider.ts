@@ -158,6 +158,7 @@ export const messages = {
   "provider.picker.usageLimitResets": "{limit} · {time} 重置",
   "provider.picker.usageLimitLabel": "{name}，已达用量上限",
   "provider.picker.usageLimitResetsLabel": "{name}，已达用量上限，{time} 重置",
+  "provider.picker.thinking": "思考",
   "provider.picker.effort": "推理强度",
   "provider.picker.effortLabel": "助手的推理强度",
   "provider.picker.effortFixed": "{effort}（由 {provider} 固定）",
@@ -308,6 +309,9 @@ export const messages = {
   "provider.settings.noMatch": "没有服务商匹配“{query}”。",
   "provider.settings.noConnectedMatch": "没有已连接的服务商匹配“{query}”。",
   "provider.settings.defaultHint": "新助手会从此服务商开始。",
+  "provider.settings.defaultModel": "默认模型",
+  "provider.settings.defaultModelHint": "新助手会从此模型开始。",
+  "provider.settings.useRecommended": "使用推荐",
   "provider.settings.accountsWaiting": {
     other: "{accounts} · 其中 {count} 个需登录",
   },

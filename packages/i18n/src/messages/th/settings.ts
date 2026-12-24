@@ -148,6 +148,8 @@ export const messages = {
   "settings.externalLinks.useCommand": "ใช้",
   "settings.externalLinks.fallback.title": "ไม่สามารถเปิด {name}",
   "settings.externalLinks.fallback.description": "ลิงก์เปิดในเบราว์เซอร์เริ่มต้นแล้ว",
+  "settings.linkSource.title": "บอกเว็บไซต์ว่าคุณมาจาก OpenBot",
+  "settings.linkSource.description": "เพิ่ม utm_source=openbot ในลิงก์เว็บที่คุณเปิดจากแชท",
   "settings.sendShortcut.title": "ปุ่มลัดสำหรับส่ง",
   "settings.sendShortcut.description": "เลือกปุ่มที่ใช้ส่งข้อความบนอุปกรณ์และเบราว์เซอร์นี้",
   "settings.chatOrder.description": "เลือกวิธีเรียงแชทในแถบด้านข้างบนอุปกรณ์นี้ “กำหนดเอง” และ “กิจกรรมล่าสุด” จะปิดกลุ่ม “ยังไม่อ่าน”",
@@ -368,10 +370,13 @@ export const messages = {
   "settings.notch.xwayland.title": "ต้องรีสตาร์ต",
   "settings.notch.xwayland.description":
     "บน Wayland นั้น OpenBot ต้องใช้ XWayland เพื่อแสดง Dynamic Island เหนือแอปอื่น จนกว่าจะถึงตอนนั้น Island จะไม่แสดง",
+  "settings.notch.xwayland.unsupportedTitle": "ไม่แสดงบนเดสก์ท็อปนี้",
   "settings.notch.xwayland.unsupported": "บนเดสก์ท็อป Wayland นี้ Dynamic Island ไม่สามารถแสดงเหนือแอปอื่นได้",
   "settings.notch.xwayland.restart": "รีสตาร์ต",
   "settings.notch.idle.title": "แสดง Island ขณะว่าง",
   "settings.notch.idle.description": "แสดงโลโก้ OpenBot และคำทักทายเมื่อไม่มีสถานะที่ทำงานอยู่",
+  "settings.notch.idle.descriptionNotch":
+    "แสดงโลโก้ OpenBot และคำทักทายเมื่อไม่มีสถานะที่ทำงานอยู่ บนจอที่มีรอยบาก เลื่อนตัวชี้ไปที่รอยบากเพื่อดู",
   "settings.notch.displays.title": "แสดงบนจอเพิ่มเติม",
   "settings.notch.displays.description": "แสดง Dynamic Island บนจอภายนอกที่เชื่อมต่อ",
   "settings.notch.haptics.title": "การตอบสนองแบบสัมผัส",

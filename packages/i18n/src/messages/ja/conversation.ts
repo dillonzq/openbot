@@ -57,6 +57,7 @@ export const messages = {
   "conversation.header.modelAfterThreadsDetail":
     "サイドスレッドが終わると {next} を使います。それまで新しいメッセージは待機します。",
   "conversation.header.modelKeepRunning": "{running} のままにする",
+  "conversation.header.modelSwitching": "切り替え中…",
   "conversation.sidePanel.label": "サイドパネル",
   "conversation.sidePanel.open": "サイドパネルを開く",
   "conversation.sidePanel.close": "サイドパネルを閉じる",
@@ -102,6 +103,9 @@ export const messages = {
   "conversation.threads.toSide": "チャットの横に開く",
   "conversation.threads.toChat": "チャットで開く",
   "conversation.threads.archive": "アーカイブ",
+  "conversation.threads.archiveCard.done": { other: "{count} 件のスレッドをアーカイブしました" },
+  "conversation.threads.archiveCard.showAll": "{count} 件をすべて表示",
+  "conversation.threads.archiveCard.undone": "元に戻しました",
   "conversation.threads.archived": "アーカイブ済み",
   "conversation.threads.archivedOlder": "以前のスレッドを表示",
   "conversation.threads.restore": "復元",
@@ -164,6 +168,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "キーを押して話す",
   "conversation.voice.holdToTalk": "長押しで話す",
   "conversation.voice.downloading": "準備中 {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Codex ライブ音声を開始できません",
+  "conversation.voice.liveCodexMissing.description":
+    "このエージェントを実行しているコンピューターに ChatGPT がダウンロードされていません。この会話では OpenBot の音声を使います。",
   "conversation.voice.spaceKey": "スペースキー",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",

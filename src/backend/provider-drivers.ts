@@ -60,7 +60,7 @@ import {
 import { antigravitySignInFile, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
-import { ClaudeAgentClient, claudeHasOwnWeeklyLimit } from "./claude-client";
+import { ClaudeAgentClient, type ClaudeEnvironmentSource, claudeHasOwnWeeklyLimit } from "./claude-client";
 import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
@@ -108,6 +108,7 @@ import type {
   McpServerSource,
   McpToolRuntimeSource,
 } from "./mcp-provider-shapes";
+import { readMistralUsage } from "./mistral-usage";
 import { MuseAgentClient } from "./muse-client";
 import { isPublicAddress } from "./network-address";
 import {
@@ -130,16 +131,21 @@ import {
   openCodeModelName,
   openCodeSignInMessage,
 } from "./opencode-config";
-import { openCodeGoKeyPlugin, openCodeKeepsOwnGoKey } from "./opencode-go-key-plugin";
+import { OPENCODE_GO_KEY_PLUGIN } from "./opencode-go-key-plugin";
+import { openCodeModelReadsOnlyText } from "./opencode-model-inputs";
+import { OPENCODE_NUL_TEXT_PLUGIN } from "./opencode-nul-text-plugin";
+import { openCodeLoadsPlugins, writeOpenCodePlugin } from "./opencode-plugin";
 import {
   checkOpenCodeGoKey,
   hasOpenCodeMediaSignIn,
   hasOpenCodeProviderKey,
+  openCodeSignInsReader,
   readOpenCodeGoUsage,
   readOpenCodeMediaProviders,
   readOpenCodeRefusal,
   readOpenCodeStoredKey,
   readOpenCodeTruncatedReplyTokens,
+  readOpenCodeTurnUsage,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
 import { openRouterServiceTiers } from "./openrouter-service-tiers";
@@ -579,10 +585,7 @@ export interface ProviderClientContext {
   readonly providerStateDirectory?: string;
   readonly providerTempDirectory?: string;
   readonly availableDiskBytes?: (path: string) => number;
-  readonly agentEnvironment?: (
-    inherited?: NodeJS.ProcessEnv,
-    gitConfig?: AgentGitConfigForm,
-  ) => Readonly<Record<string, string>>;
+  readonly agentEnvironment?: AgentEnvironmentSource;
   readonly serverEnvironment?: Readonly<Record<string, string>>;
   readonly accountEnvironment?: Readonly<Record<string, string>>;
   readonly customAgents?: CustomAgentSource;
@@ -601,6 +604,18 @@ export interface ProviderClientContext {
 
 export type AgentGitConfigForm = "parameters" | "count";
 
+export type AgentEnvironmentSource = (
+  inherited?: NodeJS.ProcessEnv,
+  gitConfig?: AgentGitConfigForm,
+  agentId?: string,
+) => Readonly<Record<string, string>>;
+
+export function agentEnvironmentFor(context: ProviderClientContext, agentId: string): ProviderClientContext {
+  const { agentEnvironment } = context;
+  if (!agentEnvironment) return context;
+  return { ...context, agentEnvironment: (inherited, gitConfig) => agentEnvironment(inherited, gitConfig, agentId) };
+}
+
 const CODEX_ADDRESS_VARIABLE = "OPENAI_BASE_URL";
 
 function codexVariableOverrides(variables: Readonly<Record<string, string>>): string[] {
@@ -618,22 +633,23 @@ function codexVariableOverrides(variables: Readonly<Record<string, string>>): st
 function withAccountEnvironment(context: ProviderClientContext): ProviderClientContext["agentEnvironment"] {
   const { agentEnvironment, accountEnvironment } = context;
   if (!accountEnvironment) return agentEnvironment;
-  return (inherited, gitConfig) => ({ ...agentEnvironment?.(inherited, gitConfig), ...accountEnvironment });
+  return (inherited, gitConfig, agentId) => ({
+    ...agentEnvironment?.(inherited, gitConfig, agentId),
+    ...accountEnvironment,
+  });
 }
 
-function claudeAgentEnvironment(
-  context: ProviderClientContext,
-): (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>> {
+function claudeAgentEnvironment(context: ProviderClientContext): ClaudeEnvironmentSource {
   const environment = withAccountEnvironment(context);
-  const accountKey = context.accountEnvironment?.ANTHROPIC_API_KEY;
-  return (inherited) => {
+  return (inherited, agentId) => {
+    const accountKey = context.accountEnvironment?.ANTHROPIC_API_KEY;
     const ownKey = accountKey && accountKey !== context.apiKey("claude") ? accountKey : null;
     const compactWindow = context.claudeCompactWindow?.() ?? null;
     return {
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
         ? { ENABLE_PROMPT_CACHING_1H: "1" }
         : {}),
-      ...environment?.(inherited, "count"),
+      ...environment?.(inherited, process.platform === "win32" ? "parameters" : "count", agentId),
       ...claudeProviderVariables(context, Boolean(ownKey)),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...(ownKey ? { ANTHROPIC_API_KEY: ownKey } : {}),
@@ -698,6 +714,7 @@ export interface BuiltInProviderDriver {
   signIn: ProviderSignIn;
   signInFiles?(): readonly string[];
   modelFiles?(environment: NodeJS.ProcessEnv): readonly string[];
+  storedSignIns?(environment: NodeJS.ProcessEnv): () => string;
   rechecksFirstSignInFailure?: boolean;
   retriesUsageAfterRecovery?: boolean;
   hasSavedSignIn?(): boolean;
@@ -798,7 +815,9 @@ function openCodeGoKey(context: ProviderClientContext): string | null {
 }
 
 function savedGoKeyPlugin(cli: AgentCliInfo, context: ProviderClientContext): string | null {
-  return openCodeGoKey(context) ? openCodeGoKeyPlugin(context.providerStateDirectory, cli.version) : null;
+  return openCodeGoKey(context)
+    ? writeOpenCodePlugin(OPENCODE_GO_KEY_PLUGIN, context.providerStateDirectory, cli.version)
+    : null;
 }
 
 function openCodeSecrets(context: ProviderClientContext): () => readonly string[] {
@@ -980,7 +999,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
       modelHasOwnUsageWindow: claudeHasOwnWeeklyLimit,
     },
-    catalog: { modelName: claudeModelName, modelFields: serviceTierFields },
+    catalog: { modelName: claudeModelName, modelFields: serviceTierFields, relistWhileRunning: true },
     resolveCli: resolveClaudeCli,
     createClient: (cli, requestTimeoutMs, context) =>
       new ClaudeAgentClient(
@@ -1003,7 +1022,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.promptSuggestions,
         context.claudeTurnContext,
         context.claudeCompactWindow,
-        context.accountEnvironment?.ANTHROPIC_API_KEY,
+        () => context.accountEnvironment?.ANTHROPIC_API_KEY,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -1085,6 +1104,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     id: "opencode",
     signIn: { kind: "external" },
     modelFiles: openCodeUserConfigFiles,
+    storedSignIns: openCodeSignInsReader,
     catalog: {
       hiddenWhenSignedOut: true,
       partialListAtStart: true,
@@ -1135,7 +1155,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
               openCodeAgentConfig(mediaSignIn, openCodeUserExperimental(processEnv)),
               openCodeEndpoints(context),
               openCodeGoKey(context),
-              savedGoKeyPlugin(cli, context),
+              {
+                goKey: savedGoKeyPlugin(cli, context),
+                nulText: writeOpenCodePlugin(OPENCODE_NUL_TEXT_PLUGIN, context.providerStateDirectory, cli.version),
+              },
             ),
             ...keyEnv,
             ...(confinement ? OPENCODE_CONFINED_ENV : {}),
@@ -1163,6 +1186,15 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
           return endpoint ? isLocalModelServer(endpoint.baseUrl) : OPENCODE_LOCAL_SERVER_MODEL.test(modelId ?? "");
         },
+        modelReadsOnlyText: (modelId, cwd) => {
+          const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
+          if (endpoint) {
+            const model = endpoint.models.find((item) => composedCustomModelId(endpoint.id, item.id) === modelId);
+            return Effect.succeed(model?.inputs?.includes("image") === false);
+          }
+          if (OPENCODE_LOCAL_SERVER_MODEL.test(modelId)) return Effect.succeed(false);
+          return openCodeModelReadsOnlyText(modelId, { ...process.env, ...context.agentEnvironment?.() }, cwd);
+        },
         savedKey: (modelId) =>
           Boolean(openCodeGoKey(context)) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
         providerKeyStored: (provider) =>
@@ -1173,8 +1205,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           Effect.runSync(
             readOpenCodeTruncatedReplyTokens(sessionId, { ...process.env, ...context.agentEnvironment?.() }),
           ),
+        storedTurnUsage: (sessionId, sinceMs) =>
+          Effect.runSync(
+            readOpenCodeTurnUsage(sessionId, sinceMs, { ...process.env, ...context.agentEnvironment?.() }),
+          ),
         savedKeyShadowed: () => {
-          if (!openCodeKeepsOwnGoKey(cli.version) || savedGoKeyPlugin(cli, context)) return false;
+          if (!openCodeLoadsPlugins(cli.version) || savedGoKeyPlugin(cli, context)) return false;
           const ownKey = Effect.runSync(
             readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),
           );
@@ -1209,12 +1245,9 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         redactValues: openCodeSecrets(context),
         extraEnv: () => ({
           ...opencodeEnv(cli),
-          ...openCodeConfigEnv(
-            OPENCODE_PROFILE_CONFIG,
-            openCodeEndpoints(context),
-            openCodeGoKey(context),
-            savedGoKeyPlugin(cli, context),
-          ),
+          ...openCodeConfigEnv(OPENCODE_PROFILE_CONFIG, openCodeEndpoints(context), openCodeGoKey(context), {
+            goKey: savedGoKeyPlugin(cli, context),
+          }),
           ...clearedInheritedOpenCodeKeyEnv(openCodeGoKey(context)),
         }),
         signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
@@ -1679,6 +1712,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         mcpToolRuntimes: context.mcpToolRuntimes,
         mcpEndpoint: context.mcpEndpoint,
         history: context.history?.("mistral"),
+        readRateLimits: (connection) => readMistralUsage(connection, discoveryFolder("mistral")),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

@@ -56,6 +56,7 @@ export const messages = {
   "conversation.header.modelAfterThreadsDetail":
     "{next} начнёт, когда боковые треды завершатся. До тех пор новые сообщения ждут.",
   "conversation.header.modelKeepRunning": "Оставить {running}",
+  "conversation.header.modelSwitching": "Переключение…",
   "conversation.sidePanel.label": "Боковая панель",
   "conversation.sidePanel.open": "Открыть боковую панель",
   "conversation.sidePanel.close": "Закрыть боковую панель",
@@ -106,6 +107,14 @@ export const messages = {
   "conversation.threads.toSide": "Открыть рядом с чатом",
   "conversation.threads.toChat": "Открыть в чате",
   "conversation.threads.archive": "Архивировать",
+  "conversation.threads.archiveCard.done": {
+    one: "{count} ветка в архиве",
+    few: "{count} ветки в архиве",
+    many: "{count} веток в архиве",
+    other: "Веток в архиве: {count}",
+  },
+  "conversation.threads.archiveCard.showAll": "Показать все ({count})",
+  "conversation.threads.archiveCard.undone": "Отменено",
   "conversation.threads.archived": "В архиве",
   "conversation.threads.archivedOlder": "Показать прежние ветки",
   "conversation.threads.restore": "Восстановить",
@@ -172,6 +181,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "Нажми и говори",
   "conversation.voice.holdToTalk": "Удерживайте и говорите",
   "conversation.voice.downloading": "Подготовка {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Не удаётся запустить живой голос Codex",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT не скачан на компьютер, на котором работает этот агент. В этом разговоре используется голос OpenBot.",
   "conversation.voice.spaceKey": "Пробел",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",
