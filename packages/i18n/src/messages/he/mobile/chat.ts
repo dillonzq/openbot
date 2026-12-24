@@ -345,7 +345,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "שאלת צד",
   "mobile.chat.sideQuestion.send": "שליחת שאלת צד",
   "mobile.chat.sideQuestion.emptyTitle": "שאלה על הצ'אט הזה",
-  "mobile.chat.sideQuestion.emptyBody": "{name} קורא את הצ'אט הזה כדי לענות. שום דבר מכאן לא חוזר אליו.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} קורא את הצ'אט הזה כדי לענות. שום דבר מכאן לא חוזר אליו. השאלות והתשובות האלה זמניות, ו-OpenBot לא שומר אותן.",
   "mobile.chat.sideQuestion.error": "הסוכן לא השיב. השאלה שלך חזרה לתיבה שמתחת.",
   "mobile.chat.sideQuestion.delete": "מחיקת שאלת הצד",
   "mobile.chat.sideQuestion.deleteTitle": "למחוק את שאלת הצד הזו?",
@@ -574,6 +575,7 @@ export const messages = {
   "mobile.chat.reply.to": "תשובה אל: {text}",
   "mobile.chat.reply.attachment": "קובץ מצורף",
   "mobile.chat.reply.unavailable": "ההודעה אינה זמינה",
+  "mobile.chat.reply.stillWorking": "עדיין בעבודה",
   "mobile.chat.question.inputRequired": "נדרש קלט. {question}",
   "mobile.chat.activity.waitingForAnswer": "ממתין לתשובתך",
   "mobile.chat.activity.waitingForApproval": "ממתין לאישורך",

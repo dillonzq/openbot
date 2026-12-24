@@ -380,6 +380,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "Chiave API",
   "mobile.agent.runtime.accountUnsupported":
     "Questo host non può modificare l'account dell'agente da un dispositivo remoto.",
+  "mobile.agent.record.model.agent": "Come l’agente ({model}, {effort})",
+  "mobile.agent.record.model.own": "Altro modello",
   "mobile.agent.runtime.model": "Modello",
   "mobile.agent.runtime.reasoning": "Ragionamento",
   "mobile.agent.runtime.effort.none": "Nessuno",
@@ -441,7 +443,12 @@ export const messages = {
     "Quando {model} raggiunge il limite di utilizzo prima che {name} inizi a scrivere, {name} ti chiede quale modello usare.",
   "mobile.agent.backupModels.introAutomatic":
     "Quando {model} raggiunge il limite di utilizzo o di spesa, {name} passa al primo modello disponibile nell'ordine. {name} può cambiare modello anche quando {model} fallisce per un errore del provider.",
+  "mobile.agent.backupModels.introLowUsage":
+    "Quando a {model} resta {percent} o meno di un limite di utilizzo, {name} inizia il messaggio successivo con il primo modello disponibile nell'ordine. Torna a {model} dopo il ripristino. {name} può cambiare modello anche quando {model} fallisce per un errore del provider.",
   "mobile.agent.backupModels.ask": "Chiedi prima di cambiare",
+  "mobile.agent.backupModels.switchAt": "Cambia a",
+  "mobile.agent.backupModels.switchAtLimit": "Al limite",
+  "mobile.agent.backupModels.switchAtPercent": "{percent} rimasto",
   "mobile.agent.backupModels.order": "Ordine",
   "mobile.agent.backupModels.empty": "Nessun ordine impostato. {name} propone ogni modello disponibile.",
   "mobile.agent.backupModels.add": "Aggiungi modello di riserva",

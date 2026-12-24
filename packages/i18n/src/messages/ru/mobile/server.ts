@@ -402,6 +402,18 @@ export const messages = {
   "mobile.server.threads.actions": "Действия с веткой",
   "mobile.server.threads.stop": "Остановить ветку",
   "mobile.server.threads.close": "Архивировать",
+  "mobile.server.threads.archiveFinished.title": "Архивировать завершённые ветки",
+  "mobile.server.threads.archiveFinished.day": "Старше 1 дня",
+  "mobile.server.threads.archiveFinished.threeDays": "Старше 3 дней",
+  "mobile.server.threads.archiveFinished.week": "Старше 1 недели",
+  "mobile.server.threads.archiveFinished.all": "Все завершённые",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "{count} ветка в архиве",
+    few: "{count} ветки в архиве",
+    many: "{count} веток в архиве",
+    other: "Веток в архиве: {count}",
+  },
+  "mobile.server.threads.archiveFinished.undo": "Отменить",
   "mobile.server.threads.reopen": "Восстановить",
   "mobile.server.threads.queued": "Сообщения, ожидающие в этой ветке",
   "mobile.server.threads.failedTitle": "Ветка завершилась с ошибкой",
@@ -1577,6 +1589,9 @@ export const messages = {
   "mobile.server.environment.loadFailed": "Не удалось загрузить переменные {name}.",
   "mobile.server.environment.invalid": "Сначала исправьте имена.",
   "mobile.server.providers.disconnect": "Отключить",
+  "mobile.server.providers.deleteTitle": "Удалить {name}",
+  "mobile.server.providers.deleteBody":
+    "Удаляет CLI, который OpenBot загрузил для {name} ({size}). Аккаунты, входы и агенты останутся.",
   "mobile.server.providers.disconnectTitle": "Отключить {name}?",
   "mobile.server.providers.disconnectBody":
     "OpenBot выходит из {provider} на сервере. Агенты ждут, пока вы снова не подключите {provider}.",
@@ -1615,7 +1630,7 @@ export const messages = {
     "Или используйте ключ API Anthropic. Он работает без тарифа Claude. Anthropic списывает оплату за каждый запрос с ключа.",
   "mobile.server.providers.claudePlanHint": "Для входа в Claude нужен тариф Claude, который включает Claude Code.",
   "mobile.server.providers.museKeyInUse":
-    "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
+    "Muse Code использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "mobile.server.providers.sectionUse": "Использование",
   "mobile.server.providers.useProvider": "Использовать {name}",
   "mobile.server.providers.turnOnToUse": "Включите {name}, чтобы использовать его.",
@@ -1634,6 +1649,8 @@ export const messages = {
   "mobile.server.acpRegistry.updateFailedTitle": "Не удалось обновить агента",
   "mobile.server.acpRegistry.removeFailedTitle": "Не удалось удалить среду выполнения",
   "mobile.server.acpRegistry.cancelFailedTitle": "Не удалось отменить установку",
+  "mobile.server.customProviders.tooManyModels":
+    "Максимальное число моделей в эндпоинте: {max}. Измените этот эндпоинт и удалите ненужные модели.",
   "mobile.server.customProviders.removeFailedTitle": "Не удалось удалить эндпоинт",
   "mobile.server.customProviders.unreadableUnnamed": "Эндпоинт без имени",
   "mobile.server.customProviders.unreadable":
@@ -1665,7 +1682,8 @@ export const messages = {
   "mobile.server.mcp.http": "URL (HTTP)",
   "mobile.server.mcp.stdioDescription": "Сервер запускает эту команду на своём компьютере.",
   "mobile.server.mcp.httpDescription": "Любой провайдер может использовать HTTP-сервер MCP.",
-  "mobile.server.mcp.providerLimit": "Только Claude и Codex: другие провайдеры не получают сервер с рабочей папкой.",
+  "mobile.server.mcp.providerLimit":
+    "Некоторые провайдеры не получают этот сервер, потому что не могут запустить его в рабочей папке.",
   "mobile.server.mcp.command": "Команда",
   "mobile.server.mcp.commandHint": "Только программа. Каждое следующее слово укажите в аргументах.",
   "mobile.server.mcp.arguments": "Аргументы",

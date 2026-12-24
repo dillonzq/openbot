@@ -293,10 +293,41 @@ function mcpSignInPage(params: unknown): { url: string; address: string } | null
   };
 }
 
+function mcpSignInPageOptions(): AgentPromptQuestion["options"] {
+  return [
+    { label: MCP_SIGN_IN_PAGE_DONE, description: sourceText("status.agent.mcpSignInPageDoneDetail") },
+    { label: MCP_SIGN_IN_PAGE_DECLINE, description: sourceText("status.agent.mcpSignInPageDeclineDetail") },
+  ];
+}
+
+function codexAppName(params: unknown): string | null {
+  const authFailure = getRecord(getRecord(getRecord(params, "_meta"), "_codex_apps"), "connector_auth_failure");
+  return getString(authFailure, "connector_name")?.trim() || null;
+}
+
+const MARKDOWN_SYNTAX = /[\\`*_~\]<$@]|&(?=#?\w+;)|:(?=\/\/)|(?<=www)\.|^[-+#>=]|(?<=^\d+)[.)]/giu;
+
+function markdownLiteral(text: string): string {
+  return text.replace(MARKDOWN_SYNTAX, "\\$&");
+}
+
+function codexAppSignInPageQuestion(params: unknown, page: { url: string }): AgentPromptQuestion | null {
+  const app = codexAppName(params);
+  if (!app || new URL(page.url).hostname !== CHATGPT_HOST) return null;
+  return {
+    id: MCP_ELICITATION_DECISION_QUESTION_ID,
+    header: app.slice(0, INPUT_LIMITS.promptHeader),
+    question: sourceText("status.agent.mcpAppSignInPage", { name: markdownLiteral(app), url: page.url }),
+    isSecret: false,
+    options: mcpSignInPageOptions(),
+  };
+}
+
 function mcpSignInPageQuestion(params: unknown, serverName: string | null): AgentPromptQuestion | null {
   const page = mcpSignInPage(params);
   const name = serverName?.trim();
-  if (!page || !name || name === CODEX_APPS_MCP_SERVER_NAME) return null;
+  if (!page || !name) return null;
+  if (name === CODEX_APPS_MCP_SERVER_NAME) return codexAppSignInPageQuestion(params, page);
   const subject = name === COMPUTER_USE_MCP_SERVER_NAME ? "Computer Use" : name;
   const message = getString(params, "message")?.trim();
   return {
@@ -305,10 +336,7 @@ function mcpSignInPageQuestion(params: unknown, serverName: string | null): Agen
     question: sourceText("status.agent.mcpSignInPage", { name: subject, ...page }),
     ...(message ? { detail: message.slice(0, INPUT_LIMITS.promptQuestion) } : {}),
     isSecret: false,
-    options: [
-      { label: MCP_SIGN_IN_PAGE_DONE, description: sourceText("status.agent.mcpSignInPageDoneDetail") },
-      { label: MCP_SIGN_IN_PAGE_DECLINE, description: sourceText("status.agent.mcpSignInPageDeclineDetail") },
-    ],
+    options: mcpSignInPageOptions(),
   };
 }
 
@@ -337,16 +365,20 @@ export function mcpElicitationQuestions(params: unknown): AgentPromptQuestion[] 
 }
 
 const CODEX_APPS_MCP_SERVER_NAME = "codex_apps";
+const CHATGPT_HOST = "chatgpt.com";
+
+export function codexAppReconnectText(params: unknown): string | null {
+  const app = codexAppName(params);
+  return elicitationServerName(params) === CODEX_APPS_MCP_SERVER_NAME && getString(params, "mode") === "url" && app
+    ? sourceText("error.backend.mcpAppReconnect", { name: app })
+    : null;
+}
 
 export function declinedMcpElicitationText(params: unknown): string {
   const serverName = elicitationServerName(params);
   const signIn = getString(params, "mode") === "url";
   if (serverName === CODEX_APPS_MCP_SERVER_NAME) {
-    const authFailure = getRecord(getRecord(getRecord(params, "_meta"), "_codex_apps"), "connector_auth_failure");
-    const app = getString(authFailure, "connector_name")?.trim();
-    return signIn && app
-      ? sourceText("error.backend.mcpAppReconnect", { name: app })
-      : sourceText("error.backend.mcpRequestDeclined");
+    return codexAppReconnectText(params) ?? sourceText("error.backend.mcpRequestDeclined");
   }
   if (!serverName) return sourceText("error.backend.mcpRequestDeclined");
   return sourceText(signIn ? "error.backend.mcpServerSignInPage" : "error.backend.mcpServerRequestDeclined", {
@@ -1212,6 +1244,13 @@ function clearedCodeNote({ submission, password, saved }: ClearedSecretCode): st
   return `OpenBot ${entered}${sent}, but no new page loaded within 5 seconds, so OpenBot removed the code from its field. An empty code field does not mean that nothing was entered. OpenBot cannot tell whether the site accepted the code.${passwordNote}`;
 }
 
+const SECURE_SUBMIT_PAGE_ALERT =
+  "After the submit, the page showed an alert and OpenBot pressed OK. It can say that the sign-in failed: read it, take a fresh snapshot, and tell the user before you try again. Alert text: ";
+
+export function secureSubmitAlertNote(pageAlert: string): string {
+  return `${SECURE_SUBMIT_PAGE_ALERT}${pageAlert}`;
+}
+
 function browserTakeoverNotes(
   vault: string | undefined,
   vaultSkipped: string | undefined,
@@ -1219,6 +1258,7 @@ function browserTakeoverNotes(
   secureInputFailed: string | undefined,
   page: TakeoverPageChange,
   clearedCode: ClearedSecretCode | undefined,
+  pageAlert: string | undefined,
 ) {
   return {
     ...(page === "reloaded" ? { page: TAKEOVER_PAGE_RELOADED } : {}),
@@ -1233,6 +1273,7 @@ function browserTakeoverNotes(
       : {
           secureInput: `OpenBot could not finish entering the value.${secureInputFailed ? ` ${secureInputFailed}` : ""} The page went to the user.`,
         }),
+    ...(pageAlert === undefined ? {} : { pageAlert: secureSubmitAlertNote(pageAlert) }),
   };
 }
 
@@ -1244,8 +1285,17 @@ export function browserTakeoverLateNotes(
   page: TakeoverPageChange,
   signInUnchecked = false,
   clearedCode?: ClearedSecretCode,
+  pageAlert?: string,
 ): string {
-  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, page, clearedCode);
+  const notes = browserTakeoverNotes(
+    vault,
+    vaultSkipped,
+    signInMissing,
+    secureInputFailed,
+    page,
+    clearedCode,
+    pageAlert,
+  );
   const next =
     signInMissing || signInUnchecked || clearedCode || page === "cleared" || page === "loading"
       ? completedTakeoverNext(signInMissing, signInUnchecked, clearedCode, page)
@@ -1277,6 +1327,7 @@ export function browserTakeoverResult(
   page: TakeoverPageChange = undefined,
   signInUnchecked = false,
   clearedCode?: ClearedSecretCode,
+  pageAlert?: string,
 ): DynamicToolResult {
   return {
     success: true,
@@ -1285,7 +1336,7 @@ export function browserTakeoverResult(
         type: "inputText",
         text: JSON.stringify({
           status: decision === "complete" ? "completed" : "cancelled",
-          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, page, clearedCode),
+          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, page, clearedCode, pageAlert),
           ...(decision === "complete"
             ? { next: completedTakeoverNext(signInMissing, signInUnchecked, clearedCode, page) }
             : userCancelled

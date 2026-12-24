@@ -361,6 +361,16 @@ export const messages = {
   "mobile.server.threads.actions": "Azioni del thread",
   "mobile.server.threads.stop": "Interrompi thread",
   "mobile.server.threads.close": "Archivia",
+  "mobile.server.threads.archiveFinished.title": "Archivia thread terminati",
+  "mobile.server.threads.archiveFinished.day": "Più vecchi di 1 giorno",
+  "mobile.server.threads.archiveFinished.threeDays": "Più vecchi di 3 giorni",
+  "mobile.server.threads.archiveFinished.week": "Più vecchi di 1 settimana",
+  "mobile.server.threads.archiveFinished.all": "Tutti i terminati",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "{count} thread archiviato",
+    other: "{count} thread archiviati",
+  },
+  "mobile.server.threads.archiveFinished.undo": "Annulla",
   "mobile.server.threads.reopen": "Ripristina",
   "mobile.server.threads.queued": "Messaggi in attesa in questo thread",
   "mobile.server.threads.failedTitle": "Il thread non è riuscito",
@@ -1478,6 +1488,9 @@ export const messages = {
   "mobile.server.environment.loadFailed": "Impossibile caricare le variabili di {name}.",
   "mobile.server.environment.invalid": "Correggi prima i nomi.",
   "mobile.server.providers.disconnect": "Disconnetti",
+  "mobile.server.providers.deleteTitle": "Elimina {name}",
+  "mobile.server.providers.deleteBody":
+    "Elimina la CLI che OpenBot ha scaricato per {name} ({size}). Account, accessi e agenti restano.",
   "mobile.server.providers.disconnectTitle": "Disconnettere {name}?",
   "mobile.server.providers.disconnectBody":
     "OpenBot esce da {provider} sul server. I suoi agenti attendono finché non ricolleghi {provider}.",
@@ -1516,7 +1529,7 @@ export const messages = {
     "Oppure usa una chiave API di Anthropic. Funziona senza un piano Claude. Anthropic addebita ogni richiesta alla chiave.",
   "mobile.server.providers.claudePlanHint": "L’accesso a Claude richiede un piano Claude che includa Claude Code.",
   "mobile.server.providers.museKeyInUse":
-    "Muse usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
+    "Muse Code usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
   "mobile.server.providers.sectionUse": "Utilizzo",
   "mobile.server.providers.useProvider": "Usa {name}",
   "mobile.server.providers.turnOnToUse": "Attiva {name} per usarlo.",
@@ -1530,6 +1543,8 @@ export const messages = {
   "mobile.server.acpRegistry.updateFailedTitle": "Impossibile aggiornare l'agente",
   "mobile.server.acpRegistry.removeFailedTitle": "Impossibile rimuovere il runtime",
   "mobile.server.acpRegistry.cancelFailedTitle": "Impossibile annullare l'installazione",
+  "mobile.server.customProviders.tooManyModels":
+    "Un endpoint non può avere più di {max} modelli. Modifica questo e rimuovi i modelli che non ti servono.",
   "mobile.server.customProviders.removeFailedTitle": "Impossibile rimuovere l'endpoint",
   "mobile.server.customProviders.unreadableUnnamed": "Endpoint senza nome",
   "mobile.server.customProviders.unreadable":
@@ -1562,7 +1577,7 @@ export const messages = {
   "mobile.server.mcp.stdioDescription": "Il server avvia questo comando sul computer del server.",
   "mobile.server.mcp.httpDescription": "Ogni provider può usare un server MCP HTTP.",
   "mobile.server.mcp.providerLimit":
-    "Solo Claude e Codex: gli altri provider non ricevono un server che ha una cartella di lavoro.",
+    "Alcuni provider non ricevono questo server, perché non possono avviarlo in una cartella di lavoro.",
   "mobile.server.mcp.command": "Comando",
   "mobile.server.mcp.commandHint": "Solo il programma. Metti ogni parola successiva in Argomenti.",
   "mobile.server.mcp.arguments": "Argomenti",

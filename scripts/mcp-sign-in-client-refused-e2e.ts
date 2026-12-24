@@ -90,8 +90,13 @@ const REGISTRATION_REFUSALS = {
     error: "invalid_client_metadata",
     error_description: "No dynamic client registration template matched this request.",
   },
+  closed: { error: "invalid_request", error_description: "Registration is closed." },
 } as const;
-type RegistrationRefusal = keyof typeof REGISTRATION_REFUSALS | "invalid_client_metadata" | "invalid_redirect_uri";
+type RegistrationRefusal =
+  | keyof typeof REGISTRATION_REFUSALS
+  | "invalid_client_metadata"
+  | "invalid_redirect_uri"
+  | "loopback_ip";
 
 const REGISTRATION_FORBIDDEN = {
   error: "registration_not_supported",
@@ -192,6 +197,9 @@ export async function fakeServer(
         if (registrationRefused === "invalid_client_metadata" || registrationRefused === "invalid_redirect_uri") {
           if (asked.redirect_uris[0] !== "http://127.0.0.1:28417/callback")
             return json(response, 400, { error: registrationRefused });
+        } else if (registrationRefused === "loopback_ip") {
+          if (URL.parse(asked.redirect_uris[0] ?? "")?.hostname === "127.0.0.1")
+            return json(response, 400, { error: "invalid_request" });
         } else if (registrationRefused) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
         if (!authMethods.includes(method))
           return json(response, 400, {
@@ -701,6 +709,7 @@ async function heyGenCase(
     offeredRedirect,
     document = "current",
     documentSupported = true,
+    registers = true,
     stored = null,
     renew = false,
     asksOffer = false,
@@ -711,6 +720,7 @@ async function heyGenCase(
     asksOffer?: boolean;
     document?: "current" | "loopback-only" | "unreachable";
     documentSupported?: boolean;
+    registers?: boolean;
     stored?: "shared" | "document" | "app" | null;
     renew?: boolean;
   },
@@ -742,7 +752,7 @@ async function heyGenCase(
           issuer,
           authorization_endpoint: `${issuer}/v1/oauth/authorize`,
           token_endpoint: `${issuer}/v1/oauth/token`,
-          registration_endpoint: `${issuer}/v1/oauth/register`,
+          ...(registers ? { registration_endpoint: `${issuer}/v1/oauth/register` } : {}),
           client_id_metadata_document_supported: documentSupported,
           response_types_supported: ["code"],
           code_challenge_methods_supported: ["S256"],
@@ -1718,6 +1728,43 @@ async function main(): Promise<void> {
     );
     report.cases.push(refusedElsewhere);
 
+    const localhostCallback = "http://localhost:28417/callback";
+    for (const { name, relayDeepLink, refused, accepted } of [
+      { name: "opened-here", relayDeepLink: undefined, refused: callback, accepted: localhostCallback },
+      { name: "opened-elsewhere", relayDeepLink: null, refused: loopback, accepted: localhost },
+    ]) {
+      const entry = await runCase(`${name}-localhost-after-invalid-request`, ["none"], 1, {
+        registrationRefused: "loopback_ip",
+        ...(relayDeepLink === undefined ? {} : { relayDeepLink }),
+      });
+      check(entry, entry.attempts[0]?.error === null, `the sign-in failed: ${entry.attempts[0]?.error}`);
+      check(
+        entry,
+        entry.redirects.join() ===
+          [`register ${refused}`, `register ${accepted}`, `page ${accepted}`, `token ${accepted}`].join(),
+        `the addresses were ${entry.redirects.join()}`,
+      );
+      check(entry, entry.signedIn, "no token is stored after the sign-in");
+      report.cases.push(entry);
+    }
+
+    const closed = await runCase("registration-closed-with-invalid-request", ["none"], 1, {
+      registrationRefused: "closed",
+    });
+    check(
+      closed,
+      closed.redirects.join() ===
+        [callback, localhostCallback, loopback, localhost].map((name) => `register ${name}`).join(),
+      `the addresses were ${closed.redirects.join()}`,
+    );
+    check(
+      closed,
+      closed.attempts[0]?.error === "Registration is closed.",
+      `the attempt reported: ${closed.attempts[0]?.error}`,
+    );
+    check(closed, !closed.storedClient && !closed.signedIn, "a refusal saved credentials");
+    report.cases.push(closed);
+
     const deepLink = "openbot://mcp-auth";
     const pages = (entry: Case) =>
       entry.redirects.filter((line) => line.startsWith("page ")).map((line) => line.slice("page ".length));
@@ -1760,8 +1807,23 @@ async function main(): Promise<void> {
     }
 
     const goDaddy = { mcpUrl: "https://mcp.godaddy.com", issuer: "https://oauth.api.godaddy.com", asksOffer: true };
-    for (const stored of [null, "document"] as const) {
-      const entry = await heyGenCase(`godaddy-${stored ?? "new"}-client-opens-no-page`, { ...goDaddy, stored });
+    const xero = {
+      mcpUrl: "https://mcp.xero.com/mcp",
+      issuer: "https://mcp.xero.com/",
+      registers: false,
+      asksOffer: true,
+    };
+    for (const { name, options } of [
+      { name: "godaddy-new-client-opens-no-page", options: goDaddy },
+      { name: "godaddy-document-client-opens-no-page", options: { ...goDaddy, stored: "document" as const } },
+      { name: "xero-new-client-opens-no-page", options: xero },
+      { name: "xero-document-client-opens-no-page", options: { ...xero, stored: "document" as const } },
+      {
+        name: "xero-web-client-opens-no-page",
+        options: { ...xero, offeredRedirect: MCP_SIGN_IN_RETURN_URLS.web },
+      },
+    ]) {
+      const entry = await heyGenCase(name, options);
       check(entry, entry.redirects.join() === "offer known-apps-only", `the steps were ${entry.redirects.join()}`);
       check(
         entry,
@@ -1773,6 +1835,7 @@ async function main(): Promise<void> {
     }
     for (const { name, options } of [
       { name: "godaddy-sign-in-app-signs-in", options: { ...goDaddy, stored: "app" as const } },
+      { name: "xero-sign-in-app-signs-in", options: { ...xero, stored: "app" as const } },
       {
         name: "godaddy-address-with-another-sign-in-server-signs-in",
         options: { ...goDaddy, issuer: "https://sign-in.e2e.example" },

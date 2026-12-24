@@ -970,6 +970,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Druk de toetsen in",
   "settings.voice.talkKey.refused": "Voeg een extra toets toe",
   "settings.voice.talkKey.reset": "Opnieuw instellen",
+  "settings.voice.talkKey.typesNote":
+    "Deze toets typt tekst. Hij start het praten niet terwijl de cursor in een tekstvak staat. Voeg een extra toets toe, zoals Ctrl, of stel hem opnieuw in.",
+  "settings.voice.talkKey.pressesNote":
+    "Deze toets typt tekst en drukt op knoppen. Hij start het praten niet terwijl de cursor in een tekstvak of op een knop staat. Voeg een extra toets toe, zoals Ctrl, of stel hem opnieuw in.",
   "settings.tab.keyboard.title": "Toetsenbord",
   "settings.tab.keyboard.description": "Wijzig de sneltoetsen op dit apparaat.",
   "settings.tab.readAloud.title": "Voorlezen",
@@ -1074,7 +1078,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open herkent alleen Thai. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.languages.title": "Voorkeurstalen",
-  "settings.voice.languages.description": "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld.",
+  "settings.voice.languages.description":
+    "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld. Codex live spraak verwacht ook deze talen.",
   "settings.voice.languages.edit": "Voorkeurstalen bewerken",
   "settings.voice.languages.dialogDescription": "OpenBot stelt de spraakmodellen voor die deze talen het best kennen.",
   "settings.voice.languages.search": "Talen zoeken",

@@ -344,7 +344,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "Yan soruyu gönder",
   "mobile.chat.sideQuestion.emptyTitle": "Bu sohbet hakkında sor",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} yanıt vermek için bu sohbeti okur. Buradaki hiçbir şey sohbete eklenmez.",
+    "{name} yanıt vermek için bu sohbeti okur. Buradaki hiçbir şey sohbete eklenmez. Bu sorular ve yanıtlar geçicidir ve OpenBot bunları kaydetmez.",
   "mobile.chat.sideQuestion.error": "Ajan yanıt vermedi. Sorduğun soru aşağıdaki kutuya geri kondu.",
   "mobile.chat.sideQuestion.delete": "Yan soruyu sil",
   "mobile.chat.sideQuestion.deleteTitle": "Bu yan soru silinsin mi?",
@@ -573,6 +573,7 @@ export const messages = {
   "mobile.chat.reply.to": "Yanıtlanan: {text}",
   "mobile.chat.reply.attachment": "Eklenti",
   "mobile.chat.reply.unavailable": "Mesaja ulaşılamıyor",
+  "mobile.chat.reply.stillWorking": "Hâlâ bunun üzerinde çalışıyor",
   "mobile.chat.question.inputRequired": "Girdi gerekiyor. {question}",
   "mobile.chat.activity.waitingForAnswer": "Cevabınız bekleniyor",
   "mobile.chat.activity.waitingForApproval": "Onayınız bekleniyor",

@@ -1044,6 +1044,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "اضغط المفاتيح",
   "settings.voice.talkKey.refused": "أضف مفتاحًا إضافيًا",
   "settings.voice.talkKey.reset": "إعادة الضبط",
+  "settings.voice.talkKey.typesNote":
+    "هذا المفتاح يكتب نصًا. لا يبدأ التحدث عندما يكون المؤشر في مربع نص. أضف مفتاحًا إضافيًا، مثل Ctrl، أو أعد ضبطه.",
+  "settings.voice.talkKey.pressesNote":
+    "هذا المفتاح يكتب نصًا ويضغط الأزرار. لا يبدأ التحدث عندما يكون المؤشر في مربع نص أو على زر. أضف مفتاحًا إضافيًا، مثل Ctrl، أو أعد ضبطه.",
   "settings.tab.keyboard.title": "لوحة المفاتيح",
   "settings.tab.keyboard.description": "غيّر اختصارات لوحة المفاتيح على هذا الجهاز.",
   "settings.tab.readAloud.title": "القراءة بصوت عالٍ",
@@ -1172,7 +1176,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "يتعرّف Lomasub-open على التايلاندية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
   "settings.voice.languages.title": "اللغات المفضلة",
-  "settings.voice.languages.description": "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا، كمقترحة.",
+  "settings.voice.languages.description":
+    "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا، كمقترحة. ويتوقع صوت Codex المباشر أيضًا سماع هذه اللغات.",
   "settings.voice.languages.edit": "تعديل اللغات المفضلة",
   "settings.voice.languages.dialogDescription": "يقترح OpenBot نماذج الكلام التي تعرف هذه اللغات أفضل من غيرها.",
   "settings.voice.languages.search": "ابحث عن لغات",

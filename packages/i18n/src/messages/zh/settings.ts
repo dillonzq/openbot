@@ -899,6 +899,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "请按下想设置的按键",
   "settings.voice.talkKey.refused": "再加一个按键",
   "settings.voice.talkKey.reset": "还原",
+  "settings.voice.talkKey.typesNote":
+    "该按键会输入文字。光标在文本框中时，它不会开始说话。再加一个按键（例如 Ctrl），或将其还原。",
+  "settings.voice.talkKey.pressesNote":
+    "该按键会输入文字并按下按钮。光标在文本框中或按钮上时，它不会开始说话。再加一个按键（例如 Ctrl），或将其还原。",
   "settings.tab.keyboard.title": "键盘",
   "settings.tab.keyboard.description": "更改此设备上的键盘快捷键。",
   "settings.tab.readAloud.title": "语音朗读",
@@ -996,7 +1000,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open 只能识别泰语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.languages.title": "首选语言",
-  "settings.voice.languages.description": "最擅长这些语言的模型会作为推荐，显示在最前面。",
+  "settings.voice.languages.description":
+    "最擅长这些语言的模型会作为推荐，显示在最前面。Codex 实时语音也会按这些语言来听。",
   "settings.voice.languages.edit": "编辑首选语言",
   "settings.voice.languages.dialogDescription": "OpenBot 会推荐最擅长这些语言的语音模型。",
   "settings.voice.languages.search": "搜索语言",

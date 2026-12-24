@@ -44,6 +44,7 @@ import {
   decodeChannelRoutineRun,
   decodeChannelRoutineRuns,
   decodeChannelRoutines,
+  decodeChannelSideThreads,
   decodeChannelSummaries,
   decodeClaudeUserSetupSetting,
   decodeCompanySignInScimToken,
@@ -63,6 +64,7 @@ import {
   decodeHostAgentSkillLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
+  decodeHostNewAgentSkills,
   decodeHostPersonality,
   decodeHostRemoteChatContent,
   decodeHostSharedInstructions,
@@ -89,6 +91,7 @@ import {
   decodeMcpTestResult,
   decodeMediaApprovalCreditsSetting,
   decodeMediaApprovalRead,
+  decodeMessagingInstallFinished,
   decodeOptionalBrowserComputerSharing,
   decodeOptionalBrowserProxyList,
   decodeOptionalComputerAccessSetting,
@@ -116,6 +119,7 @@ import {
   decodeRegistryInstallResult,
   decodeRegistryOperations,
   decodeRemoteChatContentChange,
+  decodeRemoteControlPolicySettings,
   decodeRemovableRuntimes,
   decodeRetentionPolicy,
   decodeRetentionPreview,
@@ -204,6 +208,7 @@ import {
   decodeSidebarLayout,
   decodeSidebarPinsFromMain,
   decodeSideQuestionAnswer,
+  decodeTablePage,
   decodeTables,
 } from "./agent-decoding";
 import {
@@ -353,6 +358,7 @@ import {
   decodeAgentTaskReadState,
   decodeAgentTaskReadStates,
   decodeAgentTasks,
+  decodeArchivedAgentTaskIds,
   decodeArchivedAgentTasks,
   decodeAttachment,
   decodeAttachmentDownloadProgress,
@@ -444,6 +450,7 @@ import {
   decodePasswordManagerResponses,
 } from "./password-manager-decoding";
 import { decodeProviderRuntimeSnapshot } from "./provider-runtime";
+import { decodeRoutineModelChoice, decodeRoutineModelEntries } from "./routine-model-decoding";
 import {
   decodeRoutineResultDeliveries,
   decodeRoutineResultDestination,
@@ -489,7 +496,6 @@ import {
   decodeInviteSummary,
   decodeInviteUrl,
   decodePendingInvite,
-  decodeRemoteControlPolicy,
   decodeRemoteDesktopConnectResult,
   decodeRemoteDesktopSessions,
   decodeScopedDirectMessage,
@@ -803,6 +809,8 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   readChannel: decodeChannelPage,
   channelCommand: decodeChannel,
   deleteChannel: decodeVoid,
+  listChannelThreads: decodeChannelSideThreads,
+  channelThreadCommand: decodeVoid,
   deleteChannelMessage: decodeVoid,
   setChannelImage: decodeChannel,
   clearChannelContext: decodeVoid,
@@ -853,6 +861,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   branchTask: decodeAgentTask,
   stopTask: decodeVoid,
   closeTask: decodeVoid,
+  archiveTasks: decodeArchivedAgentTaskIds,
   reopenTask: decodeVoid,
   renameTask: decodeVoid,
   deleteTask: decodeVoid,
@@ -1234,6 +1243,10 @@ const openbotApi: OpenBotDesktopApi = {
     previewPdf: decodeOptionalFilePreviewPageUrl,
     inlinePicture: decodeEmailInlinePicture,
   }),
+  routineModels: bridgeGroup(IPC_ENDPOINTS.routineModels, {
+    list: decodeRoutineModelEntries,
+    set: decodeRoutineModelChoice,
+  }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,
     destination: decodeRoutineResultDestination,
@@ -1550,6 +1563,8 @@ const openbotApi: OpenBotDesktopApi = {
     setLiveVoiceAccount: decodeVoid,
     hostDefaultProvider: decodeHostDefaultProviderFromMain,
     setHostDefaultProvider: decodeHostDefaultProviderFromMain,
+    measureDownload: decodeProviderRuntimeDownload,
+    removeDownload: decodeVoid,
     usageResets: decodeProviderUsageResetsFromMain,
     resetUsage: decodeProviderUsageResetOutcomeFromMain,
     signOut: decodeVoid,
@@ -1650,6 +1665,7 @@ const openbotApi: OpenBotDesktopApi = {
     hostGetWhatsAppAgentOverview: decodeWhatsAppAgentOverviewReply,
     hostConnectWhatsAppAgent: decodeConnectWhatsAppAgentReply,
     hostDisconnectWhatsAppAgent: decodeVoid,
+    installFinished: dropInvalid(decodeMessagingInstallFinished),
   }),
   hostAdmin: bridgeGroup(IPC_ENDPOINTS.hostAdmin, {
     updateIdentity: decodeServer,
@@ -1682,6 +1698,8 @@ const openbotApi: OpenBotDesktopApi = {
     setAgentMemoryLimit: decodeHostAgentMemoryLimit,
     getAgentSkillLimit: decodeHostAgentSkillLimit,
     setAgentSkillLimit: decodeHostAgentSkillLimit,
+    getNewAgentSkills: decodeHostNewAgentSkills,
+    setNewAgentSkill: decodeHostNewAgentSkills,
     getRetention: decodeRetentionPolicy,
     setRetention: decodeRetentionPolicy,
     previewRetention: decodeRetentionPreview,
@@ -1780,6 +1798,7 @@ const openbotApi: OpenBotDesktopApi = {
     }),
     ...bridgeGroup(IPC_ENDPOINTS.sharedTables, {
       listTables: decodeTables,
+      readTable: decodeTablePage,
       deleteTable: decodeVoid,
     }),
     ...bridgeGroup(IPC_ENDPOINTS.agentRoutines, {
@@ -2081,8 +2100,8 @@ const openbotApi: OpenBotDesktopApi = {
     removeMember: decodeVoid,
     listSessions: decodeTeamSessions,
     revokeSession: decodeVoid,
-    getRemoteControlPolicy: decodeRemoteControlPolicy,
-    setRemoteControlPolicy: decodeRemoteControlPolicy,
+    getRemoteControlPolicy: decodeRemoteControlPolicySettings,
+    setRemoteControlPolicy: decodeRemoteControlPolicySettings,
     stopRemoteControl: decodeHostStatus,
     listInvites: decodeTeamInvites,
     revokeInvite: decodeVoid,

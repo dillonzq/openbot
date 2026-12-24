@@ -70,7 +70,9 @@ function poolSignInProvider(error: string): string | null {
 const UNSAFE_PROVIDER_NAME = /[/\\]|^~/;
 
 function stallReason(error: string): string | null {
-  const provider = sourceTextValues(error, "error.agent.turnStalled")?.provider;
+  const provider = (
+    sourceTextValues(error, "error.agent.turnStalled") ?? sourceTextValues(error, "error.agent.endpointUnreachable")
+  )?.provider;
   if (provider !== undefined) {
     const safe = !UNSAFE_PROVIDER_NAME.test(provider) && redactPostText(provider) === provider;
     return safe ? error : sourceText("status.messaging.stalled");
@@ -160,6 +162,7 @@ export interface ContextEntry {
   sentAt: string;
   files?: InboundFile[];
   direction?: "incoming" | "outgoing";
+  mentionsOpenBot?: boolean;
 }
 
 export interface HistoryFilter {
@@ -239,6 +242,7 @@ export interface MessagingAdapter {
     filter?: HistoryFilter,
   ): Effect.Effect<RecentMessages, MessagingAdapterError>;
   download(file: InboundFile, destination: string, maxBytes: number): Effect.Effect<void, MessagingAdapterError>;
+  messageWithFiles?(messageId: string): Effect.Effect<ContextEntry | null, MessagingAdapterError>;
   authorName(userId: string): Effect.Effect<string, MessagingAdapterError>;
   placeName(platformChannelId: string): Effect.Effect<string, MessagingAdapterError>;
   places(): Effect.Effect<MessagingPlaces, MessagingAdapterError>;

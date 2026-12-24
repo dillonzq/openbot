@@ -426,7 +426,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "اطرح سؤالًا جانبيًا",
   "mobile.chat.sideQuestion.send": "طرح سؤال جانبي",
   "mobile.chat.sideQuestion.emptyTitle": "اسأل عن هذه الدردشة",
-  "mobile.chat.sideQuestion.emptyBody": "يقرأ {name} هذه الدردشة للإجابة. لا يعود أي شيء هنا إليها.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "يقرأ {name} هذه الدردشة للإجابة. لا يعود أي شيء هنا إليها. هذه الأسئلة والإجابات مؤقتة، ولا يحفظها OpenBot.",
   "mobile.chat.sideQuestion.error": "لم يردّ الوكيل. سؤالك عاد إلى المربع أدناه.",
   "mobile.chat.sideQuestion.delete": "حذف السؤال الجانبي",
   "mobile.chat.sideQuestion.deleteTitle": "حذف هذا السؤال الجانبي؟",
@@ -705,6 +706,7 @@ export const messages = {
   "mobile.chat.reply.to": "رد على: {text}",
   "mobile.chat.reply.attachment": "مرفق",
   "mobile.chat.reply.unavailable": "الرسالة غير متاحة",
+  "mobile.chat.reply.stillWorking": "لا يزال العمل جاريًا",
   "mobile.chat.question.inputRequired": "مطلوب إدخال. {question}",
   "mobile.chat.activity.waitingForAnswer": "في انتظار إجابتك",
   "mobile.chat.activity.waitingForApproval": "في انتظار موافقتك",

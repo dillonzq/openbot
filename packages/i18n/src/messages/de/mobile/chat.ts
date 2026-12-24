@@ -352,7 +352,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "Nebenfrage senden",
   "mobile.chat.sideQuestion.emptyTitle": "Frage zu diesem Chat",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} liest diesen Chat, um zu antworten. Nichts von hier gelangt in den Chat.",
+    "{name} liest diesen Chat, um zu antworten. Nichts von hier gelangt in den Chat. Diese Fragen und Antworten sind nur vorübergehend, OpenBot speichert sie nicht.",
   "mobile.chat.sideQuestion.error": "Der Agent hat nicht geantwortet. Deine Frage steht wieder im Feld unten.",
   "mobile.chat.sideQuestion.delete": "Nebenfrage löschen",
   "mobile.chat.sideQuestion.deleteTitle": "Diese Nebenfrage löschen?",
@@ -588,6 +588,7 @@ export const messages = {
   "mobile.chat.reply.to": "Antwort auf: {text}",
   "mobile.chat.reply.attachment": "Anhang",
   "mobile.chat.reply.unavailable": "Nachricht nicht verfügbar",
+  "mobile.chat.reply.stillWorking": "Arbeitet noch daran",
   "mobile.chat.question.inputRequired": "Eingabe erforderlich. {question}",
   "mobile.chat.activity.waitingForAnswer": "Wartet auf deine Antwort",
   "mobile.chat.activity.waitingForApproval": "Wartet auf deine Genehmigung",

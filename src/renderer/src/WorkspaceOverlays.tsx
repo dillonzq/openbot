@@ -71,7 +71,7 @@ import { InstallServerOverlay } from "./features/servers/InstallServerOverlay";
 import { mcpToolRuntimeNote } from "./features/servers/mcp-servers";
 import { OwnerTransferPrompt } from "./features/servers/OwnerTransferPrompt";
 import type { ServerGoogleAppsOptions } from "./features/servers/ServerGoogleAppsPanel";
-import { ServerPlanReminder } from "./features/servers/ServerPlanReminder";
+import { ServerPlanCountryPrompt, ServerPlanReminder } from "./features/servers/ServerPlanReminder";
 import type { ServerCopyOptions } from "./features/servers/ServerTransferPanel";
 import { useServerActions } from "./features/servers/server-actions";
 import {
@@ -336,13 +336,16 @@ function PlanReminder() {
   const platform = usePlatform();
   const { allServers, callbacks } = useServerActions();
   return (
-    <Show when={!platform.secondaryWindow}>
-      <ServerPlanReminder
-        servers={allServers()}
-        planDeletesAt={callbacks.planDeletesAt}
-        onRenew={callbacks.onRenewPlan}
-      />
-    </Show>
+    <>
+      <Show when={!platform.secondaryWindow}>
+        <ServerPlanReminder
+          servers={allServers()}
+          planDeletesAt={callbacks.planDeletesAt}
+          onRenew={callbacks.onRenewPlan}
+        />
+      </Show>
+      <ServerPlanCountryPrompt />
+    </>
   );
 }
 
@@ -661,6 +664,7 @@ function ServerSettings() {
     openProviderInstallGuide,
     setProviderOn,
     providerUseServerId,
+    providerDownloadServerId,
     hostOffProviders,
     refreshHostProviderUse,
     measureProviderDownload,
@@ -912,8 +916,12 @@ function ServerSettings() {
       get offProviders() {
         return local ? undefined : hostOffProviders();
       },
-      onMeasureProviderDownload: local ? measureProviderDownload : undefined,
-      onRemoveProviderDownload: local ? removeProviderDownload : undefined,
+      get onMeasureProviderDownload() {
+        return local || server.id === providerDownloadServerId() ? measureProviderDownload : undefined;
+      },
+      get onRemoveProviderDownload() {
+        return local || server.id === providerDownloadServerId() ? removeProviderDownload : undefined;
+      },
       get providerUsers() {
         return Object.fromEntries(
           (agentStatus().providers ?? []).map((provider) => [

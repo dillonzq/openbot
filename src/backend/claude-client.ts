@@ -147,6 +147,7 @@ import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
   claudeExcludedWriteMessage,
   claudeHomeSkillPlugin,
+  claudeSandboxBlockedConnection,
   claudeWorkspaceHooks,
   claudeWorkspaceSandbox,
   claudeWorkspaceSkillPlugin,
@@ -192,6 +193,7 @@ import { isQuietLine } from "./messaging/messaging-prompt";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { ProcessLaunch } from "./process-launch";
 import {
+  type AccountRateLimitGroupResult,
   type AccountRateLimitsReadResult,
   type AccountRateLimitWindowResult,
   type AccountReadResult,
@@ -492,6 +494,7 @@ interface ActiveTurn {
   retryStartedAt: number;
   retryAttempts: number;
   sandboxBlockedWarned: boolean;
+  sandboxConnectionWarned: boolean;
   unprompted: boolean;
   prompt: { requestedId: string | null; message: SDKUserMessage; retries: number } | null;
   messageIds: Set<string>;
@@ -574,6 +577,7 @@ interface ThreadRuntime {
   backgroundTasks: number;
   backgroundRoster: ClaudeBackgroundTask[];
   unreportedTasks: ClaudeBackgroundTask[];
+  userStoppedTasks: Set<string>;
   awaitsResultTurn: boolean;
   taskTurns: Map<string, string | typeof SUBAGENT_OWNED_TASK>;
   endedTaskTurns: (string | null)[];
@@ -761,7 +765,7 @@ function lostBackgroundWork(runtime: ThreadRuntime): LostBackgroundWork | null {
   const tasks = [
     ...runtime.backgroundRoster,
     ...runtime.unreportedTasks.filter((task) => !runtime.backgroundRoster.some(({ id }) => id === task.id)),
-  ];
+  ].filter(({ id }) => !runtime.userStoppedTasks.has(id));
   if (tasks.length === 0) return null;
   const origins = [
     ...runtime.endedTaskTurns,
@@ -780,27 +784,47 @@ function lostBackgroundTaskLine(task: ClaudeBackgroundTask): string {
   return `- Background task "${label}" (task ${task.id}).`;
 }
 
-const lowMemoryStops = new Map<string, ClaudeBackgroundTask[]>();
+const BACKGROUND_STOP_CAUSES = {
+  exit: "Your Claude Code process exited unexpectedly while this chat was idle.",
+  lowMemory:
+    "OpenBot closed your Claude Code process while this chat was idle, because this computer was low on memory.",
+  toolsChanged:
+    "OpenBot closed your Claude Code process while this chat was idle, because the MCP servers or tools that you can use changed. A tool that this work used is possibly not available now: do not try to get around that.",
+  clientStopped: "OpenBot stopped or restarted Claude Code while this chat was idle.",
+} as const;
 
-const LOW_MEMORY_STOPS_LIMIT = 1_000;
+type BackgroundStopCause = keyof typeof BACKGROUND_STOP_CAUSES;
 
-function rememberLowMemoryStop(threadId: string, tasks: readonly ClaudeBackgroundTask[]): void {
-  const earlier = lowMemoryStops.get(threadId) ?? [];
-  lowMemoryStops.delete(threadId);
-  lowMemoryStops.set(threadId, [...earlier, ...tasks]);
-  for (const oldest of lowMemoryStops.keys()) {
-    if (lowMemoryStops.size <= LOW_MEMORY_STOPS_LIMIT) return;
-    lowMemoryStops.delete(oldest);
+interface StoppedBackgroundWork {
+  cause: BackgroundStopCause;
+  tasks: ClaudeBackgroundTask[];
+}
+
+const untoldBackgroundStops = new Map<string, StoppedBackgroundWork[]>();
+
+const UNTOLD_BACKGROUND_STOPS_LIMIT = 1_000;
+
+function rememberBackgroundStop(
+  threadId: string,
+  cause: BackgroundStopCause,
+  stopped: readonly ClaudeBackgroundTask[],
+): void {
+  const earlier = untoldBackgroundStops.get(threadId) ?? [];
+  const known = new Set(earlier.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
+  const tasks = stopped.filter(({ id }) => !known.has(id));
+  if (tasks.length === 0) return;
+  untoldBackgroundStops.delete(threadId);
+  untoldBackgroundStops.set(threadId, [...earlier, { cause, tasks }]);
+  for (const oldest of untoldBackgroundStops.keys()) {
+    if (untoldBackgroundStops.size <= UNTOLD_BACKGROUND_STOPS_LIMIT) return;
+    untoldBackgroundStops.delete(oldest);
   }
 }
 
-function lostBackgroundWorkNote(tasks: readonly ClaudeBackgroundTask[], lowMemory = false): string {
-  const cause = lowMemory
-    ? "OpenBot closed your Claude Code process while this chat was idle, because this computer was low on memory."
-    : "Your Claude Code process exited unexpectedly while this chat was idle.";
+function lostBackgroundWorkNote(tasks: readonly ClaudeBackgroundTask[], cause: BackgroundStopCause = "exit"): string {
   return [
     `<${LOST_BACKGROUND_WORK_TAG}>`,
-    `OpenBot note, not a message from the user. ${cause} This background work stopped, or it ended but its result did not reach you, and it does not report back on its own:`,
+    `OpenBot note, not a message from the user. ${BACKGROUND_STOP_CAUSES[cause]} This background work stopped, or it ended but its result did not reach you, and it does not report back on its own:`,
     ...tasks.map(lostBackgroundTaskLine),
     "Tell the user in one short line what stopped. Then resume or restart only the work that the user's request still needs, and wait for its result. A step possibly finished before the stop: check its result before you do it again. This note does not approve a risky action.",
     USER_LANGUAGE_LINE,
@@ -1322,7 +1346,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly stop = Effect.fn("ClaudeAgentClient.stop")(function* (
     this: ClaudeAgentClient,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
+    const cause = this.#running ? "clientStopped" : "exit";
     this.#running = false;
+    for (const threadId of this.#lostWork.keys()) this.#keepUntoldLostWork(threadId);
     this.#lostWork.clear();
     this.#sandboxlessThreads.clear();
     const prepared = [...this.#prepared.values()];
@@ -1330,8 +1356,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const runtimes = this.#threads.clear();
     for (const runtime of runtimes) {
       if (runtime.activeTurn) this.#turnContext.resend(runtime.id);
+      const lost = lostBackgroundWork(runtime);
       runtime.input.close();
       runtime.query.close();
+      if (lost) rememberBackgroundStop(runtime.id, cause, lost.tasks);
+      if (runtime.activeTurn || runtime.backgroundTasks === 0) continue;
+      for (const change of stopSubagents(runtime.subagents, new Date().toISOString()))
+        this.#emitSubagents(runtime, change);
     }
     yield* Effect.forEach(
       runtimes,
@@ -1370,7 +1401,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
     for (const runtime of closed) {
       const lost = tellAgent ? lostBackgroundWork(runtime) : null;
-      if (lost) rememberLowMemoryStop(runtime.id, lost.tasks);
+      if (lost) rememberBackgroundStop(runtime.id, "lowMemory", lost.tasks);
       queryLogger.warn("Closed a Claude thread with quiet background work, because memory is low.", {
         threadId: runtime.id,
         backgroundTasks: runtime.backgroundTasks,
@@ -1387,6 +1418,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!runtime || runtime.activeTurn || runtime.backgroundTasks === 0) return;
     const { query } = runtime;
     const taskIds = runtime.backgroundRoster.map((task) => task.id);
+    for (const taskId of taskIds) runtime.userStoppedTasks.add(taskId);
     if (query.stopTask)
       yield* Effect.promise(() =>
         Promise.allSettled(taskIds.map((taskId) => Promise.resolve().then(() => query.stopTask?.(taskId)))),
@@ -1450,6 +1482,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const currentIds = new Set(next.map(({ id }) => id));
       for (const task of runtime.backgroundRoster) if (!currentIds.has(task.id)) runtime.unreportedTasks.push(task);
     }
+    const earlierIds = new Set(runtime.backgroundRoster.map(({ id }) => id));
+    for (const { id } of next) if (!earlierIds.has(id)) runtime.userStoppedTasks.delete(id);
     runtime.backgroundTasks = tasks.length;
     runtime.backgroundRoster = next;
     const finished = previousCount > 0 && !tasks.length;
@@ -1540,6 +1574,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     resumes = false,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#threads.forget(threadId);
+    const runtime = this.#threads.get(threadId);
+    if (resumes) {
+      this.#keepUntoldLostWork(threadId);
+      const lost = runtime ? lostBackgroundWork(runtime) : null;
+      if (lost) rememberBackgroundStop(threadId, "toolsChanged", lost.tasks);
+    } else untoldBackgroundStops.delete(threadId);
     this.#lostWork.delete(threadId);
     this.#sandboxlessThreads.delete(threadId);
     if (!resumes) {
@@ -1549,10 +1589,25 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       this.#adoptedCopies.delete(threadId);
       this.#turnEndUsage.delete(threadId);
     }
-    const runtime = this.#threads.get(threadId);
     if (!runtime) return;
     yield* this.#threads.close(runtime).pipe(toProviderClientOperationError);
   });
+
+  #keepUntoldLostWork(threadId: string): void {
+    const lost = this.#lostWork.get(threadId);
+    if (lost?.joinsNextTurn) rememberBackgroundStop(threadId, "exit", lost.work.tasks);
+  }
+
+  forgetBackgroundStop(threadId: string): void {
+    const unstopped = this.#threads.get(threadId);
+    if (unstopped) {
+      unstopped.backgroundRoster = [];
+      unstopped.unreportedTasks = [];
+    }
+    const kept = (untoldBackgroundStops.get(threadId) ?? []).filter(({ cause }) => cause === "lowMemory");
+    if (kept.length > 0) untoldBackgroundStops.set(threadId, kept);
+    else untoldBackgroundStops.delete(threadId);
+  }
 
   readonly #closeRuntime = Effect.fn("ClaudeAgentClient.closeRuntime")(function* (
     this: ClaudeAgentClient,
@@ -2720,6 +2775,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       backgroundTasks: 0,
       backgroundRoster: [],
       unreportedTasks: [],
+      userStoppedTasks: new Set(),
       awaitsResultTurn: false,
       taskTurns: new Map(),
       endedTaskTurns: [],
@@ -3119,11 +3175,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const dropsNotes = command ? isCompactCommand(text) : text.startsWith("/");
     const lost = dropsNotes ? undefined : this.#lostWork.get(threadId);
     if (lost) this.#lostWork.delete(threadId);
-    const stopped = dropsNotes ? undefined : lowMemoryStops.get(threadId);
-    if (stopped) lowMemoryStops.delete(threadId);
+    const stopped = dropsNotes ? [] : (untoldBackgroundStops.get(threadId) ?? []);
+    if (stopped.length > 0) untoldBackgroundStops.delete(threadId);
     const context = [
       ...(lost ? [lostBackgroundWorkNote(lost.work.tasks)] : []),
-      ...(stopped ? [lostBackgroundWorkNote(stopped, true)] : []),
+      ...stopped.map(({ cause, tasks }) => lostBackgroundWorkNote(tasks, cause)),
       ...this.#turnContext.take(threadId, params, dropsNotes),
     ];
     takePrompt(runtime, turnId);
@@ -3286,7 +3342,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!preparation?.ready || !copyId || !copyFile || !copy || !cut) return null;
     const runtime = this.#threads.get(threadId);
     const config = runtime?.config ?? this.#threads.released(threadId);
-    if (!config || this.#lostWork.has(threadId) || lowMemoryStops.has(threadId)) return null;
+    if (!config || this.#lostWork.has(threadId) || untoldBackgroundStops.has(threadId)) return null;
     if (runtime && claudeThreadBusy(runtime)) return null;
     const effort = runtime ? runtime.appliedEffort : this.#resolveEffort(config.model, config.effort);
     if (config.model !== preparation.model || effort !== preparation.effort) {
@@ -3559,6 +3615,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       retryStartedAt: 0,
       retryAttempts: 0,
       sandboxBlockedWarned: false,
+      sandboxConnectionWarned: false,
       unprompted,
       prompt: null,
       messageIds: new Set<string>(),
@@ -4296,6 +4353,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           this.emit("notification", {
             method: "warning",
             params: { threadId: runtime.id, turnId: turn.id, message: sourceText("error.agent.claudeSandboxBlocked") },
+          });
+        }
+        if (
+          call.name === "Bash" &&
+          runtime.config.workspaceOnly &&
+          !turn.sandboxConnectionWarned &&
+          claudeSandboxBlockedConnection(text)
+        ) {
+          turn.sandboxConnectionWarned = true;
+          queryLogger.warn("The Claude sandbox blocked a direct connection of the agent's command.");
+          this.emit("notification", {
+            method: "warning",
+            params: {
+              threadId: runtime.id,
+              turnId: turn.id,
+              message: sourceText("error.agent.claudeSandboxConnectionBlocked"),
+            },
           });
         }
       }
@@ -5431,6 +5505,7 @@ const writeClaudeFlagSettings = Effect.fn("ClaudeAgentClient.writeFlagSettings")
 
 const CLAUDE_ALWAYS_LOADED_OPENBOT_TOOLS: ReadonlySet<string> = new Set([
   ROUTINE_NO_UPDATE_TOOL,
+  "acknowledge_request",
   "start_task",
   "message_task",
 ]);
@@ -5749,6 +5824,7 @@ function claudeRateLimits(value: unknown, model: string | null): AccountRateLimi
   return {
     rateLimits: { limitId: "claude", primary, secondary, ...(credits ? { credits } : {}) },
     rateLimitsByLimitId: null,
+    modelWindows: claudeModelWindows(rateLimits),
     ...(modelScoped === undefined && claudeHasOwnWeeklyLimit(model) ? { modelWindowUnknown: true } : {}),
   };
 }
@@ -5758,6 +5834,21 @@ const CLAUDE_WEEK_MINS = 10_080;
 const CLAUDE_BUCKET_FILLER_WORDS = new Set(["only", "model", "models"]);
 
 const claudeModelScopedNames = new Set<string>();
+
+function claudeModelWindows(rateLimits: DynamicRecord): AccountRateLimitGroupResult[] {
+  const scoped = Array.isArray(rateLimits.model_scoped) ? rateLimits.model_scoped : [];
+  return [
+    { name: "Sonnet", value: rateLimits.seven_day_sonnet },
+    ...scoped.map((value) => ({ name: isDynamicRecord(value) ? value.display_name : null, value })),
+  ].flatMap(({ name, value }) => {
+    const window = claudeUsageWindow(value, CLAUDE_WEEK_MINS);
+    if (!window || !isString(name)) return [];
+    const words = claudeNameWords(name).filter((word) => !CLAUDE_BUCKET_FILLER_WORDS.has(word));
+    return words.some((word) => !/^\d+$/.test(word))
+      ? [{ name, models: [words.join(" ")], primary: null, secondary: window }]
+      : [];
+  });
+}
 
 function claudeWeeklyKeys(model: string | null): string[] {
   const name = model?.toLowerCase() ?? "";

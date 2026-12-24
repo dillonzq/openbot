@@ -333,7 +333,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "提一个旁问",
   "mobile.chat.sideQuestion.send": "发送旁问",
   "mobile.chat.sideQuestion.emptyTitle": "就这段对话提问",
-  "mobile.chat.sideQuestion.emptyBody": "{name} 会读取这段对话来回答，这里的内容不会写回对话。",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} 会读取这段对话来回答，这里的内容不会写回对话。这些问题和回答是临时的，OpenBot 不会保存。",
   "mobile.chat.sideQuestion.error": "助手没有回复。你的问题已回到下方的输入框。",
   "mobile.chat.sideQuestion.delete": "删除旁问",
   "mobile.chat.sideQuestion.deleteTitle": "删除这个旁问？",
@@ -555,6 +556,7 @@ export const messages = {
   "mobile.chat.reply.to": "回复 {text}",
   "mobile.chat.reply.attachment": "附件",
   "mobile.chat.reply.unavailable": "该消息已不可用",
+  "mobile.chat.reply.stillWorking": "仍在处理",
   "mobile.chat.question.inputRequired": "需要输入。{question}",
   "mobile.chat.activity.waitingForAnswer": "等你回答",
   "mobile.chat.activity.waitingForApproval": "等你批准",

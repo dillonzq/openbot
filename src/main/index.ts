@@ -1,4 +1,5 @@
-import { uptime } from "node:os";
+import { existsSync } from "node:fs";
+import { homedir, uptime } from "node:os";
 import { join, resolve } from "node:path";
 import { parseInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import {
@@ -140,6 +141,7 @@ import { referralIpcHandlers } from "./ipc/referral-handlers";
 import { setLocalServerAvailable } from "./ipc/route-to-server";
 import { routineFeedIpcHandlers } from "./ipc/routine-feed-handlers";
 import { routineIpcHandlers } from "./ipc/routine-handlers";
+import { routineModelIpcHandlers } from "./ipc/routine-model-handlers";
 import { routineResultIpcHandlers } from "./ipc/routine-result-handlers";
 import { screenAskIpcHandlers } from "./ipc/screen-ask-handlers";
 import { selectionSpeechIpcHandlers } from "./ipc/selection-speech-handlers";
@@ -157,7 +159,7 @@ import { KeepAwake } from "./keep-awake";
 import { leaveUnusableWorkingDirectory, pinUserDataDirectory } from "./launch-working-directory";
 import { stopAppImageCrashpadHandlerAtExit } from "./linux-appimage-crashpad";
 import { relaunchApp } from "./linux-appimage-relaunch";
-import { installLinuxDesktopEntry } from "./linux-desktop-entry";
+import { installLinuxDesktopEntry, updateLinuxLauncherIcon } from "./linux-desktop-entry";
 import { configureLinuxGpu, readLinuxGpuMode } from "./linux-gpu-mode";
 import { configureLinuxPasswordStore } from "./linux-password-store";
 import {
@@ -168,7 +170,12 @@ import {
   setAboveAppsXWayland,
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
-import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
+import {
+  LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE,
+  openLocalServerControl,
+  takeLocalServerChildEnvironment,
+} from "./local-server-child";
+import { LOGO_COLOR_PREFERENCE_FILE, readSavedLogoColor } from "./logo-color-service";
 import { hideMacDockWithoutWindow, setDockIcon } from "./mac-dock";
 import { configureMacGpu } from "./mac-gpu-recovery";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
@@ -358,7 +365,9 @@ const developmentRemoteDebuggingPort = !app.isPackaged
   ? readDevelopmentRemoteDebuggingPort(process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT)
   : null;
 const analyticsCaptureUrl = !app.isPackaged ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL) : null;
-app.commandLine.appendSwitch("disable-features", "FedCm");
+const disabledChromiumFeatures =
+  process.platform === "darwin" ? "FedCm,RWHVMacHasFocusReturnsFalseForNonKeyWindow" : "FedCm";
+app.commandLine.appendSwitch("disable-features", disabledChromiumFeatures);
 if (developmentRemoteDebuggingPort) {
   app.commandLine.appendSwitch("remote-debugging-port", developmentRemoteDebuggingPort);
   app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");
@@ -366,6 +375,14 @@ if (developmentRemoteDebuggingPort) {
 if (configureLinuxPasswordStore()) {
   const desktop = process.env.XDG_CURRENT_DESKTOP ?? "";
   logger.info(`Using gnome-libsecret because Chromium did not select a keyring for "${desktop}".`);
+}
+if (
+  !app.isPackaged &&
+  process.platform === "darwin" &&
+  !existsSync(join(homedir(), "Library", "Keychains", "login.keychain-db"))
+) {
+  app.commandLine.appendSwitch("use-mock-keychain");
+  logger.info("Using a mock keychain because the home folder has no login keychain.");
 }
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
@@ -722,6 +739,24 @@ let appIconColorImage: NativeImage | undefined;
 const dockShowsBundleIcon = process.platform === "darwin" && app.isPackaged && appVariant === "production";
 let backgroundTray: BackgroundTray | null = null;
 
+let ownsLinuxDesktopEntry = false;
+
+function logoColorIconPath(color: AppLogoColor): string {
+  return resolveLogoColorIconPath({
+    color,
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    sourceRoot: resolve(__dirname, "../.."),
+  });
+}
+
+async function linuxLauncherIconPath(): Promise<string> {
+  if (appVariant !== "production") return appIconPath;
+  const color = await Effect.runPromise(readSavedLogoColor(join(app.getPath("userData"), LOGO_COLOR_PREFERENCE_FILE)));
+  return logoColorIconPath(color);
+}
+
 function applyAppIconColor(color: AppLogoColor, chosen: boolean): void {
   const worktreeIcon = developmentWorktreeIcon();
   if (worktreeIcon) {
@@ -730,17 +765,11 @@ function applyAppIconColor(color: AppLogoColor, chosen: boolean): void {
   }
   if (appVariant !== "production") return;
   if (dockShowsBundleIcon && !chosen) return;
-  const icon = nativeImage.createFromPath(
-    resolveLogoColorIconPath({
-      color,
-      platform: process.platform,
-      isPackaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-      sourceRoot: resolve(__dirname, "../.."),
-    }),
-  );
+  const iconPath = logoColorIconPath(color);
+  const icon = nativeImage.createFromPath(iconPath);
   if (icon.isEmpty()) return;
   showAppIcon(icon);
+  if (ownsLinuxDesktopEntry) Effect.runFork(updateLinuxLauncherIcon({ environment: process.env, iconPath }));
   if (process.platform === "win32" && app.isPackaged)
     updateWindowsTaskbarIcon(color === DEFAULT_APP_LOGO_COLOR ? null : icon);
 }
@@ -873,6 +902,7 @@ function registerIpcHandlers({
   service,
   signInRelayClient,
   localSignInPages,
+  messagingInstallAttempts,
   relayedMessagingInstalls,
   relayedNearSignatures,
   nearSigningPageOrigin,
@@ -1258,6 +1288,7 @@ function registerIpcHandlers({
     }),
     ...crmIpcHandlers({ crm, remoteServers }),
     ...emailIpcHandlers({ email, remoteServers, getMainWindow: getDialogParent, translate: language.translate }),
+    ...routineModelIpcHandlers({ service, remoteServers }),
     ...routineResultIpcHandlers({ routineResults, remoteServers }),
     ...channelMemoryIpcHandlers({ service, remoteServers }),
     ...channelRoutineIpcHandlers({ service, remoteServers }),
@@ -1283,6 +1314,7 @@ function registerIpcHandlers({
       serverSharedInstructions,
       agentMemoryLimit,
       agentSkillLimit,
+      skills,
       retention,
       memoryReview,
       skillLearning,
@@ -1324,6 +1356,7 @@ function registerIpcHandlers({
     ...messagingIpcHandlers({
       messaging,
       remoteServers,
+      installAttempts: messagingInstallAttempts,
       relayedInstalls: relayedMessagingInstalls,
       openExternal: openLink,
     }),
@@ -1482,15 +1515,18 @@ async function presentApplication(): Promise<void> {
     (policy) => app.setActivationPolicy(policy),
     () => (windowsOpenInBackground() ? Promise.resolve() : (app.dock?.show() ?? Promise.resolve())),
   );
-  await Effect.runPromise(
-    installLinuxDesktopEntry({
-      platform: process.platform,
-      environment: process.env,
-      iconPath: appIconPath,
-      isPackaged: app.isPackaged,
-      executablePath: process.execPath,
-    }),
-  );
+  if (process.platform === "linux") {
+    const entryPath = await Effect.runPromise(
+      installLinuxDesktopEntry({
+        platform: process.platform,
+        environment: process.env,
+        iconPath: await linuxLauncherIconPath(),
+        isPackaged: app.isPackaged,
+        executablePath: process.execPath,
+      }),
+    );
+    ownsLinuxDesktopEntry = entryPath !== null;
+  }
   if ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged) {
     if (!app.setAsDefaultProtocolClient("openbot")) {
       logger.warn("Unable to register the openbot:// scheme. Invitation links will not open OpenBot.");
@@ -1676,6 +1712,16 @@ function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspac
   const current = services;
   if (!current) return;
   const platform = link.kind === "slack-workspace" ? "slack" : "discord";
+  const attempt = current.messagingInstallAttempts.firstDelivery(platform, link.nonce);
+  const reportFinished = (accepted: boolean) => {
+    if (!attempt) return;
+    if (!accepted && !current.messagingInstallAttempts.isNewest(attempt)) return;
+    sendToRenderer(windowHolder.current, IPC_ENDPOINTS.messaging.installFinished, {
+      platform,
+      serverId: attempt.serverId,
+      accepted,
+    });
+  };
   const completed =
     platform === "slack"
       ? current.messaging.completeSlackWorkspace(link.nonce, link.grant)
@@ -1688,6 +1734,7 @@ function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspac
     ),
   )
     .then((accepted) => {
+      reportFinished(accepted);
       if (!accepted) {
         logger.warn(
           `A ${platform} install link was not accepted: no install of this run waits for it, or the joined server refused it.`,
@@ -1698,6 +1745,7 @@ function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspac
       if (window && !window.isDestroyed()) showMainWindow(window);
     })
     .catch((error: unknown) => {
+      reportFinished(false);
       logger.error(`Unable to finish the ${platform} install:`, toLogValue(error));
     });
 }
@@ -2478,6 +2526,7 @@ if (!hasSingleInstanceLock) {
             : translate("startup.failedBody", { message: localizeSourceText(message, locale) }),
         );
       }
+      if (localServerChild && damagedDatabase) startHaltExitCode = LOCAL_SERVER_DAMAGED_DATABASE_EXIT_CODE;
       app.quit();
     });
 }

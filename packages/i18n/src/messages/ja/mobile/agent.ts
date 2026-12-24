@@ -362,6 +362,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "APIキー",
   "mobile.agent.runtime.accountUnsupported":
     "このホストでは、リモートデバイスからエージェントのアカウントを変更できません。",
+  "mobile.agent.record.model.agent": "エージェントと同じ ({model}、{effort})",
+  "mobile.agent.record.model.own": "別のモデル",
   "mobile.agent.runtime.model": "モデル",
   "mobile.agent.runtime.reasoning": "推論",
   "mobile.agent.runtime.effort.none": "なし",
@@ -424,7 +426,12 @@ export const messages = {
     "{name} が書き始める前に {model} が使用量の上限に達した場合、{name} はどのモデルを使うかを確認します。",
   "mobile.agent.backupModels.introAutomatic":
     "{model} が使用量または支出の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{model} がプロバイダーのエラーで失敗した場合も切り替えることがあります。",
+  "mobile.agent.backupModels.introLowUsage":
+    "{model} の使用量の上限までの残りが {percent} 以下になると、{name} は次のメッセージを順番の中で最初に使えるモデルで始めます。リセット後は {model} に戻ります。{model} がプロバイダーのエラーで失敗した場合も切り替えることがあります。",
   "mobile.agent.backupModels.ask": "切り替える前に確認",
+  "mobile.agent.backupModels.switchAt": "切り替える時点",
+  "mobile.agent.backupModels.switchAtLimit": "上限に達した時",
+  "mobile.agent.backupModels.switchAtPercent": "残り {percent}",
   "mobile.agent.backupModels.order": "順番",
   "mobile.agent.backupModels.empty": "順番は設定されていません。{name} は使えるモデルをすべて表示します。",
   "mobile.agent.backupModels.add": "バックアップモデルを追加",

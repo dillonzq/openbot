@@ -952,6 +952,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "割り当てるキーを押してください",
   "settings.voice.talkKey.refused": "キーをもう 1 つ追加してください",
   "settings.voice.talkKey.reset": "元に戻す",
+  "settings.voice.talkKey.typesNote":
+    "このキーは文字を入力します。カーソルがテキストボックスにあるときは、話し始めません。Ctrl などのキーをもう 1 つ追加するか、元に戻してください。",
+  "settings.voice.talkKey.pressesNote":
+    "このキーは文字を入力し、ボタンを押します。カーソルがテキストボックスやボタンにあるときは、話し始めません。Ctrl などのキーをもう 1 つ追加するか、元に戻してください。",
   "settings.tab.keyboard.title": "キーボード",
   "settings.tab.keyboard.description": "このデバイスのキーボードショートカットを変更します。",
   "settings.tab.readAloud.title": "読み上げ",
@@ -1056,7 +1060,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open はタイ語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.languages.title": "優先する言語",
-  "settings.voice.languages.description": "これらの言語に強いモデルが、先頭に「おすすめ」として表示されます。",
+  "settings.voice.languages.description":
+    "これらの言語に強いモデルが、先頭に「おすすめ」として表示されます。Codex ライブ音声も、これらの言語で話されるものとして聞き取ります。",
   "settings.voice.languages.edit": "優先する言語を編集",
   "settings.voice.languages.dialogDescription": "OpenBot は、これらの言語に最も強い音声モデルを提案します。",
   "settings.voice.languages.search": "言語を検索",

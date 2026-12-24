@@ -1029,6 +1029,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Зажмите клавиши",
   "settings.voice.talkKey.refused": "Нужна ещё одна клавиша",
   "settings.voice.talkKey.reset": "Сброс",
+  "settings.voice.talkKey.typesNote":
+    "Эта клавиша вводит текст. Она не начинает разговор, пока курсор в текстовом поле. Добавьте ещё одну клавишу, например Ctrl, или сбросьте её.",
+  "settings.voice.talkKey.pressesNote":
+    "Эта клавиша вводит текст и нажимает кнопки. Она не начинает разговор, пока курсор в текстовом поле или на кнопке. Добавьте ещё одну клавишу, например Ctrl, или сбросьте её.",
   "settings.tab.keyboard.title": "Клавиатура",
   "settings.tab.keyboard.description": "Измените сочетания клавиш на этом устройстве.",
   "settings.tab.readAloud.title": "Чтение вслух",
@@ -1134,7 +1138,7 @@ export const messages = {
     "Lomasub-open распознаёт только тайский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.languages.title": "Предпочтительные языки",
   "settings.voice.languages.description":
-    "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые.",
+    "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые. Живой голос Codex тоже ожидает услышать эти языки.",
   "settings.voice.languages.edit": "Изменить предпочтительные языки",
   "settings.voice.languages.dialogDescription":
     "OpenBot предлагает речевые модели, которые лучше всего знают эти языки.",

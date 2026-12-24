@@ -295,7 +295,6 @@ import {
   STORY_PRESENCE,
   STORY_QUEUES,
   STORY_SERVER_AUDIT_ENTRIES,
-  STORY_SHARED_TABLES,
   STORY_SNAPSHOTS,
   STORY_UPDATE_STATUS,
   STORY_USAGE,
@@ -335,8 +334,10 @@ import { createMockReferral } from "./mock-referral";
 import { mockRetentionPreview } from "./mock-retention";
 import { mockRoutineCalendar } from "./mock-routine-calendar";
 import { createMockRoutineFeed } from "./mock-routine-feed";
+import { type MockRoutineModelsOptions, mockRoutineModels } from "./mock-routine-models";
 import { type MockRoutineResultsOptions, mockRoutineResults } from "./mock-routine-results";
 import { DYNAMIC_DUO_PLAN, mockServerRecap } from "./mock-server-recap";
+import { readMockTable, STORY_SHARED_TABLES } from "./mock-shared-tables";
 import { applySidebarLayoutAction } from "./mock-sidebar-layout";
 import { createMockSkills, type MockSkillsOptions } from "./mock-skills";
 import { createMockStorage } from "./mock-storage";
@@ -354,6 +355,7 @@ export interface MockOpenBotOptions
     MockTeamOptions,
     MockSkillsOptions,
     MockHostUpdateOptions,
+    MockRoutineModelsOptions,
     MockRoutineResultsOptions {
   appInfo?: AppInfo;
   analyticsPreference?: AnalyticsPreference;
@@ -627,6 +629,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let retentionPolicy: RetentionPolicy = structuredClone(DEFAULT_RETENTION_POLICY);
   let agentMemoryLimit: AgentMemoryLimitPreference = { limit: DEFAULT_AGENT_MEMORY_LIMIT };
   let agentSkillLimit: AgentSkillLimitPreference = { limit: DEFAULT_AGENT_SKILL_LIMIT };
+  let newAgentSkillIds: string[] = [];
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
   let browsingMemory: BrowsingMemoryPreference = { ...DEFAULT_BROWSING_MEMORY_PREFERENCE };
@@ -1471,6 +1474,15 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updatedAt: new Date().toISOString(),
     });
     emitAgentEvent({ type: "agent-task-conversation", taskId: task.id, snapshot: clone(conversation) });
+    emitAgentEvent({
+      type: "agent-task-step",
+      taskId: task.id,
+      agentId: task.agentId,
+      threadId: task.threadId,
+      turnId,
+      step: 0,
+      detail: "Reviewing the task…",
+    });
     emitTasks(task.agentId);
     schedule(() => {
       if (task.activeTurnId !== turnId) return;
@@ -2233,6 +2245,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     })(),
     crm: mockCrm(options.crm ?? {}, () => emitAgentEvent({ type: "crm-changed" })),
     email: mockEmail(options.email ?? mockEmailDemo(), (type) => emitAgentEvent({ type })),
+    routineModels: mockRoutineModels(options, (agentId) => emitAgentEvent({ type: "routines-changed", agentId })),
     routineResults: mockRoutineResults(routines, options, (agentId) =>
       emitAgentEvent({ type: "routines-changed", agentId }),
     ),
@@ -2491,6 +2504,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       providerUse: async () => (agentStatus.providers ?? []).filter((row) => row.off).map((row) => row.id),
       setProviderUse: async (input) =>
         ((await api.setProviderOn(input)).providers ?? []).filter((row) => row.off).map((row) => row.id),
+      measureDownload: (provider) => api.providerRuntimes.measureDownload(provider),
+      removeDownload: async (provider) => {
+        await api.providerRuntimes.removeDownload(provider);
+      },
     },
     agentTemplates: {
       preview: async (agentId) => {
@@ -3640,6 +3657,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         emitAgentEvent({ type: "memories-changed", agentId });
       },
       listTables: async () => clone(tables),
+      readTable: async (input) => readMockTable(input),
       deleteTable: async (input) => {
         tables = tables.filter((table) => table.name !== input.name);
       },
@@ -4261,6 +4279,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         });
         emitTasks(input.agentId);
       },
+      archiveTasks: async ({ agentId, taskIds }) => {
+        const now = new Date().toISOString();
+        const idle = (tasks.get(agentId) ?? []).filter((task) => taskIds.includes(task.id) && task.state === "idle");
+        for (const task of idle) Object.assign(task, { state: "closed", closedAt: now });
+        emitTasks(agentId);
+        return { taskIds: idle.map((task) => task.id) };
+      },
       reopenTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
         Object.assign(task, { state: "idle", closedAt: null, updatedAt: new Date().toISOString() });
@@ -4600,6 +4625,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         if (!isAgentSkillLimit(limit)) throw new Error("Agent skill limit is required.");
         agentSkillLimit = { limit };
         return hostAgentSkillLimit(agentSkillLimit);
+      },
+      getNewAgentSkills: async () => ({ skillIds: [...newAgentSkillIds] }),
+      setNewAgentSkill: async ({ skillId, enabled }) => {
+        const others = newAgentSkillIds.filter((id) => id !== skillId);
+        newAgentSkillIds = enabled ? [...others, skillId] : others;
+        return { skillIds: [...newAgentSkillIds] };
       },
       getRetention: async () => clone(retentionPolicy),
       setRetention: async (policy) => {

@@ -350,7 +350,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Poser une question annexe",
   "mobile.chat.sideQuestion.send": "Envoyer la question annexe",
   "mobile.chat.sideQuestion.emptyTitle": "Question sur ce chat",
-  "mobile.chat.sideQuestion.emptyBody": "{name} lit ce chat pour répondre. Rien d’ici n’est ajouté au chat.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} lit ce chat pour répondre. Rien d’ici n’est ajouté au chat. Ces questions et réponses sont temporaires et OpenBot ne les enregistre pas.",
   "mobile.chat.sideQuestion.error": "L’agent n’a pas répondu. Votre question est de nouveau dans le champ ci-dessous.",
   "mobile.chat.sideQuestion.delete": "Supprimer la question annexe",
   "mobile.chat.sideQuestion.deleteTitle": "Supprimer cette question annexe ?",
@@ -585,6 +586,7 @@ export const messages = {
   "mobile.chat.reply.to": "Réponse à : {text}",
   "mobile.chat.reply.attachment": "Pièce jointe",
   "mobile.chat.reply.unavailable": "Message non disponible",
+  "mobile.chat.reply.stillWorking": "Travaille encore dessus",
   "mobile.chat.question.inputRequired": "Réponse requise. {question}",
   "mobile.chat.activity.waitingForAnswer": "En attente de votre réponse",
   "mobile.chat.activity.waitingForApproval": "En attente de votre approbation",

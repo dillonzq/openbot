@@ -383,6 +383,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API-ключ {number}",
   "mobile.agent.runtime.accountApiKey": "API-ключ",
   "mobile.agent.runtime.accountUnsupported": "Этот хост не позволяет менять аккаунт агента с удалённого устройства.",
+  "mobile.agent.record.model.agent": "Как у агента ({model}, {effort})",
+  "mobile.agent.record.model.own": "Другая модель",
   "mobile.agent.runtime.model": "Модель",
   "mobile.agent.runtime.reasoning": "Уровень рассуждения",
   "mobile.agent.runtime.effort.none": "Нет",
@@ -450,7 +452,12 @@ export const messages = {
     "Если {model} достигнет лимита использования до того, как {name} начнёт писать, {name} спросит вас, какую модель использовать.",
   "mobile.agent.backupModels.introAutomatic":
     "Если {model} достигнет лимита использования или расходов, {name} переключится на первую доступную модель по порядку. {name} также может переключиться, если {model} завершится с ошибкой провайдера.",
+  "mobile.agent.backupModels.introLowUsage":
+    "Если у {model} останется не более {percent} лимита использования, {name} начнёт следующее сообщение на первой доступной модели по порядку. После обновления лимита {name} вернётся к {model}. {name} также может переключиться, если {model} завершится с ошибкой провайдера.",
   "mobile.agent.backupModels.ask": "Спрашивать перед переключением",
+  "mobile.agent.backupModels.switchAt": "Переключать",
+  "mobile.agent.backupModels.switchAtLimit": "При лимите",
+  "mobile.agent.backupModels.switchAtPercent": "Осталось {percent}",
   "mobile.agent.backupModels.order": "Порядок",
   "mobile.agent.backupModels.empty": "Порядок не задан. {name} предлагает каждую доступную модель.",
   "mobile.agent.backupModels.add": "Добавить резервную модель",

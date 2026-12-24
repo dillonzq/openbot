@@ -453,6 +453,13 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.threads.actions": "Thread actions",
   "mobile.server.threads.stop": "Stop thread",
   "mobile.server.threads.close": "Archive",
+  "mobile.server.threads.archiveFinished.title": "Archive finished threads",
+  "mobile.server.threads.archiveFinished.day": "Older than 1 day",
+  "mobile.server.threads.archiveFinished.threeDays": "Older than 3 days",
+  "mobile.server.threads.archiveFinished.week": "Older than 1 week",
+  "mobile.server.threads.archiveFinished.all": "All finished",
+  "mobile.server.threads.archiveFinished.done": { one: "{count} thread archived", other: "{count} threads archived" },
+  "mobile.server.threads.archiveFinished.undo": "Undo",
   "mobile.server.threads.reopen": "Restore",
   "mobile.server.threads.queued": "Messages that wait in this thread",
   "mobile.server.threads.failedTitle": "The thread failed",
@@ -1691,6 +1698,9 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.environment.loadFailed": "Could not load the variables of {name}.",
   "mobile.server.environment.invalid": "Correct the names first.",
   "mobile.server.providers.disconnect": "Disconnect",
+  "mobile.server.providers.deleteTitle": "Delete {name}",
+  "mobile.server.providers.deleteBody":
+    "Deletes the CLI that OpenBot downloaded for {name} ({size}). Accounts, sign-ins and agents stay.",
   "mobile.server.providers.disconnectTitle": "Disconnect {name}?",
   "mobile.server.providers.disconnectBody":
     "OpenBot signs {provider} out on the server. Its agents wait until you connect {provider} again.",
@@ -1728,7 +1738,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.claudeKeyAlternative":
     "Or use an Anthropic API key. It works without a Claude plan. Anthropic bills each request to the key.",
   "mobile.server.providers.claudePlanHint": "A Claude sign-in needs a Claude plan that includes Claude Code.",
-  "mobile.server.providers.museKeyInUse": "Muse uses this key, not your sign-in. To use your sign-in, remove the key.",
+  "mobile.server.providers.museKeyInUse":
+    "Muse Code uses this key, not your sign-in. To use your sign-in, remove the key.",
   "mobile.server.providers.sectionUse": "Use",
   "mobile.server.providers.useProvider": "Use {name}",
   "mobile.server.providers.turnOnToUse": "Turn {name} on to use it.",
@@ -1881,6 +1892,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.customProviders.modelNameLabel": "Model {position} display name",
   "mobile.server.customProviders.removeModel": "Remove model {position}",
   "mobile.server.customProviders.addModel": "Add model",
+  "mobile.server.customProviders.tooManyModels":
+    "An endpoint can have no more than {max} models. Edit this one and remove the models that you do not need.",
   "mobile.server.customProviders.modelIdRequired": "Enter a model ID.",
   "mobile.server.customProviders.modelIdDuplicate": "This provider already lists {id}.",
   "mobile.server.customProviders.modelIdInvalid": "This model ID cannot be used. Remove quotes and other punctuation.",
@@ -1936,7 +1949,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.mcp.stdioDescription": "The server starts this command on the computer of the server.",
   "mobile.server.mcp.httpDescription": "Every provider can use an HTTP MCP server.",
   "mobile.server.mcp.providerLimit":
-    "Claude and Codex only: the other providers do not get a server that has a working directory.",
+    "Some providers do not get this server, because they cannot start it in a working directory.",
   "mobile.server.mcp.command": "Command",
   "mobile.server.mcp.commandHint": "The program only. Put each word after it in Arguments.",
   "mobile.server.mcp.arguments": "Arguments",

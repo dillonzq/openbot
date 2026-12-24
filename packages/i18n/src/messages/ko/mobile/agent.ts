@@ -356,6 +356,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "API 키 {number}",
   "mobile.agent.runtime.accountApiKey": "API 키",
   "mobile.agent.runtime.accountUnsupported": "이 호스트는 원격 기기에서 에이전트 계정을 변경할 수 없어요.",
+  "mobile.agent.record.model.agent": "에이전트와 동일 ({model}, {effort})",
+  "mobile.agent.record.model.own": "다른 모델",
   "mobile.agent.runtime.model": "모델",
   "mobile.agent.runtime.reasoning": "추론",
   "mobile.agent.runtime.effort.none": "없음",
@@ -417,7 +419,12 @@ export const messages = {
     "{name}이(가) 글을 쓰기 시작하기 전에 {model}의 사용 한도에 도달하면, 어떤 모델을 사용할지 {name}이(가) 물어봐요.",
   "mobile.agent.backupModels.introAutomatic":
     "{model}의 사용 한도나 지출 한도에 도달하면 {name}이(가) 순서상 사용 가능한 첫 번째 모델로 전환해요. {model}이(가) 제공자 오류로 실패해도 전환할 수 있어요.",
+  "mobile.agent.backupModels.introLowUsage":
+    "{model}의 사용 한도가 {percent} 이하로 남으면 {name}이(가) 다음 메시지를 순서상 사용 가능한 첫 번째 모델로 시작해요. 한도가 재설정되면 {model}(으)로 돌아가요. {model}이(가) 제공자 오류로 실패해도 전환할 수 있어요.",
   "mobile.agent.backupModels.ask": "전환 전에 묻기",
+  "mobile.agent.backupModels.switchAt": "전환 시점",
+  "mobile.agent.backupModels.switchAtLimit": "한도 도달 시",
+  "mobile.agent.backupModels.switchAtPercent": "{percent} 남음",
   "mobile.agent.backupModels.order": "순서",
   "mobile.agent.backupModels.empty": "설정된 순서가 없어요. {name}이(가) 사용 가능한 모든 모델을 제안해요.",
   "mobile.agent.backupModels.add": "백업 모델 추가",

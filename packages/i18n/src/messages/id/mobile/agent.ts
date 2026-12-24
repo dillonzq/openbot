@@ -357,6 +357,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKeyNumbered": "Kunci API {number}",
   "mobile.agent.runtime.accountApiKey": "Kunci API",
   "mobile.agent.runtime.accountUnsupported": "Host ini tidak dapat mengubah akun agen dari perangkat jarak jauh.",
+  "mobile.agent.record.model.agent": "Sama dengan agen ({model}, {effort})",
+  "mobile.agent.record.model.own": "Model lain",
   "mobile.agent.runtime.model": "Model",
   "mobile.agent.runtime.reasoning": "Penalaran",
   "mobile.agent.runtime.effort.none": "Tidak ada",
@@ -419,7 +421,12 @@ export const messages = {
     "Jika {model} mencapai batas penggunaan sebelum {name} mulai menulis, {name} akan menanyakan model yang akan digunakan.",
   "mobile.agent.backupModels.introAutomatic":
     "Jika {model} mencapai batas penggunaan atau pengeluaran, {name} beralih ke model pertama yang tersedia sesuai urutan. {name} juga dapat beralih jika {model} gagal karena kesalahan penyedia.",
+  "mobile.agent.backupModels.introLowUsage":
+    "Jika sisa salah satu batas penggunaan {model} {percent} atau kurang, {name} memulai pesan berikutnya dengan model pertama yang tersedia sesuai urutan. {name} kembali ke {model} setelah batas direset. {name} juga dapat beralih jika {model} gagal karena kesalahan penyedia.",
   "mobile.agent.backupModels.ask": "Tanya sebelum beralih",
+  "mobile.agent.backupModels.switchAt": "Beralih saat",
+  "mobile.agent.backupModels.switchAtLimit": "Batas tercapai",
+  "mobile.agent.backupModels.switchAtPercent": "Sisa {percent}",
   "mobile.agent.backupModels.order": "Urutan",
   "mobile.agent.backupModels.empty": "Urutan belum diatur. {name} menawarkan setiap model yang tersedia.",
   "mobile.agent.backupModels.add": "Tambah model cadangan",

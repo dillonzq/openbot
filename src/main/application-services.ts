@@ -113,7 +113,7 @@ import { AgentThreadStore } from "../backend/agent-threads/agent-thread-store";
 import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
-import { agentLaunchPath } from "../backend/cli";
+import { agentLaunchPath, type LoginPathCaller } from "../backend/cli";
 import { createConversationSearch } from "../backend/conversation-search";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
@@ -132,6 +132,7 @@ import { DiscordConnectFailed, toDiscordConnectFailed } from "../backend/messagi
 import { discordDriver, downloadDiscordAttachment } from "../backend/messaging/discord/discord-driver";
 import { MessagingOperationFailed, MessagingService } from "../backend/messaging/messaging-service";
 import type { MessagingPostFailure } from "../backend/messaging/messaging-threads";
+import { SavedMessagingFiles } from "../backend/messaging/saved-files";
 import { SlackConnectFailed, toSlackConnectFailed } from "../backend/messaging/slack/slack-connect";
 import { slackDriver } from "../backend/messaging/slack/slack-driver";
 import { telegramDriver } from "../backend/messaging/telegram/telegram-driver";
@@ -315,7 +316,7 @@ import {
   cuaDriverDrivesWayland,
   resolveCuaDriverEndpoint,
 } from "./cua-driver-runtime";
-import { type CustomAgentChanges, createCustomAgentChanges } from "./custom-agent-changes";
+import { type CustomAgentChanges, createCustomAgentChanges, resolveCustomAgentCommand } from "./custom-agent-changes";
 import { CUSTOM_AGENTS_FILE, CustomAgentStore } from "./custom-agent-store";
 import { type CustomProviderChanges, createCustomProviderChanges } from "./custom-provider-changes";
 import { CustomProviderStore } from "./custom-provider-store";
@@ -440,7 +441,7 @@ import { localSkillLearner } from "./local-skill-learner";
 import { LocalSkillLibrary } from "./local-skill-library";
 import { localSkillTools } from "./local-skill-tools";
 import { createLoginItem } from "./login-item";
-import { LogoColorService } from "./logo-color-service";
+import { LOGO_COLOR_PREFERENCE_FILE, LogoColorService } from "./logo-color-service";
 import { captureMacDisplay } from "./mac-display-capture";
 import type { MacHapticFeedback } from "./mac-haptic-feedback";
 import { macHotkeyHeldByAnotherApp } from "./mac-hotkey-probe";
@@ -504,12 +505,14 @@ import {
 } from "./media-approval-credits-preference-store";
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
+import { MessagingInstallAttempts } from "./messaging-install-attempts";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { createNearIntentsGateway } from "./near-intents-gateway";
 import { NearWalletService } from "./near-wallet-service";
 import { NEAR_PASSKEY_WALLET_ORIGIN, NearOwnerSigning, nearPasskeyPageOrigin } from "./near-wallet-signing";
 import { NearWalletStore } from "./near-wallet-store";
+import { createNewAgentSkillsStore } from "./new-agent-skills-store";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { NotificationRulesStore } from "./notification-rules-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
@@ -604,6 +607,7 @@ import { OWNER_PIN_KEY, SidebarPinStore, sidebarPinKeyForPerson } from "./sideba
 import { SignInRelayClient } from "./sign-in-relay-client";
 import { agentPrintedLink, SignInRelayHost } from "./sign-in-relay-host";
 import { type GitHubRouteIssue, SignalIngress } from "./signal-ingress";
+import { fitSkillIcon } from "./skill-icon-fit";
 import { SkillLearningPreferenceStore } from "./skill-learning-preference-store";
 import { SkillMarketplaceService } from "./skill-marketplace-service";
 import { SLACK_DEV_CALLBACK_PATH, startSlackDevCallbackServer } from "./slack-dev-callback-server";
@@ -710,7 +714,6 @@ const V2_APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v2.json";
 const ROUTINE_FEED_FILE = "openbot-routine-feed-v1.json";
 const LEGACY_APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v1.json";
 const LANGUAGE_PREFERENCE_FILE = "openbot-language-preference-v1.json";
-const LOGO_COLOR_PREFERENCE_FILE = "openbot-logo-color-preference-v1.json";
 export const APPEARANCE_PREFERENCE_FILE = "openbot-appearance-preference-v1.json";
 const INTERFACE_SIZE_PREFERENCE_FILE = "openbot-interface-size-preference-v1.json";
 const NOTIFICATION_PREFERENCE_FILE = "openbot-notification-preference-v1.json";
@@ -719,6 +722,7 @@ const BUSY_MESSAGE_MODE_PREFERENCE_FILE = "openbot-busy-message-mode-v1.json";
 const AGENT_DEFAULTS_PREFERENCE_FILE = "openbot-agent-defaults-v1.json";
 const AGENT_MEMORY_LIMIT_PREFERENCE_FILE = "openbot-agent-memory-limit-v1.json";
 const AGENT_SKILL_LIMIT_PREFERENCE_FILE = "openbot-agent-skill-limit-v1.json";
+const NEW_AGENT_SKILLS_FILE = "openbot-new-agent-skills-v1.json";
 const RETENTION_POLICY_FILE = "openbot-retention-v1.json";
 const MEMORY_REVIEW_PREFERENCE_FILE = "openbot-memory-review-v1.json";
 const SKILL_LEARNING_PREFERENCE_FILE = "openbot-skill-learning-v1.json";
@@ -916,6 +920,7 @@ export interface ApplicationServices extends RemoteSessionServices {
   mcpOAuth: McpOAuth;
   signInRelayClient: SignInRelayClient;
   localSignInPages: LocalSignInPages;
+  messagingInstallAttempts: MessagingInstallAttempts;
   relayedMessagingInstalls: RelayedMessagingInstalls;
   relayedNearSignatures: RelayedNearSignatures;
   nearSigningPageOrigin: string;
@@ -1175,6 +1180,7 @@ async function createMessagingServices({
   const whatsappAgent = new WhatsAppAgentRuntime({
     origin: app.isPackaged ? undefined : process.env.OPENBOT_DEV_WHATSAPP_AGENT_API_URL || undefined,
   });
+  const telegramFiles = new SavedMessagingFiles(join(workspaceData, "telegram", "files"));
   const messaging = new MessagingService({
     locale: () => language.locale,
     threads: service.messaging,
@@ -1196,7 +1202,7 @@ async function createMessagingServices({
     drivers: [
       slackDriver({ ingress: signalIngress }),
       discordDriver({ ingress: signalIngress }),
-      telegramDriver({ ingress: signalIngress, history: service.messaging.history }),
+      telegramDriver({ ingress: signalIngress, history: service.messaging.history, files: telegramFiles }),
       whatsAppDriver({ runtime: whatsapp }),
       whatsAppAgentDriver({ runtime: whatsappAgent }),
     ],
@@ -1205,6 +1211,7 @@ async function createMessagingServices({
     ingress: signalIngress,
     whatsapp,
     whatsappAgent,
+    telegramFiles,
     sidebar: sidebarLayout,
     slackApp: {
       authorize: (input) =>
@@ -1756,6 +1763,7 @@ export async function createApplicationServices({
             MESSAGING_CREDENTIAL_FILE,
             INGRESS_QUEUE_KEY_FILE,
             "whatsapp",
+            "telegram",
             "messaging-downloads",
             "openbot-messaging-status-v1.json",
           ],
@@ -1814,18 +1822,21 @@ export async function createApplicationServices({
   const sharedGames = new SharedGamesStore(join(workspaceData, SHARED_GAMES_FILE));
   await runCauseEffect(sharedGames.initialize());
   const hostedSites = new HostedSiteDesktopService(
-    centralAuth,
+    localServerChild ? localServerMarketplace : centralAuth,
     () => {
       const hostId = teamStore.getIdentity()?.serverId;
       return hostId ? centralAuth.hostSiteCredential(hostId) : null;
     },
     (siteId) =>
       Effect.all([dashboardPages.clearPublicationForSite(siteId), sharedGames.forgetSite(siteId)], { discard: true }),
-    {
-      hostId: () => teamStore.getIdentity()?.serverId ?? null,
-      register: () => host.register(),
-      warn: (message, cause) => logger.warn(message, toLogValue(cause)),
-    },
+    localServerChild
+      ? null
+      : {
+          hostId: () => teamStore.getIdentity()?.serverId ?? null,
+          register: () => host.register(),
+          warn: (message, cause) => logger.warn(message, toLogValue(cause)),
+        },
+    localServerChild ? localServerMarketplace : null,
   );
   const billing = new BillingDesktopService(centralAuth, openLink);
   const referral = new ReferralDesktopService(centralAuth, openLink);
@@ -1860,13 +1871,27 @@ export async function createApplicationServices({
   await runCauseEffect(libraryFolders.initialize());
   const dashboard = new DashboardStore(join(workspaceData, DASHBOARD_FILE));
   await runCauseEffect(dashboard.initialize());
+  const certificateEnvironment: { SSL_CERT_FILE?: string } = await Effect.runPromise(
+    agentCertificateEnvironment(join(app.getPath("userData"), AGENT_CERTIFICATES_FILE)).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          logger.warn("Could not give the system root certificates to agent processes:", toLogValue(error));
+          return {};
+        }),
+      ),
+    ),
+  );
+  const refreshCommandContext = (agentId: string, caller: LoginPathCaller) =>
+    agentLaunchPath(process.platform, caller).pipe(
+      Effect.orElseSucceed(() => null),
+      Effect.map((path) => ({
+        cwd: store.get(agentId)?.workspacePath,
+        env: { ...dashboardCommandEnvironment(path), ...certificateEnvironment },
+      })),
+    );
   const dashboardRefresher = new DashboardRefresher({
     store: dashboard,
-    context: (agentId) =>
-      agentLaunchPath().pipe(
-        Effect.orElseSucceed(() => null),
-        Effect.map((path) => ({ cwd: store.get(agentId)?.workspacePath, env: dashboardCommandEnvironment(path) })),
-      ),
+    context: refreshCommandContext,
   });
   const dashboardService = new DashboardService({ store: dashboard, refresher: dashboardRefresher });
   await runCauseEffect(dashboardPages.initialize());
@@ -1874,11 +1899,7 @@ export async function createApplicationServices({
   await runCauseEffect(customWidgets.initialize());
   const customWidgetRefresher = new CustomWidgetRefresher({
     store: customWidgets,
-    context: (agentId) =>
-      agentLaunchPath().pipe(
-        Effect.orElseSucceed(() => null),
-        Effect.map((path) => ({ cwd: store.get(agentId)?.workspacePath, env: dashboardCommandEnvironment(path) })),
-      ),
+    context: refreshCommandContext,
   });
   customWidgets.bindRefresher((widgetId) => customWidgetRefresher.runNow(widgetId));
   const dashboardPagesService = new DashboardPagesService(dashboardPages);
@@ -1944,16 +1965,6 @@ export async function createApplicationServices({
     ? join(process.resourcesPath, "agent-runtime")
     : resolve(__dirname, "../../resources/agent-runtime");
   const cpuLimitModule = join(agentRuntimeDirectory, "cpu-limit.cjs");
-  const certificateEnvironment: { SSL_CERT_FILE?: string } = await Effect.runPromise(
-    agentCertificateEnvironment(join(app.getPath("userData"), AGENT_CERTIFICATES_FILE)).pipe(
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          logger.warn("Could not give the system root certificates to agent processes:", toLogValue(error));
-          return {};
-        }),
-      ),
-    ),
-  );
   const serverEnvironment = {
     ...(hostMemory
       ? agentProcessEnvironment(existsSync(cpuLimitModule) ? cpuLimitModule : null)
@@ -2108,6 +2119,7 @@ export async function createApplicationServices({
   const agentSkillLimit = createAgentSkillLimitPreferenceStore(
     join(app.getPath("userData"), AGENT_SKILL_LIMIT_PREFERENCE_FILE),
   );
+  const newAgentSkills = createNewAgentSkillsStore(join(app.getPath("userData"), NEW_AGENT_SKILLS_FILE));
   const memoryReview = new MemoryReviewPreferenceStore(join(app.getPath("userData"), MEMORY_REVIEW_PREFERENCE_FILE));
   const agentNotificationLevels = new AgentNotificationLevelStore(
     join(app.getPath("userData"), AGENT_NOTIFICATION_LEVELS_FILE),
@@ -2231,6 +2243,7 @@ export async function createApplicationServices({
       busyMessageMode.load(),
       agentMemoryLimit.load(),
       agentSkillLimit.load(),
+      newAgentSkills.load(),
       retentionPolicy.load(),
       agentNotificationLevels.load(),
       notificationRules.load(),
@@ -2381,9 +2394,11 @@ export async function createApplicationServices({
     cipher: secretCipher,
   });
   const modelReasoning = createModelReasoningSupport(() => customProviders.configs());
+  const resolveCustomAgent = resolveCustomAgentCommand((command) => providerRuntimes.installedExecutableFor(command));
   const customAgents = new CustomAgentStore({
     path: join(app.getPath("userData"), CUSTOM_AGENTS_FILE),
     cipher: secretCipher,
+    resolve: (command) => resolveCustomAgent(command).pipe(Effect.orElseSucceed(() => null)),
   });
   await Promise.all([
     runCauseEffect(providerRuntimes.initialize()),
@@ -2695,6 +2710,7 @@ export async function createApplicationServices({
     hostBundleId: app.isPackaged ? PACKAGED_BUNDLE_IDENTIFIER : DEVELOPMENT_BUNDLE_IDENTIFIER,
     platform: process.platform,
     drawsCursor: cuaDriverDrawsCursor,
+    foregroundInput: computerUseForegroundInput,
     onDiagnostic: (message) => {
       Effect.runFork(appendRemoteDiagnosticLog(join(app.getPath("userData"), "logs", "remote"), "cua-driver", message));
     },
@@ -3057,6 +3073,7 @@ export async function createApplicationServices({
     bundledExecutables: providerRuntimes.bundledExecutables(),
     prepareAgentWorkspace: (agent) =>
       Effect.forEach(managedSkills, (skill) => skill.syncAgent(agent), { discard: true }),
+    installNewAgentSkills: (agentId) => skills.installForNewAgent(agentId),
     hostedSites: {
       list: () => hostedSites.list().pipe(toHostedSiteOperationFailed),
       publish: (input, roots) => hostedSites.publish(input, roots).pipe(toHostedSiteOperationFailed),
@@ -3089,6 +3106,7 @@ export async function createApplicationServices({
       providerEnvironment: (provider) => providerEnvironmentSetting.resolve(provider),
       customProviders: () => modelReasoning.configs(),
       customAgents: () => customAgents.configs(),
+      resolveCustomAgentCommand: resolveCustomAgent,
       mcpServers: () => service.enabledMcpServers(),
       mcpToolRuntimes: () => providerRuntimes.mcpToolRuntimes(),
       mcpOAuth,
@@ -3468,7 +3486,7 @@ export async function createApplicationServices({
     )
       return Effect.void;
     return found.status !== "queued" && found.turnId
-      ? service.interrupt(agentId, found.turnId)
+      ? service.interruptHandoff(agentId, deliveryId, found.turnId)
       : service.cancelQueuedMessage(agentId, deliveryId);
   };
   const flowRoutineStore = new AgentRoutineStore(store.database);
@@ -3511,7 +3529,9 @@ export async function createApplicationServices({
       githubApi: githubRest,
       delivery: (deliveryId) => {
         const found = lookupDelivery(deliveryId);
-        return found ? { status: found.status, turnId: found.turnId, error: found.error } : null;
+        if (!found) return null;
+        const { status, turnId, error } = found;
+        return { status, turnId, error, startWait: status === "queued" ? service.deliveryStartWait(deliveryId) : null };
       },
       ...turnHistory,
       sendHandoff: (input) => service.enqueueRoutineHandoff(input),
@@ -3565,6 +3585,7 @@ export async function createApplicationServices({
           Effect.map((kept) => (typeof kept === "string" ? kept : kept.id)),
           Effect.ensuring(Effect.sync(() => storageUsage.invalidate())),
         ),
+      removed: (workflowId) => service.archiveWorkflowStepThreads(workflowId),
       notify: (notice) => {
         workflowNotices.emit("notice", notice);
         forwardWorkflowNotice(notice);
@@ -3604,7 +3625,7 @@ export async function createApplicationServices({
   const workflowFiles = createWorkflowFileExporter({
     agents: () => service.listAgents(),
     channelName: (channelId) =>
-      service.channels.store.ids().includes(channelId) ? service.channels.store.get(channelId).name : null,
+      service.channels.store.listedIds().includes(channelId) ? service.channels.store.get(channelId).name : null,
     attachment: (fileId) => mailbox.resolveAttachment(fileId).pipe(Effect.orElseSucceed(() => null)),
     timezone: () => serverTimezone.effective(),
     appVersion: app.getVersion(),
@@ -3938,6 +3959,9 @@ export async function createApplicationServices({
     new LocalSkillLibrary(join(app.getPath("userData"), "local-skills"), () => service.listAgents()),
     githubSkillSource((url, init) => fetch(url, init)),
     () => agentSkillLimit.get().limit,
+    fitSkillIcon,
+    () => customAgents.configs(),
+    newAgentSkills,
   );
   const marketplaceAgents = new AgentMarketplaceService(marketplaceAuth, service, skills);
   const agentTemplates = new AgentTemplateService(
@@ -3948,6 +3972,7 @@ export async function createApplicationServices({
       installVersion: (input) => skills.installVersion(input),
       library: () => skills.requireLocalLibrary(),
       installLocal: (input) => skills.installLocal(input),
+      installForNewAgent: (agentId) => skills.installForNewAgent(agentId),
     },
     marketplaceAuth,
   );
@@ -4165,7 +4190,7 @@ export async function createApplicationServices({
       }
     }),
   );
-  const customAgentChanges = createCustomAgentChanges({ service, customAgents });
+  const customAgentChanges = createCustomAgentChanges({ service, customAgents, resolve: resolveCustomAgent });
   const acpRegistry = createAcpRegistry({
     directory: app.getPath("userData"),
     customAgentChanges,
@@ -5582,8 +5607,8 @@ export async function createApplicationServices({
                 toRemoteWorkflowError,
               ),
             apiOrigin: new URL(centralAuth.resolveApiUrl("/")).origin,
-            requestAuthorized: (path, init) =>
-              centralAuth.requestAuthorized(path, init, (value) => value).pipe(toRemoteWorkflowError),
+            requestAuthorized: (path, init, timeoutMs) =>
+              centralAuth.requestAuthorized(path, init, (value) => value, timeoutMs).pipe(toRemoteWorkflowError),
             downloadAuthorized: (path) => centralAuth.downloadAuthorized(path).pipe(toRemoteWorkflowError),
           },
           log: {
@@ -6234,6 +6259,7 @@ export async function createApplicationServices({
     mcpOAuth,
     signInRelayClient,
     localSignInPages,
+    messagingInstallAttempts: new MessagingInstallAttempts(),
     relayedMessagingInstalls: new RelayedMessagingInstalls(remoteServers),
     relayedNearSignatures: new RelayedNearSignatures(remoteServers),
     nearSigningPageOrigin,

@@ -933,6 +933,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "키를 눌러 주세요",
   "settings.voice.talkKey.refused": "키를 하나 더 추가해 주세요",
   "settings.voice.talkKey.reset": "초기화",
+  "settings.voice.talkKey.typesNote":
+    "이 키는 텍스트를 입력해요. 커서가 텍스트 상자에 있으면 말하기를 시작하지 않아요. Ctrl 같은 키를 하나 더 추가하거나 초기화해 주세요.",
+  "settings.voice.talkKey.pressesNote":
+    "이 키는 텍스트를 입력하고 버튼을 눌러요. 커서가 텍스트 상자나 버튼에 있으면 말하기를 시작하지 않아요. Ctrl 같은 키를 하나 더 추가하거나 초기화해 주세요.",
   "settings.tab.keyboard.title": "키보드",
   "settings.tab.keyboard.description": "이 기기의 키보드 단축키를 변경합니다.",
   "settings.tab.readAloud.title": "소리 내어 읽기",
@@ -1036,7 +1040,8 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open는 태국어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.languages.title": "선호 언어",
-  "settings.voice.languages.description": "이 언어를 잘 아는 모델이 맨 위에 추천으로 표시됩니다.",
+  "settings.voice.languages.description":
+    "이 언어를 잘 아는 모델이 맨 위에 추천으로 표시됩니다. Codex 라이브 음성도 이 언어를 예상하고 듣습니다.",
   "settings.voice.languages.edit": "선호 언어 편집",
   "settings.voice.languages.dialogDescription": "OpenBot이 이 언어를 가장 잘 아는 음성 모델을 추천합니다.",
   "settings.voice.languages.search": "언어 검색",

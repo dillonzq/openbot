@@ -101,6 +101,7 @@ export const messages = {
   "error.backend.providerRetryingLargeContext":
     "ผู้ให้บริการทำคำขอนี้ไม่สำเร็จ {attempts} ครั้งและกำลังลองอีกครั้ง แชทนี้ใช้ {percent}% ของหน้าต่างบริบทของโมเดล หากเอเจนต์ไม่ทำต่อ ให้หยุดรอบนี้ แล้ว OpenBot จะบีบอัดแชทก่อนข้อความถัดไป",
   "error.backend.sharedDataUnavailable": "ข้อมูลที่แชร์ไม่พร้อมใช้งาน",
+  "error.backend.sharedTableMissing": "ไม่มีตารางนี้แล้ว",
   "error.backend.shuttingDown": "OpenBot กำลังปิดตัว",
   "error.backend.channelUnconfirmedStart": "ช่องนี้มีการเริ่มงานที่มอบหมายซึ่งยังไม่ได้ยืนยัน ตรวจสอบผลลัพธ์ก่อนลบ",
   "error.backend.channelNotFound": "ไม่พบช่อง",
@@ -114,6 +115,10 @@ export const messages = {
   "error.backend.channelCompactNoSession": "สมาชิกของช่องนี้ยังไม่มีบทสนทนาให้บีบอัด บีบอัดหลังจากสมาชิกตอบในช่องแล้ว",
   "error.backend.channelCompactNotSupported": "ไม่มีสมาชิกในช่องนี้ที่บีบอัดตามคำขอได้ สมาชิกที่รองรับจะบีบอัดบริบทอัตโนมัติเมื่อใกล้เต็ม",
   "error.backend.channelCompactProviderUnavailable": "ผู้ให้บริการของสมาชิกช่องไม่ทำงานในขณะนี้ รีเฟรชผู้ให้บริการ แล้วบีบอัดช่องอีกครั้ง",
+  "error.backend.channelCompactSessionUnavailable": "สมาชิกเปิดการสนทนาในช่องเพื่อบีบอัดไม่ได้ ส่งข้อความในช่อง แล้วบีบอัดอีกครั้ง",
+  "error.backend.channelCompactStartFailed": "ผู้ให้บริการของสมาชิกในช่องไม่ได้เริ่มการบีบอัด บีบอัดช่องอีกครั้งภายหลัง หรือเริ่มการสนทนาใหม่",
+  "error.backend.channelMemberCompactNotStarted":
+    "เอเจนต์นี้บีบอัดการสนทนาในช่องของตนไม่ได้ สมาชิกคนอื่นในช่องบีบอัดของตนแล้ว บีบอัดช่องอีกครั้งภายหลัง",
   "error.backend.channelArchived": "กู้คืนช่องนี้ก่อนส่งข้อความหรือเปลี่ยนงาน",
   "error.backend.channelArchiveRunning": "หยุดงานที่กำลังทำในช่องนี้ แล้วลบ",
   "error.backend.channelReferenceUnavailable": "ข้อความในช่องที่อ้างถึงไม่พร้อมใช้งาน",
@@ -128,6 +133,7 @@ export const messages = {
   "error.backend.channelTaskStopped": "หยุดแล้ว ทำต่อหรือมอบหมายงานนี้ใหม่",
   "error.backend.channelSteerUnconfirmed":
     "เอเจนต์ไม่ได้ยืนยันว่าได้รับข้อความใหม่ของคุณ ตรวจสอบคำตอบล่าสุดของเอเจนต์ แล้วดำเนินการต่อหรือมอบหมายงานนี้ใหม่",
+  "error.backend.channelTaskUnconfirmed": "การทำงานรอบก่อนไม่มีผลลัพธ์ที่ยืนยันแล้ว ตรวจสอบงานก่อนทำต่อ",
   "error.backend.channelRoutingUnreadable": "หัวหน้าช่องกำหนดเส้นทางข้อความนี้ไม่ได้ มอบหมายให้สมาชิกใหม่",
   "error.backend.channelRoutingFailed": "การกำหนดเส้นทางล้มเหลว เลือกสมาชิกหรือลองอีกครั้ง",
   "error.backend.channelLeadTimedOut": "หัวหน้าช่องไม่ตอบภายในเวลาที่กำหนด เลือกสมาชิกหรือลองอีกครั้ง",
@@ -331,6 +337,8 @@ export const messages = {
     "OpenBot ไม่พบ Paper โปรดติดตั้ง Paper Desktop บนคอมพิวเตอร์ที่ใช้ OpenBot จากนั้นเปิด Paper Desktop เปิดไฟล์ แล้วเชื่อมต่ออีกครั้ง หรือเชื่อมต่อแอป Paper Cloud ซึ่งใช้งานได้โดยไม่ต้องมี Paper Desktop",
   "error.backend.mcpProviderLimit":
     "เอเจนต์นี้ใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้เซิร์ฟเวอร์นี้ ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "เอเจนต์ที่ใช้ “เฉพาะเวิร์กสเปซ” เริ่มเซิร์ฟเวอร์ MCP ในไดเรกทอรีทำงานไม่ได้ ล้างไดเรกทอรีทำงานของเซิร์ฟเวอร์ หรือเลือก “เข้าถึงเต็มรูปแบบ” ในการตั้งค่าเอเจนต์",
   "error.backend.mcpRegistrationRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ยังไม่ยอมรับ OpenBot เป็นแอป สาเหตุไม่ได้อยู่ที่บัญชีของคุณ ใช้วิธีเชื่อมต่ออื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
   "error.backend.mcpRegistrationUnavailable":
@@ -357,6 +365,8 @@ export const messages = {
     "OpenBot ไม่สามารถอ่านข้อมูลการลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์แล้วลองอีกครั้ง",
   "error.backend.mcpSignInAnswerUnreadable":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ส่งคำตอบที่ OpenBot อ่านไม่ได้ หากบริการให้คีย์ API หรือโทเค็นแก่คุณ ให้เพิ่มในการตั้งค่าของเซิร์ฟเวอร์นี้ แล้วทดสอบการเชื่อมต่ออีกครั้ง",
+  "error.backend.mcpSignInMetadataInvalid":
+    "เซิร์ฟเวอร์นี้ส่งข้อมูลการลงชื่อเข้าใช้ที่ OpenBot ใช้ไม่ได้ เซิร์ฟเวอร์อาจไม่รู้ที่อยู่ของตัวเอง ในแอปที่เรียกใช้เซิร์ฟเวอร์ ให้ตั้งค่า URL ของเซิร์ฟเวอร์ แล้วลงชื่อเข้าใช้อีกครั้ง หรือหากบริการให้คีย์ API หรือโทเค็นแก่คุณ ให้เพิ่มใน “ส่วนหัว” แล้วทดสอบการเชื่อมต่ออีกครั้ง",
   "error.backend.mcpServerExited": "เซิร์ฟเวอร์หยุดก่อนตอบ รันคำสั่งในเทอร์มินัลเพื่อดูข้อผิดพลาด",
   "error.backend.mcpServerExitedWithOutput": "เซิร์ฟเวอร์หยุดก่อนตอบ เซิร์ฟเวอร์เขียนว่า: {detail}",
   "error.backend.mcpServerExitedWithCode": "เซิร์ฟเวอร์หยุดด้วยรหัสออก {code} ก่อนตอบ เซิร์ฟเวอร์เขียนว่า: {detail}",
@@ -388,6 +398,8 @@ export const messages = {
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เปิด {name} ใน มาร์เก็ตเพลส, แอป แล้วเลือก “ทดสอบการเชื่อมต่อ” เพื่อดูสาเหตุ",
   "error.backend.mcpServerFailedInProvider":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เครื่องมือของเซิร์ฟเวอร์จึงใช้ไม่ได้ใน {provider} {provider} เริ่มเซิร์ฟเวอร์เอง การทดสอบการเชื่อมต่อใน OpenBot จึงอาจผ่าน เริ่มแชทใหม่เพื่อลองอีกครั้ง",
+  "error.backend.mcpServerRateLimitedInProvider":
+    "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ได้รับคำขอมากเกินไป รอสักครู่ แล้วเริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerTimedOutInProvider":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ไม่ตอบภายในเวลาที่กำหนด เริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerUnavailableInProvider":
@@ -546,6 +558,7 @@ export const messages = {
   "error.backend.browserProxyComputerLocalAddress":
     "คอมพิวเตอร์ที่โปรไฟล์นี้ใช้เปิดได้เฉพาะเว็บไซต์สาธารณะ เปิดที่อยู่ในเครือข่ายภายในไม่ได้ จึงเปิดหน้าไม่ได้",
   "error.backend.browserCertificateUntrusted": "ใบรับรองความปลอดภัยของเว็บไซต์นี้ไม่น่าเชื่อถือ จึงเปิดหน้าไม่ได้",
+  "error.backend.browserPageKeptOpen": "หน้านี้ยังเปิดอยู่เพราะมีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก บันทึก หรือปิดแท็บเพื่อทิ้งการเปลี่ยนแปลง",
   "error.backend.browserLowMemory":
     "เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย เบราว์เซอร์จึงเปิดแท็บเพิ่มไม่ได้ ปิดแท็บ หรือรอให้เอเจนต์อื่นทำงานเสร็จ",
   "error.backend.browserNoMemory":
@@ -574,6 +587,12 @@ export const messages = {
     "ภาพหน้าจอแสดงวิวพอร์ตที่จำลองไม่ครบ เพราะมุมมองเบราว์เซอร์เปลี่ยนขนาดระหว่างการจับภาพ ถ่ายภาพหน้าจออีกครั้ง",
   "error.backend.browserTypingSubmitSkipped":
     "ข้อความอยู่ในช่องแล้ว แต่หน้าเว็บย้ายโฟกัสออก จึงไม่ได้ส่ง Enter ห้ามพิมพ์ข้อความซ้ำ ถ่ายสแนปช็อตใหม่",
+  "error.backend.browserTypingTargetHidden":
+    "ช่องนี้ถูกซ่อนอยู่ จึงไม่ได้พิมพ์สิ่งใด คลิกตัวควบคุมที่แสดงช่องนี้ เช่น แถวหรือปุ่มรอบช่อง ถ่ายสแนปช็อตใหม่ แล้วพิมพ์อีกครั้ง",
+  "error.backend.browserTypingTargetNotFocusable":
+    "ช่องนี้รับโฟกัสไม่ได้ในขณะนี้ จึงไม่ได้พิมพ์สิ่งใด ช่องอาจถูกปิดใช้งานหรืออยู่หลังกล่องโต้ตอบที่เปิดอยู่ ถ่ายสแนปช็อตใหม่",
+  "error.backend.browserTargetNoMatch":
+    "ไม่มีองค์ประกอบที่ตรงกับ {target} หากองค์ประกอบถูกซ่อนอยู่ ให้คลิกตัวควบคุมที่แสดงองค์ประกอบนั้นก่อน",
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",
   "error.backend.mcpServerHttpUrl": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบ URL ลิงก์อาจผิด หมดอายุ หรือถูกลบแล้ว",
   "error.backend.mcpServerTemporaryFailure": "{host} มีปัญหาอยู่ในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที",

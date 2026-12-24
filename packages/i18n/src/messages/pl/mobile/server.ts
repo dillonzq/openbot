@@ -407,6 +407,18 @@ export const messages = {
   "mobile.server.threads.actions": "Działania wątku",
   "mobile.server.threads.stop": "Zatrzymaj wątek",
   "mobile.server.threads.close": "Archiwizuj",
+  "mobile.server.threads.archiveFinished.title": "Archiwizuj zakończone wątki",
+  "mobile.server.threads.archiveFinished.day": "Starsze niż 1 dzień",
+  "mobile.server.threads.archiveFinished.threeDays": "Starsze niż 3 dni",
+  "mobile.server.threads.archiveFinished.week": "Starsze niż 1 tydzień",
+  "mobile.server.threads.archiveFinished.all": "Wszystkie zakończone",
+  "mobile.server.threads.archiveFinished.done": {
+    one: "Zarchiwizowano {count} wątek",
+    few: "Zarchiwizowano {count} wątki",
+    many: "Zarchiwizowano {count} wątków",
+    other: "Zarchiwizowane wątki: {count}",
+  },
+  "mobile.server.threads.archiveFinished.undo": "Cofnij",
   "mobile.server.threads.reopen": "Przywróć",
   "mobile.server.threads.queued": "Wiadomości czekające w tym wątku",
   "mobile.server.threads.failedTitle": "Wątek nie powiódł się",
@@ -1585,6 +1597,9 @@ export const messages = {
   "mobile.server.environment.loadFailed": "Nie udało się wczytać zmiennych {name}.",
   "mobile.server.environment.invalid": "Najpierw popraw nazwy.",
   "mobile.server.providers.disconnect": "Rozłącz",
+  "mobile.server.providers.deleteTitle": "Usuń {name}",
+  "mobile.server.providers.deleteBody":
+    "Usuwa CLI pobrane przez OpenBot dla {name} ({size}). Konta, logowania i agenci zostają.",
   "mobile.server.providers.disconnectTitle": "Rozłączyć {name}?",
   "mobile.server.providers.disconnectBody":
     "OpenBot wylogowuje {provider} na serwerze. Agenci czekają, aż ponownie połączysz {provider}.",
@@ -1623,7 +1638,7 @@ export const messages = {
     "Albo użyj klucza API Anthropic. Działa bez planu Claude. Anthropic nalicza opłatę za każde żądanie na klucz.",
   "mobile.server.providers.claudePlanHint": "Logowanie do Claude wymaga planu Claude, który obejmuje Claude Code.",
   "mobile.server.providers.museKeyInUse":
-    "Muse używa tego klucza, a nie Twojego logowania. Aby używać logowania, usuń klucz.",
+    "Muse Code używa tego klucza, a nie Twojego logowania. Aby używać logowania, usuń klucz.",
   "mobile.server.providers.sectionUse": "Użycie",
   "mobile.server.providers.useProvider": "Używaj {name}",
   "mobile.server.providers.turnOnToUse": "Włącz {name}, aby go używać.",
@@ -1642,6 +1657,8 @@ export const messages = {
   "mobile.server.acpRegistry.updateFailedTitle": "Nie udało się zaktualizować agenta",
   "mobile.server.acpRegistry.removeFailedTitle": "Nie udało się usunąć środowiska",
   "mobile.server.acpRegistry.cancelFailedTitle": "Nie udało się anulować instalacji",
+  "mobile.server.customProviders.tooManyModels":
+    "Maksymalna liczba modeli w endpoincie: {max}. Edytuj ten endpoint i usuń modele, których nie potrzebujesz.",
   "mobile.server.customProviders.removeFailedTitle": "Nie udało się usunąć endpointu",
   "mobile.server.customProviders.unreadableUnnamed": "Endpoint bez nazwy",
   "mobile.server.customProviders.unreadable":
@@ -1674,7 +1691,7 @@ export const messages = {
   "mobile.server.mcp.stdioDescription": "Serwer uruchamia to polecenie na komputerze serwera.",
   "mobile.server.mcp.httpDescription": "Każdy dostawca może używać serwera MCP HTTP.",
   "mobile.server.mcp.providerLimit":
-    "Tylko Claude i Codex: inni dostawcy nie dostają serwera, który ma katalog roboczy.",
+    "Niektórzy dostawcy nie dostają tego serwera, bo nie mogą go uruchomić w katalogu roboczym.",
   "mobile.server.mcp.command": "Polecenie",
   "mobile.server.mcp.commandHint": "Tylko program. Każde następne słowo wpisz w Argumentach.",
   "mobile.server.mcp.arguments": "Argumenty",

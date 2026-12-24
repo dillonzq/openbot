@@ -127,13 +127,13 @@ interface OpenBotToolDefinition {
 
 const VISUAL_PAGE_RULES = [
   "One HTML document, inline CSS and scripts. With remote content off, scripts and CDN/http(s) loads wait for Run page. No local paths, cookies, storage or popups. Web links open externally.",
-  "Fluid reply width (360px on phones), transparent html/body, no outer card or banner. Use fixed px chart heights and natural page height, never 100vh or 100% height. Edges clip: use borders, not outlines or shadows.",
-  "Theme on :root, body font/color supplied: --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-8, --radius, --font-sans, --font-mono.",
+  "Fluid reply width (360px on phones), transparent html/body, no outer card or banner. Fixed px chart heights, natural page height, never 100vh or 100%. Edges clip: use borders, not outlines or shadows.",
+  "Theme on :root, body font/color set: --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-8, --radius, --font-sans, --font-mono.",
 ].join(" ");
 
 const VISUAL_PAGE_ACTIONS = [
-  "On click, openbotPage.sendMessage(text) drafts a message for the user to send.",
-  `openbotPage.setContext(text) on click quotes state with the next message (max ${CHAT_VISUAL_CONTEXT_LIMIT} characters, empty clears). Check window.openbotPage first: mobile runs scripts without it. Full screen and image zoom are built in.`,
+  "On click, openbotPage.sendMessage(text) drafts a message for the user to send, openbotPage.copyText(text) copies (navigator.clipboard fails),",
+  `openbotPage.setContext(text) quotes state with the next message (max ${CHAT_VISUAL_CONTEXT_LIMIT} characters, empty clears). Check each exists: mobile and old apps lack it. Full screen and image zoom are built in.`,
 ].join(" ");
 
 const userComputerToolShape = {
@@ -236,14 +236,14 @@ export const acknowledgeRequestToolSchema = z.object({
   steps: z
     .array(
       z.strictObject({
-        label: uiLabelSchema.describe("Such as First or Then."),
+        label: uiLabelSchema.describe("One or two words in your reply language."),
         step: uiTextSchema(UI_BLOCK_LIMITS.text).describe("What you will do, in one line."),
       }),
     )
     .min(1)
     .max(4),
-  startLabel: uiLabelSchema.describe("The start button, such as Start."),
-  cancelLabel: uiLabelSchema.describe("The cancel button, such as Cancel."),
+  startLabel: uiLabelSchema.describe("The start button."),
+  cancelLabel: uiLabelSchema.describe("The cancel button."),
   alternativeLabel: uiLabelSchema
     .optional()
     .describe("A smaller option that the user may prefer, such as Only find the cause."),
@@ -603,7 +603,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "list_agents",
     description:
-      "List local OpenBot agents: name, title, description (300 characters; read_agent has all), status, queuedMessages, turnStartedAt, waitingFor (approval, answer, browser), waitingForAgents, lastActivityAt, openWaits. Changed files are not tracked.",
+      "List local agents: name, title, description (300 chars; read_agent: all), status, queuedMessages, queuedBecause, turnStartedAt, waitingFor (approval, answer, browser), waitingForAgents, lastActivityAt, openWaits. Changed files are not tracked.",
     shape: {},
   },
   {
@@ -681,7 +681,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "start_new_chat",
     description:
-      "Start a new chat for yourself, or with agentId from list_agents for another agent that allows it, such as before a new task. For yourself: when this chat is long and its earlier messages no longer matter, or when a routine asks for it. First keep what you need with remember or notes in a workspace file. The user still sees the earlier messages; you find them with history_search. It starts when this turn ends and your queue is empty or holds only routine runs; a queued message that runs first ends the request. Only from your own chat or routine, if your settings allow it.",
+      "Start a new chat for yourself, or with agentId from list_agents for another agent that allows it, such as before a new task. For yourself: when this chat is long and its messages no longer matter, or when a routine asks for it. First save what you need with remember or in a file. The user still sees earlier messages; find them with history_search. It starts when this turn ends and your queue is empty or holds only routine runs; a queued message that runs first ends the request. In a channel task, it resets your context there after the task. Your settings must allow it.",
     shape: startNewChatToolSchema.shape,
   },
   {
@@ -914,13 +914,13 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "acknowledge_request",
     description: [
-      "Before a long task, show the user a short acknowledgement and your plan in one card, and wait.",
-      "Call it first, before other tools, when the work takes over a minute: a fix, a build, research, or a change in many files.",
+      "Only when your instructions say that the user turned on the plan card: show a short acknowledgement and your plan in one card and wait. Else never call it.",
+      "Call it first, before other tools, for work over a minute: a fix, a build, research, or a change in many files.",
       "Do not call it for a quick answer, a question, a small change, a routine run, a teammate's request, or work that the user already approved in this chat.",
       "The card has your start button, an optional alternative and a cancel button. It can start by itself after a wait the user set.",
       'The result is JSON {"status":"answered","actionId":…}: "start" means do the plan; "alternative" means do only the alternative; "cancel" means do not start and ask in one sentence what the user wants;',
       '"_text" with "text" means follow the user\'s words. {"status":"skipped"} or {"status":"expired"} means do not start; answer briefly.',
-      "Write in the user's language. It works only when the user turned it on in your settings, and not in an external chat. Only members who can see you see it.",
+      "Write in the user's language. It does not work in an external chat. Only members who can see you see it.",
     ].join(" "),
     shape: acknowledgeRequestToolSchema.shape,
   },
@@ -1103,16 +1103,17 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_message",
     description:
-      "Queue a message and optional local files for one or more OpenBot agents. On a reply, pass the original message id as replyToMessageId. For an agent's new chat: start_new_chat with agentId.",
+      "Send a message and optional local files to OpenBot agents. On a reply, pass the original message id as replyToMessageId. For an agent's new chat: start_new_chat with agentId.",
     shape: {
       recipientAgentIds: z.array(z.string()).min(1).max(32),
       text: z.string().min(1).max(100_000),
       paths: z.array(z.string()).max(10).optional(),
       replyToMessageId: z.string().nullable().optional(),
+      newThreadTitle: z.string().describe("New work in a new thread of one recipient.").optional(),
       expectsReply: z
         .boolean()
         .describe(
-          "True, the default, for a request, question or delegated task: OpenBot sends the recipient's result back. False for information that the recipient must not answer, such as a status or your own reply to a task; it ends the exchange.",
+          "Default true: OpenBot sends the result back. False for information that needs no answer, such as a status or your result; it ends it.",
         )
         .optional(),
     },

@@ -343,6 +343,13 @@ export const messages = {
   "mobile.server.threads.actions": "스레드 작업",
   "mobile.server.threads.stop": "스레드 중지",
   "mobile.server.threads.close": "보관",
+  "mobile.server.threads.archiveFinished.title": "완료된 스레드 보관",
+  "mobile.server.threads.archiveFinished.day": "1일 이상 지남",
+  "mobile.server.threads.archiveFinished.threeDays": "3일 이상 지남",
+  "mobile.server.threads.archiveFinished.week": "1주 이상 지남",
+  "mobile.server.threads.archiveFinished.all": "완료된 항목 모두",
+  "mobile.server.threads.archiveFinished.done": { other: "스레드 {count}개를 보관했습니다" },
+  "mobile.server.threads.archiveFinished.undo": "실행 취소",
   "mobile.server.threads.reopen": "복원",
   "mobile.server.threads.queued": "이 스레드에서 대기 중인 메시지",
   "mobile.server.threads.failedTitle": "스레드가 실패했어요",
@@ -1405,6 +1412,9 @@ export const messages = {
   "mobile.server.environment.loadFailed": "{name}의 변수를 불러올 수 없었어요.",
   "mobile.server.environment.invalid": "먼저 이름을 고치세요.",
   "mobile.server.providers.disconnect": "연결 해제",
+  "mobile.server.providers.deleteTitle": "{name} 삭제",
+  "mobile.server.providers.deleteBody":
+    "OpenBot이 {name}용으로 다운로드한 CLI({size})를 삭제해요. 계정, 로그인, 에이전트는 유지돼요.",
   "mobile.server.providers.disconnectTitle": "{name} 연결을 해제할까요?",
   "mobile.server.providers.disconnectBody":
     "OpenBot이 서버에서 {provider} 로그아웃을 합니다. 에이전트는 {provider}에 다시 연결할 때까지 기다립니다.",
@@ -1442,7 +1452,8 @@ export const messages = {
   "mobile.server.providers.claudeKeyAlternative":
     "또는 Anthropic API 키를 사용하세요. Claude 요금제 없이도 작동하며, Anthropic이 각 요청을 키에 청구합니다.",
   "mobile.server.providers.claudePlanHint": "Claude 로그인에는 Claude Code가 포함된 Claude 요금제가 필요합니다.",
-  "mobile.server.providers.museKeyInUse": "Muse는 로그인이 아닌 이 키를 사용해요. 로그인을 사용하려면 키를 제거하세요.",
+  "mobile.server.providers.museKeyInUse":
+    "Muse Code는 로그인이 아닌 이 키를 사용해요. 로그인을 사용하려면 키를 제거하세요.",
   "mobile.server.providers.sectionUse": "사용",
   "mobile.server.providers.useProvider": "{name} 사용",
   "mobile.server.providers.turnOnToUse": "{name}을(를) 사용하려면 켜세요.",
@@ -1456,6 +1467,8 @@ export const messages = {
   "mobile.server.acpRegistry.updateFailedTitle": "에이전트를 업데이트할 수 없어요",
   "mobile.server.acpRegistry.removeFailedTitle": "런타임을 제거할 수 없어요",
   "mobile.server.acpRegistry.cancelFailedTitle": "설치를 취소할 수 없어요",
+  "mobile.server.customProviders.tooManyModels":
+    "엔드포인트 하나에는 모델을 {max}개까지만 둘 수 있어요. 이 엔드포인트를 편집해서 필요 없는 모델을 제거하세요.",
   "mobile.server.customProviders.removeFailedTitle": "엔드포인트를 제거할 수 없어요",
   "mobile.server.customProviders.unreadableUnnamed": "이름 없는 엔드포인트",
   "mobile.server.customProviders.unreadable":
@@ -1485,8 +1498,7 @@ export const messages = {
   "mobile.server.mcp.http": "URL (HTTP)",
   "mobile.server.mcp.stdioDescription": "서버가 이 서버의 컴퓨터에서 이 명령을 실행해요.",
   "mobile.server.mcp.httpDescription": "모든 제공자가 HTTP MCP 서버를 사용할 수 있어요.",
-  "mobile.server.mcp.providerLimit":
-    "Claude 및 Codex 전용: 작업 디렉터리가 있는 서버는 다른 제공자에게 제공되지 않아요.",
+  "mobile.server.mcp.providerLimit": "일부 제공자는 작업 디렉터리에서 서버를 시작할 수 없어서 이 서버를 받지 못해요.",
   "mobile.server.mcp.command": "명령",
   "mobile.server.mcp.commandHint": "프로그램만 입력하세요. 뒤에 오는 각 단어는 인수에 넣으세요.",
   "mobile.server.mcp.arguments": "인수",

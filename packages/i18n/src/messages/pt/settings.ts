@@ -995,6 +995,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Aperte as teclas",
   "settings.voice.talkKey.refused": "Inclua mais uma tecla",
   "settings.voice.talkKey.reset": "Redefinir",
+  "settings.voice.talkKey.typesNote":
+    "Esta tecla digita texto. Ela não começa a falar enquanto o cursor está em uma caixa de texto. Inclua mais uma tecla, como Ctrl, ou redefina-a.",
+  "settings.voice.talkKey.pressesNote":
+    "Esta tecla digita texto e pressiona botões. Ela não começa a falar enquanto o cursor está em uma caixa de texto ou em um botão. Inclua mais uma tecla, como Ctrl, ou redefina-a.",
   "settings.tab.keyboard.title": "Teclado",
   "settings.tab.keyboard.description": "Altere os atalhos de teclado neste dispositivo.",
   "settings.tab.readAloud.title": "Ler em voz alta",
@@ -1100,7 +1104,7 @@ export const messages = {
     "O Lomasub-open reconhece só tailandês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.languages.title": "Idiomas preferidos",
   "settings.voice.languages.description":
-    "Os modelos que conhecem bem esses idiomas aparecem primeiro, como sugeridos.",
+    "Os modelos que conhecem bem esses idiomas aparecem primeiro, como sugeridos. A voz ao vivo do Codex também espera ouvir esses idiomas.",
   "settings.voice.languages.edit": "Editar idiomas preferidos",
   "settings.voice.languages.dialogDescription": "O OpenBot sugere os modelos de voz que melhor conhecem esses idiomas.",
   "settings.voice.languages.search": "Pesquisar idiomas",

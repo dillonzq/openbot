@@ -372,7 +372,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "Ajukan pertanyaan sampingan",
   "mobile.chat.sideQuestion.emptyTitle": "Tanyakan tentang obrolan ini",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} membaca obrolan ini untuk menjawab. Isi percakapan di sini tidak masuk ke obrolan tersebut.",
+    "{name} membaca obrolan ini untuk menjawab. Isi percakapan di sini tidak masuk ke obrolan tersebut. Pertanyaan dan jawaban ini bersifat sementara dan tidak disimpan oleh OpenBot.",
   "mobile.chat.sideQuestion.error": "Agen tidak membalas. Pertanyaan Anda kembali ke kotak di bawah.",
   "mobile.chat.sideQuestion.delete": "Hapus pertanyaan sampingan",
   "mobile.chat.sideQuestion.deleteTitle": "Hapus pertanyaan sampingan ini?",
@@ -594,6 +594,7 @@ export const messages = {
   "mobile.chat.reply.to": "Balas: {text}",
   "mobile.chat.reply.attachment": "Lampiran",
   "mobile.chat.reply.unavailable": "Pesan tidak tersedia",
+  "mobile.chat.reply.stillWorking": "Masih mengerjakan ini",
   "mobile.chat.question.inputRequired": "Perlu masukan. {question}",
   "mobile.chat.activity.waitingForAnswer": "Menunggu jawaban Anda",
   "mobile.chat.activity.waitingForApproval": "Menunggu persetujuan Anda",

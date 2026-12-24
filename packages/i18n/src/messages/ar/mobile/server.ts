@@ -437,6 +437,20 @@ export const messages = {
   "mobile.server.threads.actions": "إجراءات السلسلة",
   "mobile.server.threads.stop": "إيقاف السلسلة",
   "mobile.server.threads.close": "أرشفة",
+  "mobile.server.threads.archiveFinished.title": "أرشفة السلاسل المنتهية",
+  "mobile.server.threads.archiveFinished.day": "أقدم من يوم واحد",
+  "mobile.server.threads.archiveFinished.threeDays": "أقدم من 3 أيام",
+  "mobile.server.threads.archiveFinished.week": "أقدم من أسبوع واحد",
+  "mobile.server.threads.archiveFinished.all": "كل المنتهية",
+  "mobile.server.threads.archiveFinished.done": {
+    zero: "لم تتم أرشفة أي سلسلة",
+    one: "تمت أرشفة سلسلة واحدة",
+    two: "تمت أرشفة سلسلتين",
+    few: "تمت أرشفة {count} سلاسل",
+    many: "تمت أرشفة {count} سلسلةً",
+    other: "تمت أرشفة {count} سلسلة",
+  },
+  "mobile.server.threads.archiveFinished.undo": "تراجع",
   "mobile.server.threads.reopen": "استعادة",
   "mobile.server.threads.queued": "الرسائل المنتظرة في هذه السلسلة",
   "mobile.server.threads.failedTitle": "فشلت السلسلة",
@@ -1780,6 +1794,9 @@ export const messages = {
   "mobile.server.environment.loadFailed": "تعذّر تحميل متغيرات {name}.",
   "mobile.server.environment.invalid": "صحّح الأسماء أولًا.",
   "mobile.server.providers.disconnect": "قطع الاتصال",
+  "mobile.server.providers.deleteTitle": "حذف {name}",
+  "mobile.server.providers.deleteBody":
+    "يحذف واجهة CLI التي نزّلها OpenBot لـ {name} ({size}). تبقى الحسابات وبيانات تسجيل الدخول والوكلاء.",
   "mobile.server.providers.disconnectTitle": "هل تريد قطع اتصال {name}؟",
   "mobile.server.providers.disconnectBody":
     "يسجّل OpenBot الخروج من {provider} على الخادم. ينتظر الوكلاء حتى تعيد الاتصال بـ {provider}.",
@@ -1816,7 +1833,7 @@ export const messages = {
     "أو استخدم مفتاح Anthropic API. يعمل بدون خطة Claude، وتحتسب Anthropic كل طلب على المفتاح.",
   "mobile.server.providers.claudePlanHint": "يحتاج تسجيل الدخول إلى Claude إلى خطة Claude تتضمن Claude Code.",
   "mobile.server.providers.museKeyInUse":
-    "يستخدم Muse هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
+    "يستخدم Muse Code هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
   "mobile.server.providers.sectionUse": "الاستخدام",
   "mobile.server.providers.useProvider": "استخدام {name}",
   "mobile.server.providers.turnOnToUse": "شغّل {name} لاستخدامه.",
@@ -1976,6 +1993,8 @@ export const messages = {
   "mobile.server.customProviders.modelNameLabel": "الاسم المعروض للنموذج {position}",
   "mobile.server.customProviders.removeModel": "إزالة النموذج {position}",
   "mobile.server.customProviders.addModel": "إضافة نموذج",
+  "mobile.server.customProviders.tooManyModels":
+    "لا يمكن أن تحتوي نقطة النهاية على أكثر من {max} نموذج. عدّل هذه النقطة وأزل النماذج التي لا تحتاج إليها.",
   "mobile.server.customProviders.modelIdRequired": "أدخل معرّف نموذج.",
   "mobile.server.customProviders.modelIdDuplicate": "يدرج هذا المزوّد {id} مسبقًا.",
   "mobile.server.customProviders.modelIdInvalid":
@@ -2030,7 +2049,7 @@ export const messages = {
   "mobile.server.mcp.http": "عنوان URL (HTTP)",
   "mobile.server.mcp.stdioDescription": "يشغّل الخادم هذا الأمر على حاسوب الخادم.",
   "mobile.server.mcp.httpDescription": "يمكن لكل مزوّد استخدام خادم HTTP MCP.",
-  "mobile.server.mcp.providerLimit": "Claude وCodex فقط: لا يحصل المزوّدون الآخرون على خادم له دليل عمل.",
+  "mobile.server.mcp.providerLimit": "لا يحصل بعض المزوّدين على هذا الخادم، لأنه لا يمكنهم تشغيله في دليل عمل.",
   "mobile.server.mcp.command": "الأمر",
   "mobile.server.mcp.commandHint": "البرنامج فقط. ضع كل كلمة بعده في الوسيطات.",
   "mobile.server.mcp.arguments": "الوسيطات",

@@ -409,7 +409,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Задайте побочный вопрос",
   "mobile.chat.sideQuestion.send": "Отправить побочный вопрос",
   "mobile.chat.sideQuestion.emptyTitle": "Спросите об этом чате",
-  "mobile.chat.sideQuestion.emptyBody": "{name} читает этот чат, чтобы ответить. Ничего отсюда не попадает в чат.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} читает этот чат, чтобы ответить. Ничего отсюда не попадает в чат. Эти вопросы и ответы временные, OpenBot их не сохраняет.",
   "mobile.chat.sideQuestion.error": "Агент не ответил. Ваш вопрос снова в поле ниже.",
   "mobile.chat.sideQuestion.delete": "Удалить побочный вопрос",
   "mobile.chat.sideQuestion.deleteTitle": "Удалить этот побочный вопрос?",
@@ -675,6 +676,7 @@ export const messages = {
   "mobile.chat.reply.to": "В ответ на: {text}",
   "mobile.chat.reply.attachment": "Вложение",
   "mobile.chat.reply.unavailable": "Недоступное сообщение",
+  "mobile.chat.reply.stillWorking": "Ещё работает над этим",
   "mobile.chat.question.inputRequired": "Нужен ввод. {question}",
   "mobile.chat.activity.waitingForAnswer": "Ждёт вашего ответа",
   "mobile.chat.activity.waitingForApproval": "Ждём вашего подтверждения",

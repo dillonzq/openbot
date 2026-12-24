@@ -344,7 +344,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Faça uma pergunta à parte",
   "mobile.chat.sideQuestion.send": "Enviar pergunta à parte",
   "mobile.chat.sideQuestion.emptyTitle": "Pergunte sobre este chat",
-  "mobile.chat.sideQuestion.emptyBody": "{name} lê este chat para responder. Nada daqui volta para o chat.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} lê este chat para responder. Nada daqui volta para o chat. Estas perguntas e respostas são temporárias, e o OpenBot não as salva.",
   "mobile.chat.sideQuestion.error": "O agente não respondeu. Sua pergunta voltou para a caixa abaixo.",
   "mobile.chat.sideQuestion.delete": "Excluir pergunta à parte",
   "mobile.chat.sideQuestion.deleteTitle": "Excluir esta pergunta à parte?",
@@ -574,6 +575,7 @@ export const messages = {
   "mobile.chat.reply.to": "Em resposta a: {text}",
   "mobile.chat.reply.attachment": "Arquivo anexo",
   "mobile.chat.reply.unavailable": "Mensagem não disponível",
+  "mobile.chat.reply.stillWorking": "Ainda trabalhando nisso",
   "mobile.chat.question.inputRequired": "Resposta necessária. {question}",
   "mobile.chat.activity.waitingForAnswer": "Esperando pela sua resposta",
   "mobile.chat.activity.waitingForApproval": "Aguardando sua aprovação",

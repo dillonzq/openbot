@@ -332,7 +332,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "ถามคำถามข้างเคียง",
   "mobile.chat.sideQuestion.send": "ถามคำถามข้างเคียง",
   "mobile.chat.sideQuestion.emptyTitle": "ถามเกี่ยวกับแชทนี้",
-  "mobile.chat.sideQuestion.emptyBody": "{name} จะอ่านแชทนี้เพื่อตอบ ไม่มีอะไรจากที่นี่ถูกส่งกลับไปในแชท",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} จะอ่านแชทนี้เพื่อตอบ ไม่มีอะไรจากที่นี่ถูกส่งกลับไปในแชท คำถามและคำตอบเหล่านี้เป็นแบบชั่วคราว และ OpenBot จะไม่บันทึกไว้",
   "mobile.chat.sideQuestion.error": "เอเจนต์ไม่ได้ตอบ คำถามของคุณกลับไปอยู่ในช่องด้านล่างแล้ว",
   "mobile.chat.sideQuestion.delete": "ลบคำถามข้างเคียง",
   "mobile.chat.sideQuestion.deleteTitle": "ลบคำถามข้างเคียงนี้ไหม",
@@ -544,6 +545,7 @@ export const messages = {
   "mobile.chat.reply.to": "ตอบกลับ: {text}",
   "mobile.chat.reply.attachment": "ไฟล์แนบ",
   "mobile.chat.reply.unavailable": "ข้อความใช้งานไม่ได้",
+  "mobile.chat.reply.stillWorking": "ยังทำงานเรื่องนี้อยู่",
   "mobile.chat.question.inputRequired": "ต้องการข้อมูล {question}",
   "mobile.chat.activity.waitingForAnswer": "กำลังรอคำตอบของคุณ",
   "mobile.chat.activity.waitingForApproval": "กำลังรอการอนุมัติของคุณ",

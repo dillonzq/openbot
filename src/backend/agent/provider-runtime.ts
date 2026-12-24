@@ -8,6 +8,7 @@ import { RequestError } from "@agentclientprotocol/sdk";
 import type {
   AccountUsage,
   AccountUsageReadFailedReason,
+  AccountUsageWindow,
   AgentEvent,
   AgentModelId,
   AgentModelOption,
@@ -44,6 +45,7 @@ import {
   isProviderEnvironmentProvider,
   MAX_ENDPOINT_WAIT_AGENTS,
   showsAccountUsage,
+  usageGroupForModel,
   usageQuotaForModel,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
@@ -126,6 +128,7 @@ import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { reportsWindowsFileBlock } from "./../windows-file-block";
 import { stopProcessTree } from "../windows-process-tree";
 import {
+  ACCOUNT_USAGE_READ_TIMEOUT_MS,
   asksForAccountVerification,
   normalizeAccountUsage,
   readFailedUsageLimit,
@@ -146,7 +149,7 @@ import {
 import { readCodexRoutesToOpenai } from "./codex-model-source";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { FailureContext } from "./failure-signal";
-import { ModelCatalog } from "./model-catalog";
+import { ModelCatalog, type ModelRefreshScope } from "./model-catalog";
 import { startMuseDeviceLogin } from "./muse-login";
 import { PROVIDER_MISSING_KEYS } from "./new-agent-refusal";
 import type { PoolCandidate } from "./provider-account-pool";
@@ -173,6 +176,7 @@ import {
   mcpProviderFailureKind,
 } from "./provider-diagnostics";
 import type { SessionHistoryEnvironment } from "./provider-session-history";
+import { ProviderSignOutBusy } from "./provider-sign-out-busy";
 import {
   isProviderTimeout,
   orNewSavedSignIn,
@@ -184,13 +188,13 @@ import {
 } from "./provider-status";
 import { hasZeroRealtimeLimit } from "./realtime-limit";
 import { providerForAgent, providerLabel } from "./thread-items";
-import { UsageReadGate } from "./usage-read-gate";
+import { PacedUsageReads, UsageReadGate } from "./usage-read-gate";
 import { checkAgentFolders, workspaceExcludedFolders, workspaceWritableRoots } from "./workspace-sandbox";
 
 const logger = createOpenBotLogger("provider-runtime");
 const stderrLogger = createOpenBotLogger("provider-stderr");
 
-const ACCOUNT_USAGE_READ_TIMEOUT_MS = 30_000;
+const SIGN_OUT_BUSY_NAMED_AGENTS = 5;
 const START_ACCOUNT_READ_TIMEOUT_MS = 5_000;
 const CODEX_START_ACCOUNT_READ_TIMEOUT_MS = 20_000;
 const CUSTOM_AGENT_USAGE_REUSE_MS = 60_000;
@@ -200,6 +204,7 @@ const USAGE_RESET_PROVIDERS: ReadonlySet<AgentProvider> = new Set(["codex"]);
 const accountReadDecoder = (provider: AgentProvider) =>
   provider === "codex" ? decodeCodexAccountReadResult : decodeAccountReadResult;
 const LONG_START_TIMEOUT_MS = 180_000;
+const CUSTOM_AGENTS_FIRST_LIST_MS = 5_000;
 const PROVIDER_IDLE_RELEASE_MS = 10 * 60_000;
 const SLOW_WAKE_IDLE_RELEASE_MS = 30 * 60_000;
 const SLOW_WAKE_PROVIDERS: ReadonlySet<AgentProvider> = new Set(["codex", "devin"]);
@@ -425,6 +430,7 @@ export interface ProviderHooks {
   isStopping(): boolean;
   isProviderBusy(provider: AgentProvider): boolean;
   isProviderBusyApartFrom?(provider: AgentProvider, agentId: string): boolean;
+  busyAgentNames?(provider: AgentProvider): string[];
   isAgentBusy(agentId: string): boolean;
   withholdsGitHub?(agentId: string): boolean;
   isProviderAssigned(provider: AgentProvider): boolean;
@@ -435,6 +441,7 @@ export interface ProviderHooks {
   sharedRoot(): string;
   onProviderResumed(provider: AgentProvider): void;
   onProviderHeld?(provider: AgentProvider): void;
+  onSignInRecheckEnded?(): void;
   releasePersonWaits?(provider: AgentProvider): void;
   endDroppedTurns?(provider: AgentProvider): Effect.Effect<void>;
   onProviderActivated(provider: AgentProvider, configRevision: number): Effect.Effect<void, ProviderOperationFailed>;
@@ -451,6 +458,7 @@ export interface ProviderHooks {
 export interface ProviderPort {
   isReady(): boolean;
   clientFor(provider: AgentProvider): AgentClient | null;
+  startsOwnProcess(agent: AgentSummary): boolean;
   clientForAgent(agent: AgentSummary): AgentClient | null;
   lastCompactionMode(agent: AgentSummary): AgentClient["contextCompaction"] | undefined;
   listModels(): AgentModelOption[];
@@ -539,7 +547,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #usageForgets = new Map<AgentProvider, number>();
   readonly #checkedSignedInEmails = new WeakMap<AgentClient, string>();
   readonly #usageGates = new Map<AgentProvider, UsageReadGate>();
-  readonly #releasedUsage = new Map<string, { gate: UsageReadGate; usage: AccountUsage }>();
+  readonly #releasedUsage = new PacedUsageReads();
   readonly #customAgentUsage = new Map<string, { prompt: string; text: string | null; readAt: number }>();
   readonly #customAgentUsageLock = Semaphore.makeUnsafe(1);
   #idleCheck: NodeJS.Timeout | null = null;
@@ -687,9 +695,9 @@ export class ProviderRuntime implements ProviderPort {
       setConnecting: (provider) => this.#setProviderConnectionState(provider, "connecting", true),
       clearConnectionState: (provider) => this.#clearProviderConnectionState(provider),
       setFailure: (provider, error, version) => {
-        this.#endSignInRecheck(provider);
         if (error instanceof ProviderWithoutModelsError) this.#setOwnWithoutModels(provider, error.message);
         this.#setProviderConnectionFailure(provider, error, version);
+        this.#giveUpSignInRecheck(provider);
       },
       signedIn: (provider) => this.#hooks.onAccountSignedIn?.(provider, DEFAULT_PROVIDER_ACCOUNT_ID) ?? Effect.void,
     });
@@ -1525,9 +1533,8 @@ export class ProviderRuntime implements ProviderPort {
     const read = client
       ? this.#refreshUsage(client, scope.model, false)
       : releasedCli
-        ? this.#pacedReleasedUsage(
-            scope.provider,
-            scope.model,
+        ? this.#releasedUsage.run(
+            releasedUsageKey(scope.provider, scope.model),
             this.#readReleasedUsage(scope.provider, releasedCli, scope.model).pipe(deadline),
           )
         : undefined;
@@ -1570,26 +1577,6 @@ export class ProviderRuntime implements ProviderPort {
       toProviderOperationFailed,
       Effect.map((rateLimits) => normalizeAccountUsage(rateLimits)),
     );
-  }
-
-  #pacedReleasedUsage<E, R>(
-    provider: AgentProvider,
-    model: string,
-    read: Effect.Effect<AccountUsage, E, R>,
-  ): Effect.Effect<AccountUsage, E, R> {
-    const key = releasedUsageKey(provider, model);
-    const paced = this.#releasedUsage.get(key) ?? { gate: new UsageReadGate(), usage: { limits: [] } };
-    this.#releasedUsage.set(key, paced);
-    return paced.gate.run({
-      read: read.pipe(
-        Effect.tap((usage) =>
-          Effect.sync(() => {
-            paced.usage = usage;
-          }),
-        ),
-      ),
-      kept: () => structuredClone(paced.usage),
-    });
   }
 
   readonly #readReleasedUsage = Effect.fn("ProviderRuntime.readReleasedUsage")(function* (
@@ -1802,8 +1789,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#usageReadFailed.delete(provider);
     this.#usageForgets.set(provider, (this.#usageForgets.get(provider) ?? 0) + 1);
     this.#ownResetCredits.delete(provider);
-    for (const key of [...this.#releasedUsage.keys()])
-      if (key.startsWith(releasedUsageKey(provider, ""))) this.#releasedUsage.delete(key);
+    this.#releasedUsage.forget(releasedUsageKey(provider, ""));
   }
 
   #retryUsageAfterRecovery(provider: AgentProvider): void {
@@ -2535,6 +2521,25 @@ export class ProviderRuntime implements ProviderPort {
     return windows.length ? Math.max(0, Math.min(100, Math.floor(100 - Math.max(...windows)))) : null;
   }
 
+  keptUsageWindows(provider: AgentProvider, accountId: string | undefined, model: string): AccountUsageWindow[] | null {
+    if (!accountUsageCoversModel(provider, model)) return null;
+    const account = this.#providerAccounts?.account(provider, accountId);
+    const limit = account
+      ? this.#providerAccounts?.keptUsage(account.id)
+      : (accountId && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) || this.#usageUnreported.has(provider)
+        ? null
+        : this.#lastUsage.get(provider);
+    const quota = limit && usageQuotaForModel(limit, model);
+    if (!limit || !quota) return null;
+    const own = (limit.modelWindows ?? []).filter((group) => usageGroupForModel([group], model) !== undefined);
+    return [
+      quota.primary,
+      quota.secondary,
+      limit.tertiary,
+      ...own.flatMap((group) => [group.primary, group.secondary]),
+    ].flatMap((window) => (window ? [window] : []));
+  }
+
   poolStrategy(provider: AgentProvider): ProviderAccountPoolStrategy {
     return this.#providerAccounts?.pool(provider)?.strategy ?? "fillFirst";
   }
@@ -2624,7 +2629,7 @@ export class ProviderRuntime implements ProviderPort {
       Effect.gen({ self: this }, function* () {
         if (this.#hooks.isProviderBusy(provider)) {
           return yield* new ProviderOperationFailed({
-            cause: new Error(sourceText("error.provider.cliBusySignOut", { provider: providerLabel(provider) })),
+            cause: new ProviderSignOutBusy(this.#signOutBusyText(provider)),
           });
         }
         yield* codex ? this.#codexLogin.cancel(null) : this.#cancelCliLogin(provider);
@@ -2641,6 +2646,16 @@ export class ProviderRuntime implements ProviderPort {
       }),
     );
   }, Effect.uninterruptible).bind(this);
+
+  #signOutBusyText(provider: AgentProvider): string {
+    const agents = this.#hooks.busyAgentNames?.(provider) ?? [];
+    const label = providerLabel(provider);
+    const named =
+      agents.length > SIGN_OUT_BUSY_NAMED_AGENTS ? [...agents.slice(0, SIGN_OUT_BUSY_NAMED_AGENTS), "…"] : agents;
+    return agents.length > 0
+      ? sourceText("error.provider.signOutBusyAgents", { provider: label, agents: named.join(", ") })
+      : sourceText("error.provider.signOutBusyBackground", { provider: label });
+  }
 
   ownSignedOut(provider: AgentProvider): boolean {
     return this.#ownSignedOut.has(provider);
@@ -2712,6 +2727,10 @@ export class ProviderRuntime implements ProviderPort {
     if (provider === "muse" && this.#accounts.get(provider)?.type === "muse-unverified") return false;
     const connected = provider === "acp" ? undefined : this.#providerAccounts?.connected(provider, accountId);
     return connected ?? accountId === DEFAULT_PROVIDER_ACCOUNT_ID;
+  }
+
+  startPausedAfterFailures(provider: AgentProvider): boolean {
+    return !this.#off.has(provider) && this.#startPaused(provider) && !this.#startWaitsForUser.has(provider);
   }
 
   hasProviderAccount(provider: AgentProvider, accountId: string): boolean {
@@ -2843,6 +2862,7 @@ export class ProviderRuntime implements ProviderPort {
               timeoutMs: command.timeoutMs,
               ...(command.closeInput ? { closeInput: true } : {}),
               ...(command.pipedInput ? { pipedInput: true } : {}),
+              failureText: command.failureText,
               ...(command.savedSignIn ? { savedSignIn: command.savedSignIn(cli, { ...process.env, ...env }) } : {}),
             });
           }),
@@ -3001,7 +3021,11 @@ export class ProviderRuntime implements ProviderPort {
       return this.#clients.has("acp") ? "restarted" : "not-running";
     }
     if (this.#hooks.isProviderBusy("acp")) return "skipped-busy";
-    const result = yield* Effect.result(this.#runProviderConnectionCommand("acp", () => this.#reprobeProvider("acp")));
+    const result = yield* Effect.result(
+      this.#runProviderConnectionCommand("acp", () =>
+        this.#reprobeProvider("acp", { models: { provider: "acp", firstReadMs: CUSTOM_AGENTS_FIRST_LIST_MS } }),
+      ),
+    );
     if (Result.isFailure(result)) {
       if (this.#hooks.isProviderBusy("acp")) return "skipped-busy";
       if (savedCustomAgents(this.#credentials).length === 0) yield* this.#stopProviderClient("acp");
@@ -3457,6 +3481,10 @@ export class ProviderRuntime implements ProviderPort {
     return client;
   }
 
+  startsOwnProcess(agent: AgentSummary): boolean {
+    return this.#ownProcessFor(agent) !== null && !this.#confined.has(agent.id);
+  }
+
   agentClientCurrent(agent: AgentSummary): boolean {
     if (this.#withholdsGitHub(agent) !== this.#shouldWithholdGitHub(agent)) return false;
     const current = this.#confined.get(agent.id);
@@ -3650,7 +3678,7 @@ export class ProviderRuntime implements ProviderPort {
     const disposals = this.#disposals;
     const accountEnvironment = own.account ? this.#providerAccounts?.environment(own.account) : undefined;
     const generation = own.account ? (this.#providerAccounts?.agentGeneration(own.account.id) ?? 0) : 0;
-    const { client } = yield* this.#authenticateClient(provider, cli, {
+    const { client, account: signedIn } = yield* this.#authenticateClient(provider, cli, {
       startTimeoutMs: this.#longStartWaitMs(provider),
       agentId,
       ...(own.confinement ? { confinement: own.confinement } : {}),
@@ -3684,7 +3712,7 @@ export class ProviderRuntime implements ProviderPort {
       withholdsGitHub: own.withholdsGitHub === true,
     });
     if (own.account && this.#providerAccounts)
-      yield* this.#providerAccounts.agentStarted(own.account, client, generation);
+      yield* this.#providerAccounts.agentStarted(own.account, client, signedIn, generation);
     return client;
   }, Effect.uninterruptible);
 
@@ -4298,6 +4326,7 @@ export class ProviderRuntime implements ProviderPort {
       notifyReady?: boolean;
       disposals?: number;
       keepsAgentProcesses?: boolean;
+      models?: ModelRefreshScope;
     } = {},
   ) {
     const disposals = options.disposals ?? this.#disposals;
@@ -4338,7 +4367,7 @@ export class ProviderRuntime implements ProviderPort {
         });
         const updated = yield* Effect.result(
           Effect.gen({ self: this }, function* () {
-            const freshCatalogs = yield* this.#refreshModelCatalog();
+            const freshCatalogs = yield* this.#refreshModelCatalog(options.models);
             if (disposed()) return null;
             if (isCurrent && !isCurrent()) return false;
             yield* providerStep(() => {
@@ -4428,7 +4457,7 @@ export class ProviderRuntime implements ProviderPort {
     return (
       this.#customProviderSignInMessage(provider) ??
       (provider === "pi"
-        ? sourceText("error.provider.piSignIn")
+        ? sourceText("error.provider.piSetup")
         : provider === "muse"
           ? sourceText("error.provider.museSignIn")
           : provider === "inception"
@@ -4632,7 +4661,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #reprobeProvider = Effect.fn("ProviderRuntime.reprobeProvider")(function* (
     this: ProviderRuntime,
     provider: AgentProvider,
-    options: { releaseOldClientOnFailure?: boolean } = {},
+    options: { releaseOldClientOnFailure?: boolean; models?: ModelRefreshScope } = {},
   ) {
     if (this.#hooks.isProviderBusy(provider)) {
       return yield* new ProviderOperationFailed({
@@ -4658,6 +4687,7 @@ export class ProviderRuntime implements ProviderPort {
           yield* this.#activateProviderClient(provider, candidate.client, resolved, candidate.account, {
             notifyReady: false,
             disposals,
+            ...(options.models ? { models: options.models } : {}),
           }).pipe(toProviderOperationFailed);
           yield* providerStep(() => this.#clearProviderConnectionState(provider));
           return this.status();
@@ -5031,6 +5061,11 @@ export class ProviderRuntime implements ProviderPort {
                 this.#notFoundWithoutShell.add(provider);
                 this.#recoverLoginPath();
               }
+              if (message === sourceText("error.provider.hermesContextTooSmall")) {
+                this.#recordProviderError(provider, failed);
+                this.#pauseStartsUntilRequest(provider);
+                return message;
+              }
               if (!(failed instanceof CodexCliError || failed instanceof ProviderSignInError)) {
                 const quiet = options.quietWindowsBlock && message === sourceText("error.provider.windowsBlocked");
                 if (!quiet) this.#emitProviderError(provider, "start_failed", failed);
@@ -5272,6 +5307,7 @@ export class ProviderRuntime implements ProviderPort {
         getString(getRecord(notification.params, "turn"), "status") === "completed"
       ) {
         this.#servedTurn.add(client);
+        this.#reportTurnCompleted(client, notification.params);
         if (
           getRecord(notification.params, "turn")?.modelAnswered === true &&
           this.#clients.get(client.provider) === client &&
@@ -5295,9 +5331,19 @@ export class ProviderRuntime implements ProviderPort {
   #reportTurnSignedOut(client: AgentClient, params: unknown): void {
     const expired = sourceText("error.provider.signInExpired", { provider: providerLabel(client.provider) });
     if (getString(params, "message") !== expired) return;
-    const accountId = [...this.#confined.values()].find((confined) => confined.client === client)?.accountId;
-    const account = accountId ? this.#providerAccounts?.account(client.provider, accountId) : null;
+    const account = this.#clientAccount(client);
     if (account) this.#providerAccounts?.foundSignedOut(account);
+  }
+
+  #reportTurnCompleted(client: AgentClient, params: unknown): void {
+    if (getRecord(params, "turn")?.handledCommand === true) return;
+    const account = this.#clientAccount(client);
+    if (account && this.#providerAccounts) Effect.runFork(this.#providerAccounts.foundConnected(account, client));
+  }
+
+  #clientAccount(client: AgentClient): StoredProviderAccount | null {
+    const accountId = [...this.#confined.values()].find((confined) => confined.client === client)?.accountId;
+    return accountId ? (this.#providerAccounts?.account(client.provider, accountId) ?? null) : null;
   }
 
   #reportRefusedCredential(client: AgentClient, params: unknown): void {
@@ -5520,14 +5566,25 @@ export class ProviderRuntime implements ProviderPort {
     const failures = (this.#startFailures.get(provider) ?? 0) + 1;
     this.#startFailures.set(provider, failures);
     if (failures < START_FAILURE_LIMIT) return false;
-    clearTimeout(this.#restartTimers.get(provider));
-    this.#restartTimers.delete(provider);
+    this.#cancelRestart(provider);
     const waitsForUser = userMustFixStart(reason);
     if (waitsForUser) this.#startWaitsForUser.add(provider);
     else this.#startWaitsForUser.delete(provider);
     if (failures === START_FAILURE_LIMIT || waitsForUser)
       logger.warn("OpenBot stopped starting a provider by itself.", { provider, failures, waitsForUser });
     return true;
+  }
+
+  #pauseStartsUntilRequest(provider: AgentProvider): void {
+    this.#startFailures.set(provider, START_FAILURE_LIMIT);
+    this.#startWaitsForUser.delete(provider);
+    this.#cancelRestart(provider);
+    logger.warn("OpenBot stopped starting a provider by itself.", { provider, waitsForUser: false });
+  }
+
+  #cancelRestart(provider: AgentProvider): void {
+    clearTimeout(this.#restartTimers.get(provider));
+    this.#restartTimers.delete(provider);
   }
 
   #startStoppedMessage(provider: AgentProvider, reason?: string | null): string {
@@ -5616,8 +5673,7 @@ export class ProviderRuntime implements ProviderPort {
   #resetRestarts(provider: AgentProvider): void {
     this.#restartAttempts.delete(provider);
     this.#endSignInRecheck(provider);
-    clearTimeout(this.#restartTimers.get(provider));
-    this.#restartTimers.delete(provider);
+    this.#cancelRestart(provider);
   }
 
   readonly #restart = Effect.fn("ProviderRuntime.restart")(function* (
@@ -5721,7 +5777,7 @@ export class ProviderRuntime implements ProviderPort {
       requireProviderDriver(provider).hasSavedSignIn?.() ? LONG_SIGN_IN_RECHECK_DELAYS_MS : SIGN_IN_RECHECK_DELAYS_MS
     )[attempts];
     if (delayMs === undefined) {
-      this.#signInRechecks.delete(provider);
+      this.#giveUpSignInRecheck(provider);
       return;
     }
     const timer = setTimeout(() => {
@@ -5735,7 +5791,7 @@ export class ProviderRuntime implements ProviderPort {
         this.#providerConnectionCommands.has(provider) ||
         (provider === "codex" && this.#codexLogin.pending)
       ) {
-        this.#signInRechecks.delete(provider);
+        this.#giveUpSignInRecheck(provider);
         return;
       }
       if (this.#providerStarts.has(provider) && requireProviderDriver(provider).rechecksFirstSignInFailure) {
@@ -5747,7 +5803,7 @@ export class ProviderRuntime implements ProviderPort {
         this.#startProvider(provider, { preserveCheckErrors: true }).pipe(
           Effect.ensuring(
             Effect.sync(() => {
-              if (this.#signInRechecks.get(provider)?.timer === null) this.#signInRechecks.delete(provider);
+              if (this.#signInRechecks.get(provider)?.timer === null) this.#giveUpSignInRecheck(provider);
             }),
           ),
           Effect.ignore,
@@ -5757,6 +5813,12 @@ export class ProviderRuntime implements ProviderPort {
     }, delayMs);
     timer.unref?.();
     this.#signInRechecks.set(provider, { attempts: attempts + 1, timer });
+  }
+
+  #giveUpSignInRecheck(provider: AgentProvider): void {
+    if (!this.#signInRechecks.has(provider)) return;
+    this.#endSignInRecheck(provider);
+    this.#hooks.onSignInRecheckEnded?.();
   }
 
   #endSignInRecheck(provider: AgentProvider): void {
@@ -5773,11 +5835,14 @@ export class ProviderRuntime implements ProviderPort {
     return true;
   }
 
-  readonly #refreshModelCatalog = Effect.fn("ProviderRuntime.refreshModelCatalog")(function* (this: ProviderRuntime) {
-    this.#modelsReadAt = Date.now();
+  readonly #refreshModelCatalog = Effect.fn("ProviderRuntime.refreshModelCatalog")(function* (
+    this: ProviderRuntime,
+    scope?: ModelRefreshScope,
+  ) {
+    if (!scope) this.#modelsReadAt = Date.now();
     const errorSerialAtStart = this.#errorSerial;
     this.#catalogRefreshes++;
-    const { fresh, timedOut, failed, sourceChanged } = yield* this.#modelCatalog.refresh().pipe(
+    const { fresh, timedOut, failed, sourceChanged } = yield* this.#modelCatalog.refresh(scope).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           this.#catalogRefreshes--;
@@ -6183,7 +6248,10 @@ function linkSignIn(
       Deferred.await(page).pipe(Effect.map((verificationUrl): CliCodePrompt => ({ flow: "link", verificationUrl }))),
       done.pipe(
         Effect.as(null),
-        Effect.mapError((cause) => new CliCodeLoginFailed({ cause })),
+        Effect.mapError(
+          (error) =>
+            new CliCodeLoginFailed({ cause: error.cause instanceof ProviderSignInError ? error.cause : error }),
+        ),
       ),
     ).pipe(
       Effect.timeoutOrElse({ duration: PROMPT_TIMEOUT_MS, orElse: () => Effect.fail(noLink()) }),
