@@ -11,7 +11,7 @@ export const messages = {
     "调用未执行，因为此服务器无法连接到已关联的服务器。可以安全地重试。如果问题持续，请检查另一台服务器是否在线，以及在“服务器关联”中是否仍处于关联状态。",
   "error.mcp.linkCallUnconfirmed":
     "未收到已关联服务器的回复。操作可能已完成。请先检查结果。如果未执行，请使用相同的 requestId 重复调用。",
-  "error.mcp.linkCallUnlinked": "调用未执行，因为另一台服务器已不再与此服务器关联。可以在“服务器关联”中重新开启关联。",
+  "error.mcp.linkCallUnlinked": "调用未执行，因为另一台服务器不再与此服务器关联。可以在“服务器关联”中重新开启关联。",
   "error.mcp.linkDataTooLarge":
     "请求或其回复过大，超出服务器关联的限制。请在一次调用中发送或读取更少的数据。如果该调用会进行更改，请先检查结果。",
   "error.mcp.redirectByName": "无法通过名称访问此地址。",

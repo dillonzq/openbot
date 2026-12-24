@@ -451,7 +451,7 @@ export const messages = {
   "settings.tab.agents.description": "當你沒有為某個助手單獨設定時，選擇這台電腦上的助手可以做什麼。",
   "settings.tab.notifications.title": "通知提醒",
   "settings.tab.notifications.description": "選擇 OpenBot 如何提醒你。",
-  "settings.tab.voice.title": "語音功能",
+  "settings.tab.voice.title": "語音",
   "settings.tab.voice.description": "訊息框中的聽寫。本機模型在本機執行，ElevenLabs 和 Groq 在雲端執行。",
   "settings.tab.computerUse.title": "Computer Use",
   "settings.tab.computerUse.description":

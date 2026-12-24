@@ -70,7 +70,7 @@ export const messages = {
     "{host} 无法使用 {model} 朗读回复。请在 设置 → 语音 中为语音服务器选择其他语音回复模型。",
   "error.voice.server.noModels": "{host} 没有可用于听写或朗读回复的模型。请检查地址。",
   "error.voice.host.preparing": "服务器正在下载语音识别模型。请几分钟后重试。",
-  "error.voice.host.notSetUp": "该服务器尚未设置语音识别。请让其所有者在“设置 → 语音功能”中设置。",
+  "error.voice.host.notSetUp": "该服务器尚未设置语音识别。请让其所有者在“设置 → 语音”中设置。",
   "error.voice.host.invalidRecording": "录音无效。请重新录音。",
   "error.voice.host.tooLong": "录音太长。请说话不超过 2 分钟。",
 } as const satisfies PartialTranslation<typeof source>;

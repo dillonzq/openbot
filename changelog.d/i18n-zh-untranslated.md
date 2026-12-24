@@ -11,3 +11,5 @@
   uses the name Computer Use, as the rest of the settings do.
 - In Simplified and Traditional Chinese, the messages about linked servers and about the spoken
   replies model of the voice server now use the same names as the settings.
+- In Simplified and Traditional Chinese, the Voice page of the desktop settings now has the same name
+  as in the messages that send you to it and in the mobile app.

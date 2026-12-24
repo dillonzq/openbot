@@ -71,7 +71,7 @@ export const messages = {
     "{host} 無法使用 {model} 朗讀回覆。請在 設定 → 語音 中為語音伺服器選擇其他語音回覆模型。",
   "error.voice.server.noModels": "{host} 沒有可用於聽寫或朗讀回覆的模型。請檢查地址。",
   "error.voice.host.preparing": "伺服器正在下載語音識別模型。請幾分鐘後重試。",
-  "error.voice.host.notSetUp": "該伺服器尚未設定語音識別。請讓其所有者在「設定 → 語音功能」中設定。",
+  "error.voice.host.notSetUp": "該伺服器尚未設定語音識別。請讓其所有者在「設定 → 語音」中設定。",
   "error.voice.host.invalidRecording": "錄音無效。請重新錄音。",
   "error.voice.host.tooLong": "錄音太長。請說話不超過 2 分鐘。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -12,8 +12,7 @@ export const messages = {
     "呼叫未執行，因為此伺服器無法連線到已關聯的伺服器。可以安全地重試。如果問題持續，請檢查另一台伺服器是否線上，以及在「伺服器關聯」中是否仍處於關聯狀態。",
   "error.mcp.linkCallUnconfirmed":
     "未收到已關聯伺服器的回覆。操作可能已完成。請先檢查結果。如果未執行，請使用相同的 requestId 重複呼叫。",
-  "error.mcp.linkCallUnlinked":
-    "呼叫未執行，因為另一台伺服器已不再與此伺服器關聯。可以在「伺服器關聯」中重新開啟關聯。",
+  "error.mcp.linkCallUnlinked": "呼叫未執行，因為另一台伺服器不再與此伺服器關聯。可以在「伺服器關聯」中重新開啟關聯。",
   "error.mcp.linkDataTooLarge":
     "請求或其回覆過大，超出伺服器關聯的限制。請在一次呼叫中傳送或讀取更少的資料。如果該呼叫會進行更改，請先檢查結果。",
   "error.mcp.redirectByName": "無法透過名稱訪問此地址。",
