@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "Corregir las comprobaciones de {pull}",
   "status.agent.followUpsFailedReason": "Una comprobación de GitHub falló en el último commit.",
+  "status.agent.followUpsMeetingReason": "Con {people}",
   "status.agent.mcpToolApproval": "Usar la app {app}: {tool}",
   "status.agent.mcpConsentAllowOnce": "Permitir una vez",
   "status.agent.mcpConsentAllowOnceDetail": "Permitir esta solicitud de {name}.",
@@ -33,6 +34,7 @@ export const messages = {
   "status.agent.routineSkippedRunWaitsProvider": "Omitida: la última ejecución espera a que se inicie el proveedor",
   "status.agent.routineSkippedUsageLimit": "Omitida: se alcanzó el límite de uso",
   "status.agent.modelSwitchedForError": "Error del proveedor. Se cambió a {model}.",
+  "status.agent.modelSwitchedForNoAnswer": "{previous} terminó el turno sin respuesta. Se cambió a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} no tiene créditos. Se cambió a {model}. Para volver a usarlo, añade créditos y luego selecciónalo.",
   "status.agent.modelSwitchedForNoLicense":
@@ -109,6 +111,9 @@ export const messages = {
   "status.agent.deleteAgents": "Eliminar {agents} con sus chats y archivos. No se puede deshacer.",
   "status.agent.deleteAgentsWithProviderHistory":
     "Eliminar {agents} con sus chats, archivos e historial del proveedor. Codex solo archiva sus chats y parte del historial del proveedor puede quedar. No se puede deshacer.",
+  "status.agent.skillReplaceEdits":
+    "¿Reemplazar la habilidad {skill} por la v{version}? Perderás tus cambios en {files}.",
+  "status.agent.skillRemoveEdits": "¿Eliminar la habilidad {skill}? Perderás tus cambios en {files}.",
   "status.agent.nearSignatureReceived": "OpenBot recibió la firma. Puedes cerrar esta pestaña.",
   "status.agent.nearSignatureUnknown": "OpenBot no está esperando esta firma. Vuelve a iniciarla en OpenBot.",
   "status.agent.nearPayment": "Pagar {amount} {symbol} a {recipient} desde la cartera cripto, para {domain}: {reason}",
@@ -155,6 +160,7 @@ export const messages = {
   "status.agent.skillUsing": "Usando la habilidad {name}…",
   "status.agent.backdropSetting": "Cambiando el fondo…",
   "status.agent.dashboardUpdating": "Actualizando el Panel…",
+  "status.agent.followUpsUpdating": "Revisando la Proactividad…",
   "status.agent.widgetUpdating": "Actualizando un widget de la pantalla de inicio…",
   "status.agent.skillReading": "Leyendo una habilidad…",
   "status.agent.toolStepFailed":
@@ -189,7 +195,9 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "Recuerdos: {saved} guardados, {updated} actualizados, {forgotten} olvidados, {notChanged} sin cambios porque otro hilo los cambió antes.",
   "status.agent.mcpToolCall": "Ejecutar la herramienta {tool} del servidor MCP {name}.",
+  "status.agent.teammateAnswered": "{name} respondió a esta pregunta.",
   "status.agent.uiBlockClosedByMessage": "Cerrado por un mensaje nuevo",
+  "status.agent.emailClosedByMessage": "El correo no se envió. Cerrado por un mensaje nuevo.",
   "status.agent.apiKeyScope.label": "Guardar para",
   "status.agent.apiKeyScope.vault": "Todos los agentes (Vault)",
   "status.agent.apiKeyScope.agent": "Solo este agente",
@@ -216,6 +224,12 @@ export const messages = {
     "La conexión se detuvo mientras el agente compactaba su contexto. El agente continúa.",
   "status.agent.providerExitContinues": "El agente se detuvo antes de terminar su respuesta. El agente continúa.",
   "status.agent.branchTitle": "Chat ramificado",
+  "status.agent.archiveThreads.title": {
+    one: "¿Archivar {count} hilo terminado?",
+    other: "¿Archivar {count} hilos terminados?",
+  },
+  "status.agent.archiveThreads.archive": "Archivar",
+  "status.agent.archiveThreads.stillOpen": "Siguen abiertos porque están en uso de nuevo: {threads}",
   "status.agent.gmailSend.title": "¿Enviar este correo?",
   "status.agent.gmailSend.from": "De",
   "status.agent.gmailSend.to": "Para",

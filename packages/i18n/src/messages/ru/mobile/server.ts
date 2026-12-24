@@ -338,6 +338,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "На паузе",
   "mobile.server.routines.status.failed": "Сбой",
   "mobile.server.routines.status.completed": "Выполнена",
+  "mobile.server.routines.zoneTime": "По времени: {city}",
   "mobile.server.threads.unsupported": "Этот хост не поддерживает ветки. Обновите OpenBot на хосте.",
   "mobile.server.threads.agentLabel": "Начать ветку с {name}",
   "mobile.server.threads.section.needsYou": "Ждёт вас",
@@ -402,12 +403,12 @@ export const messages = {
   "mobile.server.threads.stop": "Остановить ветку",
   "mobile.server.threads.close": "Архивировать",
   "mobile.server.threads.reopen": "Восстановить",
-  "mobile.server.threads.closedNote": "Эта ветка в архиве. Восстановите её, чтобы отправить сообщение.",
   "mobile.server.threads.queued": "Сообщения, ожидающие в этой ветке",
   "mobile.server.threads.failedTitle": "Ветка завершилась с ошибкой",
   "mobile.server.threads.failedBody": "Провайдер не указал причину. Отправьте сообщение, чтобы повторить попытку.",
   "mobile.server.threads.messagePlaceholder": "Сообщение в ветку",
   "mobile.server.threads.continuePlaceholder": "Продолжить ветку",
+  "mobile.server.threads.restorePlaceholder": "Отправьте сообщение, чтобы восстановить ветку",
   "mobile.server.threads.notFound": "Этой ветки больше нет на сервере.",
   "mobile.server.threads.error.start": "Не удалось начать ветку.",
   "mobile.server.threads.error.send": "Не удалось отправить сообщение в ветку.",
@@ -969,7 +970,7 @@ export const messages = {
     "{host} удалит ключ API и мастер-пароль. Агенты на {host} больше не смогут подставлять логины из Bitwarden.",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "Каждый агент на сервере {host} может работать с вашими репозиториями, задачами и пул-реквестами GitHub, а также с gh и git.",
+    "Агенты на сервере {host} могут работать с вашими репозиториями, задачами и пул-реквестами GitHub, а также с gh и git.",
   "mobile.server.connectors.github.unavailable": "OpenBot на этом сервере не может подключить GitHub.",
   "mobile.server.connectors.github.connect": "Подключить GitHub",
   "mobile.server.connectors.github.codeTitle": "Введите этот код на GitHub",
@@ -978,6 +979,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "Скопировать код и открыть GitHub",
   "mobile.server.connectors.github.accountTitle": "Аккаунт",
   "mobile.server.connectors.github.connectedAs": "Подключено как @{login}",
+  "mobile.server.connectors.github.agentsFooter":
+    "Относится к инструментам GitHub, gh и git. Агент всё равно может найти данные входа в GitHub, сохранённые на компьютере, где он работает.",
   "mobile.server.connectors.github.chooseRepositories": "Выбрать репозитории",
   "mobile.server.connectors.github.repositoriesFooter":
     "Агенты могут использовать только те репозитории, где установлено приложение OpenBot GitHub App.",
@@ -1307,6 +1310,8 @@ export const messages = {
     "Уже идёт другая привязка. Дождитесь её завершения и повторите попытку.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot не может связаться с WhatsApp. Проверьте подключение к интернету.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp не принял подключение от OpenBot. Подождите несколько минут и повторите попытку.",
   "mobile.server.connectors.whatsapp.tryAgain": "Повторить",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Этот новый агент отвечает на сообщения для OpenBot на {number} и на каждом номере, который вы привяжете позже.",
@@ -1472,6 +1477,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Добавить аккаунт по коду",
   "mobile.server.providers.addAccountWithKey": "Добавить аккаунт по API-ключу",
   "mobile.server.providers.accountFailedTitle": "Не удалось изменить аккаунт",
+  "mobile.server.providers.accountSignInAgain": "Войти снова",
   "mobile.server.providers.accountSignInWithCode": "Войти по коду",
   "mobile.server.providers.accountsKeyHint":
     "Каждый агент использует один аккаунт. Выберите его в настройках агента. Новому аккаунту нужен API-ключ этого аккаунта.",
@@ -1623,6 +1629,18 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "Не удалось удалить среду выполнения",
   "mobile.server.acpRegistry.cancelFailedTitle": "Не удалось отменить установку",
   "mobile.server.customProviders.removeFailedTitle": "Не удалось удалить эндпоинт",
+  "mobile.server.customProviders.unreadableUnnamed": "Эндпоинт без имени",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot не может прочитать этот сохранённый эндпоинт, поэтому агенты не могут использовать его модели. Удалите его и добавьте снова.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "Сохранённые адрес, модели и ключ API будут удалены. Это действие нельзя отменить.",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot не может прочитать файл с сохранёнными эндпоинтами, поэтому агенты не могут использовать их модели. Начните новый список, затем добавьте эндпоинты снова. OpenBot сохранит старый файл.",
+  "mobile.server.customProviders.newList": "Начать новый список",
+  "mobile.server.customProviders.newListTitle": "Начать новый список?",
+  "mobile.server.customProviders.newListBody":
+    "Новый список пуст, поэтому эндпоинты и их ключи API нужно добавить снова. OpenBot сохранит старый файл.",
+  "mobile.server.customProviders.newListFailed": "Не удалось начать новый список.",
   "mobile.server.mcp.unsupported": "Обновите OpenBot на этом сервере, чтобы управлять его серверами MCP здесь.",
   "mobile.server.mcp.accessUnsupported":
     "Обновите OpenBot на этом сервере, чтобы выбирать, кто получает его серверы MCP.",
@@ -2303,6 +2321,10 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "Обнови карточку панели «{title}» (ID {id}) актуальными данными.",
   "mobile.server.dashboard.changeFailed": "Изменение панели не сохранено.",
   "mobile.server.dashboard.tryAgain": "Попробуйте ещё раз.",
+  "mobile.server.dashboard.dataTable": "Таблица с данными",
+  "mobile.server.dashboard.pageStatic":
+    "Показано без скриптов и внешнего контента, потому что внешний контент на этом сервере выключен.",
+  "mobile.server.dashboard.quote": "Цитировать",
   "mobile.server.providers.updateAllFailedTitle": "Некоторые обновления не запустились",
   "mobile.server.route.googleApps": "Приложения Google",
   "mobile.server.googleApps.unsupported":
@@ -2340,6 +2362,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "Баланс",
   "mobile.server.googleApps.addCredits": "Добавить кредиты",
   "mobile.server.googleApps.addCreditsHint": "Перенесите кредиты со своего аккаунта на этот сервер.",
+  "mobile.server.googleApps.noBuyInApp": "В приложении нельзя купить кредиты.",
   "mobile.server.googleApps.limitSection": "Месячный лимит кредитов",
   "mobile.server.googleApps.limit": "Месячный лимит кредитов",
   "mobile.server.googleApps.limitAmount": "Лимит",

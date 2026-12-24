@@ -57,6 +57,9 @@ export interface DynamicToolResult {
   success: boolean;
 }
 
+export const TEXT_ONLY_MODEL_IMAGE_NOTE =
+  "No picture is included: the current model reads only text. Work from the text that this tool and other tools return.";
+
 export interface AppServerNotification {
   method: string;
   params: unknown;
@@ -472,6 +475,7 @@ function decodeRateLimit(value: unknown): AccountRateLimitResult | null | undefi
 
 function decodeRateLimitCredits(value: unknown): AccountRateLimitResult["credits"] {
   if (value === undefined) return value;
+  if (isDynamicRecord(value) && typeof value.available === "boolean") return { available: value.available };
   if (!isDynamicRecord(value) || typeof value.hasCredits !== "boolean" || typeof value.unlimited !== "boolean")
     return null;
   return { available: value.hasCredits || value.unlimited };

@@ -127,6 +127,7 @@ export const messages = {
   "extension.browser.action.screenshot": "擷取頁面截圖",
   "extension.browser.action.click": "點選 {detail}",
   "extension.browser.action.type": "在 {detail} 中輸入",
+  "extension.browser.action.select": "在 {detail} 中選擇選項",
   "extension.browser.action.press": "按 {detail}",
   "extension.browser.action.scroll": "捲動頁面",
   "extension.browser.action.waitFor": "等待頁面",
@@ -152,6 +153,8 @@ export const messages = {
   "extension.signIn.expiredTitle": "請求已過期",
   "extension.signIn.expiredBody": "5 分鐘內無人回應。沒有人登入。",
   "extension.signIn.rateLimited": "登入請求過多。請在 {minutes} 分鐘後重試。",
+  "extension.signIn.appHint":
+    "只有使用你輸入的電子郵件的 OpenBot 應用會收到請求。請在 OpenBot 的「設定 → 個人資料」中檢查電子郵件。如果那裡的登入請求已暫停，請點選「重新開啟」。",
   "extension.obsidian.open": "開啟聊天",
   "extension.obsidian.ask": "詢問所選文字",
   "extension.obsidian.service": "帳戶服務網址",

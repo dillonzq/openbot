@@ -4,7 +4,7 @@ import type { messages as source } from "../en/connector";
 export const messages = {
   "connector.github.title": "GitHub",
   "connector.github.description":
-    "Chaque agent de cet ordinateur peut utiliser vos dépôts, tickets et pull requests GitHub, ainsi que gh et git.",
+    "Les agents de cet ordinateur peuvent utiliser vos dépôts, tickets et pull requests GitHub, ainsi que gh et git.",
   "connector.github.connect": "Connecter GitHub",
   "connector.github.pendingTitle": "Saisissez ce code sur GitHub",
   "connector.github.pendingDescription":
@@ -18,6 +18,8 @@ export const messages = {
   "connector.github.repositoriesTitle": "Dépôts",
   "connector.github.repositoriesDescription":
     "Les agents peuvent utiliser uniquement les dépôts où l’app GitHub OpenBot est installée.",
+  "connector.github.agentsNote":
+    "Concerne les outils GitHub, gh et git. Un agent peut quand même trouver une connexion GitHub enregistrée sur l’ordinateur où il s’exécute.",
   "connector.github.chooseRepositories": "Choisir les dépôts",
   "connector.github.repositoriesLoading": "Lecture des dépôts depuis GitHub",
   "connector.github.repositoriesFailed": "OpenBot n’a pas pu lire les dépôts depuis GitHub.",
@@ -46,8 +48,8 @@ export const messages = {
   "connector.github.failedTitle": "GitHub ne s’est pas connecté",
   "connector.github.cancelConnecting": "Annuler la connexion à GitHub",
   "connector.github.connectedSummary": {
-    one: "{count} dépôt · chaque agent de cet ordinateur",
-    other: "{count} dépôts · chaque agent de cet ordinateur",
+    one: "{count} dépôt",
+    other: "{count} dépôts",
   },
   "connector.github.done": "Terminé",
   "connector.github.later": "Plus tard",
@@ -59,11 +61,7 @@ export const messages = {
   "connector.github.disconnectEffectKept":
     "Les discussions, les fichiers et la mémoire des agents restent sur cet ordinateur.",
   "connector.github.descriptionHost":
-    "Chaque agent de {host} peut utiliser vos dépôts, tickets et pull requests GitHub, ainsi que gh et git.",
-  "connector.github.connectedSummaryHost": {
-    one: "{count} dépôt · chaque agent de {host}",
-    other: "{count} dépôts · chaque agent de {host}",
-  },
+    "Les agents de {host} peuvent utiliser vos dépôts, tickets et pull requests GitHub, ainsi que gh et git.",
   "connector.github.disconnectConfirmDescriptionHost": "La déconnexion supprime la connexion de @{login} de {host}.",
   "connector.github.disconnectEffectKeptHost":
     "Les discussions, les fichiers et la mémoire des agents restent sur {host}.",
@@ -320,10 +318,16 @@ export const messages = {
   "connector.telegram.connectTitle": "Associer une discussion Telegram",
   "connector.telegram.connectDescription":
     "Ajoutez le bot OpenBot à un groupe, ou ouvrez une discussion directe avec lui. Un seul bot sert toutes vos discussions.",
-  "connector.telegram.connectStepBrowser": "Telegram s’ouvre dans votre navigateur",
+  "connector.telegram.connectStepBrowser": "Votre navigateur ouvre le lien Telegram",
   "connector.telegram.connectStepPick": "Sélectionnez le groupe, ou appuyez sur Démarrer dans la discussion directe",
   "connector.telegram.connectStepReturn": "Cette boîte de dialogue continue quand la discussion est associée",
   "connector.telegram.connectWaiting": "En attente de Telegram. Sélectionnez la discussion dans Telegram.",
+  "connector.telegram.qrLabel": "Code QR du lien Telegram",
+  "connector.telegram.linkScan":
+    "Telegram ne s’est pas ouvert ? Scannez ce code avec l’app Telegram sur votre téléphone.",
+  "connector.telegram.copyLink": "Copier le lien",
+  "connector.telegram.openAgain": "Rouvrir",
+  "connector.telegram.linkExpired": "Le lien a expiré. Sélectionnez un bouton ci-dessous pour obtenir un nouveau lien.",
   "connector.telegram.agentStepTitle": "Ajouter le Telegram Orchestrator",
   "connector.telegram.agentStepDescription":
     "Ce nouvel agent répond aux messages destinés à OpenBot dans {chat} et dans chaque discussion que vous associerez plus tard.",
@@ -456,6 +460,8 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp a refusé l’association. Patientez quelques minutes, puis réessayez.",
   "connector.whatsapp.failedBusy": "Une autre association est en cours. Attendez qu’elle se termine, puis réessayez.",
   "connector.whatsapp.failedUnavailable": "OpenBot ne peut pas joindre WhatsApp. Vérifiez la connexion Internet.",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp n’a pas accepté la connexion d’OpenBot. Patientez quelques minutes, puis réessayez.",
   "connector.whatsapp.tryAgain": "Réessayer",
   "connector.whatsapp.agentStepTitle": "Ajouter le WhatsApp Orchestrator",
   "connector.whatsapp.agentStepDescription":

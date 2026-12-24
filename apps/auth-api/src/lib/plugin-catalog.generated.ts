@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "59c6a507427f5a7b22fc220939183cf48c9bcc466125c7ca3a38b7883e3eafbc",
+  catalogSha256: "46600b6d7d1da847cc27425fb2b4ddeb65c0eed410f8287dc91e7fa392853141",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -343,6 +343,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.2.1",
       featured: false,
       detailSha256: "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff",
+    },
+    {
+      slug: "plugent",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e2ef252c126913d8022fbff2584a9a8dc65f1d0d1ebeb8096f349f5c870df9bc",
     },
     {
       slug: "clickup",
@@ -826,9 +832,9 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "godaddy",
-      version: "1.0.0",
+      version: "1.0.1",
       featured: false,
-      detailSha256: "47c2cf0ed0ce9e1c85ce4ba6b8966601cdd4bf8c6e6dbac932f30f83677b5a30",
+      detailSha256: "b979729d599f60ca698e7617a1c5deda0fe63c27ffdcafeffb414c01034bed17",
     },
     {
       slug: "gojiberry",
@@ -1123,6 +1129,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "d2aece992ac04b73ed82f7ad8bf318a30b4ff1829d835987dce81af836f6ec6f",
+    },
+    {
+      slug: "monid",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "be7c9f1d4496d4820bdd4b5cea1472fad4b15266626ff9c509ed1ed0680465a5",
     },
     {
       slug: "moomoo",
@@ -3775,6 +3787,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://composio.dev",
     privacyPolicyUrl: "https://composio.dev/privacy-policy",
     termsUrl: "https://composio.dev/terms-of-service",
+    skills: [],
+  },
+  plugent: {
+    slug: "plugent",
+    name: "Plugent",
+    tagline: "Analytics, ads, shops and Polish e-invoices",
+    description:
+      "Plugent connects your agents to Google Analytics, Search Console, Google Ads, WooCommerce, Allegro, Shopify, BaseLinker, KSeF and other business apps through one MCP server. Sign in with your Plugent account and connect each app there. Tools that change data are off until you turn them on in Plugent. Plugent keeps the access keys of the apps that you connect, and the data that your agents request passes through its servers.",
+    category: "automation",
+    creatorName: "Plugent",
+    iconUrl: "https://plugent.eu/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-traffic", text: "Compare our website traffic by channel for this week and last week." },
+      { id: "prompt-orders", text: "List the shop orders that are paid but not shipped." },
+      { id: "prompt-invoices", text: "Summarize last month's purchase invoices from KSeF by seller." },
+    ],
+    apps: [
+      {
+        id: "app-plugent-mcp",
+        name: "Plugent",
+        description: "The business apps that you connect in your Plugent account.",
+        iconUrl: "https://plugent.eu/icon-512.png",
+        server: {
+          name: "plugent",
+          transport: "http",
+          url: "https://app.plugent.eu/mcp",
+          auth: [{ id: "plugent-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://plugent.eu/en",
+    privacyPolicyUrl: "https://plugent.eu/en/privacy",
+    termsUrl: "https://plugent.eu/en/terms",
     skills: [],
   },
   clickup: {
@@ -6565,12 +6611,12 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     name: "GoDaddy",
     tagline: "Domain name search",
     description:
-      "GoDaddy lets agents check whether domain names are available and suggest names from keywords or a business description. It reads public domain data only and cannot buy domains or change DNS. It needs no account and no key.",
+      "GoDaddy lets agents check whether domain names are available and suggest names from keywords or a business description. It needs no account and no key. This app cannot open your own GoDaddy domains, mailboxes or stores: GoDaddy lets only some apps sign in, and OpenBot is not one of them yet.",
     category: "other",
     creatorName: "GoDaddy",
     iconUrl:
       "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/71/70/4f/71704f77-7c26-d166-ec77-ebcf5235e269/GoDaddy-App-Icon-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg",
-    version: "1.0.0",
+    version: "1.0.1",
     prompts: [
       {
         id: "prompt-availability",
@@ -6586,7 +6632,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       {
         id: "app-godaddy-mcp",
         name: "GoDaddy",
-        description: "Domain availability checks and name suggestions, over the GoDaddy MCP server with no sign-in.",
+        description:
+          "Domain availability checks and name suggestions, with no sign-in. It cannot open your own GoDaddy account.",
         iconUrl:
           "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/71/70/4f/71704f77-7c26-d166-ec77-ebcf5235e269/GoDaddy-App-Icon-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg",
         server: { name: "godaddy", transport: "http", url: "https://mcp.godaddy.com" },
@@ -8391,6 +8438,43 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://monday.com",
     privacyPolicyUrl: "https://monday.com/l/privacy/privacy-policy/",
     termsUrl: "https://monday.com/l/legal/tos/",
+    skills: [],
+  },
+  monid: {
+    slug: "monid",
+    name: "Monid",
+    tagline: "Paid web, social and company data tools",
+    description:
+      "Monid gives your agents one place to find and run data tools from many providers, such as web search, social media posts and company data. Sign in with your Monid account. Search and price checks are free. Each paid tool that an agent runs uses your Monid balance, so ask the agent for the price first. Your requests go through Monid to the provider of the tool.",
+    category: "research",
+    creatorName: "Monid",
+    iconUrl: "https://monid.ai/apple-icon-180x180.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-price", text: "Use Monid to find a tool that reads X posts and tell me its price. Do not run it." },
+      {
+        id: "prompt-posts",
+        text: "Find recent X posts about AI agents with Monid and summarize them. Tell me the price first.",
+      },
+      { id: "prompt-tools", text: "Which company data tools does Monid have, and what does each one cost?" },
+    ],
+    apps: [
+      {
+        id: "app-monid-mcp",
+        name: "Monid",
+        description: "Search, price checks and paid runs of data tools, over Monid's MCP server with browser sign-in.",
+        iconUrl: "https://monid.ai/apple-icon-180x180.png",
+        server: {
+          name: "monid",
+          transport: "http",
+          url: "https://mcp.monid.ai/v1",
+          auth: [{ id: "monid-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://monid.ai",
+    privacyPolicyUrl: "https://monid.ai/legal/privacy",
+    termsUrl: "https://monid.ai/legal/terms",
     skills: [],
   },
   moomoo: {

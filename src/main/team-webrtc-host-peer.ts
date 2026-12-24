@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import {
   BROWSER_SECRET_RESPONSE_PATH,
+  CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY,
   CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
 } from "@openbot/contracts/ipc";
@@ -86,6 +87,16 @@ import {
 import { OPENBOT_MCP_LINK_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
 import {
+  addPromptAnsweringAgents,
+  TEAM_PROMPT_ANSWERED_BY_CAPABILITY,
+  withPromptAnsweringAgents,
+} from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
+import {
+  addPromptCloseReasons,
+  TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
+  withPromptCloseReasons,
+} from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
+import {
   addPromptQuestionDetails,
   TEAM_PROMPT_DETAIL_CAPABILITY,
   withPromptQuestionDetails,
@@ -122,6 +133,11 @@ import {
   TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
   withUiBlockAdminActions,
 } from "@openbot/contracts/team-protocol/ui-block-admin-actions-v1";
+import {
+  addUiBlockArchiveThreads,
+  TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY,
+  withUiBlockArchiveThreads,
+} from "@openbot/contracts/team-protocol/ui-block-archive-threads-v1";
 import {
   addUiBlockAutoAnswers,
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
@@ -1105,6 +1121,7 @@ export class TeamWebRtcHostPeer {
                       channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
                       channelTaskRetry: peerCapabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
                       channelParallelLimit: peerCapabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
+                      channelAssignmentLimit: peerCapabilities.has(CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY),
                       providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
                       providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
                     }),
@@ -1209,6 +1226,7 @@ export class TeamWebRtcHostPeer {
             channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
             channelTaskRetry: peerCapabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
             channelParallelLimit: peerCapabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
+            channelAssignmentLimit: peerCapabilities.has(CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY),
             channelSeenSubtasks: peerCapabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY),
             channelTaskWaits: peerCapabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
             channelTaskWaitsV2: peerCapabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
@@ -1355,10 +1373,16 @@ export class TeamWebRtcHostPeer {
           frame = withUiBlockHealthRequests(frame, event);
         if (this.#peerCapabilities.has(TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY))
           frame = withUiBlockAdminActions(frame, event);
+        if (this.#peerCapabilities.has(TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY))
+          frame = withUiBlockArchiveThreads(frame, event);
         if (this.#peerCapabilities.has(TEAM_REPLY_STEPS_CAPABILITY)) frame = withReplySteps(frame, event);
         if (this.#peerCapabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)) frame = withNearPayments(frame, event);
         if (this.#peerCapabilities.has(SKILL_LEARNING_CAPABILITY)) frame = withSkillSuggestionNames(frame, event);
         if (this.#peerCapabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)) frame = withPromptQuestionDetails(frame, event);
+        if (this.#peerCapabilities.has(TEAM_PROMPT_CLOSE_REASON_CAPABILITY))
+          frame = withPromptCloseReasons(frame, event);
+        if (this.#peerCapabilities.has(TEAM_PROMPT_ANSWERED_BY_CAPABILITY))
+          frame = withPromptAnsweringAgents(frame, event);
         if (this.#peerCapabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY)) frame = withVoiceRecordings(frame, event);
         if (this.#peerCapabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           frame = withAttachmentDimensions(frame, event);
@@ -1814,10 +1838,13 @@ function withBlockExtensions(
   if (capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)) addUiBlockLocationRequests(encoded, source);
   if (capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)) addUiBlockHealthRequests(encoded, source);
   if (capabilities.has(TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY)) addUiBlockAdminActions(encoded, source);
+  if (capabilities.has(TEAM_UI_BLOCK_ARCHIVE_THREADS_CAPABILITY)) addUiBlockArchiveThreads(encoded, source);
   if (capabilities.has(TEAM_REPLY_STEPS_CAPABILITY)) addReplySteps(encoded, source);
   if (capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)) addNearPayments(encoded, source);
   if (capabilities.has(SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(encoded, source);
   if (capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(encoded, source);
+  if (capabilities.has(TEAM_PROMPT_CLOSE_REASON_CAPABILITY)) addPromptCloseReasons(encoded, source);
+  if (capabilities.has(TEAM_PROMPT_ANSWERED_BY_CAPABILITY)) addPromptAnsweringAgents(encoded, source);
   if (capabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY)) addVoiceRecordings(encoded, source);
   if (capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)) addAttachmentDimensions(encoded, source);
   return encoded;

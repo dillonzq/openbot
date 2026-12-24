@@ -26,7 +26,12 @@ import { cleanReplyReference, type DeliveryContext, type MailboxStore, type Mess
 import type { OpenBotDatabase } from "../openbot-database";
 import { MessagingHistoryStore } from "./messaging-history-store";
 import { MessagingMemoryStore } from "./messaging-memory-store";
-import { type MessagingContextMessage, messagingPromptText, REPLY_CHARACTERS } from "./messaging-prompt";
+import {
+  type ExternalChatReader,
+  type MessagingContextMessage,
+  messagingPromptText,
+  REPLY_CHARACTERS,
+} from "./messaging-prompt";
 import type { MessagingOperationFailed } from "./messaging-service";
 import { type MessagingLink, type MessagingPingInput, MessagingStore } from "./messaging-store";
 import { boundedHistory, parseMessagingOutboundTool, parseMessagingTool } from "./messaging-tools";
@@ -83,6 +88,7 @@ export type MessagingActivity =
       files: MessagingAnswerFile[];
       posts: readonly MessagingTurnPost[];
       reason?: string | null;
+      quiet?: true;
     }
   | { type: "cancelled"; link: MessagingLink; origin: MessagingOrigin }
   | { type: "progress"; link: MessagingLink; turnId: string; origin: MessagingOrigin; text: string };
@@ -154,6 +160,7 @@ export interface MessagingOutbound {
     markdown: string,
     files: MessagingAnswerFile[],
     embeds?: DiscordEmbed[],
+    largeFiles?: "refuse" | "skip",
   ): Effect.Effect<
     | {
         posted: true;
@@ -163,7 +170,13 @@ export interface MessagingOutbound {
         skippedReasons?: Record<string, string>;
         ping?: MessagingPostPing;
       }
-    | { posted: true; messageId?: string; skippedFiles?: string[]; ping?: MessagingPostPing }
+    | {
+        posted: true;
+        messageId?: string;
+        skippedFiles?: string[];
+        skippedReasons?: Record<string, string>;
+        ping?: MessagingPostPing;
+      }
     | { error: string; failure: Exclude<MessagingPostFailure, "gone">; ping?: MessagingPostPing }
   >;
   discord(
@@ -626,7 +639,8 @@ export class MessagingThreads {
     connectionId: string,
     placeId: string,
     markdown: string,
-  ): Effect.fn.Return<{ posted: true } | { failure: MessagingPostFailure }> {
+    files: readonly MessagingAnswerFile[] = [],
+  ): Effect.fn.Return<{ posted: true; skippedFiles?: string[] } | { failure: MessagingPostFailure }> {
     if (!this.store.connection(connectionId)?.enabled) return { failure: "gone" };
     const outbound = this.#outbound;
     if (!outbound) return { failure: "not-running" };
@@ -634,7 +648,9 @@ export class MessagingThreads {
       connectionId,
       { platformChannelId: placeId, replyThreadId: null },
       markdown,
+      [...files],
       [],
+      "skip",
     );
     return "error" in answer ? { failure: answer.failure } : answer;
   });
@@ -850,6 +866,23 @@ export class MessagingThreads {
     return this.#mailbox.messagingOrigin(deliveryId) !== null;
   }
 
+  chatReader(deliveryId: string): ExternalChatReader | null {
+    const origin = this.#mailbox.messagingOrigin(deliveryId);
+    if (!origin) return null;
+    const link = this.store.link(origin.linkId);
+    if (!link) return "others";
+    if (this.#fromOwner(link, origin)) return "owner";
+    return link.isDirect && this.#ownerPosts?.(link) === true ? "contact-as-owner" : "others";
+  }
+
+  #fromOwner(link: MessagingLink, origin: MessagingOrigin): boolean {
+    const connection = this.store.connection(link.connectionId);
+    return (
+      connection?.platform === "whatsapp-agent" ||
+      (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId)
+    );
+  }
+
   readonly prepare = Effect.fn("MessagingThreads.prepare")(function* (
     this: MessagingThreads,
     context: DeliveryContext,
@@ -867,9 +900,7 @@ export class MessagingThreads {
       platform: connection?.platform ?? "slack",
       workspaceName: prompt.workspaceName ?? connection?.workspaceName ?? null,
       isDirect: link.isDirect,
-      fromOwner:
-        connection?.platform === "whatsapp-agent" ||
-        (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId),
+      fromOwner: this.#fromOwner(link, origin),
       postsAsOwner: this.#ownerPosts?.(link) === true,
       place: prompt.place,
       connectionId: link.connectionId,
@@ -1011,7 +1042,7 @@ export class MessagingThreads {
               )
             : null;
         Effect.runFork(
-          this.#finished(link, event.turnId, event.status, started, reason).pipe(
+          this.#finished(link, event.turnId, event.status, started, reason, event.quiet === true).pipe(
             Effect.uninterruptible,
             Effect.forkIn(scope, { startImmediately: true }),
           ),
@@ -1201,6 +1232,7 @@ export class MessagingThreads {
     status: string,
     { origin, followUp, teammateRequest, posts }: MessagingTurn,
     reason: string | null,
+    quiet: boolean,
   ): Effect.fn.Return<void, MessagingThreadFailed> {
     const messages = yield* threadsStep(() => this.#turnMessages(link, turnId));
     const answer = [...messages].reverse().find(isAnswer)?.text ?? null;
@@ -1224,12 +1256,13 @@ export class MessagingThreads {
       files,
       posts,
       reason,
+      ...(quiet ? { quiet: true as const } : {}),
     });
   });
 
   #turnMessages(link: MessagingLink, turnId: string): ConversationMessage[] {
     return this.#database
-      .readConversation(link.agentId, link.threadId)
+      .readTurnConversation(link.agentId, link.threadId, turnId)
       .messages.filter((message) => message.turnId === turnId);
   }
 

@@ -29,6 +29,8 @@ export interface BrowserTakeoverPreviewState {
 }
 
 export interface BrowserTakeoverResolutionState {
+  agentId: string;
+  turnId: string;
   decision: "complete" | "cancel";
   tab: BrowserTab | undefined;
   preview: BrowserPreview | null;
@@ -287,6 +289,8 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     const request = deps.props.browserTakeover;
     if (!request) return false;
     const resolution = {
+      agentId: request.agentId,
+      turnId: request.turnId,
       decision,
       tab: browserTakeoverTab(),
       preview: browserTakeoverPreview().preview,
@@ -701,6 +705,10 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     }
   }
 
+  async function clearBrowserSiteData(tabId: string, origin: string) {
+    await conversationRuntime(deps.props).browser.clearSiteData({ tabId, origin });
+  }
+
   async function answerBrowserHttpSignIn(tabId: string, answer: { username: string; password: string } | null) {
     await conversationRuntime(deps.props).browser.answerHttpSignIn(
       answer ? { tabId, username: answer.username, password: answer.password } : { tabId, cancel: true },
@@ -991,6 +999,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     browserTabOwner,
     reloadBrowserTab,
     stopBrowserTab,
+    clearBrowserSiteData,
     answerBrowserPermission,
     permissionAnswerPending,
     answerBrowserHttpSignIn,

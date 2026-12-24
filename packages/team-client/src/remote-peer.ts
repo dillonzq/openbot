@@ -59,6 +59,8 @@ import { readInlineFileBody } from "@openbot/contracts/team-protocol/inline-file
 import type { LiveVoiceEvent } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { addNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
 import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
+import { addPromptAnsweringAgents } from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
+import { addPromptCloseReasons } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import { addPromptQuestionDetails } from "@openbot/contracts/team-protocol/prompt-detail-v1";
 import { QUEUE_WELCOME_CAPABILITY, withQueueEventWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import { addReplySteps } from "@openbot/contracts/team-protocol/reply-steps-v1";
@@ -70,6 +72,7 @@ import {
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
 import { addUiBlockAdminActions } from "@openbot/contracts/team-protocol/ui-block-admin-actions-v1";
+import { addUiBlockArchiveThreads } from "@openbot/contracts/team-protocol/ui-block-archive-threads-v1";
 import { addUiBlockAutoAnswers } from "@openbot/contracts/team-protocol/ui-block-auto-answer-v1";
 import { addUiBlockHealthRequests } from "@openbot/contracts/team-protocol/ui-block-health-v1";
 import { addUiBlockLocationRequests } from "@openbot/contracts/team-protocol/ui-block-location-v1";
@@ -183,6 +186,7 @@ import {
 import { startRemoteRequestDeadline } from "./remote-recovery";
 import { createTeamRequestId } from "./request-id";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./webrtc-framing";
+import { EncodedFileChunk, readFileChunkText, WebRtcPacketText } from "./webrtc-packet-text";
 
 export type RemoteTeamEvent = AgentEvent | TeamRealtimeEvent | LiveVoiceEvent;
 
@@ -731,6 +735,14 @@ export function createRemoteTeamPeer(
       await runPeerEffect(sendPayload(state, "desktop", data));
     },
     cancelUpload: () => runPeerEffect(files.cancelUpload()),
+    cancelDownload: (file: string) =>
+      runPeerEffect(
+        downloads.cancelTarget(file, (requestId, error) => {
+          const pending = pendingRequests.get(requestId);
+          pendingRequests.delete(requestId);
+          pending?.reject(error);
+        }),
+      ),
     setTyping(agentId: string | null, typing: boolean) {
       const state = peer;
       if (!state || !isPeerOnline(state)) return;
@@ -2028,6 +2040,10 @@ export function createRemoteTeamPeer(
               if (state.channels[kind] !== channel || state.closed) return;
               const decoded = yield* Effect.try({
                 try: () => {
+                  if (data instanceof WebRtcPacketText)
+                    return (
+                      (kind === "files" ? readFileChunkText(data) : null) ?? state.decoders[kind]?.push(data.bytes())
+                    );
                   if (!isString(data) && !(data instanceof ArrayBuffer)) {
                     throw new Error("The host sent unsupported binary data.");
                   }
@@ -2132,13 +2148,18 @@ export function createRemoteTeamPeer(
     state.lastProofAt = state.lastAnswerAt;
   }
 
-  function handleChannelData(state: PeerState, kind: ChannelKind, data: string | ArrayBuffer, actions: ActionsRef) {
+  function handleChannelData(
+    state: PeerState,
+    kind: ChannelKind,
+    data: string | ArrayBuffer | EncodedFileChunk,
+    actions: ActionsRef,
+  ) {
     return Effect.fn("RemotePeer.handleChannelData")(function* () {
       if (state.closed || peer !== state) return;
       if (kind === "desktop") {
         if (!state.authenticated)
           return yield* new RemotePeerError({ message: "The host sent stream data before authentication." });
-        actions.current.onHostStreamData?.(data);
+        if (!(data instanceof EncodedFileChunk)) actions.current.onHostStreamData?.(data);
         return;
       }
       if (kind === "files") {
@@ -2230,6 +2251,7 @@ export function createRemoteTeamPeer(
                       channelBrowser: true,
                       channelTaskRetry: true,
                       channelParallelLimit: true,
+                      channelAssignmentLimit: true,
                       channelSeenSubtasks: true,
                       channelTaskWaits: true,
                       channelTaskWaitsV2: true,
@@ -2326,10 +2348,13 @@ export function createRemoteTeamPeer(
           addUiBlockLocationRequests(decoded.event, frame.payload);
           addUiBlockHealthRequests(decoded.event, frame.payload);
           addUiBlockAdminActions(decoded.event, frame.payload);
+          addUiBlockArchiveThreads(decoded.event, frame.payload);
           addReplySteps(decoded.event, frame.payload);
           addNearPayments(decoded.event, frame.payload);
           addSkillSuggestionNames(decoded.event, frame.payload);
           addPromptQuestionDetails(decoded.event, frame.payload);
+          addPromptCloseReasons(decoded.event, frame.payload);
+          addPromptAnsweringAgents(decoded.event, frame.payload);
         }
         addVoiceRecordings(decoded.event, frame.payload);
         addAttachmentDimensions(decoded.event, frame.payload);
@@ -2552,6 +2577,7 @@ export function createRemoteTeamPeer(
                   channelBrowser: true,
                   channelTaskRetry: true,
                   channelParallelLimit: true,
+                  channelAssignmentLimit: true,
                   providerManyAccounts: true,
                   providerManyAccountsV2: true,
                 }),
@@ -3433,10 +3459,13 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
     addUiBlockLocationRequests(decoded, wire);
     addUiBlockHealthRequests(decoded, wire);
     addUiBlockAdminActions(decoded, wire);
+    addUiBlockArchiveThreads(decoded, wire);
     addReplySteps(decoded, wire);
     addNearPayments(decoded, wire);
     addSkillSuggestionNames(decoded, wire);
     addPromptQuestionDetails(decoded, wire);
+    addPromptCloseReasons(decoded, wire);
+    addPromptAnsweringAgents(decoded, wire);
   }
   return withWireAttachmentDimensions(decoded, wire);
 }
@@ -3444,7 +3473,10 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
 function withWireSideRouteExtensions<T>(state: PeerState, decoded: T, wire: unknown): T {
   if (sendsBlockExtensions(state)) {
     addPromptQuestionDetails(decoded, wire);
+    addPromptCloseReasons(decoded, wire);
+    addPromptAnsweringAgents(decoded, wire);
     addUiBlockAdminActions(decoded, wire);
+    addUiBlockArchiveThreads(decoded, wire);
     addReplySteps(decoded, wire);
   }
   return withWireAttachmentDimensions(decoded, wire);

@@ -752,6 +752,7 @@ function ServerSettings() {
     saveServerAppearance,
     recheckScreenRecording,
     rotateHostKey,
+    startNewServer,
     setServerPublished,
     createServerInvite,
     updateServerMember,
@@ -861,6 +862,10 @@ function ServerSettings() {
       get customProviders() {
         return endpoints.customProviders();
       },
+      get unreadableCustomProviders() {
+        return endpoints.unreadableCustomProviders();
+      },
+      onRemoveUnreadableCustomProvider: endpoints.removeUnreadableCustomProvider,
       onAddCustomProvider: endpoints.saveCustomProvider,
       onDeleteCustomProvider: endpoints.deleteCustomProvider,
       get onUpdateCustomProvider() {
@@ -1062,6 +1067,7 @@ function ServerSettings() {
           onSaveAppearance={saveServerAppearance}
           onSetPublished={setServerPublished}
           onRotateHostKey={serverRotatesHostKey(server()) ? rotateHostKey : undefined}
+          onStartNewServer={server().kind === "local" ? startNewServer : undefined}
           onCreateInvite={createServerInvite}
           license={appPort().license}
           companySignIn={appPort().auth}

@@ -3,6 +3,7 @@ import { SIDEBAR_FOLDER_LEVELS, workflowTriggerFields } from "@openbot/contracts
 import { browserRefusesPasskeys, OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import { ROUTINE_INSTRUCTION_RULE } from "../routine-tool-schema";
 import { CUSTOM_WIDGET_GUIDANCE } from "./custom-widget-tools";
+import { PROACTIVITY_GUIDANCE, PROACTIVITY_TOOL } from "./proactivity-tools";
 
 export interface ToolGuidanceOptions {
   passwordVault?: boolean;
@@ -117,12 +118,13 @@ function openbotGuidance(namespace: string, tool: string): string {
       ].join("\n");
     case "list_sections":
     case "create_section":
+    case "move_section":
     case "assign_agent_section":
     case "rename_section":
     case "delete_section":
       return [
         RECIPIENT_RULE,
-        `openbot.list_sections shows the sidebar sections (folders), their agents and channels, and the parentId of nested folders, up to ${SIDEBAR_FOLDER_LEVELS} levels. Only the user nests folders. To group them, reuse a matching one or call openbot.create_section, then call openbot.assign_agent_section for each id from openbot.list_agents or openbot.list_channels; sectionId null ungroups it. openbot.delete_section keeps them.`,
+        `openbot.list_sections shows the sidebar sections (folders), their agents and channels, and the parentId of nested folders, up to ${SIDEBAR_FOLDER_LEVELS} levels. To nest, pass parentId to openbot.create_section or openbot.move_section. To group agents and channels, reuse a matching section or call openbot.create_section, then call openbot.assign_agent_section for each id from openbot.list_agents or openbot.list_channels; sectionId null ungroups it. openbot.delete_section keeps them.`,
       ].join("\n");
     case "list_routines":
     case "create_routine":
@@ -170,7 +172,7 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "html_preview":
       return [
         "OpenBot renders GitHub-flavored Markdown tables: a header row, a separator row with three or more dashes per column, and one or more data rows. A fenced ```mermaid block shows a diagram. A fenced ```html block shows a static page next to its code: inline CSS, inline SVG, and data: URLs only, with no scripts or network loads.",
-        "Draw data with a fenced ```chart block (openbot-charts), not a page. When a custom chart, a table, a diagram, an image collage, or a mockup needs scripts, check it with openbot.html_preview, then publish it with openbot.html_render. OpenBot shows it above the answer; add only what it does not say.",
+        "Draw data with a fenced ```chart block (openbot-charts), not a page. When a custom chart, table, diagram, collage or mockup needs scripts, use openbot.html_preview, then openbot.html_render. It shows above the answer, or between paragraphs where its link is alone on a line. Add only what it omits.",
       ].join("\n");
     case "list_media_models":
     case "generate_image":
@@ -181,6 +183,8 @@ function openbotGuidance(namespace: string, tool: string): string {
       return "Use dashboard for recurring numbers, dashboard_page for reports. List first and update a match. chart takes bare lines; a refresh replaces them all. Add change, trend (with sparkline labels and unit) or progress. Fewer errors is down and good. Follow openbot-charts.";
     case "set_backdrop":
       return "Check the page with openbot.html_preview first when you can. Give matching bubbles colors unless the user wants the page only.";
+    case PROACTIVITY_TOOL:
+      return PROACTIVITY_GUIDANCE;
     case "home_screen_widget":
       return CUSTOM_WIDGET_GUIDANCE;
     case "react_to_user_message":
@@ -238,7 +242,7 @@ function openbotGuidance(namespace: string, tool: string): string {
       ].join("\n");
     case "list_channels":
     case "send_to_channel":
-      return "Call openbot.list_channels first. When the user named no channel or recipient and more than one fits, use ask_user. The text is the whole brief: goal, context, decisions, expected result, and file paths. Send once, do not also do the work here, and end your turn; results come back later.";
+      return "Call openbot.list_channels first. When the user named no channel or recipient and more than one fits, use ask_user. The text is the whole brief: goal, context, decisions, expected result, and file paths. Send once, do not also do the work here, and end your turn; results come back later. When the text asks nobody to act, such as a progress update, always set note: true and then continue your own work. An update that also gives someone work is a request, not a note.";
     case "create_channel":
     case "update_channel":
       return "First call openbot.list_channels with {} (no search needed) and change a channel that fits instead of making a second one. Pick an icon and hue that match the channel's purpose. Removing a member or archiving stops open channel work: confirm with ask_ui unless the user asked for exactly that.";

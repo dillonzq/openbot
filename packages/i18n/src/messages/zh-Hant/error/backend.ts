@@ -58,6 +58,9 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "此網站要求輸入它自己的使用者名稱和密碼。OpenBot 無法從這台電腦傳送這種登入。",
   "error.backend.browserStopUnsupported": "此遠端主機無法停止頁面載入。",
+  "error.backend.browserSiteDataUnsupported": "此遠端主機無法清除網站資料。",
+  "error.backend.browserSiteDataUnavailable": "此分頁沒有顯示網站，因此沒有可清除的網站資料。",
+  "error.backend.browserSiteDataMoved": "此分頁現在顯示的是其他網站，因此沒有清除任何內容。請重新開啟分頁的選單。",
   "error.backend.browserLocationFailed": "無法為頁面設定位置。",
   "error.backend.browserPermissionsUnsupported": "此遠端主機無法回應位置請求。",
   "error.backend.browserLocationRequired": "傳送裝置位置以允許此請求。",
@@ -76,12 +79,26 @@ export const messages = {
   "error.backend.contextCompactionRetrying":
     "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它並發送你的訊息。",
   "error.backend.contextCompactionFailed": "壓縮此對話失敗。對話沒有變化。等待中的訊息現在會發送給智慧體。",
+  "error.backend.contextCompactionRefused":
+    "{provider} 拒絕壓縮此對話。對話沒有變化。等待中的訊息現在會發送給智慧體。選擇「馬上壓縮」重試，或開始新對話。",
+  "error.backend.contextCompactionRefusedStopped":
+    "{provider} 拒絕壓縮此對話。此對話的壓縮連續失敗了兩次，因此 OpenBot 停止自動壓縮它。選擇「馬上壓縮」重試，或開始新對話。",
   "error.backend.contextCompactionTimedOut":
     "壓縮此對話超時，因此 OpenBot 已停止它。對話沒有變化。等待中的訊息現在會發送給智慧體。",
   "error.backend.providerModelAtCapacity":
     "該模型已滿載。提供方會在幾分鐘後重試。要立即繼續，請停止本輪並選擇其他模型。",
   "error.backend.providerRetrying":
     "提供方已 {attempts} 次未能完成這個請求，正在重試。如果智慧體沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingNetwork":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，與供應商的連線失敗。如果助手沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingTimeout":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，供應商沒有及時響應。如果助手沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingRateLimited":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。供應商目前限制請求次數，因此可能需要幾分鐘。要立即繼續，請停止本輪並選擇其他模型。",
+  "error.backend.providerRetryingServerError":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，供應商的伺服器繁忙或出錯。如果助手沒有繼續，請停止本輪。",
+  "error.backend.providerRetryingSignIn":
+    "供應商已 {attempts} 次未能完成該請求，正在重試。上一次，供應商沒有接受登入。如果助手沒有繼續，請停止本輪。",
   "error.backend.providerRetryingLargeContext":
     "提供方已 {attempts} 次未能完成這個請求，正在重試。這個聊天佔用模型上下文視窗的 {percent}%。如果智慧體沒有繼續，請停止本輪：OpenBot 會在下一條訊息前壓縮聊天。",
   "error.backend.sharedDataUnavailable": "暫時無法使用共享資料。",
@@ -126,6 +143,8 @@ export const messages = {
   "error.backend.channelLeadBilling": "頻道主責的帳戶沒有餘額，或其方案不包含此模型。請檢查方案，或選擇一位成員。",
   "error.backend.channelLeadUsageLimit": "頻道主責的模型已達到使用上限。請選擇一位成員，或為主責選擇其他模型。",
   "error.backend.channelLeadBlocked": "頻道主責的提供方攔截了此請求。請修改請求，或選擇一位成員。",
+  "error.backend.channelLeadSafetyBlocked":
+    "頻道主責的模型因其安全規則攔截了此請求。此頻道中較早的訊息也可能導致這種情況。要繼續，請將此任務重新分配給一位成員。或者選擇「取消任務」，在頻道設定中開始新對話，然後換一種說法重新發送請求。",
   "error.backend.channelLeadNoAnswer": "頻道主責的模型沒有給出回答。請重試，或選擇一位成員。",
   "error.backend.channelLeadProviderError": "頻道主責的提供方出現錯誤。請幾分鐘後重試，或選擇一位成員。",
   "error.backend.channelLeadStopped": "頻道主責的模型在回答前停止了。請重試，或選擇一位成員。",
@@ -151,6 +170,7 @@ export const messages = {
   "error.backend.routineProviderFailures":
     "「{name}」最近三次定時執行時，向供應商傳送的請求均失敗。計劃仍處於啟用狀態。請檢查執行歷史記錄和智慧體的模型。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
+  "error.backend.routineRunNotStarted": "OpenBot 無法開啟智慧體的資料夾，因此這次執行沒有開始。",
   "error.backend.turnNotStarted": "供應商沒有開始這一輪。",
   "error.backend.turnStartUnconfirmed":
     "{provider} 未及時確認已開始處理這條訊息。為避免重複執行，OpenBot 不會再次傳送。OpenBot 最多等待 5 分鐘讓智慧體開始。",
@@ -208,6 +228,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "影片生成失敗。",
   "error.backend.videoGenerationNoVideo": "影片生成沒有返回影片。",
   "error.backend.videoGenerationInterrupted": "影片生成已中斷。",
+  "error.backend.imageGenerationNoReason": "供應商沒有生成圖片，也沒有說明原因。請重試。",
+  "error.backend.imageGenerationNoImage": "圖片生成沒有返回圖片。",
+  "error.backend.imageGenerationInterrupted": "圖片生成已中斷。",
   "error.backend.grokVideoNoQuota": "你的 Grok 帳號無法生成影片。請改用點數生成影片。",
   "error.backend.attachmentNotRegularFile": "僅支援附加常規檔案：{name}",
   "error.backend.attachmentCopyFailed": "OpenBot 沒能複製 {name}。",
@@ -269,6 +292,8 @@ export const messages = {
   "error.backend.messagePinNotFound": "此訊息不在聊天中。",
   "error.backend.messagePinLimit": "此聊天已有 50 條置頂訊息。請先取消置頂一條，再置頂其他訊息。",
   "error.backend.routineFlowHandoffFailed": "該自動化任務無法把工作交給這個助手。",
+  "error.backend.routineFlowNoReport": "前一個助手結束時沒有提交報告，因此這個助手沒有開始工作。",
+  "error.backend.routineFlowEarlierAgentEnded": "前一個助手沒有完成工作，因此這個助手沒有開始工作。",
   "error.backend.mcpServerLimit": "OpenBot 最多可儲存 {limit} 個 MCP 伺服器。",
   "error.backend.mcpServerNameTaken": "已有名為 {name} 的 MCP 伺服器。",
   "error.backend.mcpServerInvalid": "OpenBot 無法儲存此 MCP 伺服器配置。",
@@ -292,7 +317,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} 已停止：此伺服器已用完本月 Google 應用的點數上限。所有者或管理員可以在「伺服器設定 > Google 應用」中更改上限。",
   "error.backend.googleAppsNoCredits":
-    "{service} 已停止：此伺服器已用完本月 Google 應用的免費呼叫，且點數不足，無法繼續呼叫。新的免費呼叫將於下個月開始。所有者或管理員可以在「伺服器設定 > Google 應用」中購買點數。",
+    "{service} 已停止：此伺服器的點數不足，無法繼續呼叫 Google 應用。所有者或管理員可以在「伺服器設定 > Google 應用」中購買點數。",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} 已停止：此伺服器已用完本月 Google 應用的免費呼叫，且點數不足，無法繼續呼叫。新的免費呼叫將於下個月開始。所有者或管理員可以在電腦上的「伺服器設定 > Google 應用」中購買點數。",
   "error.backend.googleAppsCreditsUnavailable": "OpenBot 現在無法取得 {service} 呼叫所需的點數。請稍後重試。",
   "error.backend.googleAppsMonthlyLimit": "此伺服器本月已沒有付費的 Google 應用呼叫。請新增點數，然後重試。",
   "error.backend.googleCalendarWithheld":
@@ -332,6 +359,9 @@ export const messages = {
     "登入伺服器傳送了 OpenBot 無法讀取的響應。如果該服務為你提供了 API 金鑰或令牌，請將其新增到該伺服器的設定中，然後重新測試連線。",
   "error.backend.mcpServerExited": "該伺服器在響應之前就停止了。請在終端中執行該命令，檢視它的錯誤。",
   "error.backend.mcpServerExitedWithOutput": "伺服器在響應之前就停止了。它輸出了：{detail}",
+  "error.backend.mcpServerExitedWithCode": "伺服器以退出程式碼 {code} 在響應之前就停止了。它輸出了：{detail}",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "伺服器以退出程式碼 {code} 在響應之前就停止了，並且沒有輸出錯誤文字。OpenBot 啟動它時使用的環境變數比終端少，也不在終端所在的資料夾中啟動。如果它需要某個變數（例如 API 金鑰），請在「環境變數傳遞」中新增該變數名：伺服器會從執行 OpenBot 的電腦取得其值。如果它從某個資料夾讀取檔案，請將「工作資料夾」設為該資料夾：這樣只有 Claude 和 Codex 智慧體能使用此伺服器。",
   "error.backend.mcpServerDownloadFailed": "伺服器沒有啟動，因為下載失敗。請檢查網路連線，然後重試。",
   "error.backend.mcpServerFailedToStart": "伺服器沒有啟動：{reason}",
   "error.backend.mcpServerProgramMissing":
@@ -346,6 +376,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "MCP 伺服器在響應此次呼叫前停止了。",
   "error.backend.mcpToolSchemaRefused":
     "它的工具 {tool} 使用了這個提供方無法讀取的輸入格式。其他提供方的智慧體仍會獲得這個伺服器。",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "某個 OpenCode 智慧體的模型無法讀取 {name} 中工具 {tool} 的輸入格式，因此該智慧體在那個聊天中不使用 {name}。要使用 {name}，請選擇其他模型並開始新聊天。",
   "error.backend.mcpServerSignInForProvider":
     "{provider} 無法使用 MCP 伺服器 {name}，因為該伺服器要求登入。請在 市場、應用 中開啟 {name} 並選擇「登入」。",
   "error.backend.mcpServerKeyForProvider":
@@ -558,6 +590,7 @@ export const messages = {
   "error.backend.mcpSignInAppNoServer": "新增登入應用之前，請先把此 MCP 伺服器儲存為 URL 伺服器。",
   "error.backend.mcpSignInAppUnavailable": "這台電腦無法儲存登入應用。",
   "error.backend.taskMoveRefused": "只有你單獨發給此智慧體的訊息才能作為任務執行。",
+  "error.backend.archiveThreadsInUse": "這些討論串又在使用中，因此保持開啟。",
   "error.backend.taskNotFound": "此任務不可用。",
   "error.backend.taskClosed": "該任務已關閉。請重新開啟它，再發送訊息。",
   "error.backend.taskStillRunning": "此任務仍在執行。請等它停止後再關閉。",

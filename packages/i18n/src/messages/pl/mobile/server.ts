@@ -338,6 +338,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "Wstrzymana",
   "mobile.server.routines.status.failed": "Niepowodzenie",
   "mobile.server.routines.status.completed": "Ukończona",
+  "mobile.server.routines.zoneTime": "Czas: {city}",
   "mobile.server.threads.unsupported": "Ten host nie obsługuje wątków. Zaktualizuj OpenBot na hoście.",
   "mobile.server.threads.agentLabel": "Rozpocznij wątek z {name}",
   "mobile.server.threads.section.needsYou": "Czeka na ciebie",
@@ -407,12 +408,12 @@ export const messages = {
   "mobile.server.threads.stop": "Zatrzymaj wątek",
   "mobile.server.threads.close": "Archiwizuj",
   "mobile.server.threads.reopen": "Przywróć",
-  "mobile.server.threads.closedNote": "Ten wątek jest zarchiwizowany. Przywróć go, aby wysłać wiadomość.",
   "mobile.server.threads.queued": "Wiadomości czekające w tym wątku",
   "mobile.server.threads.failedTitle": "Wątek nie powiódł się",
   "mobile.server.threads.failedBody": "Dostawca nie podał przyczyny. Wyślij wiadomość, aby spróbować ponownie.",
   "mobile.server.threads.messagePlaceholder": "Wiadomość do wątku",
   "mobile.server.threads.continuePlaceholder": "Kontynuuj wątek",
+  "mobile.server.threads.restorePlaceholder": "Wyślij wiadomość, aby przywrócić ten wątek",
   "mobile.server.threads.notFound": "Tego wątku nie ma już na serwerze.",
   "mobile.server.threads.error.start": "Nie udało się rozpocząć wątku.",
   "mobile.server.threads.error.send": "Nie udało się wysłać wiadomości do wątku.",
@@ -973,7 +974,7 @@ export const messages = {
     "{host} usuwa klucz API i hasło główne. Agenci na {host} nie mogą już wypełniać danych logowania z Bitwarden.",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "Każdy agent na serwerze {host} może używać twoich repozytoriów, zgłoszeń i pull requestów z GitHub oraz gh i git.",
+    "Agenci na serwerze {host} mogą używać twoich repozytoriów, zgłoszeń i pull requestów z GitHub oraz gh i git.",
   "mobile.server.connectors.github.unavailable": "OpenBot na tym serwerze nie może połączyć z GitHub.",
   "mobile.server.connectors.github.connect": "Połącz GitHub",
   "mobile.server.connectors.github.codeTitle": "Wpisz ten kod w GitHub",
@@ -982,6 +983,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "Kopiuj kod i otwórz GitHub",
   "mobile.server.connectors.github.accountTitle": "Konto",
   "mobile.server.connectors.github.connectedAs": "Połączono jako @{login}",
+  "mobile.server.connectors.github.agentsFooter":
+    "Dotyczy narzędzi GitHub, gh i git. Agent nadal może znaleźć dane logowania do GitHub zapisane na komputerze, na którym działa.",
   "mobile.server.connectors.github.chooseRepositories": "Wybierz repozytoria",
   "mobile.server.connectors.github.repositoriesFooter":
     "Agenci mogą używać tylko repozytoriów, w których zainstalowano OpenBot GitHub App.",
@@ -1315,6 +1318,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedBusy": "Trwa inne łączenie. Poczekaj, aż się skończy, i spróbuj ponownie.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot nie może połączyć się z WhatsApp. Sprawdź połączenie z internetem.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp nie przyjął połączenia z OpenBot. Odczekaj kilka minut i spróbuj ponownie.",
   "mobile.server.connectors.whatsapp.tryAgain": "Ponów",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Ten nowy agent odpowiada na wiadomości do OpenBot na numerze {number} i na każdym numerze, który połączysz później.",
@@ -1478,6 +1483,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Dodaj konto kodem",
   "mobile.server.providers.addAccountWithKey": "Dodaj konto kluczem API",
   "mobile.server.providers.accountFailedTitle": "Nie udało się zmienić konta",
+  "mobile.server.providers.accountSignInAgain": "Zaloguj się ponownie",
   "mobile.server.providers.accountSignInWithCode": "Zaloguj się kodem",
   "mobile.server.providers.accountsKeyHint":
     "Każdy agent używa jednego konta. Wybierz je w ustawieniach agenta. Nowe konto wymaga klucza API tego konta.",
@@ -1631,6 +1637,18 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "Nie udało się usunąć środowiska",
   "mobile.server.acpRegistry.cancelFailedTitle": "Nie udało się anulować instalacji",
   "mobile.server.customProviders.removeFailedTitle": "Nie udało się usunąć endpointu",
+  "mobile.server.customProviders.unreadableUnnamed": "Endpoint bez nazwy",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot nie może odczytać tego zapisanego endpointu, więc agenci nie mogą używać jego modeli. Usuń go, a potem dodaj ponownie.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "Zapisany adres, modele i klucz API zostaną usunięte. Nie możesz tego cofnąć.",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot nie może odczytać pliku z zapisanymi endpointami, więc agenci nie mogą używać ich modeli. Zacznij nową listę, a potem dodaj endpointy ponownie. OpenBot zachowa stary plik.",
+  "mobile.server.customProviders.newList": "Zacznij nową listę",
+  "mobile.server.customProviders.newListTitle": "Zacząć nową listę?",
+  "mobile.server.customProviders.newListBody":
+    "Nowa lista jest pusta, więc musisz ponownie dodać endpointy i ich klucze API. OpenBot zachowa stary plik.",
+  "mobile.server.customProviders.newListFailed": "Nie udało się zacząć nowej listy.",
   "mobile.server.mcp.unsupported": "Zaktualizuj OpenBot na tym serwerze, aby zarządzać tutaj jego serwerami MCP.",
   "mobile.server.mcp.accessUnsupported":
     "Zaktualizuj OpenBot na tym serwerze, aby wybrać, kto dostaje jego serwery MCP.",
@@ -2317,6 +2335,10 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "Zaktualizuj kartę pulpitu „{title}” (ID {id}) aktualnymi danymi.",
   "mobile.server.dashboard.changeFailed": "Nie zapisano zmiany na pulpicie.",
   "mobile.server.dashboard.tryAgain": "Spróbuj ponownie.",
+  "mobile.server.dashboard.dataTable": "Tabela danych",
+  "mobile.server.dashboard.pageStatic":
+    "Pokazano bez skryptów i treści zdalnych, bo treści zdalne są wyłączone na tym serwerze.",
+  "mobile.server.dashboard.quote": "Cytuj",
   "mobile.server.providers.updateAllFailedTitle": "Niektóre aktualizacje się nie rozpoczęły",
   "mobile.server.route.googleApps": "Aplikacje Google",
   "mobile.server.googleApps.unsupported":
@@ -2355,6 +2377,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "Saldo",
   "mobile.server.googleApps.addCredits": "Dodaj kredyty",
   "mobile.server.googleApps.addCreditsHint": "Przenieś kredyty ze swojego konta na ten serwer.",
+  "mobile.server.googleApps.noBuyInApp": "W aplikacji nie można kupić kredytów.",
   "mobile.server.googleApps.limitSection": "Miesięczny limit kredytów",
   "mobile.server.googleApps.limit": "Miesięczny limit kredytów",
   "mobile.server.googleApps.limitAmount": "Limit",

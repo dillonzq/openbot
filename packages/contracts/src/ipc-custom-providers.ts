@@ -147,6 +147,16 @@ export interface CustomProviderSummary {
   harness?: CustomProviderHarness;
 }
 
+export interface UnreadableCustomProvider {
+  key: string;
+  name: string | null;
+  wholeList?: boolean;
+}
+
+export interface RemoveUnreadableCustomProviderInput {
+  key: string;
+}
+
 export const CUSTOM_PROVIDER_RESTARTS = ["restarted", "skipped-busy", "not-running"] as const;
 export type CustomProviderRestart = (typeof CUSTOM_PROVIDER_RESTARTS)[number];
 
@@ -183,6 +193,15 @@ export function isCustomProviderSummary(value: unknown): value is CustomProvider
     Array.isArray(value.models) &&
     value.models.length <= CUSTOM_PROVIDER_LIMITS.models &&
     value.models.every(isCustomProviderModel)
+  );
+}
+
+export function isUnreadableCustomProvider(value: unknown): value is UnreadableCustomProvider {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.key, INPUT_LIMITS.identifier) &&
+    (value.name === null || isBoundedString(value.name, INPUT_LIMITS.agentName)) &&
+    (value.wholeList === undefined || typeof value.wholeList === "boolean")
   );
 }
 
@@ -272,4 +291,12 @@ export function customProviderOfModel<T extends { readonly id: string }>(
 
 export function isCustomProviderHeaderName(value: unknown): value is string {
   return isString(value) && value.length > 0 && CUSTOM_PROVIDER_HEADER_NAME_PATTERN.test(value);
+}
+
+export function isCustomProviderApiKeyText(value: string): boolean {
+  return /^[\x21-\x7e]+$/u.test(value);
+}
+
+export function isCustomProviderHeaderValueText(value: string): boolean {
+  return /^[\t\x20-\x7e\x80-\xff]*$/u.test(value);
 }

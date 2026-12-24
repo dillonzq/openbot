@@ -14,6 +14,7 @@ export const messages = {
   "chat.activity.cookingUp": "Metto a punto qualcosa di utile…",
   "chat.activity.status": "{name} è al lavoro: {label}",
   "chat.activity.waitingFor": "In attesa di {provider}…",
+  "chat.activity.startingProvider": "Avvio di {provider}…",
   "chat.activity.backgroundWork": "In attesa del lavoro in background…",
   "chat.activity.stopBackgroundWork": "Ferma il lavoro in background",
   "chat.activity.waitingStatus": "{name} è in attesa di {provider}",
@@ -129,6 +130,7 @@ export const messages = {
   "chat.awaiting.limited": "{name} attende un limite di utilizzo",
   "chat.awaiting.dismiss": "Chiudi questo elenco",
   "chat.awaiting.stop": "Interrompi",
+  "chat.awaiting.openChannel": "Apri canale",
   "chat.waits.label": "Attese in sospeso",
   "chat.waits.title": {
     one: "{count} attesa in sospeso",
@@ -614,7 +616,6 @@ export const messages = {
   "chat.reference.open.tab": "Mostra la scheda del browser {name}",
   "chat.reference.open.thread": "Apri il thread {name}",
   "chat.feedbackSent.title": "Grazie per il tuo feedback 🙏",
-  "chat.feedbackSent.badge": "Inviato",
   "chat.feedbackSent.body":
     "Il team di OpenBot lo leggerà. Se è già stato segnalato, lo collegheremo a quella issue 💜",
   "chat.feedbackSent.openNamed": "Apri la issue #{number} su GitHub",
@@ -642,15 +643,12 @@ export const messages = {
   "chat.feedbackSent.removeMoved":
     "OpenBot non può rimuovere questa segnalazione. È stata spostata in un'altra posizione su GitHub. Chiedi al team di OpenBot di rimuoverla.",
   "chat.feedbackKnown.title": "Lo stiamo già seguendo",
-  "chat.feedbackKnown.badge": "Noto",
   "chat.feedbackKnown.body": "Qualcuno l'ha già segnalato. La tua segnalazione aiuta il team a capire quanto è comune.",
   "chat.feedbackKnown.issueBody": "La tua segnalazione è collegata alla issue #{number}. Segui i progressi lì.",
   "chat.feedbackDone.title": "Fatto 🎉",
-  "chat.feedbackDone.badge": "Fatto",
   "chat.feedbackDone.body": "Lo avrai con l'ultima versione di OpenBot o con la prossima.",
   "chat.feedbackDone.versionBody": "È in OpenBot {version}. Aggiorna OpenBot per averlo.",
   "chat.feedbackWithdrawn.title": "Segnalazione rimossa",
-  "chat.feedbackWithdrawn.badge": "Rimossa",
   "chat.feedbackWithdrawn.body":
     "La tua segnalazione non è più su GitHub. Per inviarne una corretta, chiedilo all’agente.",
   "chat.remoteContent.pictureNotLoaded":

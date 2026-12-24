@@ -4,7 +4,7 @@ import type { messages as source } from "../en/connector";
 export const messages = {
   "connector.github.title": "GitHub",
   "connector.github.description":
-    "このコンピューターのすべてのエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
+    "このコンピューターのエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
   "connector.github.connect": "GitHub を接続",
   "connector.github.pendingTitle": "このコードを GitHub に入力してください",
   "connector.github.pendingDescription":
@@ -18,6 +18,8 @@ export const messages = {
   "connector.github.repositoriesTitle": "リポジトリ",
   "connector.github.repositoriesDescription":
     "エージェントが使えるのは、OpenBot GitHub App がインストールされたリポジトリだけです。",
+  "connector.github.agentsNote":
+    "GitHub ツール、gh、git が対象です。エージェントは、実行中のコンピューターに保存された GitHub のサインイン情報を見つけられる場合があります。",
   "connector.github.chooseRepositories": "リポジトリを選ぶ",
   "connector.github.repositoriesLoading": "GitHub からリポジトリを読み込んでいます",
   "connector.github.repositoriesFailed": "OpenBot は GitHub からリポジトリを読み込めませんでした。",
@@ -47,7 +49,7 @@ export const messages = {
   "connector.github.failedTitle": "GitHub に接続できませんでした",
   "connector.github.cancelConnecting": "GitHub の接続をキャンセル",
   "connector.github.connectedSummary": {
-    other: "リポジトリ {count} 件 · このコンピューターのすべてのエージェント",
+    other: "リポジトリ {count} 件",
   },
   "connector.github.done": "完了",
   "connector.github.later": "後で",
@@ -58,10 +60,7 @@ export const messages = {
   "connector.github.disconnectEffectRevoke": "その後 GitHub が開き、OpenBot のアクセスを取り消せます。",
   "connector.github.disconnectEffectKept": "チャット、ファイル、エージェントのメモリーはこのコンピューターに残ります。",
   "connector.github.descriptionHost":
-    "{host} のすべてのエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
-  "connector.github.connectedSummaryHost": {
-    other: "リポジトリ {count} 件 · {host} のすべてのエージェント",
-  },
+    "{host} のエージェントが、GitHub のリポジトリ、Issue、プルリクエスト、gh と git を使えます。",
   "connector.github.disconnectConfirmDescriptionHost":
     "切断すると、@{login} のサインイン情報が {host} から削除されます。",
   "connector.github.disconnectEffectKeptHost": "チャット、ファイル、エージェントのメモリーは {host} に残ります。",
@@ -314,10 +313,16 @@ export const messages = {
   "connector.telegram.connectTitle": "Telegram チャットをリンク",
   "connector.telegram.connectDescription":
     "OpenBot ボットをグループに追加するか、ボットとのダイレクトチャットを開きます。1 つのボットがすべてのチャットに対応します。",
-  "connector.telegram.connectStepBrowser": "ブラウザーで Telegram が開きます",
+  "connector.telegram.connectStepBrowser": "ブラウザーで Telegram のリンクが開きます",
   "connector.telegram.connectStepPick": "グループを選ぶか、ダイレクトチャットで「開始」を押します",
   "connector.telegram.connectStepReturn": "チャットがリンクされると、このダイアログが続行します",
   "connector.telegram.connectWaiting": "Telegram を待っています。Telegram でチャットを選んでください。",
+  "connector.telegram.qrLabel": "Telegram リンクの QR コード",
+  "connector.telegram.linkScan":
+    "Telegram が開きませんか？スマートフォンの Telegram アプリでこのコードをスキャンしてください。",
+  "connector.telegram.copyLink": "リンクをコピー",
+  "connector.telegram.openAgain": "もう一度開く",
+  "connector.telegram.linkExpired": "リンクの有効期限が切れました。下のボタンを選ぶと新しいリンクを取得できます。",
   "connector.telegram.agentStepTitle": "Telegram Orchestrator を追加",
   "connector.telegram.agentStepDescription":
     "この新しいエージェントは、{chat} と、あとでリンクする各チャットで、OpenBot 宛てのメッセージに回答します。",
@@ -448,6 +453,8 @@ export const messages = {
   "connector.whatsapp.failedBusy": "別のリンクを実行中です。終わるのを待ってから、もう一度お試しください。",
   "connector.whatsapp.failedUnavailable":
     "OpenBot は WhatsApp に接続できません。インターネット接続を確認してください。",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp が OpenBot からの接続を受け付けませんでした。数分待ってから、もう一度お試しください。",
   "connector.whatsapp.tryAgain": "もう一度試す",
   "connector.whatsapp.agentStepTitle": "WhatsApp Orchestrator を追加",
   "connector.whatsapp.agentStepDescription":

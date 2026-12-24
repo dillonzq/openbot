@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "Corrigir as verificações de {pull}",
   "status.agent.followUpsFailedReason": "Uma verificação do GitHub falhou no último commit.",
+  "status.agent.followUpsMeetingReason": "Com {people}",
   "status.agent.mcpToolApproval": "Usar o app {app}: {tool}",
   "status.agent.mcpConsentAllowOnce": "Permitir uma vez",
   "status.agent.mcpConsentAllowOnceDetail": "Permitir esta solicitação de {name}.",
@@ -31,6 +32,7 @@ export const messages = {
   "status.agent.routineSkippedRunWaitsProvider": "Pulada: a última execução espera o provedor iniciar",
   "status.agent.routineSkippedUsageLimit": "Pulada: o limite de uso foi atingido",
   "status.agent.modelSwitchedForError": "Erro do provedor. O modelo mudou para {model}.",
+  "status.agent.modelSwitchedForNoAnswer": "{previous} encerrou o turno sem resposta. O modelo mudou para {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ficou sem créditos. Trocado para {model}. Para usá-lo de novo, adicione créditos e depois selecione-o.",
   "status.agent.modelSwitchedForNoLicense":
@@ -107,6 +109,9 @@ export const messages = {
   "status.agent.deleteAgents": "Excluir {agents} com seus chats e arquivos. Não é possível desfazer.",
   "status.agent.deleteAgentsWithProviderHistory":
     "Excluir {agents} com seus chats, arquivos e histórico do provedor. O Codex só arquiva os chats dele, e parte do histórico do provedor pode ficar. Não é possível desfazer.",
+  "status.agent.skillReplaceEdits":
+    "Substituir a habilidade {skill} pela v{version}? Suas edições em {files} serão perdidas.",
+  "status.agent.skillRemoveEdits": "Remover a habilidade {skill}? Suas edições em {files} serão perdidas.",
   "status.agent.nearSignatureReceived": "O OpenBot recebeu a assinatura. Você pode fechar esta aba.",
   "status.agent.nearSignatureUnknown": "O OpenBot não está aguardando esta assinatura. Comece de novo no OpenBot.",
   "status.agent.nearPayment": "Pagar {amount} {symbol} para {recipient} pela carteira cripto, para {domain}: {reason}",
@@ -153,6 +158,7 @@ export const messages = {
   "status.agent.skillUsing": "Usando a habilidade {name}…",
   "status.agent.backdropSetting": "Mudando o fundo…",
   "status.agent.dashboardUpdating": "Atualizando o Painel…",
+  "status.agent.followUpsUpdating": "Verificando a Proatividade…",
   "status.agent.widgetUpdating": "Atualizando um widget da tela de início…",
   "status.agent.skillReading": "Lendo uma habilidade…",
   "status.agent.toolStepFailed":
@@ -187,7 +193,9 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "Memórias: {saved} salvas, {updated} atualizadas, {forgotten} esquecidas, {notChanged} não alteradas porque outro tópico as alterou antes.",
   "status.agent.mcpToolCall": "Executar a ferramenta {tool} do servidor MCP {name}.",
+  "status.agent.teammateAnswered": "{name} respondeu a esta pergunta.",
   "status.agent.uiBlockClosedByMessage": "Fechado por uma nova mensagem",
+  "status.agent.emailClosedByMessage": "O e-mail não foi enviado. Fechado por uma nova mensagem.",
   "status.agent.apiKeyScope.label": "Salvar para",
   "status.agent.apiKeyScope.vault": "Todos os agentes (Vault)",
   "status.agent.apiKeyScope.agent": "Apenas este agente",
@@ -212,6 +220,12 @@ export const messages = {
   "status.agent.compactionContinues": "A conexão parou enquanto o agente compactava o contexto. O agente continua.",
   "status.agent.providerExitContinues": "O agente parou antes de terminar a resposta. O agente continua.",
   "status.agent.branchTitle": "Chat ramificado",
+  "status.agent.archiveThreads.title": {
+    one: "Arquivar {count} tópico concluído?",
+    other: "Arquivar {count} tópicos concluídos?",
+  },
+  "status.agent.archiveThreads.archive": "Arquivar",
+  "status.agent.archiveThreads.stillOpen": "Ainda abertos, porque estão em uso de novo: {threads}",
   "status.agent.gmailSend.title": "Enviar este e-mail?",
   "status.agent.gmailSend.from": "De",
   "status.agent.gmailSend.to": "Para",

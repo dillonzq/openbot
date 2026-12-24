@@ -117,6 +117,7 @@ import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-pr
 import type { RemoteScreenGateway } from "../remote-screen-gateway";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { RequestedUpdate } from "../requested-update";
+import type { RetentionSetting } from "../retention-policy-store";
 import type { ServerAuditStore } from "../server-audit-store";
 import type { ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
 import type { ServerSharedInstructionsPreferenceStore } from "../server-shared-instructions-preference-store";
@@ -248,7 +249,16 @@ export type TeamApiAgents = TeamApiAgentMethods & {
   routineCalendarRows?: AgentService["routineCalendarRows"];
   followUps?: Pick<
     AgentService["followUps"],
-    "status" | "serverStatus" | "list" | "change" | "assistance" | "subscribe" | "reconcile" | "forget"
+    | "status"
+    | "controls"
+    | "serverStatus"
+    | "list"
+    | "change"
+    | "assistance"
+    | "subscribe"
+    | "reconcile"
+    | "forget"
+    | "adoptFormerIds"
   >;
   readonly meetEnabled?: boolean;
   readonly meetModelSettings?: AgentService["meetModelSettings"];
@@ -616,6 +626,7 @@ export interface TeamApiAdmin {
     delete(serverId: string): Effect.Effect<void, RemoteWorkflowError>;
   };
   memoryLimit?: AgentMemoryLimitSetting;
+  retention?: RetentionSetting;
   memoryReview?: MemoryReviewPreferenceStore;
   skillLearning?: SkillLearningPreferenceStore;
   browsingMemory?: BrowsingMemoryPreferenceStore;
@@ -711,6 +722,7 @@ export type TeamApiBrowser = Pick<
   | "startTeach"
   | "stopTeach"
   | "stop"
+  | "clearSiteData"
   | "answerPermission"
   | "importSignIn"
   | "answerHttpSignIn"
@@ -720,6 +732,7 @@ export type TeamApiBrowser = Pick<
   | "dispatchViewInput"
   | "copyViewSelection"
   | "answerViewDialog"
+  | "answerViewFileChooser"
 >;
 export type TeamApiBrowserView = Pick<
   BrowserViewGateway,

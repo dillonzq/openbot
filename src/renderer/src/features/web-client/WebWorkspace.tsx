@@ -15,6 +15,7 @@ import {
   type AppInfo,
   type AvatarColor,
   agentFastModeSettings,
+  CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
@@ -105,6 +106,7 @@ import {
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
+import { FOLLOW_UP_CONTROLS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_RELEASE_CAPABILITY } from "@openbot/contracts/team-protocol/host-release-v1";
@@ -128,6 +130,7 @@ import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/mess
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
+import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
@@ -160,7 +163,9 @@ import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
 import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import {
+  type FollowUpCapability,
   requestAssistance,
+  requestFollowUpControls,
   requestFollowUpServer,
   requestFollowUpStatus,
   requestFollowUps,
@@ -191,6 +196,7 @@ import {
   getHostProviderEnvironment,
   getHostReleaseStatus,
   getHostRemoteChatContent,
+  getHostRetention,
   getHostSharedInstructions,
   getHostSkillLearning,
   getHostTimezone,
@@ -202,6 +208,7 @@ import {
   listHostedSites,
   manageOpenBotMcp,
   meetModelSettings,
+  previewHostRetention,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -218,6 +225,7 @@ import {
   setHostPromptSuggestions,
   setHostProviderEnvironment,
   setHostRemoteChatContent,
+  setHostRetention,
   setHostSharedInstructions,
   setHostSkillLearning,
   setHostTimezone,
@@ -337,7 +345,7 @@ import {
 } from "../../lazy-views";
 import { PlatformProvider } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
-import { paneLoadingScene, startupLoadingScene } from "../../startup-animation-preference";
+import { type LoadingCover, noticeLoadingScene } from "../../startup-animation-preference";
 import { WorkspaceFrame } from "../../WorkspaceFrame";
 import {
   ChannelCreateOverlay,
@@ -358,6 +366,7 @@ import {
   agentErrorDetails,
   claimErrorToast,
   createTurnErrorBanners,
+  isCompactionRefusal,
   isRetryNotice,
   readableAgentError,
   remoteAgentError,
@@ -409,6 +418,7 @@ import { requestDashboardPage } from "../dashboard/dashboard-pages-store";
 import type { DashboardPort } from "../dashboard/dashboard-port";
 import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { requestEmailThread, setEmailLinkOpener } from "../email/email-link-requests";
+import { createEmailNotice } from "../email/email-notice";
 import type { FilesPort } from "../files/files-port";
 import { hostedPlanStorageGb, LIBRARY_FILES_INPUT, prefetchStorageUsage } from "../files/storage-usage";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
@@ -456,6 +466,7 @@ import {
 import { createServerConnectionToast } from "../servers/server-connection-toast";
 import { createServerOpenTiming } from "../servers/server-open-timing";
 import { type HostPersonalityCalls, loadServerPersonality, serverResponseStyle } from "../servers/server-personality";
+import { serverWaveRunning, sweepToServer } from "../servers/server-sweep";
 import {
   offerServerUpdate,
   ServerUpdateDialogHost,
@@ -728,6 +739,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       controller.setConversationErrors({});
       controller.setChannelDrafts({});
       controller.setThreadDrafts({});
+      controller.clearTypedPromptAnswers();
       const editAgentId = untrack(controller.editingAgentId);
       const editServerId = untrack(controller.editingServerId);
       if (!revoked && editAgentId && editServerId) {
@@ -964,13 +976,19 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   createEffect(fullWindowLoading, (loading) => {
     if (!loading) setPageLoad(false);
   });
-  const [loadingCover, setLoadingCover] = createSignal<boolean>(untrack(fullWindowLoading));
-  const covered = () => loadingCover() || props.splashShown?.() === true;
+  const [loadingCover, setLoadingCover] = createSignal<LoadingCover | null>(
+    untrack(fullWindowLoading) ? "window" : null,
+  );
+  const [coverOpen, setCoverOpen] = createSignal(false);
+  const chatHeld = () => loadingCover() === "pane" && !coverOpen();
+  const covered = () => loadingCover() !== null || props.splashShown?.() === true;
   const [loadingWaitedLong, setLoadingWaitedLong] = createSignal(false);
   createEffect(
     () => fullWindowLoading() && !loadingCover(),
     (show) => {
-      if (show) setLoadingCover(true);
+      if (!show) return;
+      setCoverOpen(false);
+      setLoadingCover(untrack(pageLoad) ? "window" : "pane");
     },
   );
   createStartupWindowMemory(() =>
@@ -1616,7 +1634,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     request: () => hostRequest(),
     capabilities: () => workspace.state.capabilities,
     admin: () => canAdministerServer(workspace.state.host?.role),
-    hostName: () => server()?.name,
     onHostEvent: workspace.onHostEvent,
     setSpot: (input) => workspace.runtime.setWorkflowSpot(input),
     onReconnect(listener) {
@@ -1721,6 +1738,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (unsupported) setHostPage(null);
     },
   );
+  const emailNotice = createEmailNotice({
+    serverId: () => (emailSupported() ? emailServerId() : undefined),
+    host: () => emailHost,
+    pageOpen: () => page() === "email",
+  });
   function emailRailAction(): ((button: HTMLElement) => void) | undefined {
     if (!emailSupported()) return undefined;
     return (button) => {
@@ -1838,7 +1860,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         whatsapp: () => whatsappPort,
         whatsappAgent: whatsappAgentPort,
       },
-      { agents: workspace.profiles, hostName: () => server()?.name },
+      {
+        agents: workspace.profiles,
+        hostName: () => server()?.name,
+        openLink: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
+      },
     ),
   });
   const [suggestedApp, setSuggestedApp] = createSignal<{ appId: string; connect: boolean } | null>(null);
@@ -2061,6 +2087,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const storageCalls: FilesPort = {
     agent: { listAgents: () => workspace.listShownAgents() },
     hostAdmin: machineCalls.hostAdmin,
+    onFileTransfer: runtime.agent.onAttachmentDownload,
     onLibraryFoldersChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
         if (event.type === "library-folders-changed") listener();
@@ -2083,8 +2110,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         runTeamEffect(clearStorage(hostRequest(serverId), input).pipe(Effect.mapError((error) => error.cause))),
       openFile: async (input, serverId) => {
         hostRequest(serverId);
-        saveFile(await workspace.runtime.download(input.fileId));
+        const { fileId: attachmentId, size } = input;
+        await runtime.agent.openAttachment({
+          attachmentId,
+          action: "download",
+          ...(size === undefined ? {} : { size }),
+        });
       },
+    },
+    retention: {
+      getRetention: (serverId) =>
+        runTeamEffect(getHostRetention(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+      setRetention: (policy, serverId) =>
+        runTeamEffect(setHostRetention(hostRequest(serverId), policy).pipe(Effect.mapError((error) => error.cause))),
+      previewRetention: (policy, serverId) =>
+        runTeamEffect(
+          previewHostRetention(hostRequest(serverId), policy).pipe(Effect.mapError((error) => error.cause)),
+        ),
     },
     backgroundProcesses: {
       list: (serverId) =>
@@ -2648,6 +2690,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     taskCancelSupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
     taskRetrySupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
     parallelLimitSupported: () => workspace.state.capabilities.includes(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
+    assignmentLimitSupported: () => workspace.state.capabilities.includes(CHANNEL_ASSIGNMENT_LIMIT_CAPABILITY),
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),
@@ -2765,10 +2808,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         const details = agentErrorDetails(event.message, message);
         const link = event.link;
         const notice = isRetryNotice(event.message);
+        const compactionRefusal = isCompactionRefusal(event.message);
         const retry = event.retry;
         const provider = event.provider ? providerDisplayName(event.provider) : null;
         controller.setConversationErrorRuns((current) => {
-          if (link || details || notice || retry)
+          if (link || details || notice || compactionRefusal || retry)
             return {
               ...current,
               [key]: {
@@ -2777,6 +2821,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 ...(link ? { link } : {}),
                 ...(details ? { details } : {}),
                 ...(notice ? { notice } : {}),
+                ...(compactionRefusal ? { compactionRefusal } : {}),
                 ...(retry ? { retry: { offer: retry, provider } } : {}),
               },
             };
@@ -3064,6 +3109,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     }
     loadSelectedWaits(agentId, true);
   });
+  onCleanup(
+    workspace.onHostEvent((event) => {
+      if (event.type !== "waits-invalidated" || event.agentId !== workspace.state.selectedId) return;
+      loadSelectedWaits(event.agentId, workspace.state.capabilities.includes(AGENT_WAITS_CAPABILITY));
+    }),
+  );
   const visibleWaits = () => {
     const snapshot = selectedWaits();
     return snapshot && snapshot.agentId === workspace.state.selectedId ? snapshot.waits : undefined;
@@ -3305,7 +3356,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   const usageLimitsShown = () => workspace.state.capabilities.includes(AGENT_USAGE_LIMIT_CAPABILITY);
   const usageLimited = (choice: AgentModelChoice) => hostUsageLimits()?.usageLimited(choice) === true;
-  const providerFailed = (choice: AgentModelChoice) => hostUsageLimits()?.providerFailed(choice) === true;
+  const providerFailed = (choice: AgentModelChoice) =>
+    hostUsageLimits()?.providerFailed(choice, workspace.state.selectedId) === true;
   const usageLimitAskFor = usageLimitAskFrom({
     available: (agentId) => usageLimitsShown() && deletesAnyAgentMessage(agentId),
     rememberable: () => serverCanAdminister(server(), "agent-backup-models-v1"),
@@ -3400,7 +3452,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       },
       setDefault: setMediaApprovalDefault,
       hold: creditsHoldControls({
-        agents: workspace.profiles,
         credits: creditsMenu,
         walletId: () => server()?.id ?? null,
         serverId: () => server()?.id,
@@ -3526,7 +3577,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     if (!host) return;
     const current = workspace.state.host?.hostId;
     if (current && current !== id) setPreviousHostId(current);
-    await workspace.connect(host);
+    const connect = () => workspace.connect(host);
+    const opened = () => workspace.state.host?.hostId === id;
+    await (current && current !== id && !pageLoad()
+      ? sweepToServer(connect, opened, () => serverReady(id))
+      : connect());
   }
   function openHistoryChat(entry: WebChatHistoryEntry): boolean {
     if (entry.hostId !== workspace.state.host?.hostId) {
@@ -3642,16 +3697,27 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     open: openSidebarAgent,
     enabled: sidebarShown,
   });
-  const followUpRequest = (id: string, assistance = false) => {
-    const request = workspace.runtime.followUpRequest?.(id, assistance);
+  const followUpRequest = (id: string, capability?: FollowUpCapability) => {
+    const request = workspace.runtime.followUpRequest?.(id, capability);
     if (!request) throw new Error(t("webClient.error.connectionUnavailable"));
     return request;
   };
+  async function connectFollowUpHost(id: string) {
+    if (id !== workspace.state.host?.hostId) {
+      const host = workspace.state.hosts.find((item) => item.hostId === id);
+      if (host) await workspace.connect(host);
+    }
+    if (workspace.state.host?.hostId !== id) throw new Error(t("webClient.error.hostChanged"));
+    if (workspace.state.status !== "online") throw new Error(t("webClient.error.connectionUnavailable"));
+  }
   const followUps = createFollowUps({
     servers,
     supported: (server) => !!workspace.runtime.followUpRequest?.(server.id),
-    hasAssistance: (server) => !!workspace.runtime.followUpRequest?.(server.id, true),
-    assistance: (id, change) => requestAssistance(followUpRequest(id, true), change),
+    hasAssistance: (server) => !!workspace.runtime.followUpRequest?.(server.id, ASSISTANCE_CAPABILITY),
+    assistance: (id, change) => requestAssistance(followUpRequest(id, ASSISTANCE_CAPABILITY), change),
+    hasControls: (server) => !!workspace.runtime.followUpRequest?.(server.id, FOLLOW_UP_CONTROLS_CAPABILITY),
+    controls: (id, change) => requestFollowUpControls(followUpRequest(id, FOLLOW_UP_CONTROLS_CAPABILITY), change),
+    activeServerId: () => server()?.id,
     account: () => ({ id: props.accountId, followUpPreferences: props.followUpPreferences }),
     save: accountCalls.setFollowUpPreferences,
     syncPreferences: async (id, preferences) => {
@@ -3681,13 +3747,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         resync();
       };
     },
+    openApps: async (id) => {
+      await connectFollowUpHost(id);
+      openMarketplace();
+    },
     openMessage: async (id, agentId, messageId) => {
-      if (id !== workspace.state.host?.hostId) {
-        const host = workspace.state.hosts.find((item) => item.hostId === id);
-        if (host) await workspace.connect(host);
-      }
-      if (workspace.state.host?.hostId !== id) throw new Error(t("webClient.error.hostChanged"));
-      if (workspace.state.status !== "online") throw new Error(t("webClient.error.connectionUnavailable"));
+      await connectFollowUpHost(id);
       showAgentsPage();
       agentThreads()?.tabs.open(agentId, MAIN_THREAD_ID);
       await openMessage(agentId, messageId);
@@ -3754,7 +3819,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     agentChatOpen() &&
     (connectionPhase() === "loading" || connectionPhase() === "connecting");
   createEffect(frameConnecting, (frame) => {
-    if (frame) setLoadingCover(false);
+    if (frame) setLoadingCover(null);
   });
   const conversationLoading = () =>
     workspace.state.status === "online" &&
@@ -3765,6 +3830,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const conversation = workspace.conversation();
     return agentChatOpen() && Boolean(workspace.state.selectedId) && !conversation?.page && !conversation?.error;
   };
+  const serverReady = (hostId: string) =>
+    workspace.state.host?.hostId === hostId &&
+    !fullWindowLoading() &&
+    !frameConnecting() &&
+    !conversationMissing() &&
+    loadingCover() === null;
   const conversationError = () =>
     workspace.state.status === "online" ? (workspace.conversation()?.error ?? null) : null;
   const otherOnlineServer = () => {
@@ -3774,18 +3845,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return other ? { name: other.name, onOpen: () => selectServer(other.id) } : null;
   };
   const coverPhase = () => (workspace.state.status === "online" ? "loading" : connectionPhase());
-  const connectionNotice = (cover = false) => {
+  const coverReady = (cover: LoadingCover) =>
+    !fullWindowLoading() && !(cover === "pane" && (conversationMissing() || serverWaveRunning()));
+  const connectionNotice = (cover: LoadingCover | null = null) => {
     const phase = cover ? coverPhase : connectionPhase;
     return (
       <ServerConnectionNotice
         name={workspace.state.host?.name ?? t("webClient.notice.findingHosts")}
-        initial={cover || !workspace.state.workspaceLoaded || frameFirstLoad()}
-        ready={cover ? !fullWindowLoading() : undefined}
-        onExited={cover ? () => setLoadingCover(false) : undefined}
+        initial={cover !== null || !workspace.state.workspaceLoaded || frameFirstLoad()}
+        ready={cover ? coverReady(cover) : undefined}
+        onExited={cover ? () => setLoadingCover(null) : undefined}
+        onMountViews={cover ? () => setCoverOpen(true) : undefined}
         fullWindow={fullWindowLoading()}
         screen={!frameConnecting()}
-        loadingScene={cover ? startupLoadingScene() : paneLoadingScene()}
-        appWindow={cover ? startupWindow(workspace.state.host?.hostId) : undefined}
+        loadingScene={noticeLoadingScene(cover)}
+        appWindow={cover === "window" ? startupWindow(workspace.state.host?.hostId) : undefined}
         issue={workspace.state.hostedIssue}
         start={workspace.state.hostedStart}
         updateVersion={workspace.state.hostRestart?.version ?? null}
@@ -3800,7 +3874,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         }
         busy={workspace.state.status === "connecting" || !workspace.state.host}
         onRetry={() => void workspace.run(workspace.reconnect)}
-        onWaitedLong={cover ? setLoadingWaitedLong : undefined}
+        onWaitedLong={cover === "window" ? setLoadingWaitedLong : undefined}
         onManage={() => setBillingOpen(true)}
         upsell={offlineUpsell()}
         otherServer={otherOnlineServer()}
@@ -3862,6 +3936,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}
               onEmail={emailRailAction()}
+              emailNotice={emailNotice()}
               onDashboard={dashboardRailAction()}
               onUsage={(button) => {
                 const id = server()?.id;
@@ -3934,10 +4009,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               planDeletesAt={hostedServers.planDeletesAt}
               onRenewPlan={hostedServers.renewPlan}
               pageLoading={conversationMissing()}
+              loadingCover={loadingCover() === "pane"}
               initialLoading={hostOffline()}
               connection={
                 <>
                   <Show when={connectionShown() && !fullWindowLoading()}>{connectionNotice()}</Show>
+                  <Show when={loadingCover() === "pane"}>{connectionNotice("pane")}</Show>
                   <Show when={workspace.state.status === "online" && workspace.state.panelsFailed}>
                     <ServerPanelLoadNotice
                       busy={workspace.state.panelsLoading}
@@ -4406,6 +4483,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       userHiddenAgentsWork={hiddenAgentsWork()}
                       mutedAgentIds={muteSupported() ? mutedAgentIds(workspace.state.host?.hostId) : undefined}
                       onSetAgentMuted={muteSupported() ? setAgentMuted : undefined}
+                      primaryAgent={followUps.primary()}
                       onHideAgent={hideSupported() ? (agentId) => setAgentHidden(agentId, true) : undefined}
                       onRestoreAgent={hideSupported() ? (agentId) => setAgentHidden(agentId, false) : undefined}
                       compact={compact()}
@@ -5086,7 +5164,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             ...channelView.mediaApproval,
                             setDefault: setMediaApprovalDefault,
                             hold: creditsHoldControls({
-                              agents: workspace.profiles,
                               credits: creditsMenu,
                               walletId: () => server()?.id ?? null,
                               serverId: () => server()?.id,
@@ -5125,7 +5202,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onRefresh={() => void workspace.run(workspace.refreshHosts)}
                 />
               </Show>
-              <Show when={agentChatOpen()}>
+              <Show when={agentChatOpen() && !chatHeld()}>
                 <Conversation
                   runtime={runtime}
                   appSettingOpener={webSettingOpener}
@@ -5275,6 +5352,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}
                   sendToChannel={sendToChannel()}
+                  onOpenChannel={openChannel}
                   onDeleteMessage={agentDeleteMessageAction()}
                   canDeleteMessage={canDeleteAgentMessage}
                   retriesOnOtherModel={deletesAnyAgentMessage(workspace.state.selectedId ?? undefined)}
@@ -5353,7 +5431,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 <ProviderSignInDialogs api={providerSettings()?.connection} opener="composer" />
               </Show>
             </WorkspaceFrame>
-            <Show when={loadingCover()}>{connectionNotice(true)}</Show>
+            <Show when={loadingCover() === "window"}>{connectionNotice("window")}</Show>
           </div>
         </Show>
       </ChannelsControllerProvider>

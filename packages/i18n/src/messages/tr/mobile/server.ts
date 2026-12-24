@@ -308,6 +308,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "Duraklatıldı",
   "mobile.server.routines.status.failed": "Başarısız",
   "mobile.server.routines.status.completed": "Tamamlandı",
+  "mobile.server.routines.zoneTime": "{city} saatiyle",
   "mobile.server.threads.unsupported":
     "Bu ana bilgisayar mesaj dizilerini desteklemiyor. Ana bilgisayardaki OpenBot'u güncelleyin.",
   "mobile.server.threads.agentLabel": "Diziyi {name} ile başlat",
@@ -353,12 +354,12 @@ export const messages = {
   "mobile.server.threads.stop": "Diziyi durdur",
   "mobile.server.threads.close": "Arşivle",
   "mobile.server.threads.reopen": "Geri yükle",
-  "mobile.server.threads.closedNote": "Bu dizi arşivlendi. Mesaj göndermek için geri yükleyin.",
   "mobile.server.threads.queued": "Bu dizide bekleyen mesajlar",
   "mobile.server.threads.failedTitle": "Dizi başarısız oldu",
   "mobile.server.threads.failedBody": "Sağlayıcı bir neden belirtmedi. Yeniden denemek için mesaj gönder.",
   "mobile.server.threads.messagePlaceholder": "Diziye mesaj",
   "mobile.server.threads.continuePlaceholder": "Diziye devam et",
+  "mobile.server.threads.restorePlaceholder": "Diziyi geri yüklemek için mesaj gönder",
   "mobile.server.threads.notFound": "Bu dizi artık sunucuda değil.",
   "mobile.server.threads.error.start": "Dizi başlatılamadı.",
   "mobile.server.threads.error.send": "Mesaj diziye gönderilemedi.",
@@ -874,7 +875,7 @@ export const messages = {
     "{host} API anahtarını ve ana parolayı kaldırır. {host} üzerindeki ajanlar artık Bitwarden'dan giriş bilgisi dolduramaz.",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "{host} sunucusundaki her ajan GitHub depolarınızı, sorunlarınızı (issues), çekme isteklerinizi (pull requests), gh ve git araçlarını kullanabilir.",
+    "{host} sunucusundaki ajanlar GitHub depolarınızı, sorunlarınızı (issues), çekme isteklerinizi (pull requests), gh ve git araçlarını kullanabilir.",
   "mobile.server.connectors.github.unavailable": "Bu sunucudaki OpenBot GitHub'ı bağlayamıyor.",
   "mobile.server.connectors.github.connect": "GitHub'a bağlan",
   "mobile.server.connectors.github.codeTitle": "Bu kodu GitHub'a yazın",
@@ -883,6 +884,8 @@ export const messages = {
   "mobile.server.connectors.github.copyAndOpen": "Kodu kopyala ve GitHub'ı aç",
   "mobile.server.connectors.github.accountTitle": "Hesap",
   "mobile.server.connectors.github.connectedAs": "@{login} olarak bağlandı",
+  "mobile.server.connectors.github.agentsFooter":
+    "GitHub araçlarını, gh ve git'i kapsar. Bir ajan, çalıştığı bilgisayarda kayıtlı bir GitHub oturumunu yine de bulabilir.",
   "mobile.server.connectors.github.chooseRepositories": "Depoları seç",
   "mobile.server.connectors.github.repositoriesFooter":
     "Ajanlar yalnızca OpenBot GitHub Uygulamasının yüklü olduğu depoları kullanabilir.",
@@ -1188,6 +1191,8 @@ export const messages = {
     "Başka bir bağlama işlemi sürüyor. Bitmesini bekleyin, sonra tekrar deneyin.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot WhatsApp'a ulaşamıyor. İnternet bağlantısını kontrol edin.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp, OpenBot bağlantısını kabul etmedi. Birkaç dakika bekleyin, sonra tekrar deneyin.",
   "mobile.server.connectors.whatsapp.tryAgain": "Tekrar dene",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Bu yeni ajan, {number} üzerinde ve daha sonra bağladığınız her numarada OpenBot'a gelen mesajları yanıtlar.",
@@ -1346,6 +1351,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Kodla hesap ekle",
   "mobile.server.providers.addAccountWithKey": "API anahtarıyla hesap ekle",
   "mobile.server.providers.accountFailedTitle": "Hesap değiştirilemedi",
+  "mobile.server.providers.accountSignInAgain": "Tekrar oturum aç",
   "mobile.server.providers.accountSignInWithCode": "Kodla oturum aç",
   "mobile.server.providers.accountsKeyHint":
     "Her ajan bir hesap kullanır. Hesabı ajanın ayarlarından seçin. Yeni bir hesap için o hesabın API anahtarı gerekir.",
@@ -1491,6 +1497,18 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "Çalışma zamanı kaldırılamadı",
   "mobile.server.acpRegistry.cancelFailedTitle": "Kurulum iptal edilemedi",
   "mobile.server.customProviders.removeFailedTitle": "Uç nokta kaldırılamadı",
+  "mobile.server.customProviders.unreadableUnnamed": "Adsız uç nokta",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot bu kayıtlı uç noktayı okuyamıyor, bu yüzden ajanlar onun modellerini kullanamıyor. Kaldırın, sonra yeniden ekleyin.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "Kayıtlı adresi, modelleri ve API anahtarı silinir. Bunu geri alamazsınız.",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot kayıtlı uç noktalarınızın dosyasını okuyamıyor, bu yüzden ajanlar onların modellerini kullanamıyor. Yeni bir liste başlatın, sonra uç noktalarınızı yeniden ekleyin. OpenBot eski dosyayı saklar.",
+  "mobile.server.customProviders.newList": "Yeni liste başlat",
+  "mobile.server.customProviders.newListTitle": "Yeni liste başlatılsın mı?",
+  "mobile.server.customProviders.newListBody":
+    "Yeni liste boştur, bu yüzden uç noktalarınızı ve API anahtarlarını yeniden eklemeniz gerekir. OpenBot eski dosyayı saklar.",
+  "mobile.server.customProviders.newListFailed": "Yeni liste başlatılamadı.",
   "mobile.server.mcp.unsupported": "MCP sunucularını burada yönetmek için bu sunucudaki OpenBot'u güncelleyin.",
   "mobile.server.mcp.accessUnsupported":
     "MCP sunucularını kimin alacağını seçmek için bu sunucudaki OpenBot'u güncelleyin.",
@@ -2068,6 +2086,10 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "“{title}” pano kartını (kimlik {id}) güncel verilerle güncelle.",
   "mobile.server.dashboard.changeFailed": "Pano değişikliği kaydedilmedi.",
   "mobile.server.dashboard.tryAgain": "Tekrar deneyin.",
+  "mobile.server.dashboard.dataTable": "Verilerin tablosu",
+  "mobile.server.dashboard.pageStatic":
+    "Bu sunucuda uzak içerik kapalı olduğu için betikler ve uzak içerik olmadan gösteriliyor.",
+  "mobile.server.dashboard.quote": "Alıntıla",
   "mobile.server.providers.updateAllFailedTitle": "Bazı güncellemeler başlamadı",
   "mobile.server.route.googleApps": "Google uygulamaları",
   "mobile.server.googleApps.unsupported":
@@ -2094,6 +2116,7 @@ export const messages = {
   "mobile.server.googleApps.balance": "Bakiye",
   "mobile.server.googleApps.addCredits": "Kredi ekle",
   "mobile.server.googleApps.addCreditsHint": "Hesabınızdaki kredileri bu sunucuya taşıyın.",
+  "mobile.server.googleApps.noBuyInApp": "Uygulamada kredi satın alamazsınız.",
   "mobile.server.googleApps.limitSection": "Aylık kredi sınırı",
   "mobile.server.googleApps.limit": "Aylık kredi sınırı",
   "mobile.server.googleApps.limitAmount": "Sınır",

@@ -41,7 +41,8 @@ const MAX_SCREENSHOT_WINDOWS = 32;
 
 const COMPUTER_USE_SESSION_IDLE_MS = 60_000;
 
-const SESSION_END_TIMEOUT_MS = 2_000;
+const SESSION_CALL_TIMEOUT_MS = 2_000;
+const CONNECTION_SESSION_REFRESH_MS = 20_000;
 const TYPING_WAIT_MAX_MS = 30_000;
 
 const MAX_ELEMENT_SNAPSHOTS = 64;
@@ -242,6 +243,7 @@ function readRequest(line: string, at: number, screenshotWidth: (windowId: numbe
 
 const START_SESSION_TOOL = "start_session";
 const END_SESSION_TOOL = "end_session";
+const GET_CONFIG_TOOL = "get_config";
 const RUN_STEPS_TOOL = "run_steps";
 const TYPE_TEXT_TOOL = "type_text";
 const STEP_KEYS = new Set(["tool", "args", "wait_for", "expect", "timeout_ms"]);
@@ -445,6 +447,8 @@ function compactedImageData(item: unknown, compact: CompactScreenshot): string |
   if (typeof data !== "string" || data.length < MIN_COMPACTED_BASE64_CHARS) return null;
   return compact(Buffer.from(data, "base64"))?.toString("base64") ?? null;
 }
+
+export type ToolCallWait = () => Effect.Effect<void> | null;
 
 export interface ActionTapAddresses {
   upstream: string;
@@ -720,7 +724,11 @@ function stoppedAnswer(): Buffer {
   );
 }
 
-function endDriverSession(upstream: string, session: DriverSession): Effect.Effect<void, CuaDriverFailure> {
+function callDriverSession(
+  upstream: string,
+  tool: string,
+  session: DriverSession,
+): Effect.Effect<void, CuaDriverFailure> {
   return Effect.callback<void, CuaDriverFailure>((resume) => {
     const socket = connect(upstream);
     const finish = () => {
@@ -733,14 +741,14 @@ function endDriverSession(upstream: string, session: DriverSession): Effect.Effe
     });
     socket.once("data", finish);
     socket.once("close", finish);
-    socket.write(sessionCallLine(END_SESSION_TOOL, session));
+    socket.write(sessionCallLine(tool, session));
     return Effect.sync(() => socket.destroy());
   }).pipe(
     Effect.timeoutOrElse({
-      duration: SESSION_END_TIMEOUT_MS,
+      duration: SESSION_CALL_TIMEOUT_MS,
       orElse: () =>
         Effect.fail(
-          new CuaDriverFailure({ cause: new Error("The Computer Use driver did not end a session in time.") }),
+          new CuaDriverFailure({ cause: new Error("The Computer Use driver did not answer a session call in time.") }),
         ),
     }),
   );
@@ -759,6 +767,7 @@ export class CuaDriverActionTap {
   #agentAddress: ((agentId: string) => string | null) | null = null;
   #removeStaleAgentAddress = false;
   readonly #agents = new Map<string, AgentTap>();
+  readonly #unnamedConnections = new Set<string>();
   readonly #stoppedThreads = new Map<string, Set<string>>();
   readonly #runningThreadIds = new Map<string, Set<string>>();
   readonly #sessionListeners = new Set<(sessions: readonly ComputerUseAgentSession[]) => void>();
@@ -769,6 +778,7 @@ export class CuaDriverActionTap {
   #onAccessibilityRefused: (() => void) | null = null;
   #onInputAnswered: ((outcome: CuaInputOutcome) => void) | null = null;
   readonly #toolCallListeners = new Set<() => void>();
+  #waitBeforeToolCall: ToolCallWait | null = null;
   readonly #compact: CompactScreenshot | null;
   readonly #foregroundInput: boolean;
   readonly #screenLocked: () => boolean;
@@ -811,6 +821,10 @@ export class CuaDriverActionTap {
     return () => this.#toolCallListeners.delete(listener);
   }
 
+  waitBeforeToolCall(wait: ToolCallWait): void {
+    this.#waitBeforeToolCall = wait;
+  }
+
   onSessionsChanged(listener: (sessions: readonly ComputerUseAgentSession[]) => void): () => void {
     this.#sessionListeners.add(listener);
     return () => this.#sessionListeners.delete(listener);
@@ -818,6 +832,11 @@ export class CuaDriverActionTap {
 
   get address(): string | null {
     return this.#address;
+  }
+
+  openAddresses(): string[] {
+    const agents = [...this.#agents.values()].filter((agent) => agent.server.listening).map((agent) => agent.address);
+    return this.#address ? [this.#address, ...agents] : agents;
   }
 
   addressFor(agentId: string): string | null {
@@ -903,7 +922,7 @@ export class CuaDriverActionTap {
     return Effect.forEach(
       sessions,
       (session) =>
-        endDriverSession(upstream, session).pipe(
+        callDriverSession(upstream, END_SESSION_TOOL, session).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>
               this.#logger.info("Computer Use driver did not end a stopped session", {
@@ -986,6 +1005,7 @@ export class CuaDriverActionTap {
     this.#pointerAgent = null;
     this.#screenshotWidths.clear();
     this.#agents.clear();
+    this.#unnamedConnections.clear();
     for (const socket of this.#sockets) socket.destroy();
     this.#sockets.clear();
     this.#announceSessions();
@@ -1093,6 +1113,8 @@ export class CuaDriverActionTap {
     let skipTypingLock = false;
     let launchHeld = false;
     let checkedLaunch: CheckedLaunch | null = null;
+    let callHeld = false;
+    let callWaited = false;
     let begunConnectionId: string | null = null;
     const stopTypingWait = () => {
       if (typingWait) clearTimeout(typingWait);
@@ -1112,6 +1134,7 @@ export class CuaDriverActionTap {
       agent?.sockets.delete(client);
       agent?.sockets.delete(daemon);
       if (agent && begunConnectionId) forgetConnection(agent, begunConnectionId);
+      if (begunConnectionId) this.#unnamedConnections.delete(begunConnectionId);
       client.destroy();
       daemon.destroy();
     };
@@ -1134,6 +1157,9 @@ export class CuaDriverActionTap {
         settle?.();
         return;
       }
+      if (request.connection === "begins") begunConnectionId = request.sessionId;
+      else if (request.connection === "ends" && request.sessionId) this.#unnamedConnections.delete(request.sessionId);
+      const settled = this.#keepConnectionSession(upstream, request, settle);
       if (agent) {
         const { session, sessionId, connection } = request;
         if (session && request.tool === END_SESSION_TOOL) forgetSession(agent, session);
@@ -1144,8 +1170,7 @@ export class CuaDriverActionTap {
             daemon.write(sessionCallLine(START_SESSION_TOOL, session));
             answers.expect({ revived: () => agent.reviveSessions.delete(revival) });
           }
-        } else if (connection === "begins") begunConnectionId = sessionId;
-        else if (connection === "ends" && sessionId) forgetConnection(agent, sessionId);
+        } else if (connection === "ends" && sessionId) forgetConnection(agent, sessionId);
       }
       daemon.write(`${this.#forwarded(launchLine ?? line)}\n`);
       const { tool, list, pointer, element, readScope, sessionId, session } = request;
@@ -1165,7 +1190,7 @@ export class CuaDriverActionTap {
               input: request.input,
               screenLocked,
               scriptWritesPicture: writesPictureInScript(tool, line),
-              settle,
+              settle: settled,
               onAnswer,
               sessionRefused,
             };
@@ -1203,8 +1228,13 @@ export class CuaDriverActionTap {
       launchHeld = false;
       drain();
     };
+    const resumeAfterWait = () => {
+      callHeld = false;
+      callWaited = true;
+      drain();
+    };
     const drain = () => {
-      while (waitingToType === null && !launchHeld) {
+      while (waitingToType === null && !launchHeld && !callHeld) {
         const piece = queue[0];
         if (!piece) return;
         if (piece.kind === "chunk") daemon.write(piece.text);
@@ -1222,9 +1252,16 @@ export class CuaDriverActionTap {
             return;
           }
           const launchLine = isStopped(agent) ? null : (checkedLaunch?.line ?? null);
-          checkedLaunch = null;
           const at = this.#now();
           const request = readRequest(piece.text, at, (windowId) => this.#screenshotWidth(windowId));
+          const waits = request.tool !== null && !isStopped(agent) && !callWaited;
+          const wait = waits ? (this.#waitBeforeToolCall?.() ?? null) : null;
+          if (wait) {
+            callHeld = true;
+            void Effect.runPromise(wait).then(resumeAfterWait, resumeAfterWait);
+            return;
+          }
+          checkedLaunch = null;
           const locks = request.typesText && !isStopped(agent) && !skipTypingLock;
           if (locks && !this.#startTyping(agent, resumeTyping)) {
             waitingToType = resumeTyping;
@@ -1233,6 +1270,7 @@ export class CuaDriverActionTap {
             return;
           }
           skipTypingLock = false;
+          callWaited = false;
           launchHeld = launchLine !== null;
           const settle = launchHeld ? resumeAfterLaunch : locks ? this.#typingSettler() : undefined;
           send(piece.text, at, request, settle, launchLine);
@@ -1263,6 +1301,44 @@ export class CuaDriverActionTap {
       }
       drain();
     });
+  }
+
+  #keepConnectionSession(
+    upstream: string,
+    { tool, session }: ObservedRequest,
+    settle: (() => void) | undefined,
+  ): (() => void) | undefined {
+    if (tool === null || !session) return settle;
+    const { connectionId, label } = session;
+    if (label === null) {
+      if (tool === END_SESSION_TOOL) this.#unnamedConnections.delete(connectionId);
+      else this.#unnamedConnections.add(connectionId);
+      return settle;
+    }
+    if (!this.#unnamedConnections.has(connectionId)) return settle;
+    const refresh = () => {
+      if (this.#unnamedConnections.has(connectionId)) this.#refreshConnectionSession(upstream, connectionId);
+    };
+    refresh();
+    const timer = setInterval(refresh, CONNECTION_SESSION_REFRESH_MS);
+    timer.unref?.();
+    return () => {
+      clearInterval(timer);
+      refresh();
+      settle?.();
+    };
+  }
+
+  #refreshConnectionSession(upstream: string, connectionId: string): void {
+    Effect.runFork(
+      callDriverSession(upstream, GET_CONFIG_TOOL, { connectionId, label: null }).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            this.#logger.debug("Computer Use tap did not refresh a session", { error: toLogValue(failure.cause) }),
+          ),
+        ),
+      ),
+    );
   }
 
   #keepSnapshot(sessionId: string | null, scope: WindowReadScope, answer: DynamicRecord): void {

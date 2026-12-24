@@ -37,6 +37,7 @@ const USER_ANSWER_LIMIT_MS = 200;
 interface AgentAnswer {
   status?: string;
   next?: string;
+  vaultSkipped?: string;
   secureInput?: string;
   page?: string;
   code?: string;
@@ -1727,6 +1728,114 @@ try {
   );
 
   await step(
+    "a saved login that OpenBot does not fill tells the waiting agent why, one time, and keeps the card (#27732)",
+    async () => {
+      const saved = { id: "openbot:hkid", website: "https://other-site.test" };
+      let connected = true;
+      const skipRegistry = new AttentionRegistry({
+        conversation: {
+          agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
+          publicThreadId: (_agentId, threadId) => threadId,
+          ensureSnapshot: () => snapshot,
+          emitConversation: () => {
+            snapshot.revision += 1;
+          },
+        },
+        browser: {
+          listTabs: () => tabs,
+          toolCanUseTab: (params, tabId) =>
+            tabs.some(
+              (candidate) =>
+                candidate.id === tabId &&
+                candidate.ownerAgentId === params.ownerAgentId &&
+                candidate.ownerThreadId === params.threadId,
+            ),
+          prepareSecret: () => Effect.sync(() => ({ ...preparedSecret(), vaultFillable: true })),
+          beginTakeover: () => Effect.succeed(false),
+          endTakeover: () => {},
+        },
+        hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
+        routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+        emit: () => {},
+        emitError: () => {},
+        emitRuntimeSnapshot: () => {},
+        lateAnswerTarget: () => ({}),
+        passwordVault: {
+          connected: () => connected,
+          loginsFor: (origin) =>
+            Effect.succeed(
+              origin === saved.website
+                ? [{ id: saved.id, title: "Other site", username: null, hasOneTimePassword: false }]
+                : [],
+            ),
+          secretFor: (_loginId, origin) => Effect.succeed(origin === saved.website ? VAULT_SECRET : null),
+        },
+      });
+      const signIn = (turnId: string, loginId?: string) => {
+        const id = nextRequest++;
+        return runCauseEffect(
+          skipRegistry.surfaceBrowserTakeover(client, {
+            id,
+            method: "item/tool/call",
+            answerBeforeMs: DEADLINE_MS,
+            params: {
+              threadId: THREAD,
+              turnId,
+              callId: `call-${id}`,
+              namespace: "openbot_browser",
+              tool: "submit_secret",
+              arguments: {
+                tabId: TAB,
+                method: "password",
+                targets: [{ kind: "css", selector: "#password" }],
+                submission: "on_input",
+                ...(loginId === undefined ? {} : { loginId }),
+              },
+            },
+          }),
+        );
+      };
+      const closeCard = async () => {
+        const card = skipRegistry.runtimeAttention().pendingBrowserTakeovers[0];
+        assert(card, "no card is open");
+        await runCauseEffect(skipRegistry.respondToBrowserTakeover({ requestId: card.requestId, decision: "cancel" }));
+      };
+      const otherSite = answerOf(await signIn("turn-skip-1", saved.id));
+      assert.equal(otherSite.status, "waiting");
+      assert.match(otherSite.vaultSkipped ?? "", /^OpenBot did not fill saved login openbot:hkid: /);
+      assert.match(otherSite.vaultSkipped ?? "", /not available to this agent/);
+      assert.match(otherSite.vaultSkipped ?? "", /the user can type the value in it or cancel it/);
+      assert.doesNotMatch(
+        otherSite.vaultSkipped ?? "",
+        /list_logins/,
+        "the waiting note tells the agent to call list_logins",
+      );
+      assert.match(otherSite.next ?? "", /Call submit_secret again now/);
+      const card = skipRegistry.runtimeAttention().pendingBrowserTakeovers[0];
+      assert(card?.secret, "the card for typing the value is not open");
+      assert.equal(card.vaultSkip, undefined, "the card got a new reason line");
+      const again = answerOf(await signIn("turn-skip-1", saved.id));
+      assert.equal(again.status, "waiting");
+      assert.equal(again.vaultSkipped, undefined, "the agent got the reason two times");
+      await closeCard();
+      const closed = answerOf(await signIn("turn-skip-1", saved.id));
+      assert.equal(closed.status, "cancelled");
+      connected = false;
+      const notConnected = answerOf(await signIn("turn-skip-2", saved.id));
+      assert.equal(notConnected.status, "waiting");
+      assert.match(notConnected.vaultSkipped ?? "", /no connected password manager or OpenBot Vault has saved logins/);
+      assert.doesNotMatch(notConnected.vaultSkipped ?? "", /locked/);
+      await closeCard();
+      await signIn("turn-skip-2", saved.id);
+      const unnamed = answerOf(await signIn("turn-skip-3"));
+      assert.equal(unnamed.status, "waiting");
+      assert.equal(unnamed.vaultSkipped, undefined, "a call with no saved login got a saved-login note");
+      await closeCard();
+      return { otherSite, again, notConnected, unnamed };
+    },
+  );
+
+  await step(
     "a saved login that an agent script blocks goes back to the agent at once, with no card (#14181)",
     async () => {
       const vaultFills: string[] = [];
@@ -2313,7 +2422,7 @@ try {
         item("Starts with", `${site}/login`, 2),
         item("Exact", `${site}/login`, 3),
         item("Expression", `${site}/login`, 4),
-        item("Plain http", "http://accounts.example.test/login", null),
+        item("Plain http", "http://admin.example.test/login", null),
         item("Never", `${site}/login`, 5),
         item("Other site", "https://other.test/login", 2),
         item("Regex text", "^https://accounts\\.example\\.test/.*$", 4),

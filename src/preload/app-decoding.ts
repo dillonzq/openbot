@@ -97,6 +97,7 @@ import {
   isAvatarColor,
   isBusyMessageMode,
   isChatBackgroundColor,
+  isCodexLiveModel,
   isCodexLiveVoice,
   isCustomAgentCheckResult,
   isCustomAgentResult,
@@ -117,6 +118,7 @@ import {
   isSpeechModelId,
   isSpeechSpeed,
   isSpeechVoice,
+  isUnreadableCustomProvider,
   isVoiceLanguage,
   isVoiceModelId,
   isVoiceServerProbe,
@@ -127,6 +129,7 @@ import {
   type MobileConnectedDevice,
   type MobileConnectLink,
   type MobileConnectTicket,
+  type NavigationSwipeDirection,
   type NearDepositAddress,
   type NearWalletStatus,
   type NotificationOpenedEvent,
@@ -144,15 +147,19 @@ import {
   type RemoteDesktopTestStatus,
   type RemoteNetworkRouteState,
   type RemoteSessionReusePreference,
+  SETUP_AGENT_LIMITS,
+  SETUP_AGENT_ROLES,
   SETUP_HISTORY_LIMIT,
   SETUP_HISTORY_ROLES,
   SETUP_HISTORY_TOOLS,
   type SentMessageStats,
+  type SetupAgentSuggestions,
   type SetupHistorySummary,
   type SpeechAudio,
   type SpeechModelStatus,
   type SpeechSettings,
   type TelemetryPreference,
+  type UnreadableCustomProvider,
   UPDATE_PHASES,
   type UpdatePreference,
   type UpdateStatus,
@@ -283,6 +290,39 @@ export function decodeSetupHistory(value: unknown): SetupHistorySummary | null {
   return { requests, matches };
 }
 
+function setupAgentText(agent: DynamicRecord, field: "name" | "job" | "intro" | "instruction") {
+  const text = requiredString(agent, field);
+  if (!text.trim() || text.length > SETUP_AGENT_LIMITS[field]) throw new Error(`Invalid setup agent ${field}.`);
+  return text;
+}
+
+export function decodeSetupAgents(value: unknown): SetupAgentSuggestions | null {
+  if (value === null) return null;
+  const result = decodeRecord(value, "setup agents");
+  const requests = requiredNumber(result, "requests");
+  if (!Number.isInteger(requests) || requests < 0 || requests > SETUP_HISTORY_LIMIT)
+    throw new Error("Invalid setup agent request count.");
+  if (!isValueArray(result.agents) || result.agents.length > SETUP_AGENT_LIMITS.agents)
+    throw new Error("Invalid setup agents.");
+  const agents = decodeList(result.agents, "setup agents", (agent) => {
+    const { role } = agent;
+    const count = requiredNumber(agent, "count");
+    if (!isOneOf(SETUP_AGENT_ROLES, role) || !Number.isInteger(count) || count < 1 || count > requests)
+      throw new Error("Invalid setup agent.");
+    return {
+      role,
+      name: setupAgentText(agent, "name"),
+      job: setupAgentText(agent, "job"),
+      intro: setupAgentText(agent, "intro"),
+      instruction: setupAgentText(agent, "instruction"),
+      count,
+    };
+  });
+  if (new Set(agents.map((agent) => agent.name.toLowerCase())).size !== agents.length)
+    throw new Error("Duplicate setup agent.");
+  return { requests, agents };
+}
+
 export function decodeAnalyticsPreference(value: unknown): AnalyticsPreference {
   return { enabled: requiredBoolean(decodeRecord(value, "analytics preference"), "enabled") };
 }
@@ -384,6 +424,11 @@ export function decodeChatWindowTargets(value: unknown): ChatWindowTarget[] {
     if (!isString(target.serverId) || !isString(target.agentId)) throw new Error("Invalid chat window.");
     return { serverId: target.serverId, agentId: target.agentId };
   });
+}
+
+export function decodeNavigationSwipe(value: unknown): NavigationSwipeDirection {
+  if (!isOneOf(["back", "forward"] as const, value)) throw new Error("Invalid navigation swipe.");
+  return value;
 }
 
 export function decodeCentralAuthState(value: unknown): CentralAuthState {
@@ -725,7 +770,7 @@ export function decodeSpeechModelStatus(value: unknown): SpeechModelStatus {
 
 export function decodeSpeechSettings(value: unknown): SpeechSettings {
   const settings = decodeRecord(value, "speech settings");
-  const { modelId, voice, elevenLabsVoice, xaiVoice, speed, codexLiveVoice, turnPauseMs } = settings;
+  const { modelId, voice, elevenLabsVoice, xaiVoice, speed, codexLiveVoice, codexLiveModel, turnPauseMs } = settings;
   if (
     !isSpeechModelId(modelId) ||
     !isSpeechVoice(voice) ||
@@ -733,6 +778,7 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
     !isXaiSpeechVoice(xaiVoice) ||
     !isSpeechSpeed(speed) ||
     !(codexLiveVoice === null || isCodexLiveVoice(codexLiveVoice)) ||
+    !(codexLiveModel === null || isCodexLiveModel(codexLiveModel)) ||
     !isVoiceTurnPause(turnPauseMs)
   )
     throw new Error("Invalid speech settings.");
@@ -745,6 +791,7 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
     speed,
     codexLive: requiredBoolean(settings, "codexLive"),
     codexLiveVoice,
+    codexLiveModel,
     geminiLive: requiredBoolean(settings, "geminiLive"),
     turnPauseMs,
   };
@@ -819,8 +866,11 @@ export function decodeVoiceServerSettings(value: unknown): VoiceServerSettings |
 export function decodeVoiceServerProbe(value: unknown): VoiceServerProbe {
   if (!isVoiceServerProbe(value)) throw new Error("Invalid voice server test result.");
   if (!value.ok) return { ok: false, field: value.field, message: value.message };
-  const { transcription, speech, voices } = value.models;
-  return { ok: true, models: { transcription: [...transcription], speech: [...speech], voices: [...voices] } };
+  const { transcription, speech, other, voices } = value.models;
+  return {
+    ok: true,
+    models: { transcription: [...transcription], speech: [...speech], other: [...other], voices: [...voices] },
+  };
 }
 
 export function decodeExportResult(value: unknown): ExportResult {
@@ -1009,6 +1059,13 @@ export function decodeHostedServerList(value: unknown): HostedServerList {
 export function decodeCustomProviders(value: unknown): CustomProviderSummary[] {
   if (!Array.isArray(value) || !value.every(isCustomProviderSummary)) {
     throw new Error("Invalid custom provider list response.");
+  }
+  return value;
+}
+
+export function decodeUnreadableCustomProviders(value: unknown): UnreadableCustomProvider[] {
+  if (!Array.isArray(value) || !value.every(isUnreadableCustomProvider)) {
+    throw new Error("Invalid unreadable custom provider list response.");
   }
   return value;
 }

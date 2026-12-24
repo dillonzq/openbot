@@ -63,6 +63,7 @@ export type AgentStep =
 export interface AgentStepsFacts {
   durationMs: number;
   failed: number;
+  closesTurn: boolean;
 }
 
 export type TraceSpanKind = "model" | "tool" | "waiting" | "handoff";
@@ -275,6 +276,7 @@ export interface AgentMessage {
   senderMember?: ConversationMessageSender | undefined;
   replyToMessageId?: string | null | undefined;
   steered?: true | undefined;
+  channelHandoff?: true | undefined;
   attachments?: AttachmentSummary[] | undefined;
   voiceRecording?: AttachmentSummary | undefined;
   imageGeneration?: ImageGenerationInfo | undefined;

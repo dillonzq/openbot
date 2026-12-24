@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "修复 {pull} 的检查",
   "status.agent.followUpsFailedReason": "最新提交的 GitHub 检查失败。",
+  "status.agent.followUpsMeetingReason": "与会者：{people}",
   "status.agent.mcpSignInPage": "{name} 要求你在 `{address}` 上登录。[登录]({url})，然后选择“继续操作”。",
   "status.agent.mcpSignInPageDoneDetail": "助手会再次尝试该请求。",
   "status.agent.mcpSignInPageDecline": "不登录",
@@ -39,6 +40,7 @@ export const messages = {
   "status.agent.routineSkippedRunWaitsProvider": "已跳过：上一次运行在等待服务商启动",
   "status.agent.routineSkippedUsageLimit": "已跳过：已达到使用额度上限",
   "status.agent.modelSwitchedForError": "服务商出错。已切换到 {model}。",
+  "status.agent.modelSwitchedForNoAnswer": "{previous} 结束本轮对话时没有给出回答。已切换到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
   "status.agent.modelSwitchedForNoLicense":
@@ -125,6 +127,8 @@ export const messages = {
   "status.agent.deleteAgents": "删除 {agents} 及其聊天和文件。此操作无法撤销。",
   "status.agent.deleteAgentsWithProviderHistory":
     "删除 {agents} 及其聊天、文件和服务商的历史记录。Codex 只会归档其聊天，服务商的部分历史记录可能仍会保留。此操作无法撤销。",
+  "status.agent.skillReplaceEdits": "要将技能 {skill} 替换为 v{version} 吗？你在 {files} 中的编辑会丢失。",
+  "status.agent.skillRemoveEdits": "要移除技能 {skill} 吗？你在 {files} 中的编辑会丢失。",
   "status.agent.vaultCardFillFrames": "卡片字段位于来自 {origins} 的框架中。",
   "status.agent.linkCardFill": "在 {site} 上填入一次性 Link 卡 {card}。你已在 Link 中批准向 {merchant} 付款。",
   "status.agent.nearSignatureReceived": "OpenBot 已收到签名。你可以关闭此标签页。",
@@ -235,6 +239,7 @@ export const messages = {
   "status.agent.skillUsing": "正在调用技能 {name}…",
   "status.agent.backdropSetting": "正在更改背景…",
   "status.agent.dashboardUpdating": "正在更新仪表板…",
+  "status.agent.followUpsUpdating": "正在检查主动性…",
   "status.agent.widgetUpdating": "正在更新主屏幕小组件…",
   "status.agent.skillReading": "正在阅读技能…",
   "status.agent.toolStepFailed": "一个工具步骤失败；正在查看结果并决定下一步尝试什么…",
@@ -277,7 +282,9 @@ export const messages = {
   "status.agent.mcpServerRemove": "从此服务器上的每个助手移除 MCP 服务器 {name} 及其登录信息。",
   "status.agent.mcpToolCall": "运行 MCP 服务器 {name} 的工具 {tool}。",
   "status.agent.mcpSignInRequested": "MCP 服务器 {name} 需要登录。请在 市场、应用、{name} 中登录。",
+  "status.agent.teammateAnswered": "{name} 已回答此问题。",
   "status.agent.uiBlockClosedByMessage": "因新消息而关闭",
+  "status.agent.emailClosedByMessage": "邮件未发送。因新消息而关闭。",
   "status.agent.vaultAdded": "已存入保险库：{name}",
   "status.agent.vaultUpdated": "保险库中已更改：{name}",
   "status.agent.vaultDeleted": "已从保险库中移除：{name}",
@@ -323,6 +330,9 @@ export const messages = {
   "status.agent.compactionContinues": "助手压缩上下文时连接中断。助手将继续工作。",
   "status.agent.providerExitContinues": "助手在完成回答前停止了。助手将继续工作。",
   "status.agent.branchTitle": "分支聊天",
+  "status.agent.archiveThreads.title": { other: "归档 {count} 个已完成的话题？" },
+  "status.agent.archiveThreads.archive": "归档",
+  "status.agent.archiveThreads.stillOpen": "仍然打开，因为又在使用中：{threads}",
   "status.agent.gmailSend.title": "发送此邮件？",
   "status.agent.gmailSend.from": "发件人",
   "status.agent.gmailSend.to": "收件人",

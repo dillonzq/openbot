@@ -254,6 +254,7 @@ export interface ConversationProps {
   sendToChannel?:
     | { channels: { id: string; name: string }[]; onSend: (channelId: string, text: string) => void }
     | undefined;
+  onOpenChannel?: ((channelId: string) => void) | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
   onRestAtLatest?: ((stillAtLatest: () => boolean, oldestMessageInView: string | undefined) => void) | undefined;
@@ -357,6 +358,7 @@ export interface ConversationMessagePins {
 export interface ConversationThreads {
   readOnly?: boolean | undefined;
   onOpenArchived?: (taskId: string, selected: () => boolean) => Promise<boolean>;
+  onRestoreThreads?: ((taskIds: readonly string[]) => void) | undefined;
   header: ThreadHeaderProps;
   side: SideThreads;
   open: AgentTask | null | undefined;

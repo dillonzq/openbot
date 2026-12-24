@@ -300,4 +300,18 @@ export const messages = {
   "customProvider.list.confirmTitle": "إزالة {name}؟",
   "customProvider.list.confirmDescription":
     "يتم تجاهل مفتاح API الخاص به، وتختفي نماذجه من أداة الاختيار، وينتقل أي وكيل يستخدم أحدها إلى نموذج افتراضي.",
+  "customProvider.unreadable.unnamed": "نقطة نهاية بلا اسم",
+  "customProvider.unreadable.summary": "تتعذّر قراءة: {names}",
+  "customProvider.unreadable.description":
+    "لا يستطيع OpenBot قراءة نقطة النهاية المحفوظة هذه، لذلك لا يمكن للوكلاء استخدام نماذجها. أزلها، ثم أضفها مرة أخرى.",
+  "customProvider.unreadable.confirmDescription":
+    "يؤدي هذا إلى حذف عنوانها ونماذجها ومفتاح API المحفوظ. لا يمكنك التراجع عن ذلك.",
+  "customProvider.unreadableList.title": "تتعذّر قراءة نقاط النهاية المحفوظة",
+  "customProvider.unreadableList.description":
+    "لا يستطيع OpenBot قراءة ملف نقاط النهاية المحفوظة، لذلك لا يمكن للوكلاء استخدام نماذجها. ابدأ قائمة جديدة، ثم أضف نقاط النهاية مرة أخرى. يحتفظ OpenBot بالملف القديم.",
+  "customProvider.unreadableList.start": "بدء قائمة جديدة",
+  "customProvider.unreadableList.confirmTitle": "بدء قائمة جديدة؟",
+  "customProvider.unreadableList.confirmDescription":
+    "تكون القائمة الجديدة فارغة، لذلك يجب أن تضيف نقاط النهاية ومفاتيح API الخاصة بها مرة أخرى. يحتفظ OpenBot بالملف القديم.",
+  "customProvider.unreadableList.failed": "تعذّر بدء قائمة جديدة.",
 } as const satisfies PartialTranslation<typeof source>;

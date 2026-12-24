@@ -409,6 +409,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.routines.status.paused": "Paused",
   "mobile.server.routines.status.failed": "Failed",
   "mobile.server.routines.status.completed": "Completed",
+  "mobile.server.routines.zoneTime": "{city} time",
   "mobile.server.threads.unsupported": "This host does not support threads. Update OpenBot on the host.",
   "mobile.server.threads.agentLabel": "Start the thread with {name}",
   "mobile.server.threads.section.needsYou": "Needs you",
@@ -453,12 +454,12 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.threads.stop": "Stop thread",
   "mobile.server.threads.close": "Archive",
   "mobile.server.threads.reopen": "Restore",
-  "mobile.server.threads.closedNote": "This thread is archived. Restore it to send a message.",
   "mobile.server.threads.queued": "Messages that wait in this thread",
   "mobile.server.threads.failedTitle": "The thread failed",
   "mobile.server.threads.failedBody": "The provider gave no reason. Send a message to try again.",
   "mobile.server.threads.messagePlaceholder": "Message the thread",
   "mobile.server.threads.continuePlaceholder": "Continue the thread",
+  "mobile.server.threads.restorePlaceholder": "Send a message to restore this thread",
   "mobile.server.threads.notFound": "This thread is no longer on the server.",
   "mobile.server.threads.error.start": "Could not start the thread.",
   "mobile.server.threads.error.send": "Could not send the message to the thread.",
@@ -1111,7 +1112,7 @@ export const messages = defineMessages("mobile.server", {
     "{host} removes the API key and the master password. Agents on {host} can no longer fill logins from Bitwarden.",
   "mobile.server.connectors.github.title": "GitHub",
   "mobile.server.connectors.github.description":
-    "Every agent on {host} can use your GitHub repositories, issues and pull requests, and gh and git.",
+    "Agents on {host} can use your GitHub repositories, issues and pull requests, and gh and git.",
   "mobile.server.connectors.github.unavailable": "OpenBot on this server cannot connect GitHub.",
   "mobile.server.connectors.github.connect": "Connect GitHub",
   "mobile.server.connectors.github.codeTitle": "Type this code on GitHub",
@@ -1120,6 +1121,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.github.copyAndOpen": "Copy code and open GitHub",
   "mobile.server.connectors.github.accountTitle": "Account",
   "mobile.server.connectors.github.connectedAs": "Connected as @{login}",
+  "mobile.server.connectors.github.agentsFooter":
+    "Covers the GitHub tools, gh and git. An agent can still find a GitHub sign-in that is saved on the computer it runs on.",
   "mobile.server.connectors.github.chooseRepositories": "Choose repositories",
   "mobile.server.connectors.github.repositoriesFooter":
     "Agents can use only the repositories where the OpenBot GitHub App is installed.",
@@ -1416,6 +1419,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.whatsapp.failedBusy": "Another link is running. Wait for it to end, then try again.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot cannot reach WhatsApp. Check the internet connection.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp did not accept the connection from OpenBot. Wait a few minutes, then try again.",
   "mobile.server.connectors.whatsapp.tryAgain": "Try again",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "This new agent answers the messages for OpenBot on {number} and on each number that you link later.",
@@ -1896,6 +1901,18 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.customProviders.removeBody": "Agents on this server can no longer use its models.",
   "mobile.server.customProviders.removeFailed": "OpenBot could not remove this endpoint.",
   "mobile.server.customProviders.removeFailedTitle": "Could not remove the endpoint",
+  "mobile.server.customProviders.unreadableUnnamed": "Endpoint with no name",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot cannot read this saved endpoint, so agents cannot use its models. Remove it, then add it again.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "This deletes its saved address, models and API key. You cannot undo this.",
+  "mobile.server.customProviders.unreadableList":
+    "OpenBot cannot read the file with your saved endpoints, so agents cannot use their models. Start a new list, then add your endpoints again. OpenBot keeps the old file.",
+  "mobile.server.customProviders.newList": "Start a new list",
+  "mobile.server.customProviders.newListTitle": "Start a new list?",
+  "mobile.server.customProviders.newListBody":
+    "The new list is empty, so you must add your endpoints and their API keys again. OpenBot keeps the old file.",
+  "mobile.server.customProviders.newListFailed": "Could not start a new list.",
   "mobile.server.mcp.unsupported": "Update OpenBot on this server to manage its MCP servers here.",
   "mobile.server.mcp.accessUnsupported": "Update OpenBot on this server to choose who gets its MCP servers.",
   "mobile.server.mcp.loading": "Loading MCP servers…",
@@ -2461,6 +2478,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.dashboard.askUpdatePrompt": "Update the Dashboard card “{title}” (ID {id}) with current data.",
   "mobile.server.dashboard.changeFailed": "The Dashboard change was not saved.",
   "mobile.server.dashboard.tryAgain": "Try again.",
+  "mobile.server.dashboard.dataTable": "Data table",
+  "mobile.server.dashboard.pageStatic":
+    "Shown without scripts and remote content, because remote content is off on this server.",
+  "mobile.server.dashboard.quote": "Quote",
   "mobile.server.providers.updateAllFailedTitle": "Some updates did not start",
   "mobile.server.route.googleApps": "Google apps",
   "mobile.server.googleApps.unsupported":
@@ -2487,6 +2508,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.googleApps.balance": "Balance",
   "mobile.server.googleApps.addCredits": "Add credits",
   "mobile.server.googleApps.addCreditsHint": "Move credits from your account to this server.",
+  "mobile.server.googleApps.noBuyInApp": "You can't buy credits in the app.",
   "mobile.server.googleApps.limitSection": "Monthly credit limit",
   "mobile.server.googleApps.limit": "Monthly credit limit",
   "mobile.server.googleApps.limitAmount": "Limit",

@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "{pull} のチェックを修正",
   "status.agent.followUpsFailedReason": "最新のコミットで GitHub のチェックが失敗しました。",
+  "status.agent.followUpsMeetingReason": "参加者: {people}",
   "status.agent.mcpToolApproval": "{app} アプリを使用: {tool}",
   "status.agent.mcpConsentAllowOnce": "今回のみ許可",
   "status.agent.mcpConsentAllowOnceDetail": "{name} のこのリクエストを許可します。",
@@ -31,6 +32,7 @@ export const messages = {
   "status.agent.routineSkippedRunWaitsProvider": "スキップ: 前回の実行はプロバイダーの起動を待っています",
   "status.agent.routineSkippedUsageLimit": "スキップ: 使用量の上限に達しました",
   "status.agent.modelSwitchedForError": "プロバイダーのエラーが発生しました。{model} に切り替えました。",
+  "status.agent.modelSwitchedForNoAnswer": "{previous} が回答なしでターンを終了しました。{model} に切り替えました。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} のクレジットがなくなりました。{model} に切り替えました。再び使うには、クレジットを追加してから選択してください。",
   "status.agent.modelSwitchedForNoLicense":
@@ -108,6 +110,8 @@ export const messages = {
   "status.agent.deleteAgents": "{agents} をチャットとファイルごと削除します。元に戻せません。",
   "status.agent.deleteAgentsWithProviderHistory":
     "{agents} をチャット、ファイル、プロバイダーの履歴ごと削除します。Codex はチャットをアーカイブするだけで、プロバイダーの履歴が一部残ることがあります。元に戻せません。",
+  "status.agent.skillReplaceEdits": "スキル「{skill}」を v{version} に置き換えますか？{files} の編集内容は失われます。",
+  "status.agent.skillRemoveEdits": "スキル「{skill}」を削除しますか？{files} の編集内容は失われます。",
   "status.agent.nearSignatureReceived": "OpenBot が署名を受け取りました。このタブは閉じてかまいません。",
   "status.agent.nearSignatureUnknown": "OpenBot はこの署名を待っていません。OpenBot でもう一度始めてください。",
   "status.agent.nearPayment":
@@ -153,6 +157,7 @@ export const messages = {
   "status.agent.skillUsing": "スキル {name} を使用しています…",
   "status.agent.backdropSetting": "背景を変更しています…",
   "status.agent.dashboardUpdating": "ダッシュボードを更新しています…",
+  "status.agent.followUpsUpdating": "プロアクティブを確認しています…",
   "status.agent.widgetUpdating": "ホーム画面ウィジェットを更新しています…",
   "status.agent.skillReading": "スキルを読み込んでいます…",
   "status.agent.toolStepFailed": "ツールの手順が失敗しました。結果を確認して、次に試すことを考えています…",
@@ -186,7 +191,9 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "メモリー: {saved} 件保存、{updated} 件更新、{forgotten} 件忘却、{notChanged} 件は別のスレッドが先に変更したため未変更。",
   "status.agent.mcpToolCall": "MCP サーバー {name} のツール {tool} を実行します。",
+  "status.agent.teammateAnswered": "{name}がこの質問に回答しました。",
   "status.agent.uiBlockClosedByMessage": "新しいメッセージで閉じられました",
+  "status.agent.emailClosedByMessage": "メールは送信されていません。新しいメッセージで閉じられました。",
   "status.agent.apiKeyScope.label": "保存先",
   "status.agent.apiKeyScope.vault": "すべてのエージェント（Vault）",
   "status.agent.apiKeyScope.agent": "このエージェントのみ",
@@ -214,6 +221,9 @@ export const messages = {
     "エージェントがコンテキストを圧縮している間に接続が切れました。エージェントは続行します。",
   "status.agent.providerExitContinues": "エージェントは回答を終える前に停止しました。エージェントは続行します。",
   "status.agent.branchTitle": "分岐したチャット",
+  "status.agent.archiveThreads.title": { other: "完了したスレッド {count} 件をアーカイブしますか?" },
+  "status.agent.archiveThreads.archive": "アーカイブ",
+  "status.agent.archiveThreads.stillOpen": "再び使用中のため、開いたままです: {threads}",
   "status.agent.gmailSend.title": "このメールを送信しますか？",
   "status.agent.gmailSend.from": "差出人",
   "status.agent.gmailSend.to": "宛先",

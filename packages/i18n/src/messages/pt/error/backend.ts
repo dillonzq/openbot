@@ -70,6 +70,10 @@ export const messages = {
     "Este site pede o próprio nome de usuário e senha. O OpenBot não pode enviar esse tipo de login a partir deste computador.",
   "error.backend.browserStopUnsupported":
     "Este computador anfitrião remoto não consegue parar o carregamento de uma página.",
+  "error.backend.browserSiteDataUnsupported": "Este host remoto não pode limpar os dados do site.",
+  "error.backend.browserSiteDataUnavailable": "Esta aba não mostra um site, então não há dados do site para limpar.",
+  "error.backend.browserSiteDataMoved":
+    "Esta aba agora mostra outro site, então nada foi limpo. Abra o menu da aba novamente.",
   "error.backend.browserLocationFailed": "Não foi possível definir a localização da página.",
   "error.backend.browserPermissionsUnsupported": "Este host remoto não pode responder a pedidos de localização.",
   "error.backend.browserLocationRequired": "Envie a localização do dispositivo para permitir o pedido.",
@@ -91,12 +95,26 @@ export const messages = {
     "O provedor não conseguiu compactar este chat e está tentando de novo. As novas mensagens deste chat esperam até a compactação terminar. Se ela não terminar logo, o OpenBot a interrompe e envia suas mensagens.",
   "error.backend.contextCompactionFailed":
     "A compactação deste chat falhou. O chat não mudou. As mensagens em espera vão agora para o agente.",
+  "error.backend.contextCompactionRefused":
+    'O {provider} recusou compactar este chat. O chat não mudou. As mensagens em espera vão agora para o agente. Selecione "Compactar agora" para tentar de novo ou inicie um novo chat.',
+  "error.backend.contextCompactionRefusedStopped":
+    'O {provider} recusou compactar este chat. Duas compactações seguidas deste chat falharam, então o OpenBot para de compactá-lo automaticamente. Selecione "Compactar agora" para tentar de novo ou inicie um novo chat.',
   "error.backend.contextCompactionTimedOut":
     "A compactação deste chat demorou demais, então o OpenBot a interrompeu. O chat não mudou. As mensagens em espera vão agora para o agente.",
   "error.backend.providerModelAtCapacity":
     "O modelo está no limite da capacidade. O provedor vai tentar de novo em alguns minutos. Para continuar agora, pare o turno e escolha outro modelo.",
   "error.backend.providerRetrying":
     "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Se o agente não continuar, pare o turno.",
+  "error.backend.providerRetryingNetwork":
+    "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Na última vez, a conexão com o provedor falhou. Se o agente não continuar, pare o turno.",
+  "error.backend.providerRetryingTimeout":
+    "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Na última vez, o provedor não respondeu a tempo. Se o agente não continuar, pare o turno.",
+  "error.backend.providerRetryingRateLimited":
+    "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. O provedor está limitando as solicitações no momento, então isso pode levar alguns minutos. Para continuar agora, pare o turno e escolha outro modelo.",
+  "error.backend.providerRetryingServerError":
+    "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Na última vez, o servidor do provedor estava ocupado ou teve um erro. Se o agente não continuar, pare o turno.",
+  "error.backend.providerRetryingSignIn":
+    "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Na última vez, o provedor não aceitou o login. Se o agente não continuar, pare o turno.",
   "error.backend.providerRetryingLargeContext":
     "O provedor falhou nesta solicitação {attempts} vezes e tenta novamente. Este chat usa {percent}% da janela de contexto do modelo. Se o agente não continuar, pare o turno: o OpenBot compacta o chat antes da próxima mensagem.",
   "error.backend.sharedDataUnavailable": "Os dados compartilhados não estão acessíveis.",
@@ -158,6 +176,8 @@ export const messages = {
     "O modelo do líder atingiu o limite de uso. Escolha um membro ou outro modelo para o líder.",
   "error.backend.channelLeadBlocked":
     "O provedor do líder bloqueou esta solicitação. Altere a solicitação ou escolha um membro.",
+  "error.backend.channelLeadSafetyBlocked":
+    "O modelo do líder bloqueou esta solicitação por causa das regras de segurança dele. Mensagens anteriores deste canal também podem causar isso. Para continuar, reatribua esta tarefa a um membro. Ou selecione Cancelar tarefa, inicie uma nova conversa em Configurações do canal e envie a solicitação de novo com outras palavras.",
   "error.backend.channelLeadNoAnswer":
     "O modelo do líder não deu nenhuma resposta. Tente novamente ou escolha um membro.",
   "error.backend.channelLeadProviderError":
@@ -190,6 +210,8 @@ export const messages = {
     "As solicitações ao provedor falharam nas últimas três execuções agendadas de “{name}”. O agendamento continua ativo. Confira o histórico de execuções e o modelo do agente.",
   "error.backend.routineRunFailedNoReason":
     "A execução parou com um erro, mas nenhum motivo foi informado. Abra a execução para ver o que o agente fez.",
+  "error.backend.routineRunNotStarted":
+    "O OpenBot não conseguiu abrir a pasta do agente, então esta execução não começou.",
   "error.backend.turnNotStarted": "O provedor não iniciou este turno.",
   "error.backend.turnStartUnconfirmed":
     "{provider} não confirmou a tempo que iniciou esta mensagem. O OpenBot não a envia de novo, para que o trabalho não seja executado duas vezes. O OpenBot espera até 5 minutos para o agente começar.",
@@ -250,6 +272,9 @@ export const messages = {
   "error.backend.videoGenerationFailed": "A geração do vídeo falhou.",
   "error.backend.videoGenerationNoVideo": "A geração do vídeo não retornou nenhum vídeo.",
   "error.backend.videoGenerationInterrupted": "A geração do vídeo foi interrompida.",
+  "error.backend.imageGenerationNoReason": "O provedor não criou a imagem e não disse o motivo. Tente novamente.",
+  "error.backend.imageGenerationNoImage": "A geração da imagem não retornou nenhuma imagem.",
+  "error.backend.imageGenerationInterrupted": "A geração da imagem foi interrompida.",
   "error.backend.grokVideoNoQuota": "Sua conta do Grok não pode criar vídeos. Gere o vídeo com créditos.",
   "error.backend.attachmentNotRegularFile": "Só é possível anexar arquivos comuns: {name}",
   "error.backend.attachmentCopyFailed": "O OpenBot não pôde copiar {name}.",
@@ -321,6 +346,9 @@ export const messages = {
   "error.backend.messagePinNotFound": "Esta mensagem não está no chat.",
   "error.backend.messagePinLimit": "Este chat tem 50 mensagens fixadas. Desafixe uma antes de fixar outra.",
   "error.backend.routineFlowHandoffFailed": "A rotina não conseguiu passar o trabalho para este agente.",
+  "error.backend.routineFlowNoReport": "O agente anterior terminou sem um relatório, então este agente não começou.",
+  "error.backend.routineFlowEarlierAgentEnded":
+    "O agente anterior não terminou o trabalho, então este agente não começou.",
   "error.backend.mcpServerLimit": "O OpenBot aceita até {limit} servidores MCP.",
   "error.backend.mcpServerNameTaken": "Um servidor MCP chamado {name} já existe.",
   "error.backend.mcpServerInvalid": "O OpenBot não pode salvar esta configuração de servidor MCP.",
@@ -348,7 +376,9 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} parou: este servidor usou o limite mensal de créditos para os apps do Google. Um proprietário ou administrador pode alterar o limite em Configurações do servidor > Apps do Google.",
   "error.backend.googleAppsNoCredits":
-    "{service} parou: este servidor usou as chamadas grátis aos apps do Google deste mês e não tem créditos suficientes para mais. Novas chamadas grátis começam no próximo mês. Um proprietário ou administrador pode comprar créditos em Configurações do servidor > Apps do Google.",
+    "{service} parou: este servidor não tem créditos suficientes para mais chamadas aos apps do Google. Um proprietário ou administrador pode comprar créditos em Configurações do servidor > Apps do Google.",
+  "error.backend.googleAppsBuyOnComputer":
+    "{service} parou: este servidor usou as chamadas grátis aos apps do Google deste mês e não tem créditos suficientes para mais. Novas chamadas grátis começam no próximo mês. Em um computador, um proprietário ou administrador pode comprar créditos em Configurações do servidor > Apps do Google.",
   "error.backend.googleAppsCreditsUnavailable":
     "O OpenBot não consegue obter créditos para as chamadas ao {service} agora. Tente de novo mais tarde.",
   "error.backend.googleAppsMonthlyLimit":
@@ -395,6 +425,10 @@ export const messages = {
   "error.backend.mcpServerExited":
     "O servidor parou antes de responder. Execute o comando em um terminal para ver o erro.",
   "error.backend.mcpServerExitedWithOutput": "O servidor parou antes de responder. Ele escreveu: {detail}",
+  "error.backend.mcpServerExitedWithCode":
+    "O servidor parou com o código de saída {code} antes de responder. Ele escreveu: {detail}",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "O servidor parou com o código de saída {code} antes de responder e não escreveu nenhum texto de erro. O OpenBot o inicia com menos variáveis de ambiente que um terminal, e não na pasta do terminal. Se ele precisar de uma variável, como uma chave de API, adicione o nome dela em Variáveis de ambiente repassadas: o servidor então recebe o valor do computador que executa o OpenBot. Se ele ler arquivos de uma pasta, defina Pasta de trabalho para essa pasta: então só os agentes Claude e Codex recebem este servidor.",
   "error.backend.mcpServerDownloadFailed":
     "O servidor não iniciou, porque o download falhou. Verifique a conexão com a internet e tente novamente.",
   "error.backend.mcpServerFailedToStart": "O servidor não iniciou: {reason}",
@@ -411,6 +445,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "O servidor MCP parou antes de responder a esta chamada.",
   "error.backend.mcpToolSchemaRefused":
     "A ferramenta {tool} dele tem um formato de entrada que este provedor não consegue ler. Agentes de outros provedores continuam recebendo o servidor.",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "O modelo de um agente do OpenCode não consegue ler o formato de entrada da ferramenta {tool} de {name}, então o agente funciona sem {name} nesse chat. Para usar {name}, escolha outro modelo e inicie um novo chat.",
   "error.backend.mcpServerSignInForProvider":
     "{provider} não conseguiu usar o servidor MCP {name} porque o servidor pede que você entre. Abra {name} na Loja, Apps, e escolha Entrar.",
   "error.backend.mcpServerKeyForProvider":
@@ -624,6 +660,7 @@ export const messages = {
   "error.backend.mcpSignInAppUnavailable": "Este computador não consegue guardar um app de login.",
   "error.backend.taskMoveRefused":
     "Só uma mensagem que você enviou apenas para este agente pode ser executada como tarefa.",
+  "error.backend.archiveThreadsInUse": "Estes tópicos estão em uso de novo, então continuam abertos.",
   "error.backend.taskNotFound": "Esta tarefa não está disponível.",
   "error.backend.taskClosed": "Esta tarefa está fechada. Abra-a de novo para enviar uma mensagem.",
   "error.backend.taskStillRunning": "Esta tarefa ainda está em execução. Aguarde até ela parar e depois feche-a.",

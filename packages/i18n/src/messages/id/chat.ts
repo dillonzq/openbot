@@ -45,6 +45,7 @@ export const messages = {
   "chat.activity.cookingUp": "Meracik sesuatu yang berguna…",
   "chat.activity.status": "{name} sedang bekerja: {label}",
   "chat.activity.waitingFor": "Menunggu {provider}…",
+  "chat.activity.startingProvider": "Memulai {provider}…",
   "chat.activity.backgroundWork": "Menunggu pekerjaan latar belakang…",
   "chat.activity.stopBackgroundWork": "Hentikan pekerjaan latar belakang",
   "chat.activity.waitingStatus": "{name} sedang menunggu {provider}",
@@ -157,6 +158,7 @@ export const messages = {
   "chat.awaiting.limited": "{name} menunggu batas penggunaan direset",
   "chat.awaiting.dismiss": "Sembunyikan daftar ini",
   "chat.awaiting.stop": "Hentikan",
+  "chat.awaiting.openChannel": "Buka saluran",
   "chat.waits.label": "Penantian aktif",
   "chat.waits.title": { other: "{count} penantian aktif" },
   "chat.waits.active": "{state}: {note}",
@@ -580,7 +582,6 @@ export const messages = {
   "chat.reference.open.tab": "Tampilkan tab browser {name}",
   "chat.reference.open.thread": "Buka utas {name}",
   "chat.feedbackSent.title": "Terima kasih atas masukan Anda 🙏",
-  "chat.feedbackSent.badge": "Terkirim",
   "chat.feedbackSent.body":
     "Tim OpenBot akan membacanya. Jika sudah pernah dilaporkan, kami menautkannya ke isu itu 💜",
   "chat.feedbackSent.openNamed": "Buka isu #{number} di GitHub",
@@ -608,16 +609,13 @@ export const messages = {
   "chat.feedbackSent.removeMoved":
     "OpenBot tidak dapat menghapus laporan ini karena sudah dipindahkan ke lokasi lain di GitHub. Minta tim OpenBot menghapusnya.",
   "chat.feedbackKnown.title": "Kami sudah melacak ini",
-  "chat.feedbackKnown.badge": "Diketahui",
   "chat.feedbackKnown.body":
     "Seseorang sudah melaporkan ini. Laporan Anda membantu tim melihat seberapa sering ini terjadi.",
   "chat.feedbackKnown.issueBody": "Laporan Anda ditautkan ke isu #{number}. Ikuti perkembangannya di sana.",
   "chat.feedbackDone.title": "Ini sudah selesai 🎉",
-  "chat.feedbackDone.badge": "Selesai",
   "chat.feedbackDone.body": "Anda mendapatkannya di versi OpenBot terbaru atau versi berikutnya.",
   "chat.feedbackDone.versionBody": "Ini ada di OpenBot {version}. Perbarui OpenBot untuk mendapatkannya.",
   "chat.feedbackWithdrawn.title": "Laporan dihapus",
-  "chat.feedbackWithdrawn.badge": "Dihapus",
   "chat.feedbackWithdrawn.body":
     "Laporan Anda sudah tidak ada di GitHub. Untuk mengirim laporan yang dikoreksi, minta bantuan agen.",
   "chat.remoteContent.pictureNotLoaded":
