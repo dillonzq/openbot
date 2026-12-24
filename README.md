@@ -113,11 +113,17 @@ path in the profile if you keep the AppImage outside the usual locations. Do not
 At each start of a release build (the AppImage, or an extracted AppImage), OpenBot writes
 `~/.local/share/applications/openbot.desktop` and
 `~/.local/share/icons/hicolor/256x256/apps/openbot.png`, and makes the entry the `openbot://` handler with `xdg-mime` (the `x-scheme-handler/openbot` line in
-`~/.config/mimeapps.list`). An extracted AppImage keeps an entry that starts another installed copy.
+`~/.config/mimeapps.list`). An AppImage also writes the link `~/.local/share/openbot/OpenBot.AppImage`
+to its own file, and the entry starts that link. An update moves the link to the new AppImage, so
+the launcher path stays the same and the app menu opens the new version without a new sign-in.
+An extracted AppImage keeps an entry that starts another installed copy.
 This lets an `openbot://` link - an invitation, or a plugin listing - open the app and gives the
-launcher an icon that stays after the app exits. The entry names the icon `openbot`, so an icon theme
-can replace it. Delete the two files, `~/.local/share/icons/openbot.png` from earlier versions,
-and the `mimeapps.list` line to undo it.
+launcher an icon that stays after the app exits. The icon has the color from Settings > Appearance >
+Logo color. The entry names the icon `openbot`, so an icon theme
+can replace it. Delete the two files, the `~/.local/share/openbot` folder,
+`~/.local/share/icons/openbot.png` from earlier versions, and the `mimeapps.list` line to undo it.
+A Nix install writes no entry, because the entry of its package starts OpenBot and opens the links.
+OpenBot also deletes the entry that an earlier version wrote there for a program in `/nix/store`.
 
 #### Theme palette files
 
@@ -307,8 +313,9 @@ supports GitHub Copilot.
 
 Mistral uses a Mistral account or a Mistral API key. OpenBot downloads and pins Mistral Vibe's ACP
 server (`vibe-acp`) when you select Download on the Mistral row in More providers. Sign in opens
-Mistral's sign-in page in your browser. Vibe saves an API key in the system keychain, or in
-`~/.vibe/.env` when there is no keychain. If `MISTRAL_API_KEY` is set for OpenBot, Vibe uses that key,
+Mistral's sign-in page in your browser. Vibe saves the sign-in in the system keychain, or in a file in
+`~/.vibe` when there is no keychain. On macOS, OpenBot tells Vibe to use the file
+`~/.vibe/oidc_tokens.json`. If `MISTRAL_API_KEY` is set for OpenBot, Vibe uses that key,
 and Disconnect cannot remove it. OpenBot turns off Vibe's telemetry, and turns on Vibe's model
 catalogue, so the model picker shows the models of your Mistral account, not only Mistral Medium 3.5. If you installed `vibe-acp`
 yourself, OpenBot uses it until a download exists. Set `OPENBOT_MISTRAL_PATH` to select an executable
@@ -468,7 +475,7 @@ When a dev command or the dev app does not behave as expected, read
 
 | Command | Purpose |
 | --- | --- |
-| `bun run dev` | Start the local Auth API, Signal service, and Electron client with renderer HMR on its app profile. Ports are allocated through the dev registry, so a sibling worktree never takes one this stack won. It refuses a second stack in the same worktree unless you pass `--force`. Each worktree opens a profile of its own, keyed to its path; `--shared` opens the shared `OpenBot Dev` profile instead. The main window opens behind the active app and does not take the keyboard focus, also after each `src/main` rebuild, so a stack that an agent starts does not interrupt your work in another app. In this mode the main window is not throttled when other windows cover it, so automation stays fast; `--foreground` opens it in front with focus, as before. `--isolated` is still accepted and changes nothing. A profile that you used before stays on disk unchanged. `--hosting=test` signs the app in to the `test` account Worker, on a profile that all worktrees share, so that a hosted server is a real VM; see [docs/hosted-servers.md](docs/hosted-servers.md#real-servers-from-a-development-build). A profile that does not exist yet is seeded with the showcase data of `bun run dev:seed` before the client starts, so a first start never opens an empty app; an existing profile is left as it is. An isolated profile still shares the computer's provider CLI store, so it does not download the pinned CLIs again, and a provider CLI Delete in the dev app also removes it from the installed app. Before it starts, it runs `bun install --frozen-lockfile` and `bun run api:migrate:local` only when `bun.lock`, a workspace `package.json`, a patch, or a migration changed since their last successful run. The stamps are in `node_modules` and `apps/auth-api/.wrangler/state/v3/d1`, and each `bun install` writes the install stamp too; delete one to run its step again. The stack stops after 4 hours without use, which `OPENBOT_DEV_IDLE_MINUTES` changes and `0` turns off; see [what counts as use](docs/development-environment.md). |
+| `bun run dev` | Start the local Auth API, Signal service, and Electron client with renderer HMR on its app profile. Ports are allocated through the dev registry, so a sibling worktree never takes one this stack won. It refuses a second stack in the same worktree unless you pass `--force`. Each worktree opens a profile of its own, keyed to its path; `--shared` opens the shared `OpenBot Dev` profile instead. The main window opens behind the active app and does not take the keyboard focus, also after each `src/main` rebuild, so a stack that an agent starts does not interrupt your work in another app. In this mode the main window is not throttled when other windows cover it, so automation stays fast; `--foreground` opens it in front with focus, as before. `--isolated` is still accepted and changes nothing. A profile that you used before stays on disk unchanged. `--hosting=test` signs the app in to the `test` account Worker, on a profile that all worktrees share, so that a hosted server is a real VM; see [docs/hosted-servers.md](docs/hosted-servers.md#real-servers-from-a-development-build). A profile that does not exist yet is seeded with the showcase data of `bun run dev:seed` before the client starts, so a first start never opens an empty app; an existing profile is left as it is. An isolated profile still shares the computer's provider CLI store, so it does not download the pinned CLIs again, and a provider CLI Delete in the dev app also removes it from the installed app. Before it starts, it runs `bun install --frozen-lockfile` and `bun run api:migrate:local` only when `bun.lock`, a workspace `package.json`, a patch, or a migration changed since their last successful run. The stamps are in `node_modules` and `apps/auth-api/.wrangler/state/v3/d1`, and each `bun install` writes the install stamp too; delete one to run its step again. The stack stops after 1 hour without use, which `OPENBOT_DEV_IDLE_MINUTES` changes and `0` turns off; see [what counts as use](docs/development-environment.md). |
 | `bun run preview` | Preview the built Electron client with the green preview icon. It runs the real app on the shared `OpenBot Dev` profile and applies the migrations of this checkout to its database, and `main` then cannot open that database. Do not run it from a branch that adds a migration; use Storybook or `bun run dev` to see that UI. |
 | `bun run mobile:go` | Start the mobile app in Expo Go and clear the Metro cache. When the branch name ends in `-<number>`, such as `mobile-triage-12555`, Expo Go shows the server as `Issue #12555`; on other branches it shows the branch name. Expo Go shows only one server for each name, so each worktree gets its own name and the servers of all worktrees show. Set `OPENBOT_EXPO_SESSION_NAME` to use a different name. |
 | `bun mobile:ios` | Build and launch the iOS simulator app without RocketSim. |
@@ -512,6 +519,7 @@ When a dev command or the dev app does not behave as expected, read
 | `bun run dev:extension` | Open Chrome for Testing with the browser extension for this worktree's running `bun run dev` stack: it builds the extension for the stack's Auth API, loads it in a profile of its own (`.openbot-build/dev-extension-chrome`), and signs the side panel in to the dev host's account. Chrome stays open. Run it again after an extension change: it rebuilds the extension and reloads it in the open Chrome. `--fresh` starts with an empty profile, `--signed-out` leaves the side panel signed out, `--email=<address>` signs in another account, and `--browser=<path>` names the browser (default: Playwright's Chromium; branded Chrome does not load an unpacked extension from the command line). |
 | `bun run dev:restart-client` | Restart only the test client of this worktree's `dev:test-client` stack. The host and the other services stay live. The supervisor stops its own test-client child by PID and starts it again. Not on Windows. |
 | `bun run dev:stop` | Stop this worktree's dev stack, children included, using the pids in the registry rather than a process-name pattern. It signals only a pid whose start time still matches the record, so a recycled pid is never sent SIGTERM; anything it cannot confirm is reported, left running and kept in the registry, and the command exits non-zero. `--pid=<supervisor pid>` stops one other stack, `--all` stops every stack on the machine. |
+| `bun run worktree:clean` | List the worktrees in `~/.t3/worktrees/openbot` whose work is merged and that nothing uses, and the dev profiles of removed worktrees. It deletes nothing without `--apply`, and it always keeps the branches. `--also=<name>` accepts a worktree marked `review`. It needs `gh`, `lsof` and `sqlite3`. See [Development environment](docs/development-environment.md). |
 | `bun run dev:forget` | Drop this worktree's stack record without signalling anything, for the one case `dev:stop` refuses to resolve on its own. It is also the only command that reads a dead record: nothing else deletes one, because a reader that removes what it judged can remove a record the supervisor rewrote in between. Takes the same `--pid=` and `--all`. |
 | `bun run storybook` | Start Storybook on a port allocated through the same registry, so two worktrees never announce one port. `OPENBOT_STORYBOOK_PORT` moves where the search starts; `--port` is refused. It stops after 30 minutes with no open page; `OPENBOT_STORYBOOK_IDLE_MINUTES` changes the time, and `0` keeps it running. `OPENBOT_STORYBOOK_DOCGEN=true` adds automatic prop documentation, which uses much more memory. |
 | `bun run storybook:static` | Build Storybook once into `.openbot-build/storybook-static` and serve it, for E2E scripts with many page loads: a page load uses much less CPU than on the dev server. The next start uses the same build when no source file changed. It does not follow edits. It takes the same ports as `bun run storybook`. It stops after 30 minutes with no request, also when a page is open; `OPENBOT_STORYBOOK_IDLE_MINUTES` changes the time. |
@@ -750,7 +758,7 @@ list of documents, text, data, and source files.
   Copilot CLI. Its sign-in is in the system keychain.
 - `~/.vibe` (or `$VIBE_HOME`) — settings, logs and session history managed exclusively by Mistral
   Vibe. OpenBot makes an empty `trusted_folders.toml` there when it is missing. The sign-in is in the
-  system keychain, or in `.env`.
+  system keychain, or in `oidc_tokens.json` or `.env` there. On macOS, it is in `oidc_tokens.json`.
 - `~/.hermes` (or `$HERMES_HOME`) — your own Hermes Agent settings, memories, skills, sign-ins and
   session history. OpenBot reads only the change time of `auth.json`, `.env` and `config.yaml`, to
   see a sign-in.

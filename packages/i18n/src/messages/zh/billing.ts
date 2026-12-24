@@ -286,6 +286,8 @@ export const messages = {
   "billing.details.businessMissing": "请输入公司名称和地址。",
   "billing.details.countryMissing": "请选择账单国家/地区。",
   "billing.details.saveFailed": "无法保存账单信息",
+  "billing.countryPrompt.title": "付款前",
+  "billing.countryPrompt.description": "请选择账单国家/地区。OpenBot 需要它来计算此次付款的增值税。",
   "billing.referral.split": "你的好友首次付款可减免 {percent}。你可获得好友每次付款的 {percent}，以余额形式发放。",
   "billing.referral.split.friend": "你的好友首次付款减免 {percent}",
   "billing.referral.split.you": "你获得 {percent} 返还",

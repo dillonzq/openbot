@@ -44,9 +44,11 @@ import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
 import { composerUploadFiles } from "./stores/attachment-upload-store";
 import { withQuestionContext } from "./stores/scroll-store";
 import { createThreadQuestionCard } from "./ThreadQuestionCard";
+import { linesUntilTrace } from "./turn-step-lines";
 import { createTurnSteps } from "./turn-steps";
 import { createTurnStreamHold } from "./turn-stream-hold";
 import { useTurnTrace } from "./turn-trace";
+import { useThreadUsageReadingCard } from "./UsageReadingChatCard";
 
 export function ConversationThread() {
   const {
@@ -75,6 +77,7 @@ export function ConversationThread() {
     requestThreadFocus,
     messagePins,
     threadVoice,
+    threadVoiceCall,
     sideQuestionAvailable,
     openSideQuestion,
     threadSearch,
@@ -142,12 +145,14 @@ export function ConversationThread() {
     shownMessages,
     untrack(() => conversationRuntime(props).visualPage),
   );
+  const stepLines = createMemo(() => linesUntilTrace(props.turnStepLines, messages, props.threads?.open?.activeTurnId));
   const turnSteps = createTurnSteps({
     messages: () => messages,
-    lines: () => undefined,
+    lines: stepLines,
     pagePlaced: (messageId) => placedPages().replyByPage.has(messageId),
     drawnAsPage: (message) => shownVisualReply(message, conversationRuntime(props).visualPage) !== null,
     activeTurnId: () => props.threads?.open?.activeTurnId,
+    shownRows: shownMessages,
   });
   const turnTrace = useTurnTrace({
     turnSteps,
@@ -266,6 +271,7 @@ export function ConversationThread() {
   );
   const marketplaceCard = useThreadMarketplaceSuggestionCard();
   const settingLinkCard = useThreadSettingLinkCard();
+  const usageReadingCard = useThreadUsageReadingCard();
   const dashboardPageCard = useThreadDashboardPageCard();
   const paymentRecordCard = useThreadNearPaymentCard();
   const visualReplyCard = useThreadVisualReplyCard(
@@ -370,6 +376,7 @@ export function ConversationThread() {
             onTeach={teachTask(current().threads)}
             onSideQuestion={askSideQuestion()}
             voice={threadVoice(threadComposer.openDraftKey())}
+            voiceCall={threadVoiceCall(current().threads.open?.id)}
             focusRequest={focusRequest()}
             onSend={(text) => {
               const key = threadComposer.openDraftKey();
@@ -379,6 +386,7 @@ export function ConversationThread() {
             }}
             onStop={() => current().threads.onStop()}
             onOpenLink={(url) => void openExternalMessageUrl(url, { fromThread: true })}
+            mailLinks
             onOpenFile={(kind, agentId, path, asWritten, cutPath) =>
               fromThread(() => openThreadFile(kind, agentId, path, asWritten, cutPath))
             }
@@ -414,6 +422,7 @@ export function ConversationThread() {
               mcpSignInCard(message) ??
               marketplaceCard(message) ??
               settingLinkCard(message) ??
+              usageReadingCard(message) ??
               dashboardPageCard(message) ??
               paymentRecordCard(message) ??
               questionCard(message)
@@ -424,6 +433,7 @@ export function ConversationThread() {
             factsAbove={turnSteps.factsAbove}
             traceAbove={turnTrace}
             activeSteps={turnSteps.activeSteps()}
+            latestStepInChat={turnSteps.latestStepInChat()}
             backgroundWorkSince={threadBackgroundWorkSince(current().threads.open?.id)}
             stepsOpenByDefault={showAgentSteps()}
             sendShortcut={deviceSendShortcut(props.platform)}

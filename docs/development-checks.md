@@ -92,6 +92,14 @@ preload builds load from `node_modules` at run time. A package that the renderer
 main build bundles (the `@openbot/*` workspaces), goes in `devDependencies`: Vite puts its code in
 `out/`, and a copy in `app.asar` only makes each download and hosted server wake larger.
 
+Electron stays at 45.8.0 until a release fixes
+[electron/electron#56405](https://github.com/electron/electron/issues/56405). Do not merge an update
+to 45.8.1 or 45.8.2, also not from Dependabot. Their Chromium patch `cherry-pick-0eaf4124b068` makes a
+debug check fatal, and the window stops when a style read finds a size container in content that
+`content-visibility` skips (#36334). Version 45.8.0 does not have the security fixes of 45.8.1 and
+45.8.2, so update as soon as a fixed release exists. Before the update, load the test page of that
+issue in the new version: the page must show "did not crash".
+
 The Signal Dockerfile installs from a pruned checkout with one manifest copy per workspace.
 CI does not build that image. When you change workspace dependencies, make sure that the copied
 manifests cover the workspace dependency graph.
@@ -161,7 +169,7 @@ Its main jobs are:
 | Provider fakes E2E | `ubuntu-latest` | `test:provider-conformance` and `test:provider-transcript-replay`, each with `bun run` in its own step, when the `provider` lane runs. The fake agents are in `scripts/provider-fakes/`; the replayed transcripts of released CLIs are in `scripts/provider-fakes/transcripts/`, and `bun scripts/record-provider-transcript.ts` records a new one |
 | Surfaces | `ubuntu-latest` | Parallel groups described below, then `bun run remote:check:compose`, `test:mobile-share-sender` and `test:mobile-stream-reconcile`. `test:mobile-chart-view` runs with the `mobile_charts` lane; `test:mobile-ota`, `test:mobile-ota-notes` and `test:mobile-release-announcement` run with the `mobile_ota` lane |
 | API | `ubuntu-latest` | With the `api_tests` lane: `typecheck:api`, `test:api`, `test:billing-snapshot`, `test:credits`, `test:account-deletion`, `test:access-token-revoke` and `test:session-ticket-replica`. Always: `api:build:check`, then, for a pull request from this repository, upload `apps/auth-api/dist`. `bun run check:api` runs all API tests locally |
-| Cloudflare deployments | `ubuntu-latest` | `build:account`, `build:landing` and `build:web` of `apps/auth-api`, the Worker size check, `scripts/cloudflare-objects-e2e.ts` and `cloudflare-frontends-e2e.ts`, when the `api_tests` lane runs |
+| Cloudflare deployments | `ubuntu-latest` | `build:account`, `build:landing` and `build:web` of `apps/auth-api`, the Worker size check, `scripts/cloudflare-objects-e2e.ts` (it also checks the deployment hold and the packages that the API Workers load) and `cloudflare-frontends-e2e.ts`, when the `api_tests` lane runs |
 | Storybook build | `ubuntu-latest` | `bun run build-storybook` |
 
 CI runs only the crucial paths: the static checks, the migration, trust boundary and secret

@@ -86,6 +86,7 @@ export const messages = {
   "error.team.routineCheckScriptsUnsupported":
     "Cette connexion ne prend pas en charge les scripts de vérification des routines.",
   "error.team.routineEndTimesUnsupported": "Cette connexion ne prend pas en charge l’heure de fin des routines.",
+  "error.team.routineModelsUnsupported": "Cette connexion ne prend pas en charge les modèles des routines.",
   "error.team.historyDeleteUnsupported":
     "La suppression de l’historique n’est pas prise en charge par cette connexion.",
   "error.team.channelTaskCancelUnsupported":
@@ -187,6 +188,10 @@ export const messages = {
   "error.team.hostKeyRotationUnsupported": "Cette connexion ne prend pas en charge le changement de clé du serveur.",
   "error.team.localServersUnsupported": "Cette connexion ne prend pas en charge les serveurs sur cet ordinateur.",
   "error.team.routineResultsUnsupported": "Cette connexion ne prend pas en charge les destinations des routines.",
+  "error.team.agentSkillLimitUnsupported":
+    "Cette connexion ne prend pas en charge la limite de compétences des agents.",
+  "error.team.newAgentSkillsUnsupported":
+    "Cette connexion ne prend pas en charge les compétences pour les nouveaux agents.",
   "error.team.agentMemoryLimitUnsupported": "Cette connexion ne prend pas en charge la limite de souvenirs des agents.",
   "error.team.retentionUnsupported": "Cette connexion ne prend pas en charge les réglages de conservation des données.",
   "error.team.agentMemoryArchiveUnsupported":
@@ -208,6 +213,7 @@ export const messages = {
     "Cette connexion ne prend pas en charge la taille de compactage de ce fournisseur.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Cette connexion ne prend pas en charge le compactage avant l’expiration du cache.",
+  "error.team.appStudioUnsupported": "Cette connexion ne prend pas en charge le réglage App Studio.",
   "error.team.backgroundCompactionUnsupported": "Cette connexion ne prend pas en charge le compactage en arrière-plan.",
   "error.team.promptSuggestionsUnsupported":
     "Cette connexion ne prend pas en charge les suggestions de message suivant.",

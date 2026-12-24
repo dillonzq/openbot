@@ -4,12 +4,15 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_PROVIDERS,
+  AGENT_RUNTIME_TEXT_LIMIT,
   CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
   type ConversationMessage,
   latestTurnAnswer,
 } from "@openbot/contracts/ipc";
+import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -34,9 +37,12 @@ const { DashboardPagesStore } = await import("../src/backend/dashboard-pages-sto
 const { DashboardPagesService } = await import("../src/main/dashboard-pages-service");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { AgentThreadStore } = await import("../src/backend/agent-threads/agent-thread-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+
+const { GAME_STUDIO_PROMPT } = await import("../src/renderer/src/features/game-studio/game-studio-prompt");
 
 const PERSON = { id: "local", name: "Alex" };
 const listedAgents = z.object({ agents: z.array(z.object({ id: z.string() })) });
@@ -69,6 +75,24 @@ const finish = (threadId, turnId, text = "Done.") => {
 const whenReleased = (step, run) => {
   if (existsSync(RELEASE + step)) return run();
   setTimeout(() => whenReleased(step, run), 10);
+};
+const callTool = (threadId, turnId, step) => {
+  const call = step ? JSON.parse(readFileSync(PLAN, "utf8"))[step] : undefined;
+  if (!call) return setTimeout(() => finish(threadId, turnId), 20);
+  const id = "tool-" + turnId;
+  waiting.set(id, { threadId, turnId, step });
+  return write({
+    id,
+    method: "item/tool/call",
+    params: {
+      threadId,
+      turnId,
+      callId: "call-" + turnId,
+      namespace: "openbot",
+      tool: "tool_call",
+      arguments: { name: "openbot." + call.tool, arguments: call.args },
+    },
+  });
 };
 let limited = false;
 const answer = (message) => {
@@ -106,6 +130,7 @@ const answer = (message) => {
           finish(params.threadId, ownTurnId, "The build is complete.");
         });
       }
+      if (step?.startsWith("held-")) return whenReleased(step, () => finish(params.threadId, turnId, "Result of " + step));
       if (step === "reads-found") return finish(params.threadId, turnId, "STEP:reads-report");
       if (step === "reads-released") return whenReleased(step, () => finish(params.threadId, turnId));
       if (step === "reads-limited" && !limited) {
@@ -120,22 +145,16 @@ const answer = (message) => {
       if (step === "fail-preview") {
         return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error: { message: "Test failure" } } } });
       }
-      const call = step ? JSON.parse(readFileSync(PLAN, "utf8"))[step] : undefined;
-      if (!call) return setTimeout(() => finish(params.threadId, turnId), 20);
-      const id = "tool-" + turnId;
-      waiting.set(id, { threadId: params.threadId, turnId, step });
-      return write({
-        id,
-        method: "item/tool/call",
-        params: {
-          threadId: params.threadId,
-          turnId,
-          callId: "call-" + turnId,
-          namespace: "openbot",
-          tool: "tool_call",
-          arguments: { name: "openbot." + call.tool, arguments: call.args },
-        },
-      });
+      if (step?.startsWith("studio-")) {
+        finish(params.threadId, turnId, "The helpers started.");
+        return whenReleased(step, () => {
+          const ownTurnId = "turn-" + process.pid + "-" + (++turns);
+          const continues = step.startsWith("studio-unknown") ? [] : [turnId];
+          write({ method: "turn/started", params: { threadId: params.threadId, unprompted: true, continues, turn: { id: ownTurnId } } });
+          callTool(params.threadId, ownTurnId, step);
+        });
+      }
+      return callTool(params.threadId, turnId, step);
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
@@ -346,6 +365,87 @@ async function checkPreviewOutsideSnapshot() {
   );
 }
 
+async function checkLongReplyPreviews() {
+  const newAgent = (name: string) =>
+    runCauseEffect(
+      store.createAgent({ name, description: "Writes long replies.", avatarSeed: name.toLowerCase(), avatarHue: null }),
+    );
+  const { id: agentId } = await newAgent("Writer");
+  const editor = await newAgent("Editor");
+  const threadId = store.ensureThreadIdNow(agentId);
+  const saved = () => database.listAgents().find((agent) => agent.id === agentId)?.preview ?? "";
+  const shown = async (reply: string) => {
+    await runCauseEffect(store.updatePreview(agentId, reply));
+    assert.ok(saved().length <= AGENT_RUNTIME_TEXT_LIMIT);
+    return markdownPreviewText(saved());
+  };
+  const path = "C:\\Users\\someone\\OpenBot\\Agents\\writer\\workspace\\projects\\website\\docs\\AGENTS.md";
+  const intro =
+    "I updated the instructions so the agent runs the checks before each commit and says which check failed.";
+  const link = `[AGENTS.md](${path})`;
+  const arabic = "حدّثت تعليمات الوكيل حتى يشغّل كل الفحوصات قبل كل حفظ ويذكر الفحص الذي فشل. راجع الملف الجديد";
+  pass(
+    "A long reply shows its link, code and bold text without Markdown",
+    (await shown(`${intro} See ${link} for the rule, then run \`bun test\`.`)) ===
+      `${intro} See AGENTS.md for the rule, then run bun test.` &&
+      (await shown(`${arabic} ${link} من فضلك.`)) === `${arabic} AGENTS.md من فضلك.` &&
+      (await shown(`${intro} ${intro.slice(0, 60)} **${intro}**`)) ===
+        `${intro} ${intro.slice(0, 60)} ${intro}`.slice(0, 180) &&
+      (await shown(`See [the page](https://example.com/${"a".repeat(1_200)}) and approve it.`)) ===
+        "See the page and approve it.",
+  );
+  const literal = "Use `<Button>`, `__init__`, `**/*.ts`, `[a](b)` and `$a$ $b$` with https://example.com/a_b_c now.";
+  const literalText = literal.replaceAll("`", "");
+  pass(
+    "Code in a long reply keeps its characters",
+    (await shown(`${literal} ${link} is ready.`)) === `${literalText} AGENTS.md is ready.` &&
+      (await shown(
+        `Use \`https://example.com/users/<id>\`, \`https://*.example.com/*\` and \`www.<name>.com\`. ${intro} ${link}`,
+      )) ===
+        `Use https://example.com/users/<id>, https://*.example.com/* and www.<name>.com. ${intro} ${link}`.slice(
+          0,
+          180,
+        ) &&
+      (await shown(`\`1. one\` is the first line. ${intro} ${link}`)) ===
+        `1. one is the first line. ${intro} AGENTS.md`,
+  );
+  await shown(literal);
+  pass("A short reply is saved as written", saved() === literal);
+  await shown(`![The new page](https://example.com/${"a".repeat(200)}.png)`);
+  pass("A reply with only an image shows the image name", saved() === "The new page");
+
+  const tag = serializeChatTagReference("agent", editor.name, editor.id);
+  const message = (index: number, text: string): ConversationMessage => ({
+    id: `long-reply-${index}`,
+    author: "assistant",
+    text,
+    createdAt: new Date(index * 1000).toISOString(),
+    status: "completed",
+  });
+  const long = message(1, `${tag} ran all the checks. See ${link} for the rule.`);
+  const later = message(2, "The work is complete.");
+  database.persistConversationChanges({
+    agentId,
+    threadId,
+    activeTurnId: null,
+    changedMessages: [long, later],
+    eventType: "conversation.updated",
+  });
+  const saveAsOlderVersion = (text: string) => runCauseEffect(store.updatePreview(agentId, text.slice(0, 180)));
+  await saveAsOlderVersion(long.text);
+  assert.ok(saved().includes("[AGENTS.md]("));
+  await runCauseEffect(agents.updateAgent({ agentId: editor.id, name: "Checker" }));
+  pass(
+    "A rename updates a preview from an older version",
+    markdownPreviewText(saved()) === "@Checker ran all the checks. See AGENTS.md for the rule.",
+  );
+  await saveAsOlderVersion(long.text.replace(editor.name, "Checker"));
+  await Effect.runPromise(
+    agents.deleteConversationMessage({ agentId, messageId: long.id }, { memberId: null, deleteAny: true }),
+  );
+  pass("A deleted message removes its preview from an older version", saved() === later.text);
+}
+
 async function checkDeletedPreviews() {
   const { id: agentId } = await create("Preview");
   const mentioned = await create("Mentioned");
@@ -440,6 +540,275 @@ async function checkDeletedPreviews() {
   assert.ok(after.messages.every((item) => item.text !== "[[no-update]]"));
   await remove(recent.id);
   pass("A quiet routine marker stays out of the preview", preview()?.preview === repeat);
+}
+
+interface TeammateMessage {
+  recipientAgentIds?: string[];
+  text: string;
+  newThreadTitle?: string;
+  replyToMessageId?: string;
+  expectsReply?: boolean;
+}
+
+async function checkTeammateThreads() {
+  const lead = await create("Lead");
+  const worker = await create("Builder");
+  const spare = await create("Spare");
+  const addStep = (step: string, args: TeammateMessage) =>
+    writeFileSync(
+      planFile,
+      JSON.stringify({ ...JSON.parse(readFileSync(planFile, "utf8")), [step]: { tool: "send_message", args } }),
+    );
+  const ask = async (step: string, args: TeammateMessage) => {
+    addStep(step, { recipientAgentIds: [worker.id], ...args });
+    await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: `STEP:${step}` }, PERSON));
+    return stepResult(step);
+  };
+  const release = (step: string) => writeFileSync(`${releasePrefix}${step}`, "");
+  const threads = () => agents.listTasks(worker.id).tasks.filter((task) => task.state !== "closed");
+  const chat = (agentId: string) => runCauseEffect(agents.readConversation(agentId));
+  const thread = (taskId: string) => agents.readTask(worker.id, taskId);
+  const resultOf = async (text: string) => {
+    let found: ConversationMessage | undefined;
+    await waitFor(`the ${text} result`, () => {
+      const messageId = mailbox
+        .conversationMessages(lead.id)
+        .find((message) => message.exchange?.direction === "incoming" && message.text.includes(text));
+      found = messageId;
+      return messageId;
+    });
+    await idle(lead.id);
+    assert.ok(found?.exchange);
+    return found.exchange;
+  };
+
+  const before = (await chat(worker.id)).messages.length;
+  const pricing = await ask("thread-pricing", { text: "STEP:held-pricing", newThreadTitle: "Competitor pricing" });
+  const sources = await ask("thread-sources", { text: "STEP:held-sources", newThreadTitle: "Launch sources" });
+  pass("An agent can start threads in a teammate", pricing.success && sources.success, pricing.text);
+  await waitFor("both threads to run", () => threads().filter((task) => task.state === "running").length === 2);
+  pass(
+    "The threads have the given titles and name the agent that started them",
+    threads()
+      .map((task) => `${task.title}:${task.startedByAgentId === lead.id}`)
+      .sort()
+      .join() === "Competitor pricing:true,Launch sources:true",
+  );
+  await runCauseEffect(agents.sendMessage({ agentId: worker.id, text: "Are you free?" }, PERSON));
+  await waitFor("the teammate's own chat to answer", () =>
+    mailbox.conversationMessages(worker.id).some((message) => message.text === "Are you free?" && message.turnId),
+  );
+  await waitFor("the teammate's own chat to end", () =>
+    agents
+      .listQueue(worker.id)
+      .deliveries.every((delivery) => delivery.text !== "Are you free?" || delivery.status === "completed"),
+  );
+  pass(
+    "The teammate's own chat answers while both threads run",
+    threads().filter((task) => task.state === "running").length === 2,
+  );
+  const sent = (await chat(lead.id)).messages.flatMap(({ exchange }) =>
+    exchange?.direction === "outgoing" ? [exchange.recipientThread?.title] : [],
+  );
+  pass("The sender's chat names each thread", sent.join() === "Competitor pricing,Launch sources", sent.join());
+
+  release("held-pricing");
+  const pricingResult = await resultOf("Result of held-pricing");
+  pass(
+    "One result comes back while the other thread still runs",
+    threads().some((task) => task.state === "running"),
+  );
+  release("held-sources");
+  await resultOf("Result of held-sources");
+  await idle(worker.id);
+  const own = (await chat(worker.id)).messages;
+  pass(
+    "The teammate's own chat has no brief, result or task report of the threads",
+    own.length === before + 2 && own.every((message) => !message.text.includes("held-")),
+    own.map((message) => message.text).join(" | "),
+  );
+
+  const unread = () => agents.listTaskReads(worker.id, PERSON.id).reduce((sum, read) => sum + read.unreadCount, 0);
+  await waitFor("the threads to be read", () => unread() === 0);
+  pass("Threads that work for a teammate leave no unread badge", unread() === 0);
+  const pricingThread = threads().find((task) => task.title === "Competitor pricing");
+  assert.ok(pricingThread);
+  const followUp = await ask("thread-follow-up", {
+    text: "Add the yearly prices.",
+    replyToMessageId: pricingResult.messageId,
+  });
+  pass("A follow-up on a result is accepted", followUp.success, followUp.text);
+  await waitFor("the follow-up result", () =>
+    mailbox
+      .conversationMessages(lead.id)
+      .some((message) => message.exchange?.direction === "incoming" && message.text === "Done."),
+  );
+  pass(
+    "The follow-up continues the same thread",
+    threads().length === 2 &&
+      thread(pricingThread.id).messages.some((message) => message.text === "Add the yearly prices."),
+  );
+
+  await idle(worker.id);
+  await runCauseEffect(agents.closeTask({ agentId: worker.id, taskId: pricingThread.id }));
+  await ask("thread-reopen", { text: "Add the free plans.", replyToMessageId: pricingResult.messageId });
+  await waitFor("the archived thread to open again", () => threads().some((task) => task.id === pricingThread.id));
+  await idle(worker.id);
+  pass(
+    "A follow-up opens an archived thread again",
+    thread(pricingThread.id).messages.some((message) => message.text === "Add the free plans."),
+  );
+
+  await ask("thread-stopped", { text: "STEP:held-stopped", newThreadTitle: "Stopped" });
+  const stoppedThread = await waitFor("the thread to run", () =>
+    threads().find((task) => task.title === "Stopped" && task.activeTurnId),
+  );
+  await runCauseEffect(agents.stopTask({ agentId: worker.id, taskId: stoppedThread.id }));
+  await resultOf("the user selected Stop for this work");
+  pass("The agent that sent the work learns that the user stopped its thread", true);
+  await runCauseEffect(agents.closeTask({ agentId: worker.id, taskId: stoppedThread.id }));
+
+  const group = await ask("thread-group", {
+    recipientAgentIds: [worker.id, spare.id],
+    text: "Read this.",
+    newThreadTitle: "Group",
+  });
+  const both = await ask("thread-both", {
+    text: "Read this.",
+    newThreadTitle: "Both",
+    replyToMessageId: pricingResult.messageId,
+  });
+  const silent = await ask("thread-silent", { text: "Read this.", newThreadTitle: "Silent", expectsReply: false });
+  pass(
+    "A new thread takes one recipient, no reply reference, and work that expects a result",
+    !group.success && !both.success && !silent.success && threads().length === 2,
+    `${group.text} ${both.text} ${silent.text}`,
+  );
+
+  for (let index = 0; index < 8; index += 1)
+    await ask(`thread-fill-${index}`, { text: `STEP:held-fill-${index}`, newThreadTitle: `Fill ${index}` });
+  const count = threads().length;
+  const refused = await ask("thread-ninth", { text: "STEP:held-ninth", newThreadTitle: "Ninth" });
+  pass(
+    "A ninth unfinished thread is refused, sends nothing and leaves no thread",
+    !refused.success &&
+      threads().length === count &&
+      !mailbox.conversationMessages(lead.id).some((message) => message.text === "STEP:held-ninth"),
+    refused.text,
+  );
+  const lateFollowUp = await ask("thread-late", {
+    text: "One more thing.",
+    replyToMessageId: pricingResult.messageId,
+  });
+  pass(
+    "A follow-up over the limit is refused and does not go to the teammate's own chat",
+    !lateFollowUp.success &&
+      !mailbox.conversationMessages(lead.id).some((message) => message.text === "One more thing."),
+    lateFollowUp.text,
+  );
+  const waiting = threads().filter((task) => task.state === "queued");
+  const [archived, deleted, stopped, cancelled] = waiting;
+  assert.ok(archived && deleted && stopped && cancelled, "The thread limit holds at least four threads.");
+  const [queued] = cancelled.queuedMessages;
+  assert.ok(queued);
+  const ownBefore = (await chat(worker.id)).messages.length;
+  await runCauseEffect(agents.closeTask({ agentId: worker.id, taskId: archived.id }));
+  await runCauseEffect(agents.deleteTask({ agentId: worker.id, taskId: deleted.id }));
+  await runCauseEffect(agents.stopTask({ agentId: worker.id, taskId: stopped.id }));
+  await runCauseEffect(agents.cancelQueuedMessage(worker.id, queued.deliveryId));
+  const stopNotes = () =>
+    mailbox
+      .conversationMessages(lead.id)
+      .filter((message) => message.text.includes("the user selected Stop for this work")).length;
+  await waitFor("the sender to learn of each ended request", () => stopNotes() === 5);
+  const running = threads().find((task) => task.state === "running");
+  assert.ok(running);
+  await runCauseEffect(agents.closeTask({ agentId: worker.id, taskId: running.id }));
+  await waitFor("the sender to learn of the archived running thread", () => stopNotes() === 6);
+  for (let index = 0; index < 8; index += 1) release(`held-fill-${index}`);
+  await idle(worker.id);
+  await idle(lead.id);
+  pass(
+    "A waiting request does not run after its thread is archived, deleted or stopped",
+    (await chat(worker.id)).messages.length === ownBefore &&
+      [archived, deleted, stopped, cancelled, running].every(
+        (task) =>
+          !mailbox
+            .conversationMessages(lead.id)
+            .some((message) => message.text === `Result of held-fill-${task.title.split(" ").at(-1)}`),
+      ),
+  );
+
+  await ask("thread-chatty", { text: "STEP:held-chatty", newThreadTitle: "Chatty" });
+  const chatty = await waitFor("the chatty thread to run", () =>
+    threads().find((task) => task.title === "Chatty" && task.activeTurnId),
+  );
+  const brief = mailbox
+    .conversationMessages(lead.id)
+    .find(({ exchange }) => exchange?.recipientThread?.taskId === chatty.id)?.exchange;
+  assert.ok(brief);
+  const early = await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: worker.id },
+      senderTaskId: chatty.id,
+      recipientAgentIds: [lead.id],
+      text: "Early result.",
+      replyToMessageId: brief.messageId,
+      idempotencyKey: "early-result",
+    }),
+  );
+  await ask("thread-chatty-more", { text: "STEP:held-more", replyToMessageId: early.messageId });
+  const more = await waitFor("the follow-up to wait in the thread", () =>
+    threads()
+      .find((task) => task.id === chatty.id)
+      ?.queuedMessages.find((message) => message.text === "STEP:held-more"),
+  );
+  await runCauseEffect(agents.stopTask({ agentId: worker.id, taskId: chatty.id }));
+  const moreStatus = () => mailbox.getDelivery(more.deliveryId)?.delivery.status;
+  pass(
+    "Stop also ends a follow-up on a result that did not say that it needs no reply",
+    moreStatus() === "cancelled",
+    moreStatus(),
+  );
+  release("held-more");
+  await idle(worker.id);
+  await idle(lead.id);
+
+  const threadStore = new AgentThreadStore(database);
+  const open = () => threadStore.openTaskIds(worker.id, "ordinary");
+  const ownThread = threadStore.create({
+    agentId: worker.id,
+    origin: "user",
+    title: "Own thread",
+    titleSource: "auto",
+  });
+  await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: lead.id },
+      recipientAgentIds: [worker.id],
+      taskId: ownThread.taskId,
+      text: "An answer that is the oldest message left.",
+      replyToMessageId: null,
+      expectsReply: false,
+      idempotencyKey: "own-thread-answer",
+    }),
+  );
+  pass(
+    "A thread that a person started never names a teammate as its starter",
+    mailbox.teammateStarter(worker.id, ownThread.taskId) === null &&
+      mailbox
+        .conversationMessages(lead.id)
+        .every(({ exchange }) => exchange?.recipientThread?.taskId !== ownThread.taskId),
+  );
+  while (open().length < INPUT_LIMITS.agentTasks)
+    threadStore.create({ agentId: worker.id, origin: "user", title: "Filler", titleSource: "auto" });
+  const full = open();
+  const roomy = await ask("thread-roomy", { text: "Read this.", newThreadTitle: "Roomy" });
+  pass(
+    "A new thread archives an idle one when the list of the teammate is full",
+    roomy.success && threads().some((task) => task.title === "Roomy") && full.some((id) => !open().includes(id)),
+    roomy.text,
+  );
 }
 
 async function checkTeammateReads() {
@@ -605,6 +974,58 @@ async function checkTeammateReads() {
   release("reads-released");
   await settle();
   pass("A result for an agent that was deleted is unread", unread(worker.id) === 1, String(unread(worker.id)));
+}
+
+async function checkStudioToolsAfterHelpers() {
+  const project = await runCauseEffect(
+    store.createAgent({ name: "Space race", description: GAME_STUDIO_PROMPT, avatarSeed: "space", avatarHue: null }),
+  );
+  const teammate = await create("Teammate");
+  const playtest = { tool: "playtest_game", args: {} };
+  const previousFile = { tool: "previous_game_file", args: {} };
+  writeFileSync(
+    planFile,
+    JSON.stringify({
+      ...JSON.parse(readFileSync(planFile, "utf8")),
+      "studio-person-test": playtest,
+      "studio-person-file": previousFile,
+      "studio-unknown-test": playtest,
+      "studio-unknown-file": previousFile,
+      "studio-agent-test": playtest,
+      "studio-agent-file": previousFile,
+      "ask-studio-test": {
+        tool: "send_message",
+        args: { recipientAgentIds: [project.id], text: "STEP:studio-agent-test", expectsReply: false },
+      },
+      "ask-studio-file": {
+        tool: "send_message",
+        args: { recipientAgentIds: [project.id], text: "STEP:studio-agent-file", expectsReply: false },
+      },
+    }),
+  );
+  const laterCall = async (step: string) => {
+    await waitFor(`the request ${step}`, () =>
+      agents.listQueue(project.id).deliveries.some(({ text }) => text.includes(`STEP:${step}`)),
+    );
+    await idle(project.id);
+    writeFileSync(`${releasePrefix}${step}`, "");
+    const result = await stepResult(step);
+    return result.text.includes("Only a person's request in ");
+  };
+  for (const tool of ["test", "file"]) {
+    for (const origin of ["person", "unknown"]) {
+      await runCauseEffect(agents.sendMessage({ agentId: project.id, text: `STEP:studio-${origin}-${tool}` }, PERSON));
+      pass(
+        `App Studio ${origin === "person" ? "keeps" : "refuses"} the ${tool} tool in a later turn, request: ${origin}`,
+        (await laterCall(`studio-${origin}-${tool}`)) === (origin === "unknown"),
+      );
+    }
+    await runCauseEffect(agents.sendMessage({ agentId: teammate.id, text: `STEP:ask-studio-${tool}` }, PERSON));
+    pass(
+      `App Studio refuses the ${tool} tool in a later turn, request: teammate`,
+      await laterCall(`studio-agent-${tool}`),
+    );
+  }
 }
 
 const hiddenDeliveries = (agentId: string) =>
@@ -833,7 +1254,11 @@ try {
   );
 
   await checkTeammateReads();
+
+  await checkTeammateThreads();
+  await checkStudioToolsAfterHelpers();
   await checkDeletedPreviews();
+  await checkLongReplyPreviews();
   await checkPreviewOutsideSnapshot();
   await import("./openbot-mcp-remote-e2e");
   const { checkOpenBotMcp } = await import("./openbot-mcp-e2e");

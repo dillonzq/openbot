@@ -29,6 +29,8 @@ export const messages = {
   "status.agent.modelSwitchedForLimit": "已达到用量上限。已切换到 {model}。",
   "status.agent.modelSwitchedForLimitStartedWork":
     "工作开始后已达到用量上限，因此已在备用模型先后顺序中第一个可用的 {model} 上继续工作。",
+  "status.agent.modelSwitchedForLowUsage": "{previous} 的剩余用量不超过 {percent}%。已切换到 {model}。",
+  "status.agent.modelReturnedWithoutBackup": "没有可用的备用模型。已切换回 {model}。",
   "status.agent.modelReturnedAfterLimit": "用量上限已结束。已切换回 {model}。",
   "status.agent.modelTriedAfterLimit": "已切换回 {model} 以重试。服务商未显示用量上限是否已结束。",
   "status.agent.routineSkippedRunOpen": "已跳过：上一次运行尚未结束",
@@ -39,6 +41,7 @@ export const messages = {
   "status.agent.routineSkippedRunWaitsComputer": "已跳过：上一次运行在等待运行 OpenBot 的电脑空出资源",
   "status.agent.routineSkippedRunWaitsProvider": "已跳过：上一次运行在等待服务商启动",
   "status.agent.routineSkippedUsageLimit": "已跳过：已达到使用额度上限",
+  "status.agent.routineSkippedNotRunning": "已跳过：OpenBot 当时未在运行",
   "status.agent.modelSwitchedForError": "服务商出错。已切换到 {model}。",
   "status.agent.modelSwitchedForNoAnswer": "{previous} 结束本轮对话时没有给出回答。已切换到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
@@ -192,7 +195,7 @@ export const messages = {
   "status.agent.meetStepCamera": "正在准备头像摄像头。",
   "status.agent.meetStepOpen": "正在打开会议。",
   "status.agent.meetStepName": "正在输入访客名称 {guest}。",
-  "status.agent.meetStepRequest": "正在以 {guest} 的身份请求进入 Google Meet。",
+  "status.agent.meetStepRequest": "正在以 {guest} 的身份请求加入 Google Meet。",
   "status.agent.meetStepAdmit": "已请求加入。请在 Google Meet 中准许 {guest} 加入。",
   "status.agent.meetFormTimeout": "Google Meet 在 45 秒内没有显示访客表单。请检查该会议是否允许访客。",
   "status.agent.meetRequestTimeout": "Google Meet 没有确认 {guest} 的加入请求。",
@@ -208,6 +211,9 @@ export const messages = {
   "status.agent.meetEnded": "Google Meet 转录已结束。",
   "status.agent.meetDeclined": "Google Meet 拒绝了访客访问。请先让主持人允许访客，然后再试。",
   "status.agent.meetFailed": "Google Meet 已停止。请检查链接、访客访问权限和本地语音模型。",
+  "status.agent.meetNotStarted": "Google Meet 通话未能开始。请几分钟后重试。",
+  "status.agent.meetStoppedAt": "Google Meet 在此步骤停止：{detail}",
+  "status.agent.meetStoppedWaiting": "{guest} 等待加入时，Google Meet 已停止。",
   "status.agent.meetInterrupted": "OpenBot 在该通话期间重新启动了。请重新连接以再次加入。",
   "status.agent.meetMissing": "该通话不可用。请再次发送 Google Meet 链接。",
   "status.agent.meetUsage":

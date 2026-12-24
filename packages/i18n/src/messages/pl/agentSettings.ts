@@ -108,7 +108,12 @@ export const messages = {
     "Gdy {model} osiągnie limit użycia, zanim {name} zacznie pisać, {name} zapyta cię, którego modelu użyć.",
   "agentSettings.backupModels.introAutomatic":
     "Gdy {model} osiągnie limit użycia lub wydatków, {name} przełączy się na pierwszy dostępny model w kolejności. {name} może się też przełączyć, gdy {model} zawiedzie z powodu błędu dostawcy.",
+  "agentSettings.backupModels.introLowUsage":
+    "Gdy modelowi {model} zostanie najwyżej {percent} limitu użycia, {name} zacznie następną wiadomość na pierwszym dostępnym modelu w kolejności. Po odnowieniu limitu wróci na {model}. {name} może się też przełączyć, gdy {model} zawiedzie z powodu błędu dostawcy.",
   "agentSettings.backupModels.ask": "Pytaj przed przełączeniem",
+  "agentSettings.backupModels.switchAt": "Przełącz, gdy",
+  "agentSettings.backupModels.switchAtLimit": "Limit osiągnięty",
+  "agentSettings.backupModels.switchAtPercent": "Zostało {percent}",
   "agentSettings.backupModels.order": "Kolejność",
   "agentSettings.backupModels.listLabel": "Modele zapasowe w kolejności",
   "agentSettings.backupModels.position": "Model zapasowy {position}",
@@ -242,7 +247,12 @@ export const messages = {
   "agentSettings.fullAccess.askConfirm": "Najpierw pytaj",
   "agentSettings.links.usage": "Użycie",
   "agentSettings.links.apps": "Aplikacje",
-  "agentSettings.links.appsScope": "Wszyscy agenci",
+  "agentSettings.links.appsCount": {
+    one: "{used} z {count} aplikacji",
+    few: "{used} z {count} aplikacji",
+    many: "{used} z {count} aplikacji",
+    other: "{used} z {count} aplikacji",
+  },
   "agentSettings.links.memories": "Wspomnienia",
   "agentSettings.links.memoriesCount": {
     one: "Zapisane: {count}",
@@ -277,8 +287,10 @@ export const messages = {
   "agentSettings.checkIn.failed": "Nie udało się zmienić sprawdzania. Spróbuj ponownie.",
   "agentSettings.runtime.workspaceNote":
     "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt i sieć pozostają dostępne.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt pozostaje dostępny, ale polecenia nie mogą łączyć się bezpośrednio z innymi komputerami, na przykład przez ssh lub z bazą danych. Do takich połączeń wybierz pełny dostęp.",
   "agentSettings.runtime.workspaceEnforcedCommand":
-    "Polecenie, które musi zapisać poza tymi folderami, najpierw zapyta cię o zgodę.",
+    "Polecenie, które musi zapisać poza tymi folderami lub na Macu potrzebuje GPU, najpierw zapyta cię o zgodę. Jeśli się zgodzisz, tylko to polecenie działa poza piaskownicą.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Edycja pliku poza tymi folderami najpierw zapyta cię o zgodę. Polecenie nie może zapisać poza nimi.",
   "agentSettings.runtime.workspaceUnlimited":

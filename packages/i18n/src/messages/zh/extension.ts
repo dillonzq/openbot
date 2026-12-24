@@ -60,6 +60,8 @@ export const messages = {
   "extension.chat.empty": "有什么都可以问 {name}。",
   "extension.chat.loadFailed": "无法加载该对话。",
   "extension.chat.sendFailed": "消息未发送。",
+  "extension.chat.queued": "排队中",
+  "extension.chat.sendNowFailed": "现在无法发送这条消息。助手完成后会收到它。",
   "extension.chat.dictation.start": "听写消息",
   "extension.chat.dictation.stop": "停止听写",
   "extension.chat.dictation.transcribing": "服务器正在生成文字…",

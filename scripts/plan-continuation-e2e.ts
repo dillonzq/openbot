@@ -10,6 +10,7 @@ import {
   type AgentEvent,
   type BrowserSnapshot,
   type ConversationMessage,
+  type GeminiLiveEvent,
   isAgentAnswer,
   NO_ANSWER_NOTICE_ITEM_TYPE,
   PLAN_CONTINUATION_ITEM_TYPE,
@@ -77,8 +78,11 @@ interface FakeTurn {
   noAnswer?: boolean;
   cutOff?: string;
   dropsBeforeOutput?: boolean;
+  compacts?: boolean;
+  exits?: boolean;
   delayMs?: number;
   holdUntil?: string;
+  streams?: string[];
   takesSteer?: boolean;
   showsCalls?: boolean;
   background?: string;
@@ -93,6 +97,13 @@ interface FakeTurn {
   exitOn?: "note" | "approval";
   screenshots?: string[];
   snapshots?: string[];
+  toolSteps?: {
+    namespace: string;
+    tool: string;
+    arguments: Record<string, string | number | Record<string, string | number>>;
+    error?: string;
+    result?: string;
+  }[];
   calls?: {
     namespace?: string;
     tool: string;
@@ -143,6 +154,11 @@ const log = (entry) => fs.appendFileSync(LOG, JSON.stringify(entry) + "\\n");
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const finish = (turn) => {
   timers.delete(turn.turnId);
+  if (turn.script.streams && turn.script.streams.length > 0) {
+    const delta = turn.script.streams.shift();
+    write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: "message-" + turn.turnId, delta } });
+    return timers.set(turn.turnId, setTimeout(() => finish(turn), 30));
+  }
   const plan = (turn.script.steps || []).map(([step, status]) => ({ step, status }));
   if (plan.length > 0 || turn.script.planUpdate === "cleared") write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, plan } });
   if (turn.script.planUpdate === "untracked") write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, untracked: true } });
@@ -166,13 +182,24 @@ const finish = (turn) => {
     const step = { type: "dynamicToolCall", id: "snapshot-" + turn.turnId + "-" + index, namespace: "openbot_browser", tool: "snapshot", arguments: { tabId: "receipt" }, status: "completed", success: true, contentItems: [{ type: "inputText", text }] };
     write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
   });
+  (turn.script.toolSteps || []).forEach(({ error, result, ...call }, index) => {
+    const step = { type: "dynamicToolCall", id: "tool-step-" + turn.turnId + "-" + index, ...call, status: error ? "failed" : "completed", success: !error, contentItems: [{ type: "inputText", text: error || result }] };
+    write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
+  });
   (turn.script.showsCalls ? turn.shownCalls : []).forEach((call, index) => {
     const step = { type: "dynamicToolCall", id: "call-item-" + turn.turnId + "-" + index, namespace: "openbot", tool: call.tool, arguments: call.arguments, status: "completed", success: true, contentItems: [{ type: "inputText", text: "Sent." }] };
     write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
   });
   const item = { type: "agentMessage", id: "message-" + turn.turnId, text: turn.script.answer || "Done.", phase: "final_answer" };
+  if (turn.script.exits) {
+    write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: item.id, delta: "First part" } });
+    return setTimeout(() => process.exit(1), 300);
+  }
   if (turn.script.cutOff) {
-    if (!turn.script.dropsBeforeOutput) write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: item.id, delta: "First part" } });
+    if (turn.script.compacts) {
+      write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item } });
+      write({ method: "item/started", params: { threadId: turn.threadId, turnId: turn.turnId, item: { type: "contextCompaction", id: "compaction-" + turn.turnId } } });
+    } else if (!turn.script.dropsBeforeOutput) write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: item.id, delta: "First part" } });
     write({ method: "error", params: { threadId: turn.threadId, turnId: turn.turnId, willRetry: false, error: { message: turn.script.cutOff, codexErrorInfo: "other" } } });
     return write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "failed", error: { message: turn.script.cutOff } } } });
   }
@@ -428,6 +455,8 @@ function openService(dataPath = userData, vaultItems: VaultItems | null = null, 
     finishCheck,
     vaultItems,
     agentApiKeys: new AgentApiKeys(join(root, "agent-api-keys")),
+    geminiLiveKey: () => "gemini-test-key",
+    geminiLiveFetch: async () => Response.json({ name: "auth_tokens/test" }),
   });
   const events: AgentEvent[] = [];
   service.on("event", (event) => events.push(event));
@@ -1546,6 +1575,48 @@ try {
       return { results };
     },
   );
+
+  await check("a teammate that only acknowledges a follow-up request works once more (#18340)", async () => {
+    const { lead, worker, turnsOfWorker, toLead, idle } = await delegate("Followed", [
+      { steps: [], commands: ["fix parser"], answer: DELEGATED_RESULT },
+    ]);
+    await waitFor("the first result", () => toLead().length > 0);
+    await idle();
+    const first = current.service.listQueue(lead.id).deliveries.find((delivery) => delivery.text === DELEGATED_RESULT);
+    assert.ok(first, "The lead has the first result.");
+    const followUpResult = "Status: done\nResult: The lexer is fixed.\nEvidence: lexer.ts";
+    const followUp = plan(
+      { steps: [], answer: "Understood. I will do it now." },
+      { steps: [], commands: ["fix lexer"], answer: followUpResult },
+    );
+    const id = await send(
+      lead.id,
+      `Get the lexer fixed too. ${plan({
+        steps: [],
+        answer: "I asked the worker again.",
+        calls: [
+          {
+            tool: "send_message",
+            arguments: {
+              recipientAgentIds: [worker.id],
+              text: `${followUp} Now fix the lexer.`,
+              replyToMessageId: first.messageId,
+            },
+          },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    await waitFor("the follow-up result", () => toLead().length > 1);
+    await idle();
+    assert.deepEqual(toLead(), [DELEGATED_RESULT, followUpResult], "Only the results go back.");
+    assert.deepEqual(
+      turnsOfWorker().map((turn) => turn.text.includes(ACKNOWLEDGED_NOTE)),
+      [false, false, true],
+      "The follow-up gets one more turn, with the note.",
+    );
+    return { toLead: toLead() };
+  });
 
   await check(
     "a teammate that acknowledges two times does not continue again, and its reply goes back once",
@@ -4305,6 +4376,48 @@ try {
     return { turns: turns.length, checks: ran.length };
   });
 
+  await check("a thread that is read during a reply shows each part of the reply one time", async () => {
+    const agent = await createAgent("ThreadReader");
+    const parts = Array.from({ length: 40 }, (_, index) => `Part ${index}. `);
+    const answer = parts.join("").trimEnd();
+    const since = current.events.length;
+    const task = await runCauseEffect(
+      current.service.startTask({
+        agentId: agent.id,
+        text: `Write the parts. ${plan({ steps: [], streams: parts, answer })}`,
+      }),
+    );
+    const reads: { text: string; messageId: string; revision: number; nextEvent: number }[] = [];
+    await waitFor("the reply to end", () => {
+      const thread = current.service.readTask(agent.id, task.id);
+      const message = thread.messages.find((item) => item.author === "assistant" && item.text.startsWith("Part 0."));
+      if (!message) return false;
+      if (message.status !== "streaming") return true;
+      reads.push({
+        text: message.text,
+        messageId: message.id,
+        revision: thread.revision,
+        nextEvent: current.events.length,
+      });
+      return false;
+    });
+    assert.ok(reads.length > 5, "The thread is read during the reply.");
+    const deltas = current.events
+      .map((event, index) => ({ event, index }))
+      .slice(since)
+      .flatMap(({ event, index }) => (event.type === "agent-task-conversation-delta" ? [{ ...event, index }] : []));
+    assert.ok(deltas.length > 5, "The reply arrives in parts.");
+    for (const read of reads) {
+      const later = deltas
+        .filter((delta) => delta.messageId === read.messageId && delta.index >= read.nextEvent)
+        .filter((delta) => delta.revision > read.revision)
+        .map((delta) => delta.delta)
+        .join("");
+      assert.equal((read.text + later).trimEnd(), answer, "A read and the later parts give the reply one time.");
+    }
+    return { reads: reads.length, deltas: deltas.length };
+  });
+
   await check("a routine run does not continue", async () => {
     const agent = await createAgent("Routine");
     const routine = current.service.createRoutine(
@@ -5416,6 +5529,214 @@ try {
     },
   );
 
+  await check("a Gemini live voice call in a side thread keeps its request and answer in that thread", async () => {
+    const agent = await createAgent("Voicethread");
+    const task = await runCauseEffect(
+      current.service.startTask({ agentId: agent.id, text: `Start. ${plan({ steps: [], answer: "Started." })}` }),
+    );
+    const threadTexts = () => current.service.readTask(agent.id, task.id).messages.map((message) => message.text);
+    await waitFor("the called thread to start", () => threadTexts().includes("Started."));
+    await assert.rejects(
+      runCauseEffect(current.service.startGeminiLive({ agentId: agent.id, taskId: "openbot-thread-gone" })),
+    );
+    const { sessionId } = await runCauseEffect(current.service.startGeminiLive({ agentId: agent.id, taskId: task.id }));
+    const answers: string[] = [];
+    const onVoice = (event: GeminiLiveEvent) => {
+      if (event.type === "answer" && event.sessionId === sessionId) answers.push(event.text);
+    };
+    current.service.on("geminiLive", onVoice);
+    const request = `Update the media page. ${plan({ steps: [], answer: "The media page is new." })}`;
+    await runCauseEffect(current.service.askGeminiLive({ sessionId, callId: "thread-call", request, heard: [] }));
+    await waitFor("the spoken answer of the thread", () => answers.length > 0);
+    current.service.off("geminiLive", onVoice);
+    await runCauseEffect(current.service.stopGeminiLive(sessionId));
+    assert.deepEqual(answers, ["The media page is new."]);
+    assert.ok(threadTexts().includes(request) && threadTexts().includes("The media page is new."));
+    const main = await runCauseEffect(current.service.readConversation(agent.id));
+    assert.ok(
+      main.messages.every((message) => !message.text.includes("media page")),
+      "The main chat gets nothing.",
+    );
+    return { answers };
+  });
+
+  await check(
+    "a Gemini live voice request gets its answers once, after the finish check and the continuation",
+    async () => {
+      const stoppedNote = "The user stopped the agent before it finished.";
+      const gap = (missing: string): Verdict => ({ verdict: "continue", missing, delayMs: 3_000 });
+      const call = async (name: string) => {
+        const agent = await createAgent(name);
+        const session = await runCauseEffect(current.service.startGeminiLive({ agentId: agent.id }));
+        const answers: [string, string][] = [];
+        const onVoice = (event: GeminiLiveEvent) => {
+          if (event.type === "answer" && event.sessionId === session.sessionId)
+            answers.push([event.callId, event.text]);
+        };
+        current.service.on("geminiLive", onVoice);
+        const mark = loggedTurns().length;
+        const checks = loggedChecks().length;
+        return {
+          agent,
+          sessionId: session.sessionId,
+          answers,
+          turns: () => turnsSince(mark),
+          ask: (callId: string, request: string) =>
+            runCauseEffect(current.service.askGeminiLive({ sessionId: session.sessionId, callId, request, heard: [] })),
+          checkRuns: () => waitFor(`${name}: the finish check`, () => loggedChecks().length > checks),
+          said: (count: number) => waitFor(`${name}: the spoken answers`, () => answers.length >= count),
+          stop: (turnId: string | undefined) => {
+            assert.ok(turnId, `${name}: a turn ran.`);
+            return runCauseEffect(current.service.interrupt(agent.id, turnId));
+          },
+          hangUp: async () => {
+            await runCauseEffect(current.service.stopGeminiLive(session.sessionId));
+            current.service.off("geminiLive", onVoice);
+          },
+        };
+      };
+      const partOne = { steps: [], commands: ["fix a.ts"], answer: "I fixed a.ts." } satisfies FakeTurn;
+      const partTwo = { steps: [], commands: ["fix b.ts"], answer: "I fixed b.ts.", delayMs: 3_000 } satisfies FakeTurn;
+
+      const continued = await call("Voicegap");
+      await continued.ask(
+        "gap",
+        `Fix two files. ${verdicts(gap("Fix b.ts."), { verdict: "done" })} ${plan(partOne, partTwo)}`,
+      );
+      await continued.checkRuns();
+      assert.deepEqual(continued.answers, [], "The voice waits while the check runs.");
+      await waitFor("the voice continuation", () => continued.turns().length === 2);
+      assert.deepEqual(continued.answers, [], "The voice waits while the agent continues.");
+      await continued.said(1);
+      assert.deepEqual(continued.answers, [["gap", "I fixed a.ts. I fixed b.ts."]]);
+      await continued.hangUp();
+
+      const complete = await call("Voicedone");
+      await complete.ask("done", `Fix one file. ${verdicts({ verdict: "done", delayMs: 3_000 })} ${plan(partOne)}`);
+      await complete.checkRuns();
+      assert.deepEqual(complete.answers, [], "The voice waits for a check that finds nothing.");
+      await complete.said(1);
+      assert.deepEqual(complete.answers, [["done", "I fixed a.ts."]]);
+      await complete.hangUp();
+
+      const stoppedCheck = await call("Voicestopcheck");
+      await stoppedCheck.ask(
+        "stop-check",
+        `Fix some files. ${verdicts({ verdict: "continue", missing: "Fix c.ts.", delayMs: 20_000 })} ${plan(partOne)}`,
+      );
+      await stoppedCheck.checkRuns();
+      await stoppedCheck.stop(stoppedCheck.turns()[0]?.turnId);
+      await stoppedCheck.said(1);
+      assert.deepEqual(
+        stoppedCheck.answers,
+        [["stop-check", "I fixed a.ts."]],
+        "A Stop during the check gives the answer.",
+      );
+      await stoppedCheck.hangUp();
+
+      const stoppedWork = await call("Voicestopwork");
+      await stoppedWork.ask(
+        "stop-work",
+        `Fix more files. ${verdicts(gap("Fix d.ts."))} ${plan(partOne, { ...partTwo, delayMs: 20_000 })}`,
+      );
+      await waitFor("the stopped continuation", () => stoppedWork.turns().length === 2);
+      await stoppedWork.stop(stoppedWork.turns()[1]?.turnId);
+      await stoppedWork.said(1);
+      assert.deepEqual(stoppedWork.answers, [["stop-work", `I fixed a.ts. ${stoppedNote}`]]);
+      await stoppedWork.hangUp();
+
+      const joined = await call("Voicejoined");
+      await joined.ask(
+        "first",
+        `Fix the joined files. ${verdicts(gap("Fix e.ts."), { verdict: "done" })} ${plan(partOne, { ...partTwo, delayMs: 3_000, takesSteer: true })}`,
+      );
+      await waitFor("the joined continuation", () => joined.turns().length === 2);
+      await joined.ask("second", "Use tabs.");
+      await joined.said(2);
+      assert.deepEqual(
+        joined.answers,
+        [
+          ["first", "I fixed a.ts."],
+          ["second", "I fixed b.ts."],
+        ],
+        "The newer request gets the shared answer, and the first request keeps its own.",
+      );
+      await joined.hangUp();
+
+      const says = async (name: string, turns: FakeTurn[], expected: string, ...checks: Verdict[]) => {
+        const voice = await call(name);
+        await voice.ask(name, `Explain it. ${checks.length > 0 ? `${verdicts(...checks)} ` : ""}${plan(...turns)}`);
+        await voice.said(1);
+        assert.deepEqual(voice.answers, [[name, expected]], `${name}: the voice says each part once.`);
+        await voice.hangUp();
+      };
+      const whole = { steps: [], answer: "First part and the rest." } satisfies FakeTurn;
+      await says("Voicedropped", [{ steps: [], cutOff: STREAM_DROPPED }, whole], "First part and the rest.");
+      await says("Voicecut", [{ steps: [], cutOff: CUT_OFF }, whole], "First part and the rest.");
+      await says(
+        "Voicecheckedcut",
+        [partOne, { ...partTwo, delayMs: 5, cutOff: STREAM_DROPPED }, whole],
+        "I fixed a.ts. First part and the rest.",
+        { verdict: "continue", missing: "Fix f.ts." },
+        { verdict: "done" },
+      );
+      await says("Voiceexited", [{ steps: [], commands: ["read it"], exits: true }], "Done.");
+      await says(
+        "Voicecompacted",
+        [
+          { ...partOne, compacts: true, cutOff: STREAM_DROPPED },
+          { ...partTwo, delayMs: 5 },
+        ],
+        "I fixed a.ts. I fixed b.ts.",
+      );
+      await says(
+        "Voiceplanstep",
+        [
+          {
+            ...partOne,
+            steps: [
+              ["Fix a.ts", "completed"],
+              ["Fix b.ts", "inProgress"],
+            ],
+          },
+          {
+            ...partTwo,
+            delayMs: 5,
+            steps: [
+              ["Fix a.ts", "completed"],
+              ["Fix b.ts", "completed"],
+            ],
+          },
+        ],
+        "I fixed a.ts. I fixed b.ts.",
+        { verdict: "continue", missing: "Fix b.ts." },
+        { verdict: "done" },
+      );
+      await says(
+        "Voiceannounced",
+        [
+          { ...partOne, answer: "I will open the second page now." },
+          { ...partTwo, delayMs: 5 },
+        ],
+        "I fixed b.ts.",
+        { verdict: "done" },
+      );
+
+      const ended = await call("Voiceended");
+      await ended.ask("ended", `Fix the last file. ${verdicts({ verdict: "done", delayMs: 20_000 })} ${plan(partOne)}`);
+      await ended.checkRuns();
+      await runCauseEffect(current.service.stopGeminiLive(ended.sessionId));
+      await ended.stop(ended.turns()[0]?.turnId);
+      await waitFor(
+        "the agent is free after the call",
+        () => !current.service.workingAgents().some((working) => working.id === ended.agent.id),
+      );
+      assert.deepEqual(ended.answers, [], "An ended call gets no answer.");
+      await ended.hangUp();
+      return { continued: continued.answers, stopped: stoppedWork.answers, joined: joined.answers };
+    },
+  );
+
   await check("a Stop or a new message during a slow finish check ends the check at once", async () => {
     const slow = (missing: string): Verdict => ({ verdict: "continue", missing, delayMs: 20_000 });
     const quick = 8_000;
@@ -6316,6 +6637,126 @@ try {
     const insideLinked = await stepsShown(join(linkFree, "smoke-temp"));
     assert.equal(insideLinked, "- [in folder smoke-temp] cat > README.md");
     return { inside, workspace, linked, insideLinked };
+  });
+
+  await check("the finish check shows the inputs of a tool only when that tool failed in the turn", async () => {
+    const agent = await createAgent("Finder");
+    const stepsShown = async (toolSteps: NonNullable<FakeTurn["toolSteps"]>) => {
+      const checks = loggedChecks().length;
+      const mark = loggedTurns().length;
+      const id = await send(
+        agent.id,
+        `Find mango in the past chats. ${verdicts({ verdict: "done", missing: "" })} ${plan({ steps: [], toolSteps, answer: "No past chat has mango." })}`,
+      );
+      assert.equal(await settled(id), "completed");
+      assert.equal(turnsSince(mark).length, 1, "The request ends with one answer.");
+      const text = loggedChecks()[checks]?.text ?? "";
+      const steps = /<tool-steps>\n([\s\S]*?)\n<\/tool-steps>/.exec(text)?.[1]?.split("\n") ?? [];
+      return { steps, explained: text.includes("Compare the inputs") };
+    };
+    const search = (
+      limit: number,
+      outcome: { error: string } | { result: string },
+      scope: Record<string, string> = {},
+    ) => ({
+      namespace: "openbot",
+      tool: "tool_call",
+      arguments: { name: "openbot.history_search", arguments: { query: "mango", limit, ...scope } },
+      ...outcome,
+    });
+    const listed = { namespace: "shop", tool: "list_orders", arguments: { page: 1 }, result: "No orders." };
+    const retried = await stepsShown([
+      search(50, { error: "The limit is too big." }),
+      listed,
+      search(10, { result: "No match." }),
+    ]);
+    assert.deepEqual(retried, {
+      steps: [
+        '- openbot.history_search with input {"query":"mango","limit":50} (failed: The limit is too big.)',
+        "- shop.list_orders → No orders.",
+        '- openbot.history_search with input {"query":"mango","limit":10} → No match.',
+      ],
+      explained: true,
+    });
+    const worked = await stepsShown([search(10, { result: "No match." }), listed]);
+    assert.deepEqual(worked, {
+      steps: ["- openbot.history_search → No match.", "- shop.list_orders → No orders."],
+      explained: false,
+    });
+    const messages = [{ messageId: "m1", author: "user", text: `Find mango in the past chats. ${"x".repeat(200)}` }];
+    interface SearchResult {
+      messages?: typeof messages;
+      threads?: string[];
+      more?: boolean;
+      nextCursor?: string | null;
+      skippedChats?: number;
+      searchedNewestChats?: number;
+    }
+    const summarized = async (result: SearchResult, scope?: Record<string, string>) =>
+      (await stepsShown([search(10, { result: JSON.stringify(result) }, scope)])).steps[0]?.split(/(?<=\{)"/)[0];
+    const summaries = {
+      allChats: await summarized({ messages, more: false }),
+      allChatsMore: await summarized({ messages, more: true }),
+      oneChat: await summarized({ messages, nextCursor: null }, { taskId: "main" }),
+      oneChatMore: await summarized({ messages, nextCursor: "older" }, { taskId: "main" }),
+      timeWindow: await summarized({ messages, more: false }, { after: "24h" }),
+      lastPage: await summarized({ messages, nextCursor: null }, { cursor: "older" }),
+      skippedChat: await summarized({ messages, more: false, skippedChats: 1 }),
+      newestChats: await summarized({ messages, more: true, searchedNewestChats: 8 }),
+      newestInWindow: await summarized({ messages, more: true, searchedNewestChats: 8 }, { after: "24h" }),
+      unknownCall: (
+        await stepsShown([
+          {
+            namespace: "openbot",
+            tool: "history_search",
+            arguments: { wrapped: { query: "mango" } },
+            result: JSON.stringify({ messages, more: false }),
+          },
+        ])
+      ).steps[0]?.split(/(?<=\{)"/)[0],
+      noMatch: await summarized({ messages: [], more: false }),
+      chatList: await summarized({ threads: [], nextCursor: null }),
+      unknown: await summarized({ messages }),
+    };
+    const shown = (fact: string) => `- openbot.history_search → ${fact}{`;
+    assert.deepEqual(summaries, {
+      allChats: shown("all matches, the tool reports no more: 1 message. "),
+      allChatsMore: shown("part of the matches, the tool reports more: 1 message. "),
+      oneChat: shown("only matches in one chat, the tool reports no more: 1 message. "),
+      oneChatMore: shown("part of the matches, the tool reports more: 1 message. "),
+      timeWindow: shown("only matches in a time window, the tool reports no more: 1 message. "),
+      lastPage: shown("only matches in the last page, the tool reports no more: 1 message. "),
+      skippedChat: shown("only matches in the chats that OpenBot could read, the tool reports no more: 1 message. "),
+      newestChats: shown(
+        "all matches in the main chat and the 8 newest chats, the tool reports no more there: 1 message. ",
+      ),
+      newestInWindow: shown(
+        "only matches in the main chat and the 8 newest chats, a time window, the tool reports no more there: 1 message. ",
+      ),
+      unknownCall: shown("only matches in what this step searched, the tool reports no more: 1 message. "),
+      noMatch: shown(""),
+      chatList: shown(""),
+      unknown: shown(""),
+    });
+    const order = (orderId: number, outcome: { error: string } | { result: string }) => ({
+      namespace: "shop",
+      tool: "update_order",
+      arguments: { orderId, note: "leave at the door ".repeat(60) },
+      ...outcome,
+    });
+    const longInputs = await stepsShown([order(101, { error: "Timed out." }), order(102, { result: "Saved." })]);
+    assert.match(
+      String(longInputs.steps[0]),
+      /^- shop\.update_order with input \{"orderId":101,"note":"leave .*Timed out/,
+    );
+    assert.match(String(longInputs.steps[1]), /^- shop\.update_order with input \{"orderId":102,"note":"leave .*Saved/);
+    const secret = await stepsShown([
+      { namespace: "shop", tool: "sign_in", arguments: { user: "ada", password: "plum-tree-42" }, error: "Refused." },
+    ]);
+    assert.deepEqual(secret.steps, [
+      '- shop.sign_in with input {"user":"ada","password":"[redacted]"} (failed: Refused.)',
+    ]);
+    return { retried, worked, summaries, longInputs, secret };
   });
 
   await check("a restart while a continuation waits completes the request with no new turn", async () => {

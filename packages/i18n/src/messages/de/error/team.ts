@@ -86,6 +86,7 @@ export const messages = {
   "error.team.routineCheckScriptsUnsupported":
     "Prüfskripte für Routinen werden von dieser Verbindung nicht unterstützt.",
   "error.team.routineEndTimesUnsupported": "Endzeiten für Routinen werden von dieser Verbindung nicht unterstützt.",
+  "error.team.routineModelsUnsupported": "Modelle für Routinen werden von dieser Verbindung nicht unterstützt.",
   "error.team.historyDeleteUnsupported": "Diese Verbindung unterstützt das Löschen des Verlaufs nicht.",
   "error.team.channelTaskCancelUnsupported": "Diese Verbindung unterstützt das Abbrechen von Kanalaufgaben nicht.",
   "error.team.membersCannotDeleteChannels": "Mitglieder können keine Kanäle löschen.",
@@ -177,6 +178,8 @@ export const messages = {
   "error.team.hostKeyRotationUnsupported": "Diese Verbindung unterstützt keine Änderung des Serverschlüssels.",
   "error.team.localServersUnsupported": "Diese Verbindung unterstützt keine Server auf diesem Computer.",
   "error.team.routineResultsUnsupported": "Diese Verbindung unterstützt keine Ziele für Routinen.",
+  "error.team.agentSkillLimitUnsupported": "Diese Verbindung unterstützt das Fähigkeitenlimit der Agenten nicht.",
+  "error.team.newAgentSkillsUnsupported": "Diese Verbindung unterstützt keine Fähigkeiten für neue Agenten.",
   "error.team.agentMemoryLimitUnsupported": "Diese Verbindung unterstützt das Erinnerungslimit der Agenten nicht.",
   "error.team.retentionUnsupported": "Diese Verbindung unterstützt die Einstellungen der Datenaufbewahrung nicht.",
   "error.team.agentMemoryArchiveUnsupported":
@@ -195,6 +198,7 @@ export const messages = {
     "Diese Verbindung unterstützt die Komprimierungsgröße für diesen Anbieter nicht.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Diese Verbindung unterstützt das Komprimieren vor Ablauf des Caches nicht.",
+  "error.team.appStudioUnsupported": "Diese Verbindung unterstützt die App Studio-Einstellung nicht.",
   "error.team.backgroundCompactionUnsupported": "Diese Verbindung unterstützt die Komprimierung im Hintergrund nicht.",
   "error.team.promptSuggestionsUnsupported": "Diese Verbindung unterstützt keine Vorschläge für die nächste Nachricht.",
   "error.team.mediaApprovalCreditsUnsupported": "Diese Verbindung unterstützt die Credit-Freigabegrenze nicht.",
