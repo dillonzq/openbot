@@ -539,6 +539,14 @@ export const messages = {
   "mobile.server.members.permanentLimit": "Cabut tautan undangan permanen sebelum membuat tautan baru.",
   "mobile.server.members.full":
     "Server ini telah mencapai batas {limit} anggota. Hapus satu anggota untuk mengundang orang baru.",
+  "mobile.server.members.planFull": {
+    other:
+      "Paket server ini mengizinkan {count} anggota, termasuk pemilik. Untuk mengundang lebih banyak orang, ganti paket di OpenBot di komputer Anda.",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    other:
+      "Paket server ini mengizinkan {count} anggota, termasuk pemilik. Untuk mengundang lebih banyak orang, minta pemilik mengganti paket.",
+  },
   "mobile.server.members.inviteUsed": "Undangan diterima. Anggota telah bergabung ke server ini.",
   "mobile.server.members.inviteSent": "Undangan dikirim ke {email}.",
   "mobile.server.members.permanentCreated":
@@ -575,6 +583,7 @@ export const messages = {
   "mobile.server.route.storage": "Penyimpanan",
   "mobile.server.route.storageFiles": "Semua file",
   "mobile.server.storage.group.workspaces": "Ruang kerja agen",
+  "mobile.server.storage.group.shared": "Folder bersama",
   "mobile.server.storage.group.files": "File obrolan",
   "mobile.server.storage.group.chats": "Riwayat obrolan",
   "mobile.server.storage.group.downloads": "Unduhan",
@@ -1457,6 +1466,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.disconnectEffect":
     "Pengguna tidak dapat lagi menghubungi agen Anda melalui {number}.",
   "mobile.server.connectors.whatsapp.removeEffectKept": "Percakapan dan WhatsApp Orchestrator tetap ada di OpenBot.",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "Percakapan dan WhatsApp Orchestrator tetap ada di OpenBot. Anda dapat menghapus agen jika tidak lagi membutuhkannya.",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "Ini nomor terakhir, jadi WhatsApp Orchestrator dan percakapannya dihapus dari OpenBot.",
   "mobile.server.connectors.whatsapp.keep": "Tetap tertaut",

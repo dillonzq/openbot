@@ -392,6 +392,8 @@ export const messages = {
     "{provider} n'a pas accepté l'espace de travail sélectionné. Reconnectez-vous et choisissez votre compte personnel ou un autre espace de travail.",
   "error.provider.codexThreadInUse":
     "Une autre application Codex a ouvert cette conversation, par exemple l'application de bureau Codex, Codex CLI ou une extension d'IDE. Une seule application à la fois peut écrire dans une conversation Codex. Fermez la conversation dans cette application, puis renvoyez votre message.",
+  "error.provider.codexManagedPolicyRefused":
+    "La politique Codex de votre organisation n'autorise pas l'accès qu'utilise cet agent. Demandez à votre administrateur de modifier la politique ou choisissez un autre fournisseur pour cet agent.",
   "error.provider.realtimeLimitZero":
     "Linux a arrêté le fournisseur, car OpenBot a une limite de CPU en temps réel de 0. Cette limite vient de votre système. Installez et démarrez rtkit (`rtkit-daemon`), exécutez `systemctl --user restart xdg-desktop-portal`, puis redémarrez OpenBot. Redémarrer seulement xdg-desktop-portal ne suffit pas tant que rtkit est absent.",
   "error.provider.cpuUnsupported":
@@ -591,10 +593,16 @@ export const messages = {
     "La clé API Anthropic n'a pas de crédit API. Un forfait Claude ne paie pas les requêtes faites avec une clé API. Ajoutez du crédit dans l'Anthropic Console, ou connectez-vous à Claude dans les réglages et sélectionnez le compte Claude dans le menu des modèles de l'agent.",
   "error.provider.claudeAccountNoCredit":
     "Le solde de crédits de votre compte Claude est trop bas. Certaines requêtes, comme le mode rapide, utilisent des crédits d’utilisation même si votre forfait Claude n’est pas épuisé. Ajoutez des crédits dans votre compte Claude, ou choisissez un autre modèle dans le menu des modèles de l’agent.",
+  "error.provider.claudeSpendLimitReached":
+    "Votre organisation Claude a fixé une limite de dépenses pour votre compte Claude, et vous l’avez atteinte. Demandez à son administrateur de l’augmenter. Pour continuer maintenant, vous pouvez choisir dans le menu des modèles de l’agent un modèle d’un autre fournisseur ou compte Claude.",
   "error.provider.claudeEnvTokenRefused":
     "Claude a refusé le jeton de connexion de CLAUDE_CODE_OAUTH_TOKEN. Une nouvelle connexion ne le remplace pas. Supprimez ou remplacez la variable dans l’environnement ou les réglages de Claude Code de l’ordinateur qui exécute OpenBot, puis redémarrez OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude a refusé le jeton de connexion de CLAUDE_CODE_OAUTH_TOKEN, dans la section Environnement des réglages de Claude. Une nouvelle connexion ne le remplace pas. Supprimez ou remplacez la variable à cet endroit, puis renvoyez votre message.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Votre espace de travail ChatGPT n'a plus de crédits. Ce sont des crédits ChatGPT, pas des crédits OpenBot. Ajoutez des crédits à l'espace de travail dans votre compte ChatGPT, ou sélectionnez un autre modèle dans le menu des modèles de l'agent.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Votre espace de travail ChatGPT n'a plus de crédits. Ce sont des crédits ChatGPT, pas des crédits OpenBot. Demandez au propriétaire de l'espace de travail ChatGPT d'ajouter des crédits, ou sélectionnez un autre modèle dans le menu des modèles de l'agent.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code utilise une clé API Anthropic non valide à la place de votre forfait Claude. Retirez la clé des paramètres de Claude Code ou des variables d'environnement, puis redémarrez OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
@@ -892,6 +900,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "La connexion à Muse Code a échoué. Reprenez la conversation pour récupérer son historique enregistré.",
   "error.provider.museChatStopped": "Muse Code s'est arrêté pendant cette réponse. Envoyez à nouveau votre message.",
+  "error.provider.museSessionInUse":
+    "Muse Code garde encore ce chat ouvert depuis un démarrage précédent et ne peut pas le poursuivre maintenant. Attendez une minute et renvoyez votre message. Si cela ne suffit pas, redémarrez OpenBot sur l'ordinateur qui exécute cet agent.",
   "error.provider.museUnknownSession": "Session Muse Code inconnue.",
   "error.provider.museInvalidToolResult": "Résultat d’outil OpenBot non valide.",
   "error.provider.museMcpRequired": "Muse Code doit prendre en charge les serveurs MCP de session.",

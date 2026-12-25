@@ -18,6 +18,7 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "允許 {name} 的這次請求。",
   "status.agent.mcpConsentAllowAlways": "始終允許",
   "status.agent.mcpConsentAllowAlwaysDetail": "為以後的 {name} 請求記住此存取權限。",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "不再為此工具詢問。{name} 的其他工具仍可能詢問。",
   "status.agent.mcpConsentDecline": "不允許",
   "status.agent.mcpConsentDeclineDetail": "繼續阻止訪問。",
   "status.agent.planApprovalHeader": "計劃審批",

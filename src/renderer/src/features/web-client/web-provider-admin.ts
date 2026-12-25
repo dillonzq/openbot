@@ -422,6 +422,7 @@ function webProviderDetectionCalls(send: TeamApiRequest): ProviderDetectionCalls
         apiKey: input.apiKey,
         headers: input.headers.map((header) => ({ name: header.name, value: header.value })),
         ...(input.savedProviderId === undefined ? {} : { savedProviderId: input.savedProviderId }),
+        ...(input.readsBaseUrl === undefined ? {} : { readsBaseUrl: input.readsBaseUrl }),
       }),
     getSettings: () => send("POST", PROVIDER_DETECTION_ROUTES.settings, decodeDetectionSettings, {}),
     setSettings: (settings) =>
@@ -497,6 +498,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
       isLocalServer: () => false,
       managesRuntimes: () => serverId() !== undefined,
       hostConnection: () => hostConnection(options.server()),
+      hostProviders: () => (serverId() ? options.status().providers : undefined),
     },
   );
   const editsCustomProviders = createMemo(() =>
@@ -974,9 +976,11 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     },
     get onShown() {
       const store = detection();
+      const agents = customAgentsStore();
       const readsUse = providerUseServerId() !== undefined;
       return () => {
         refreshEndpoints();
+        if (agents) void agents.refreshCustomAgents().catch(() => undefined);
         if (store) void store.scan();
         if (readsUse) refreshProviderUse();
       };

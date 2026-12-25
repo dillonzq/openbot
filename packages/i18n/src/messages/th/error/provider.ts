@@ -335,6 +335,8 @@ export const messages = {
     "{provider} ไม่ยอมรับเวิร์กสเปซที่คุณเลือก ลงชื่อเข้าใช้อีกครั้งและเลือกบัญชีส่วนตัวหรือเวิร์กสเปซอื่น",
   "error.provider.codexThreadInUse":
     "แอป Codex อื่นเปิดแชทนี้อยู่ เช่น แอปเดสก์ท็อป Codex, Codex CLI หรือส่วนขยาย IDE มีเพียงแอปเดียวเท่านั้นที่เขียนแชท Codex ได้ในแต่ละครั้ง ปิดแชทในแอปนั้น แล้วส่งข้อความอีกครั้ง",
+  "error.provider.codexManagedPolicyRefused":
+    "นโยบาย Codex ขององค์กรคุณไม่อนุญาตสิทธิ์การเข้าถึงที่เอเจนต์นี้ใช้ ขอให้ผู้ดูแลระบบเปลี่ยนนโยบาย หรือเลือกผู้ให้บริการอื่นสำหรับเอเจนต์นี้",
   "error.provider.realtimeLimitZero":
     "Linux หยุดผู้ให้บริการเพราะ OpenBot มีขีดจำกัด CPU แบบเรียลไทม์เป็น 0 ขีดจำกัดนี้มาจากระบบของคุณ ติดตั้งและเริ่ม rtkit (`rtkit-daemon`) รัน `systemctl --user restart xdg-desktop-portal` แล้วรีสตาร์ต OpenBot การรีสตาร์ต xdg-desktop-portal อย่างเดียวไม่ช่วยหากไม่มี rtkit",
   "error.provider.cpuUnsupported": "โปรเซสเซอร์ของคอมพิวเตอร์เครื่องนี้รันผู้ให้บริการนี้ไม่ได้ ใช้ผู้ให้บริการอื่น",
@@ -505,10 +507,16 @@ export const messages = {
     "ยอดเครดิตของ Anthropic API key ต่ำเกินไป แพ็กเกจ Claude ไม่ได้จ่ายค่าคำขอที่ใช้ API key เพิ่มเครดิตใน Anthropic Console หรือลงชื่อเข้าใช้ Claude ในการตั้งค่าแล้วเลือกบัญชี Claude ในเมนูโมเดลของเอเจนต์",
   "error.provider.claudeAccountNoCredit":
     "ยอดเครดิตของบัญชี Claude ต่ำเกินไป คำขอบางอย่าง เช่น โหมดเร็ว ใช้เครดิตการใช้งานแม้แพ็กเกจ Claude ของคุณยังมีการใช้งานเหลืออยู่ เพิ่มเครดิตการใช้งานในบัญชี Claude หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์",
+  "error.provider.claudeSpendLimitReached":
+    "องค์กร Claude ของคุณตั้งขีดจำกัดการใช้จ่ายให้บัญชี Claude ของคุณ และคุณใช้ถึงขีดจำกัดแล้ว ขอให้ผู้ดูแลองค์กร Claude ของคุณเพิ่มขีดจำกัด หากต้องการทำงานต่อตอนนี้ คุณเลือกโมเดลของผู้ให้บริการอื่นหรือของบัญชี Claude อื่นได้ในเมนูโมเดลของเอเจนต์",
   "error.provider.claudeEnvTokenRefused":
     "Claude ปฏิเสธโทเค็นลงชื่อเข้าใช้ใน CLAUDE_CODE_OAUTH_TOKEN การลงชื่อเข้าใช้ใหม่จะไม่แทนที่โทเค็นนี้ นำตัวแปรออกหรือแทนที่ในสภาพแวดล้อมหรือการตั้งค่า Claude Code ของคอมพิวเตอร์ที่เรียกใช้ OpenBot แล้วรีสตาร์ท OpenBot",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude ปฏิเสธโทเค็นลงชื่อเข้าใช้ใน CLAUDE_CODE_OAUTH_TOKEN ในส่วนสภาพแวดล้อมของการตั้งค่า Claude การลงชื่อเข้าใช้ใหม่จะไม่แทนที่โทเค็นนี้ นำตัวแปรออกหรือแทนที่ที่นั่น แล้วส่งข้อความอีกครั้ง",
+  "error.provider.codexWorkspaceNoCredit":
+    "เครดิตของเวิร์กสเปซ ChatGPT ของคุณหมดแล้ว นี่คือเครดิตของ ChatGPT ไม่ใช่เครดิตของ OpenBot เพิ่มเครดิตให้เวิร์กสเปซในบัญชี ChatGPT ของคุณ หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "เครดิตของเวิร์กสเปซ ChatGPT ของคุณหมดแล้ว นี่คือเครดิตของ ChatGPT ไม่ใช่เครดิตของ OpenBot ขอให้เจ้าของเวิร์กสเปซ ChatGPT เพิ่มเครดิต หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code ใช้คีย์ API ของ Anthropic ที่ไม่ถูกต้องแทนแพ็กเกจ Claude ของคุณ ลบคีย์นี้ออกจากการตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อม แล้วรีสตาร์ต OpenBot",
   "error.provider.claudeCustomEndpointBilling":
@@ -776,6 +784,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "ไม่รองรับคำขอจากเซิร์ฟเวอร์ Muse Code นี้",
   "error.provider.museConnectionFailed": "เชื่อมต่อ Muse Code ไม่สำเร็จ กลับไปทำบทสนทนาต่อเพื่อกู้คืนประวัติที่บันทึกไว้",
   "error.provider.museChatStopped": "Muse Code หยุดทำงานระหว่างตอบกลับนี้ ส่งข้อความของคุณอีกครั้ง",
+  "error.provider.museSessionInUse":
+    "Muse Code ยังเปิดแชตนี้ค้างไว้จากการเริ่มครั้งก่อน จึงยังทำต่อไม่ได้ในตอนนี้ รอหนึ่งนาทีแล้วส่งข้อความอีกครั้ง หากยังไม่ได้ผล ให้รีสตาร์ต OpenBot บนคอมพิวเตอร์ที่เรียกใช้เอเจนต์นี้",
   "error.provider.museUnknownSession": "ไม่รู้จักเซสชัน Muse Code",
   "error.provider.museInvalidToolResult": "ผลลัพธ์เครื่องมือ OpenBot ไม่ถูกต้อง",
   "error.provider.museMcpRequired": "Muse Code ต้องรองรับเซิร์ฟเวอร์ MCP ของเซสชัน",

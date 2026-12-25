@@ -48,6 +48,7 @@ import { isFixedSourceText, matchingSourceKeys, type SourceMessages, sourceText 
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
+import { isMcpTaskSender } from "./agent/mcp-task-access";
 import { CHANNEL_LANGUAGE_RULE } from "./agent/openbot-personality";
 import { isNoUpdateMarkerText, isTextAnswer } from "./agent/routine-quiet-runs";
 import { setChannelFolderSource } from "./agent/workspace-sandbox";
@@ -202,6 +203,14 @@ interface ChannelHandoffCommand {
   historyScope?: ChannelHistoryScopeInput;
 }
 
+function messageClosesQuestion(request: ChannelMessage, senderId: string): boolean {
+  if (request.author.kind !== "member") return false;
+  if (request.author.id === senderId) return true;
+  const requester = requestPerson(request);
+  const startedByPerson = requester !== null && !isMcpTaskSender(requester.id);
+  return !startedByPerson && !isMcpTaskSender(senderId);
+}
+
 type ChannelServiceCommand = ChannelCommand | ChannelHandoffCommand;
 
 export type ChannelActor = { id: string; name: string; unusableAgentIds?: ReadonlySet<string> };
@@ -276,7 +285,7 @@ export class ChannelService {
       (agentIds) => hooks.memberFoldersChanged?.(agentIds),
       () => new Map(hooks.agents().map((agent) => [agent.id, agent.name] as const)),
     );
-    setChannelFolderSource((agentId) => this.store.memberFolders(agentId));
+    setChannelFolderSource((agentId, channelId) => this.store.memberFolders(agentId, channelId));
     this.memories = new ChannelMemoryStore(database);
     this.#history = new ChannelHistory(this.store, hooks.generate, this.memories);
   }
@@ -4486,7 +4495,7 @@ export class ChannelService {
     for (const { agentId, turnId, requestMessageId } of blocked) {
       if (!turnId || !requestMessageId) continue;
       const request = yield* channelSync(() => this.store.message(channelId, requestMessageId));
-      if (request?.author.kind !== "member" || request.author.id !== personId) continue;
+      if (!request || !messageClosesQuestion(request, personId)) continue;
       if (
         shownBeforeSequence !== null &&
         !(yield* channelSync(() =>

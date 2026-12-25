@@ -96,6 +96,7 @@ export interface AgentClient {
   readonly handOverCutAnswers?: () => void;
   readonly runsBackgroundWork?: () => boolean;
   readonly backgroundWorkThreads?: () => readonly string[];
+  readonly turnsWithOpenWork?: () => readonly string[];
   runsTurn?(externalThreadId: string, turnId: string): boolean;
   unsentPrompt?(externalThreadId: string): UnsentPrompt | null;
   runsTypedCommand?(externalThreadId: string, text: string): Effect.Effect<boolean>;
@@ -134,6 +135,7 @@ export interface AgentClient {
   wakesAfterBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   waitsOnBackgroundSubagent?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   wakeAfterLostWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
+  skipLostWorkWake?(externalThreadId: string): void;
   archiveEndsWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   archiveThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   deleteThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
@@ -200,6 +202,13 @@ export class ProviderSessionBusyError extends ProviderTurnActiveError {
   constructor(providerName: string) {
     super(providerName);
     this.message = sourceText("error.provider.acpSessionBusy", { provider: providerName });
+  }
+}
+
+export class MuseSessionInUseError extends Error {
+  readonly providerName = "Muse Code";
+  constructor() {
+    super(sourceText("error.provider.museSessionInUse"));
   }
 }
 

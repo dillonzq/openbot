@@ -366,6 +366,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} did not accept the workspace that you selected. Sign in again and select your personal account or a different workspace.",
   "error.provider.codexThreadInUse":
     "Another Codex app has this chat open, such as the Codex desktop app, the Codex CLI or an IDE extension. Only one app at a time can write to a Codex chat. Close the chat in that app, then send your message again.",
+  "error.provider.codexManagedPolicyRefused":
+    "Your organization's Codex policy does not allow the access that this agent uses. Ask your administrator to change the policy, or select a different provider for this agent.",
   "error.provider.realtimeLimitZero":
     "Linux stopped the provider because OpenBot has a real-time CPU limit of 0. The limit comes from your system. Install and start rtkit (`rtkit-daemon`), run `systemctl --user restart xdg-desktop-portal`, then restart OpenBot. Restarting xdg-desktop-portal alone does not help while rtkit is missing.",
   "error.provider.cpuUnsupported": "The processor of this computer cannot run this provider. Use a different provider.",
@@ -556,10 +558,16 @@ export const messages = defineMessages("error.provider", {
     "The credit balance of the Anthropic API key is too low. A Claude plan does not pay for requests with an API key. Add credit in the Anthropic Console, or sign in to Claude in Settings and select the Claude account in the agent's model menu.",
   "error.provider.claudeAccountNoCredit":
     "Your Claude account's credit balance is too low. Some requests, such as fast mode, use usage credits also when your Claude plan has usage left. Add usage credits in your Claude account, or select a different model in the agent's model menu.",
+  "error.provider.claudeSpendLimitReached":
+    "Your Claude organization set a spend limit for your Claude account, and you reached it. Ask the admin of your Claude organization to raise it. To continue now, you can select a model from another provider or Claude account in the agent's model menu.",
   "error.provider.claudeEnvTokenRefused":
     "Claude refused the sign-in token in CLAUDE_CODE_OAUTH_TOKEN. Signing in again does not replace it. Remove or replace the variable in the environment or the Claude Code settings of the computer that runs OpenBot, then restart OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude refused the sign-in token in CLAUDE_CODE_OAUTH_TOKEN, in the Environment section of the Claude settings. Signing in again does not replace it. Remove or replace the variable there, then send your message again.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Your ChatGPT workspace is out of credits. These are ChatGPT credits, not OpenBot credits. Add credits to the workspace in your ChatGPT account, or select a different model in the agent's model menu.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Your ChatGPT workspace is out of credits. These are ChatGPT credits, not OpenBot credits. Ask the owner of the ChatGPT workspace to add credits, or select a different model in the agent's model menu.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code uses an Anthropic API key that is not valid, in place of your Claude plan. Remove the key from the Claude Code settings or the environment variables, then restart OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
@@ -849,6 +857,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museConnectionFailed":
     "Muse Code connection failed. Resume the conversation to recover its saved history.",
   "error.provider.museChatStopped": "Muse Code stopped during this reply. Send your message again.",
+  "error.provider.museSessionInUse":
+    "Muse Code still keeps this chat open from an earlier start, so it cannot continue it now. Wait one minute and send your message again. If that does not help, restart OpenBot on the computer that runs this agent.",
   "error.provider.museUnknownSession": "Unknown Muse Code session.",
   "error.provider.museInvalidToolResult": "Invalid OpenBot tool result.",
   "error.provider.museMcpRequired": "Muse Code must support session MCP servers.",

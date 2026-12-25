@@ -436,6 +436,16 @@ export const messages = {
   "mobile.server.members.permanentLimit": "Antes de criar outro link de convite permanente, revogue o atual.",
   "mobile.server.members.full":
     "Este servidor tem o máximo de {limit} membros. Remova um membro para convidar uma nova pessoa.",
+  "mobile.server.members.planFull": {
+    one: "O plano deste servidor permite {count} membro, incluindo o dono. Para convidar mais pessoas, altere o plano no OpenBot no computador.",
+    other:
+      "O plano deste servidor permite {count} membros, incluindo o dono. Para convidar mais pessoas, altere o plano no OpenBot no computador.",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    one: "O plano deste servidor permite {count} membro, incluindo o dono. Para convidar mais pessoas, peça ao dono para alterar o plano.",
+    other:
+      "O plano deste servidor permite {count} membros, incluindo o dono. Para convidar mais pessoas, peça ao dono para alterar o plano.",
+  },
   "mobile.server.members.inviteUsed": "Convite aceito. O membro já está neste servidor.",
   "mobile.server.members.inviteSent": "Convite enviado a {email}.",
   "mobile.server.members.permanentCreated":
@@ -475,6 +485,7 @@ export const messages = {
   "mobile.server.route.storage": "Armazenamento",
   "mobile.server.route.storageFiles": "Todos os arquivos",
   "mobile.server.storage.group.workspaces": "Espaços de trabalho dos agentes",
+  "mobile.server.storage.group.shared": "Pasta compartilhada",
   "mobile.server.storage.group.files": "Arquivos dos chats",
   "mobile.server.storage.group.chats": "Histórico de chats",
   "mobile.server.storage.group.downloads": "Downloads",
@@ -1245,6 +1256,8 @@ export const messages = {
     "Ninguém poderá mais acessar seus agentes por meio de {number}.",
   "mobile.server.connectors.whatsapp.removeEffectKept":
     "As conversas e o Orquestrador do WhatsApp continuam no OpenBot.",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "As conversas e o Orquestrador do WhatsApp continuam no OpenBot. Você pode excluir o agente se não precisar mais dele.",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "Este é o último número, então o Orquestrador do WhatsApp e as conversas dele são excluídos do OpenBot.",
   "mobile.server.connectors.whatsapp.keep": "Manter vinculado",

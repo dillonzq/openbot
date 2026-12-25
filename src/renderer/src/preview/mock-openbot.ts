@@ -2029,6 +2029,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     connectProvider: async () => clone(agentStatus),
     connectProviderInMainlandChina: async () => clone(agentStatus),
     refreshAgentProviders: async () => clone(agentStatus),
+    recheckMissingProviders: async () => clone(agentStatus),
     setProviderOn: async ({ provider, on }) => {
       if (!on && agents.some((agent) => agent.provider === provider))
         throw new Error(sourceText("error.provider.inUse", { provider }));
@@ -2669,6 +2670,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           limits: agent ? usage.limits.filter((limit) => limit.id === agent.provider) : [],
         });
       },
+      refreshUsage: async () => ({ failed: false }),
       listModels: async (serverId) =>
         clone([
           ...allModels().filter((model) => {
@@ -4193,9 +4195,17 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       startTask: async (input) => {
         const task = createTask(input.agentId, input.text);
+        if (input.model) task.model = clone(input.model);
         nameTaskLater(task, input.text);
         runTaskTurn(task, input.text);
         return clone(task);
+      },
+      setTaskModel: async ({ agentId, taskId, model }) => {
+        const task = findTask(agentId, taskId);
+        if (model) task.model = clone(model);
+        else delete task.model;
+        emitTasks(agentId);
+        return clone(model);
       },
       runQueuedMessageAsTask: async (input) => {
         const queue = queues.get(input.agentId) ?? emptyQueue(input.agentId);
@@ -4233,6 +4243,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           input.agentId,
           sourceTask ? `${sourceTask.title} #2` : lastUserText?.trim() || sourceText("status.agent.branchTitle"),
         );
+        if (sourceTask?.model) task.model = clone(sourceTask.model);
         const through = messages.at(-1);
         task.branch = {
           sourceTaskId: input.taskId,

@@ -331,6 +331,8 @@ export const messages = {
     "{provider} 不接受你选择的工作区。请重新登录，并选择你的个人账户或其他工作区。",
   "error.provider.codexThreadInUse":
     "另一个 Codex 应用（例如 Codex 桌面应用、Codex CLI 或 IDE 扩展）打开了此聊天。同一时间只有一个应用可以写入 Codex 聊天。请在该应用中关闭此聊天，然后重新发送消息。",
+  "error.provider.codexManagedPolicyRefused":
+    "你所在组织的 Codex 策略不允许此代理使用的访问权限。请让管理员更改策略，或为此代理选择其他提供商。",
   "error.provider.realtimeLimitZero":
     "由于 OpenBot 的实时 CPU 限制为 0，Linux 停止了该提供方。此限制来自你的系统。请安装并启动 rtkit（`rtkit-daemon`），运行 `systemctl --user restart xdg-desktop-portal`，然后重新启动 OpenBot。缺少 rtkit 时，仅重启 xdg-desktop-portal 没有作用。",
   "error.provider.cpuUnsupported": "这台电脑的处理器无法运行此服务商。请使用其他服务商。",
@@ -504,10 +506,16 @@ export const messages = {
     "该 Anthropic API 密钥没有 API 额度。Claude 套餐不支付使用 API 密钥的请求。请在 Anthropic Console 中充值，或在设置中登录 Claude，并在智能体的模型菜单中选择 Claude 账号。",
   "error.provider.claudeAccountNoCredit":
     "你的 Claude 账户额度余额不足。部分请求（例如快速模式）即使在 Claude 套餐仍有用量时也会使用用量额度。请在你的 Claude 账户中添加用量额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.claudeSpendLimitReached":
+    "你的 Claude 组织为你的 Claude 账户设置了支出上限，你已达到该上限。请让你的 Claude 组织管理员提高上限。如需现在继续，你可以在智能体的模型菜单中选择其他服务商或其他 Claude 账户的模型。",
   "error.provider.claudeEnvTokenRefused":
     "Claude 拒绝了 CLAUDE_CODE_OAUTH_TOKEN 中的登录令牌。重新登录不会替换它。请在运行 OpenBot 的电脑的环境或 Claude Code 设置中删除或替换该变量，然后重启 OpenBot。",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude 拒绝了 Claude 设置“环境”部分中 CLAUDE_CODE_OAUTH_TOKEN 的登录令牌。重新登录不会替换它。请在那里删除或替换该变量，然后重新发送消息。",
+  "error.provider.codexWorkspaceNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请在你的 ChatGPT 账户中为工作区添加额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请让 ChatGPT 工作区的所有者添加额度，或在智能体的模型菜单中选择其他模型。",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code 正在使用一个无效的 Anthropic API 密钥，而不是你的 Claude 套餐。请从 Claude Code 设置或环境变量中移除该密钥，然后重启 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
@@ -771,6 +779,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Muse Code 服务器请求不受支持。",
   "error.provider.museConnectionFailed": "Muse Code 连接失败。请恢复该对话，以找回它已保存的历史。",
   "error.provider.museChatStopped": "Muse Code 在这次回复中停止了。请重新发送你的消息。",
+  "error.provider.museSessionInUse":
+    "Muse Code 仍在保持之前启动时打开的这个聊天，所以现在无法继续。请等一分钟后重新发送消息。如果仍然不行，请在运行这个智能体的电脑上重启 OpenBot。",
   "error.provider.museUnknownSession": "找不到这个 Muse Code 会话。",
   "error.provider.museInvalidToolResult": "OpenBot 工具结果无效。",
   "error.provider.museMcpRequired": "Muse Code 需要支持会话级别的 MCP 服务器。",

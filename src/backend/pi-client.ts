@@ -34,14 +34,14 @@ import { encodedModelId, providerModelValue } from "./encoded-model-id";
 import { isMissingFileError } from "./file-errors";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
 import {
-  agentMcpServers,
   claudeMcpServers,
-  computerUseParam,
   type McpDropReporter,
   type McpEndpointSource,
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  sessionMcpScope,
+  sessionMcpServers,
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import {
@@ -136,6 +136,8 @@ function piModelSelection(provider: string, model: string) {
 const PI_TURN_STALL_MS = 10 * 60_000;
 
 const PI_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
+
+const PI_WORK_HOLD_MAX_MS = 4 * 60 * 60_000;
 
 const PI_LONG_CACHE_TTL_MS = 60 * 60_000;
 
@@ -252,6 +254,11 @@ const PiContextUsage = Schema.Struct({
   contextWindow: Schema.Finite.check(Schema.isGreaterThan(0)),
 });
 
+const PiUnknownContextUsage = Schema.Struct({
+  tokens: Schema.Null,
+  contextWindow: Schema.Finite.check(Schema.isGreaterThan(0)),
+});
+
 function exceedsWindow(usage: typeof PiContextUsage.Type): boolean {
   return usage.tokens > usage.contextWindow;
 }
@@ -321,6 +328,8 @@ interface PiThread {
   configured: boolean;
   idleRelease: ReturnType<typeof setTimeout> | null;
   idleSince: number;
+  workSince: number | null;
+  workCheck: symbol | null;
   heldRecords: DynamicRecord[] | null;
   compactions: number;
   compacting: boolean;
@@ -374,7 +383,12 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     }
   }
   deferredMcpTools = (id: string): boolean => this.#threads.get(id)?.deferredMcp ?? false;
-  canReleaseProcess = (): boolean => [...this.#threads.values()].every((thread) => thread.turn === null);
+  canReleaseProcess = (): boolean =>
+    !this.runsBackgroundWork() && [...this.#threads.values()].every((thread) => thread.turn === null);
+  runsBackgroundWork = (): boolean =>
+    [...this.#threads.values()].some((thread) => thread.workCheck !== null || thread.workSince !== null);
+  backgroundWorkThreads = (): string[] =>
+    [...this.#threads.values()].filter((thread) => thread.workSince !== null).map((thread) => thread.id);
   notify(): void {}
   respond(id: RequestId, value: unknown): void {
     this.#requests.resolve(id, value);
@@ -433,10 +447,12 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const noOp = isPiCompactionNoOp(message);
     const tooSmall = isContextTooSmallFailure(message);
     if (!noOp && !tooSmall) return yield* failure;
-    const usage = yield* thread.rpc.request({ type: "get_session_stats" }, 2_000).pipe(
-      Effect.map((stats) => Schema.decodeUnknownOption(PiContextUsage)(getRecord(stats, "contextUsage"))),
-      Effect.orElseSucceed(() => Option.none<typeof PiContextUsage.Type>()),
+    const reading = yield* thread.rpc.request({ type: "get_session_stats" }, 2_000).pipe(
+      Effect.map((stats) => getRecord(stats, "contextUsage")),
+      Effect.orElseSucceed(() => null),
     );
+    const usage = Schema.decodeUnknownOption(PiContextUsage)(reading);
+    const compactedBefore = Option.isSome(Schema.decodeUnknownOption(PiUnknownContextUsage)(reading));
     const full = Option.exists(
       usage,
       (value) => value.tokens / value.contextWindow >= CONTEXT_COMPACTION_THRESHOLD && !(noOp && exceedsWindow(value)),
@@ -448,7 +464,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       );
       return yield* providerFailure(new Error(this.#contextTooSmall(message, model?.provider ?? null)));
     }
-    if (!noOp || full || Option.isNone(usage)) return yield* failure;
+    if (!noOp || full || (Option.isNone(usage) && !compactedBefore)) return yield* failure;
     logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
   });
 
@@ -524,10 +540,40 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   readonly releaseIdleThreads = Effect.fn("PiAgentClient.releaseIdleThreads")(function* (this: PiAgentClient) {
-    for (const thread of [...this.#threads.values()]) yield* this.#releaseIdle(thread);
+    for (const thread of [...this.#threads.values()]) {
+      if (thread.workSince !== null && !thread.turn)
+        logger.warn("Memory is low, so OpenBot stops a Pi process with running background work.", {
+          provider: this.provider,
+          threadId: thread.id,
+        });
+      yield* this.#releaseIdle(thread, true);
+    }
   });
 
-  readonly #releaseIdle = Effect.fn("PiAgentClient.releaseIdle")(function* (this: PiAgentClient, thread: PiThread) {
+  readonly #holdsWork = Effect.fn("PiAgentClient.holdsWork")(function* (this: PiAgentClient, thread: PiThread) {
+    const now = Date.now();
+    if (thread.workSince !== null && now - thread.workSince >= PI_WORK_HOLD_MAX_MS) {
+      logger.warn("Pi background work ran past the hold limit, so OpenBot stops the Pi process.", {
+        provider: this.provider,
+        threadId: thread.id,
+      });
+      return false;
+    }
+    const runs = yield* thread.rpc.runsBackgroundChild();
+    if (thread.turn || this.#threads.get(thread.id) !== thread) return false;
+    if (thread.workCheck !== null) return true;
+    if (!runs && thread.workSince === null) return false;
+    thread.workSince = runs ? (thread.workSince ?? now) : null;
+    this.#armIdle(thread);
+    return true;
+  });
+
+  readonly #releaseIdle = Effect.fn("PiAgentClient.releaseIdle")(function* (
+    this: PiAgentClient,
+    thread: PiThread,
+    force = false,
+  ) {
+    if (!force && (yield* this.#holdsWork(thread))) return;
     const done = yield* Effect.gen({ self: this }, function* () {
       if (thread.turn || this.#threads.get(thread.id) !== thread) return;
       if (thread.configured) this.#released.set(thread.id, thread.params);
@@ -559,12 +605,25 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       : this.#finish(thread, "failed", sourceText("error.provider.piThreadStopped"), "provider_exited");
   }
 
-  readonly #markIdle = Effect.fn("PiAgentClient.markIdle")(function* (this: PiAgentClient, thread: PiThread) {
+  readonly #markIdle = Effect.fn("PiAgentClient.markIdle")(function* (
+    this: PiAgentClient,
+    thread: PiThread,
+    check: symbol,
+  ) {
+    const runs = yield* thread.rpc.runsBackgroundChild();
+    if (thread.workCheck !== check) return;
+    thread.workCheck = null;
     if (thread.turn || this.#threads.get(thread.id) !== thread) return;
-    thread.idleSince = Date.now();
+    thread.workSince = runs ? thread.idleSince : null;
     this.#armIdle(thread);
     const idle = [...this.#threads.values()]
-      .filter((candidate) => candidate.turn === null && candidate.idleSince > 0)
+      .filter(
+        (candidate) =>
+          candidate.turn === null &&
+          candidate.idleSince > 0 &&
+          candidate.workCheck === null &&
+          candidate.workSince === null,
+      )
       .sort((left, right) => left.idleSince - right.idleSince);
     for (const candidate of idle.slice(0, Math.max(0, idle.length - PI_IDLE_THREAD_LIMIT)))
       yield* this.#releaseIdle(candidate);
@@ -666,7 +725,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
           const listed = this.options.confine
             ? yield* this.#models(this.#requestTimeoutMs()).pipe(Effect.orElseSucceed(() => []))
             : this.#keptModelListing?.models;
-          if (listed?.some((entry) => entry.model === model)) yield* this.#releaseIdle(live);
+          if (listed?.some((entry) => entry.model === model)) yield* this.#releaseIdle(live, true);
         }
         const thread = yield* this.#thread(id, params);
         response = yield* thread.gate.withPermit(
@@ -954,7 +1013,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const opened = yield* Effect.gen({ self: this }, function* () {
       const handoff = claudeMcpServers(
         yield* usableMcpServers(
-          agentMcpServers(this.options.mcpServers?.(mcpAgentParam(params)) ?? [], computerUseParam(params)),
+          sessionMcpServers(this.options.mcpServers, sessionMcpScope(params)),
           this.options.mcpToolRuntimes?.(),
           this.options.mcpEndpoint,
           mcpAgentParam(params),
@@ -1059,6 +1118,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         configured,
         idleRelease: null,
         idleSince: 0,
+        workSince: null,
+        workCheck: null,
         heldRecords: null,
         compactions: 0,
         compacting: false,
@@ -1067,6 +1128,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         handoff: Semaphore.makeUnsafe(1),
         launch: { args, environment, refusedMcpServers },
       };
+      yield* rpc.keepSessionChildren();
       yield* this.#configure(thread, params);
       this.#threads.set(id, thread);
       this.#released.delete(id);
@@ -1431,14 +1493,23 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   }
 
   #notifyContextUsage(thread: PiThread, stats: unknown): void {
-    const context = Schema.decodeUnknownOption(PiContextUsage)(getRecord(stats, "contextUsage"));
-    if (Option.isNone(context) || exceedsWindow(context.value)) return;
+    const reading = getRecord(stats, "contextUsage");
+    const context = Schema.decodeUnknownOption(PiContextUsage)(reading);
+    if (Option.isSome(context)) {
+      if (exceedsWindow(context.value)) return;
+      this.#notify("thread/tokenUsage/updated", thread, {
+        tokenUsage: {
+          last: { totalTokens: context.value.tokens },
+          modelContextWindow: context.value.contextWindow,
+          estimated: true,
+        },
+      });
+      return;
+    }
+    const unknown = Schema.decodeUnknownOption(PiUnknownContextUsage)(reading);
+    if (Option.isNone(unknown)) return;
     this.#notify("thread/tokenUsage/updated", thread, {
-      tokenUsage: {
-        last: { totalTokens: context.value.tokens },
-        modelContextWindow: context.value.contextWindow,
-        estimated: true,
-      },
+      tokenUsage: { last: { totalTokens: null }, modelContextWindow: unknown.value.contextWindow },
     });
   }
 
@@ -1738,6 +1809,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       }
     }
     if (thread.turn === turn) thread.turn = null;
+    thread.idleSince = Date.now();
+    const check = Symbol("work check");
+    thread.workCheck = check;
     this.#notify("turn/completed", thread, {
       turn: {
         id: turn.id,
@@ -1751,7 +1825,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const held = thread.heldRecords ?? [];
     thread.heldRecords = null;
     for (const record of held) this.#record(thread, record);
-    if (!thread.turn) this.#background(this.#markIdle(thread));
+    this.#background(this.#markIdle(thread, check));
   });
 
   readonly #ui = Effect.fn("PiAgentClient.userInput")(function* (

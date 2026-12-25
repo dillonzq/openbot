@@ -533,6 +533,12 @@ export const messages = {
   "mobile.server.members.create": "生成邀請連結",
   "mobile.server.members.permanentLimit": "請先撤銷現有的永久邀請連結，再建立新的。",
   "mobile.server.members.full": "此伺服器的成員已達上限 {limit} 人。請移除一位成員後再邀請新人。",
+  "mobile.server.members.planFull": {
+    other: "此伺服器的方案最多允許 {count} 名成員（含擁有者）。如需邀請更多人，請在電腦上的 OpenBot 中更改方案。",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    other: "此伺服器的方案最多允許 {count} 名成員（含擁有者）。如需邀請更多人，請讓擁有者更改方案。",
+  },
   "mobile.server.members.inviteUsed": "邀請已接受。該成員已加入此伺服器。",
   "mobile.server.members.inviteSent": "邀請已傳送到 {email}。",
   "mobile.server.members.permanentCreated": "此連結可多次使用，且不會過期。撤銷後，新的人就無法再透過它加入。",
@@ -569,6 +575,7 @@ export const messages = {
   "mobile.server.route.storage": "儲存空間",
   "mobile.server.route.storageFiles": "所有檔案",
   "mobile.server.storage.group.workspaces": "助手的工作區",
+  "mobile.server.storage.group.shared": "共享資料夾",
   "mobile.server.storage.group.files": "聊天檔案",
   "mobile.server.storage.group.chats": "聊天記錄",
   "mobile.server.storage.group.downloads": "下載內容",
@@ -1392,6 +1399,8 @@ export const messages = {
     "OpenBot 會在 {number} 上登出 WhatsApp。如果 OpenBot 之前處於關閉狀態，還需在 WhatsApp >「已關聯的裝置」中移除該裝置。",
   "mobile.server.connectors.whatsapp.disconnectEffect": "其他人將無法再透過 {number} 聯絡你的助手。",
   "mobile.server.connectors.whatsapp.removeEffectKept": "對話和 WhatsApp 排程助手會保留在 OpenBot 中。",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "對話和 WhatsApp 排程助手會保留在 OpenBot 中。如果不再需要該智慧體，可以將其刪除。",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "這是最後一個號碼，因此 WhatsApp 排程助手及其對話將從 OpenBot 中刪除。",
   "mobile.server.connectors.whatsapp.keep": "保持關聯",

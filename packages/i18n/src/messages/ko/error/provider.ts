@@ -371,6 +371,8 @@ export const messages = {
     "{provider}에서 선택한 워크스페이스를 받아들이지 않았어요. 다시 로그인하고 개인 계정이나 다른 워크스페이스를 선택하세요.",
   "error.provider.codexThreadInUse":
     "다른 Codex 앱(Codex 데스크톱 앱, Codex CLI, IDE 확장 프로그램 등)이 이 채팅을 열어 두었어요. Codex 채팅에는 한 번에 하나의 앱만 쓸 수 있어요. 그 앱에서 채팅을 닫은 후 메시지를 다시 보내 주세요.",
+  "error.provider.codexManagedPolicyRefused":
+    "조직의 Codex 정책이 이 에이전트가 쓰는 접근 권한을 허용하지 않아요. 관리자에게 정책 변경을 요청하거나 이 에이전트에 다른 제공업체를 선택하세요.",
   "error.provider.realtimeLimitZero":
     "OpenBot의 실시간 CPU 제한이 0이어서 Linux가 공급자를 중지했습니다. 이 제한은 시스템에서 옵니다. rtkit을 설치하고 시작한 다음(`rtkit-daemon`), `systemctl --user restart xdg-desktop-portal`을 실행하고 OpenBot을 다시 시작하세요. rtkit이 없으면 xdg-desktop-portal만 다시 시작해서는 해결되지 않습니다.",
   "error.provider.cpuUnsupported":
@@ -564,10 +566,16 @@ export const messages = {
     "Anthropic API 키에 API 크레딧이 없어요. Claude 플랜은 API 키로 보낸 요청에 사용되지 않아요. Anthropic Console에서 크레딧을 추가하거나, 설정에서 Claude에 로그인한 다음 에이전트의 모델 메뉴에서 Claude 계정을 선택하세요.",
   "error.provider.claudeAccountNoCredit":
     "Claude 계정의 크레딧 잔액이 너무 적어요. 빠른 모드 같은 일부 요청은 Claude 플랜에 사용량이 남아 있어도 사용 크레딧을 써요. Claude 계정에서 사용 크레딧을 추가하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
+  "error.provider.claudeSpendLimitReached":
+    "Claude 조직이 Claude 계정에 지출 한도를 정했고, 그 한도에 도달했어요. Claude 조직의 관리자에게 한도를 올려 달라고 요청하세요. 지금 계속하려면 에이전트의 모델 메뉴에서 다른 제공자나 다른 Claude 계정의 모델을 선택할 수 있어요.",
   "error.provider.claudeEnvTokenRefused":
     "Claude가 CLAUDE_CODE_OAUTH_TOKEN의 로그인 토큰을 거부했습니다. 다시 로그인해도 이 토큰은 바뀌지 않습니다. OpenBot을 실행하는 컴퓨터의 환경 또는 Claude Code 설정에서 변수를 제거하거나 바꾼 다음 OpenBot을 다시 시작하세요.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude가 Claude 설정의 환경 섹션에 있는 CLAUDE_CODE_OAUTH_TOKEN의 로그인 토큰을 거부했습니다. 다시 로그인해도 이 토큰은 바뀌지 않습니다. 그곳에서 변수를 제거하거나 바꾼 다음 메시지를 다시 보내세요.",
+  "error.provider.codexWorkspaceNoCredit":
+    "ChatGPT 워크스페이스의 크레딧이 모두 소진되었습니다. 이는 OpenBot 크레딧이 아니라 ChatGPT 크레딧입니다. ChatGPT 계정에서 워크스페이스에 크레딧을 추가하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "ChatGPT 워크스페이스의 크레딧이 모두 소진되었습니다. 이는 OpenBot 크레딧이 아니라 ChatGPT 크레딧입니다. ChatGPT 워크스페이스 소유자에게 크레딧 추가를 요청하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code가 Claude 플랜 대신 유효하지 않은 Anthropic API 키를 사용하고 있습니다. Claude Code 설정 또는 환경 변수에서 키를 제거한 다음 OpenBot을 다시 시작하세요.",
   "error.provider.claudeCustomEndpointBilling":
@@ -861,6 +869,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "지원하지 않는 Muse Code 서버 요청이에요.",
   "error.provider.museConnectionFailed": "Muse Code 연결에 실패했어요. 대화를 재개해서 저장된 기록을 복구하세요.",
   "error.provider.museChatStopped": "이 답변 중에 Muse Code가 멈췄어요. 메시지를 다시 보내 주세요.",
+  "error.provider.museSessionInUse":
+    "Muse Code가 이전 시작에서 이 채팅을 아직 열어 두고 있어서 지금은 이어갈 수 없어요. 1분 기다린 뒤 메시지를 다시 보내 주세요. 그래도 안 되면 이 에이전트를 실행하는 컴퓨터에서 OpenBot을 다시 시작해 주세요.",
   "error.provider.museUnknownSession": "알 수 없는 Muse Code 세션이에요.",
   "error.provider.museInvalidToolResult": "올바르지 않은 OpenBot 도구 결과예요.",
   "error.provider.museMcpRequired": "Muse Code는 세션 MCP 서버를 지원해야 해요.",

@@ -374,6 +374,8 @@ export const messages = {
     "{provider} seçtiğiniz çalışma alanını kabul etmedi. Yeniden oturum açın ve kişisel hesabınızı ya da başka bir çalışma alanını seçin.",
   "error.provider.codexThreadInUse":
     "Bu sohbet başka bir Codex uygulamasında açık; örneğin Codex masaüstü uygulaması, Codex CLI veya bir IDE uzantısı. Bir Codex sohbetine aynı anda yalnızca bir uygulama yazabilir. Sohbeti o uygulamada kapatın, sonra mesajınızı yeniden gönderin.",
+  "error.provider.codexManagedPolicyRefused":
+    "Kuruluşunun Codex ilkesi bu ajanın kullandığı erişime izin vermiyor. Yöneticinden ilkeyi değiştirmesini iste veya bu ajan için başka bir sağlayıcı seç.",
   "error.provider.realtimeLimitZero":
     "OpenBot'un gerçek zamanlı CPU sınırı 0 olduğu için Linux sağlayıcıyı durdurdu. Bu sınır sisteminizden geliyor. rtkit'i kurup başlatın (`rtkit-daemon`), `systemctl --user restart xdg-desktop-portal` komutunu çalıştırın, ardından OpenBot'u yeniden başlatın. rtkit eksikken yalnızca xdg-desktop-portal'ı yeniden başlatmak işe yaramaz.",
   "error.provider.cpuUnsupported":
@@ -572,10 +574,16 @@ export const messages = {
     "Anthropic API anahtarında API kredisi yok. Claude planı, API anahtarıyla yapılan istekleri ödemez. Anthropic Console'da kredi ekleyin ya da Ayarlar'da Claude'da oturum açıp ajanın model menüsünde Claude hesabını seçin.",
   "error.provider.claudeAccountNoCredit":
     "Claude hesabınızın kredi bakiyesi çok düşük. Hızlı mod gibi bazı istekler, Claude planınızda kullanım kalsa da kullanım kredisi harcar. Claude hesabınıza kullanım kredisi ekleyin ya da ajanın model menüsünde başka bir model seçin.",
+  "error.provider.claudeSpendLimitReached":
+    "Claude kuruluşunuz Claude hesabınız için bir harcama sınırı belirledi ve bu sınıra ulaştınız. Kuruluşun yöneticisinden sınırı yükseltmesini isteyin. Şimdi devam etmek için ajanın model menüsünde başka bir sağlayıcının veya Claude hesabının modelini seçebilirsiniz.",
   "error.provider.claudeEnvTokenRefused":
     "Claude, CLAUDE_CODE_OAUTH_TOKEN içindeki oturum açma belirtecini reddetti. Yeniden oturum açmak onun yerine geçmez. Değişkeni OpenBot'u çalıştıran bilgisayarın ortamında veya Claude Code ayarlarında kaldırın ya da değiştirin, sonra OpenBot'u yeniden başlatın.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude, Claude ayarlarının Ortam bölümündeki CLAUDE_CODE_OAUTH_TOKEN oturum açma belirtecini reddetti. Yeniden oturum açmak onun yerine geçmez. Değişkeni orada kaldırın ya da değiştirin, sonra mesajınızı yeniden gönderin.",
+  "error.provider.codexWorkspaceNoCredit":
+    "ChatGPT çalışma alanınızın kredisi bitti. Bunlar OpenBot kredisi değil, ChatGPT kredisidir. ChatGPT hesabınızda çalışma alanına kredi ekleyin veya aracının model menüsünden başka bir model seçin.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "ChatGPT çalışma alanınızın kredisi bitti. Bunlar OpenBot kredisi değil, ChatGPT kredisidir. ChatGPT çalışma alanının sahibinden kredi eklemesini isteyin veya aracının model menüsünden başka bir model seçin.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code, Claude planınız yerine geçerli olmayan bir Anthropic API anahtarı kullanıyor. Anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.claudeCustomEndpointBilling":
@@ -870,6 +878,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "Muse Code bağlantısı başarısız oldu. Kayıtlı geçmişini kurtarmak için konuşmayı sürdürün.",
   "error.provider.museChatStopped": "Muse Code bu yanıt sırasında durdu. Mesajınızı yeniden gönderin.",
+  "error.provider.museSessionInUse":
+    "Muse Code bu sohbeti önceki bir başlatmadan hâlâ açık tutuyor, bu yüzden şu anda devam ettiremiyor. Bir dakika bekleyip mesajınızı yeniden gönderin. İşe yaramazsa bu agent'ın çalıştığı bilgisayarda OpenBot'u yeniden başlatın.",
   "error.provider.museUnknownSession": "Bilinmeyen Muse Code oturumu.",
   "error.provider.museInvalidToolResult": "Geçersiz OpenBot aracı sonucu.",
   "error.provider.museMcpRequired": "Muse Code oturum MCP sunucularını desteklemelidir.",

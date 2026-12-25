@@ -60,11 +60,13 @@ import {
   antigravityGeminiHome,
   prepareOwnAntigravityAppData,
 } from "./antigravity-app-data";
+import { antigravityLaunchCli, prepareAntigravityLaunchPath } from "./antigravity-launch-path";
 import { antigravitySignInFile, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
 import { ClaudeAgentClient, type ClaudeEnvironmentSource, claudeHasOwnWeeklyLimit } from "./claude-client";
 import { claudeSignInFailure } from "./claude-sign-in-failure";
+import type { OpenBotAgentNames } from "./claude-teammate-send";
 import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
@@ -599,6 +601,7 @@ export interface ProviderClientContext {
   readonly launchProcess?: ProcessLaunch;
   readonly hostedPlan?: boolean;
   readonly waitsForPerson?: (threadId: string, turnId: string) => boolean;
+  readonly openBotAgents?: OpenBotAgentNames;
   readonly claudeCompactWindow?: () => number | null;
   readonly codexTurnContext?: TurnContext;
   readonly claudeTurnContext?: TurnContext;
@@ -1041,6 +1044,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.claudeTurnContext,
         context.claudeCompactWindow,
         () => context.accountEnvironment?.ANTHROPIC_API_KEY,
+        context.openBotAgents,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -1315,9 +1319,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       partialListAtStart: true,
       relistAfterStart: true,
     },
-    resolveCli: (input) => prepareOwnAntigravityAppData(process.env).pipe(Effect.andThen(resolveAntigravityCli(input))),
+    resolveCli: (input) =>
+      prepareOwnAntigravityAppData(process.env).pipe(
+        Effect.andThen(resolveAntigravityCli(input)),
+        Effect.tap((cli) => prepareAntigravityLaunchPath(cli.executable)),
+      ),
     createClient: (cli, timeout, context, confinement) =>
-      new AcpAgentClient(cli, timeout, {
+      new AcpAgentClient(antigravityLaunchCli(cli), timeout, {
         launchProcess: context.launchProcess,
         hostedPlan: context.hostedPlan,
         promptSuggestions: context.promptSuggestions,
@@ -1350,7 +1358,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         readRateLimits: (_connection, model) => readAntigravityPlanUsage(cli, context, model),
       }),
     createProfileClient: (cli, timeout, context) =>
-      new AcpAgentClient(cli, timeout, {
+      new AcpAgentClient(antigravityLaunchCli(cli), timeout, {
         launchProcess: context.launchProcess,
         hostedPlan: context.hostedPlan,
         provider: "antigravity",

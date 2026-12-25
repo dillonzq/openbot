@@ -435,6 +435,16 @@ export const messages = {
   "mobile.server.members.permanentLimit": "Trek een permanente uitnodigingslink in voordat je een nieuwe maakt.",
   "mobile.server.members.full":
     "Deze server heeft het maximum van {limit} leden. Verwijder een lid om een nieuw persoon uit te nodigen.",
+  "mobile.server.members.planFull": {
+    one: "Het abonnement van deze server staat {count} lid toe, inclusief de eigenaar. Wijzig het abonnement in OpenBot op je computer om meer mensen uit te nodigen.",
+    other:
+      "Het abonnement van deze server staat {count} leden toe, inclusief de eigenaar. Wijzig het abonnement in OpenBot op je computer om meer mensen uit te nodigen.",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    one: "Het abonnement van deze server staat {count} lid toe, inclusief de eigenaar. Vraag de eigenaar het abonnement te wijzigen om meer mensen uit te nodigen.",
+    other:
+      "Het abonnement van deze server staat {count} leden toe, inclusief de eigenaar. Vraag de eigenaar het abonnement te wijzigen om meer mensen uit te nodigen.",
+  },
   "mobile.server.members.inviteUsed": "Uitnodiging geaccepteerd. Het lid is lid geworden van deze server.",
   "mobile.server.members.inviteSent": "Uitnodiging verstuurd naar {email}.",
   "mobile.server.members.permanentCreated":
@@ -471,6 +481,7 @@ export const messages = {
   "mobile.server.route.storage": "Opslag",
   "mobile.server.route.storageFiles": "Alle bestanden",
   "mobile.server.storage.group.workspaces": "Werkruimten van agents",
+  "mobile.server.storage.group.shared": "Gedeelde map",
   "mobile.server.storage.group.files": "Chatbestanden",
   "mobile.server.storage.group.chats": "Chatgeschiedenis",
   "mobile.server.storage.group.downloads": "Downloads",
@@ -1202,6 +1213,8 @@ export const messages = {
     "OpenBot logt uit bij WhatsApp op {number}. Als OpenBot uit stond, verwijder het apparaat dan ook in WhatsApp > Gekoppelde apparaten.",
   "mobile.server.connectors.whatsapp.disconnectEffect": "Mensen kunnen je agents niet meer bereiken via {number}.",
   "mobile.server.connectors.whatsapp.removeEffectKept": "De gesprekken en de WhatsApp Orchestrator blijven in OpenBot.",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "De gesprekken en de WhatsApp Orchestrator blijven in OpenBot. Je kunt de agent verwijderen als je hem niet meer nodig hebt.",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "Dit is het laatste nummer, dus de WhatsApp Orchestrator en zijn gesprekken worden uit OpenBot verwijderd.",
   "mobile.server.connectors.whatsapp.keep": "Gekoppeld houden",

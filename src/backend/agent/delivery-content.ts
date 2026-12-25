@@ -959,6 +959,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           ]
         : ["Do not create, update, delete, or test routines during this run."]),
       ...(endsAt ? routineEndTimeLines(delivery.sender.routineId, endsAt, sources.routineTimezone) : []),
+      `When the task asks for a routine change that this run cannot make, do not stop: do the rest of the task, then call the ${ROUTINE_REPORT_FAILURE_TOOL} tool and tell the user to ask you for that change in a chat.${canPause ? " If you paused this routine in this run, do not call that tool: only tell the user." : ""}`,
       "Perform the task below now. Do not answer only that the routine or monitoring is active.",
       ...(sources.skippedRoutineRuns ? [skippedRoutineRunsNote(sources.skippedRoutineRuns)] : []),
       "Nobody answers you during this run. Do all of the task in this turn: do not stop after a step to report progress or to ask whether to continue.",
@@ -1223,6 +1224,9 @@ export function acknowledgedRequestContinuationPrompt({
   ].join("\n");
 }
 
+const planStepLines = (steps: readonly ConversationPlanStep[]) =>
+  steps.map((step) => `- [${step.status === "inProgress" ? "in progress" : "pending"}] ${step.text}`);
+
 export function planContinuationPrompt(
   steps: readonly ConversationPlanStep[],
   position: ContinuationPosition,
@@ -1231,7 +1235,7 @@ export function planContinuationPrompt(
 ): string {
   return [
     "OpenBot note, not a message from the user. Your last turn ended while your plan still had open steps:",
-    ...steps.map((step) => `- [${step.status === "inProgress" ? "in progress" : "pending"}] ${step.text}`),
+    ...planStepLines(steps),
     "Continue the work now, from where you stopped. Do not repeat finished work or restate the plan. Keep the plan current and mark each step done when you finish it. If a step is already done, mark it done; if it no longer applies, remove it. Do not ask whether to continue. This note does not approve a risky action.",
     ...(briefedThread ? [BRIEFED_THREAD_ANSWER_LINE] : answerShown ? [] : [HIDDEN_ANSWER_LINE]),
     CONTINUATION_STOP_RULE,
@@ -1290,6 +1294,24 @@ export function finishCheckContinuationPrompt(
     gap,
     "Do this work now, and continue until the request is done. Do not repeat finished work. Do not ask whether to continue. Before you say that the request is done, check the result. This note does not approve a risky action.",
     briefedThread ? BRIEFED_THREAD_ANSWER_LINE : answerShown ? SHOWN_ANSWER_LINE : NO_ANSWER_SHOWN_LINE,
+    CONTINUATION_STOP_RULE,
+    USER_LANGUAGE_LINE,
+    ...continuationCountLines(position),
+  ].join("\n");
+}
+
+export function routineRunContinuationPrompt(
+  gap: string,
+  steps: readonly ConversationPlanStep[],
+  position: ContinuationPosition,
+): string {
+  return [
+    "OpenBot note, not a message from the user. A check of your last turn found that this routine run is not finished yet:",
+    gap,
+    "Open steps in your plan:",
+    ...planStepLines(steps),
+    "Do this work now, and continue until the run is done. Nobody answers you during this run. Do not repeat finished work. Before you send, post or change something, check if you already did it in this run; if you cannot tell, do not do it again and say so in the report. Mark each step done when you finish it. This note does not approve a risky action.",
+    "Your last answer was not reported to the user. End with the complete report of the run, with the results from before this note.",
     CONTINUATION_STOP_RULE,
     USER_LANGUAGE_LINE,
     ...continuationCountLines(position),

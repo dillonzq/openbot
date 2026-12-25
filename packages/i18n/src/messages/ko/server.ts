@@ -509,6 +509,7 @@ export const messages = {
     "이 서버의 멤버, 역할, 에이전트 접근 권한 변경 내역이에요. 최신 항목이 먼저 보여요. 호스트는 최근 500개의 변경 내역을 보관해요.",
   "server.settings.remoteOnline": "호스트가 온라인이에요. 게시 여부는 소유자가 정해요.",
   "server.settings.remoteOffline": "호스트가 오프라인이에요. 게시 여부는 소유자가 정해요.",
+  "server.settings.thisComputerPublication": "로그인되어 있는 동안 OpenBot이 이 컴퓨터의 서버를 게시해요.",
   "server.settings.reachable": "온라인에서 접속할 수 있어요. 초대받은 사람만 로그인할 수 있어요.",
   "server.settings.notReachable": "온라인에서 접속할 수 없어요. 기존 멤버와 초대는 유지돼요.",
   "server.settings.notPublished": "온라인에서 접속할 수 없어요.",
@@ -669,6 +670,16 @@ export const messages = {
   "server.invite.full": {
     other: "이 서버의 멤버는 최대 {count}명이에요. 새 사람을 초대하려면 멤버를 제거하세요.",
   },
+  "server.invite.planFull": {
+    other:
+      "이 서버의 요금제는 소유자를 포함해 멤버를 {count}명까지 허용해요. 더 초대하려면 결제에서 요금제를 변경하세요.",
+  },
+  "server.invite.planFullAskOwner": {
+    other:
+      "이 서버의 요금제는 소유자를 포함해 멤버를 {count}명까지 허용해요. 더 초대하려면 소유자에게 요금제 변경을 요청하세요.",
+  },
+  "server.invite.planFullLicense":
+    "라이선스에 남은 사용자가 없어서 새 사람을 초대하면 라이선스에도 사용자 1명이 추가돼요.",
   "server.invite.qrLabel": "초대 QR 코드",
   "server.invite.qrDescription": "OpenBot 모바일에서 이 코드를 스캔하면 이 서버에 참여할 수 있어요.",
   "server.invite.accepted": "초대를 수락했어요",

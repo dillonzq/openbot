@@ -376,6 +376,8 @@ export const messages = {
     "{provider} heeft de gekozen werkruimte niet geaccepteerd. Log opnieuw in en kies je persoonlijke account of een andere werkruimte.",
   "error.provider.codexThreadInUse":
     "Een andere Codex-app heeft deze chat open, zoals de Codex-desktopapp, de Codex CLI of een IDE-extensie. Maar één app tegelijk kan naar een Codex-chat schrijven. Sluit de chat in die app en stuur je bericht dan opnieuw.",
+  "error.provider.codexManagedPolicyRefused":
+    "Het Codex-beleid van je organisatie staat de toegang die deze agent gebruikt niet toe. Vraag je beheerder het beleid te wijzigen, of kies een andere provider voor deze agent.",
   "error.provider.realtimeLimitZero":
     "Linux heeft de provider gestopt, omdat OpenBot een realtime-CPU-limiet van 0 heeft. De limiet komt van je systeem. Installeer en start rtkit (`rtkit-daemon`), voer `systemctl --user restart xdg-desktop-portal` uit en start OpenBot daarna opnieuw. Alleen xdg-desktop-portal opnieuw starten helpt niet zolang rtkit ontbreekt.",
   "error.provider.cpuUnsupported":
@@ -570,10 +572,16 @@ export const messages = {
     "De Anthropic-API-sleutel heeft geen API-tegoed. Een Claude-abonnement betaalt geen verzoeken met een API-sleutel. Voeg tegoed toe in de Anthropic Console, of log bij Instellingen in bij Claude en kies het Claude-account in het modelmenu van de agent.",
   "error.provider.claudeAccountNoCredit":
     "Het tegoed van je Claude-account is te laag. Sommige verzoeken, zoals de snelle modus, gebruiken gebruikstegoed, ook als je Claude-abonnement nog gebruik over heeft. Voeg gebruikstegoed toe in je Claude-account, of kies een ander model in het modelmenu van de agent.",
+  "error.provider.claudeSpendLimitReached":
+    "Je Claude-organisatie heeft een uitgavenlimiet voor je Claude-account ingesteld, en je hebt die bereikt. Vraag de beheerder van de organisatie om die te verhogen. Om nu verder te gaan, kun je in het modelmenu van de agent een model van een andere aanbieder of Claude-account kiezen.",
   "error.provider.claudeEnvTokenRefused":
     "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele in de omgeving of de Claude Code-instellingen van de computer waarop OpenBot draait, en start OpenBot opnieuw.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN, in de sectie Omgeving van de Claude-instellingen, geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele daar en stuur je bericht opnieuw.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Je ChatGPT-werkruimte heeft geen tegoed meer. Dit is ChatGPT-tegoed, geen OpenBot-tegoed. Voeg tegoed toe aan de werkruimte in je ChatGPT-account, of kies een ander model in het modelmenu van de agent.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Je ChatGPT-werkruimte heeft geen tegoed meer. Dit is ChatGPT-tegoed, geen OpenBot-tegoed. Vraag de eigenaar van de ChatGPT-werkruimte om tegoed toe te voegen, of kies een ander model in het modelmenu van de agent.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
   "error.provider.claudeCustomEndpointBilling":
@@ -873,6 +881,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "Verbinding met Muse Code is mislukt. Hervat het gesprek om de opgeslagen geschiedenis te herstellen.",
   "error.provider.museChatStopped": "Muse Code is tijdens dit antwoord gestopt. Stuur je bericht opnieuw.",
+  "error.provider.museSessionInUse":
+    "Muse Code houdt deze chat nog open van een eerdere start en kan hem nu niet voortzetten. Wacht een minuut en stuur je bericht opnieuw. Helpt dat niet, start OpenBot dan opnieuw op de computer waarop deze agent draait.",
   "error.provider.museUnknownSession": "Onbekende Muse Code-sessie.",
   "error.provider.museInvalidToolResult": "Ongeldig resultaat van een OpenBot-tool.",
   "error.provider.museMcpRequired": "Muse Code moet MCP-servers per sessie ondersteunen.",

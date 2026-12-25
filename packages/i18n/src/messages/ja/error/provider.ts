@@ -384,6 +384,8 @@ export const messages = {
     "{provider} は選択したワークスペースを受け付けませんでした。もう一度サインインして、個人アカウントか別のワークスペースを選んでください。",
   "error.provider.codexThreadInUse":
     "別の Codex アプリ (Codex デスクトップアプリ、Codex CLI、IDE 拡張機能など) がこのチャットを開いています。Codex のチャットに書き込めるアプリは一度に 1 つだけです。そのアプリでチャットを閉じてから、メッセージをもう一度送信してください。",
+  "error.provider.codexManagedPolicyRefused":
+    "組織の Codex ポリシーでは、このエージェントが使うアクセスが許可されていません。管理者にポリシーの変更を依頼するか、このエージェントに別のプロバイダーを選んでください。",
   "error.provider.realtimeLimitZero":
     "OpenBot のリアルタイム CPU 制限が 0 のため、Linux がプロバイダーを停止しました。この制限はシステムから来ています。rtkit をインストールして起動し (`rtkit-daemon`)、`systemctl --user restart xdg-desktop-portal` を実行してから OpenBot を再起動してください。rtkit がない間は、xdg-desktop-portal を再起動するだけでは解決しません。",
   "error.provider.cpuUnsupported":
@@ -584,10 +586,16 @@ export const messages = {
     "Anthropic API キーに API クレジットがありません。Claude のプランは API キーでのリクエストには使われません。Anthropic Console でクレジットを追加するか、設定で Claude にサインインして、エージェントのモデルメニューで Claude アカウントを選択してください。",
   "error.provider.claudeAccountNoCredit":
     "Claude アカウントのクレジット残高が不足しています。高速モードなど一部のリクエストは、Claude のプランに使用量が残っていても使用クレジットを使います。Claude アカウントで使用クレジットを追加するか、エージェントのモデルメニューで別のモデルを選択してください。",
+  "error.provider.claudeSpendLimitReached":
+    "Claude の組織があなたの Claude アカウントに利用額の上限を設定しており、その上限に達しました。Claude の組織の管理者に上限を引き上げるよう依頼してください。今すぐ続けるには、エージェントのモデルメニューで別のプロバイダーまたは別の Claude アカウントのモデルを選択できます。",
   "error.provider.claudeEnvTokenRefused":
     "Claude は CLAUDE_CODE_OAUTH_TOKEN のサインイントークンを拒否しました。サインインし直してもこのトークンは置き換わりません。OpenBot を実行しているコンピューターの環境または Claude Code の設定で変数を削除するか置き換え、OpenBot を再起動してください。",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude は、Claude 設定の「環境」セクションにある CLAUDE_CODE_OAUTH_TOKEN のサインイントークンを拒否しました。サインインし直してもこのトークンは置き換わりません。そこで変数を削除するか置き換え、メッセージをもう一度送信してください。",
+  "error.provider.codexWorkspaceNoCredit":
+    "ChatGPT ワークスペースのクレジットがなくなりました。これは OpenBot のクレジットではなく、ChatGPT のクレジットです。ChatGPT アカウントでワークスペースにクレジットを追加するか、エージェントのモデルメニューで別のモデルを選択してください。",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "ChatGPT ワークスペースのクレジットがなくなりました。これは OpenBot のクレジットではなく、ChatGPT のクレジットです。ChatGPT ワークスペースのオーナーにクレジットの追加を依頼するか、エージェントのモデルメニューで別のモデルを選択してください。",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code は Claude プランの代わりに、無効な Anthropic API キーを使っています。Claude Code の設定または環境変数からキーを削除し、OpenBot を再起動してください。",
   "error.provider.claudeCustomEndpointBilling":
@@ -894,6 +902,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "Muse Code への接続に失敗しました。保存された履歴を復元するには、会話を再開してください。",
   "error.provider.museChatStopped": "この返信の途中で Muse Code が停止しました。メッセージをもう一度送信してください。",
+  "error.provider.museSessionInUse":
+    "Muse Code は以前の起動からこのチャットをまだ開いたままにしているため、今は続けられません。1 分待ってからメッセージをもう一度送信してください。それでも解決しない場合は、このエージェントを実行しているコンピューターで OpenBot を再起動してください。",
   "error.provider.museUnknownSession": "不明な Muse Code セッションです。",
   "error.provider.museInvalidToolResult": "OpenBot ツールの結果が無効です。",
   "error.provider.museMcpRequired": "Muse Code はセッションの MCP サーバーに対応している必要があります。",

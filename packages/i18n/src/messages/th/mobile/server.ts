@@ -413,6 +413,12 @@ export const messages = {
   "mobile.server.members.create": "สร้างลิงก์คำเชิญ",
   "mobile.server.members.permanentLimit": "เพิกถอนลิงก์คำเชิญถาวรก่อนสร้างลิงก์ใหม่",
   "mobile.server.members.full": "เซิร์ฟเวอร์นี้มีสมาชิกครบจำนวนสูงสุด {limit} คนแล้ว นำสมาชิกออกเพื่อเชิญคนใหม่",
+  "mobile.server.members.planFull": {
+    other: "แพ็กเกจของเซิร์ฟเวอร์นี้รองรับสมาชิก {count} คน รวมเจ้าของ หากต้องการเชิญเพิ่ม ให้เปลี่ยนแพ็กเกจใน OpenBot บนคอมพิวเตอร์ของคุณ",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    other: "แพ็กเกจของเซิร์ฟเวอร์นี้รองรับสมาชิก {count} คน รวมเจ้าของ หากต้องการเชิญเพิ่ม ให้ขอให้เจ้าของเปลี่ยนแพ็กเกจ",
+  },
   "mobile.server.members.inviteUsed": "ยอมรับคำเชิญแล้ว สมาชิกเข้าร่วมเซิร์ฟเวอร์นี้แล้ว",
   "mobile.server.members.inviteSent": "ส่งคำเชิญไปยัง {email} แล้ว",
   "mobile.server.members.permanentCreated": "ลิงก์นี้ใช้ได้มากกว่าหนึ่งครั้งและไม่มีวันหมดอายุ เพิกถอนลิงก์เพื่อหยุดการเข้าร่วมใหม่",
@@ -447,6 +453,7 @@ export const messages = {
   "mobile.server.route.storage": "พื้นที่จัดเก็บ",
   "mobile.server.route.storageFiles": "ไฟล์ทั้งหมด",
   "mobile.server.storage.group.workspaces": "เวิร์กสเปซของเอเจนต์",
+  "mobile.server.storage.group.shared": "โฟลเดอร์ที่แชร์",
   "mobile.server.storage.group.files": "ไฟล์ในแชท",
   "mobile.server.storage.group.chats": "ประวัติแชท",
   "mobile.server.storage.group.downloads": "ดาวน์โหลด",
@@ -1248,6 +1255,8 @@ export const messages = {
     "OpenBot จะออกจากระบบ WhatsApp บน {number} หาก OpenBot ปิดอยู่ ให้นำอุปกรณ์ออกใน WhatsApp > อุปกรณ์ที่ลิงก์ด้วย",
   "mobile.server.connectors.whatsapp.disconnectEffect": "ผู้คนจะติดต่อเอเจนต์ของคุณผ่าน {number} ไม่ได้อีก",
   "mobile.server.connectors.whatsapp.removeEffectKept": "บทสนทนาและ WhatsApp Orchestrator ยังคงอยู่ใน OpenBot",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "บทสนทนาและ WhatsApp Orchestrator ยังคงอยู่ใน OpenBot คุณลบเอเจนต์ได้หากไม่ต้องการใช้แล้ว",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "นี่คือหมายเลขสุดท้าย WhatsApp Orchestrator และบทสนทนาจึงจะถูกลบออกจาก OpenBot",
   "mobile.server.connectors.whatsapp.keep": "ลิงก์ไว้ต่อ",

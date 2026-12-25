@@ -361,6 +361,8 @@ export const messages = {
     "لم يقبل {provider} مساحة العمل التي اخترتها. سجّل الدخول مرة أخرى واختر حسابك الشخصي أو مساحة عمل أخرى.",
   "error.provider.codexThreadInUse":
     "تطبيق Codex آخر يفتح هذه الدردشة، مثل تطبيق Codex لسطح المكتب أو Codex CLI أو إضافة IDE. يمكن لتطبيق واحد فقط في كل مرة أن يكتب في دردشة Codex. أغلق الدردشة في ذلك التطبيق، ثم أرسل رسالتك مرة أخرى.",
+  "error.provider.codexManagedPolicyRefused":
+    "لا تسمح سياسة Codex في مؤسستك بالوصول الذي يستخدمه هذا الوكيل. اطلب من المسؤول تغيير السياسة، أو اختر مزودًا آخر لهذا الوكيل.",
   "error.provider.realtimeLimitZero":
     "أوقف Linux المزوّد لأن حد وقت المعالج في الوقت الحقيقي لدى OpenBot هو 0. يأتي هذا الحد من نظامك. ثبّت rtkit وشغّله (`rtkit-daemon`)، ثم نفّذ `systemctl --user restart xdg-desktop-portal`، ثم أعد تشغيل OpenBot. إعادة تشغيل xdg-desktop-portal وحدها لا تكفي ما دام rtkit غير مثبّت.",
   "error.provider.cpuUnsupported": "لا يمكن لمعالج هذا الكمبيوتر تشغيل هذا المزوّد. استخدم مزوّدًا آخر.",
@@ -546,10 +548,16 @@ export const messages = {
     "لا يوجد رصيد API في مفتاح Anthropic API. لا تدفع خطة Claude مقابل الطلبات التي تستخدم مفتاح API. أضف رصيدًا في Anthropic Console، أو سجّل الدخول إلى Claude في الإعدادات واختر حساب Claude في قائمة نموذج الوكيل.",
   "error.provider.claudeAccountNoCredit":
     "رصيد حسابك على Claude منخفض جدًا. بعض الطلبات، مثل الوضع السريع، تستخدم أرصدة الاستخدام حتى إذا بقي استخدام في خطة Claude. أضف أرصدة استخدام في حسابك على Claude، أو اختر نموذجًا آخر في قائمة نموذج الوكيل.",
+  "error.provider.claudeSpendLimitReached":
+    "حددت مؤسستك على Claude حدًا للإنفاق لحسابك على Claude، وقد بلغته. اطلب من مسؤول مؤسستك على Claude رفع الحد. للمتابعة الآن، يمكنك اختيار نموذج من مزوّد آخر أو من حساب Claude آخر في قائمة نموذج الوكيل.",
   "error.provider.claudeEnvTokenRefused":
     "رفض Claude رمز تسجيل الدخول في CLAUDE_CODE_OAUTH_TOKEN. تسجيل الدخول مرة أخرى لا يحل محله. احذف المتغير أو استبدله في البيئة أو في إعدادات Claude Code على الكمبيوتر الذي يشغّل OpenBot، ثم أعد تشغيل OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "رفض Claude رمز تسجيل الدخول في CLAUDE_CODE_OAUTH_TOKEN، في قسم البيئة في إعدادات Claude. تسجيل الدخول مرة أخرى لا يحل محله. احذف المتغير أو استبدله هناك، ثم أرسل رسالتك مرة أخرى.",
+  "error.provider.codexWorkspaceNoCredit":
+    "نفدت أرصدة مساحة عمل ChatGPT الخاصة بك. هذه أرصدة ChatGPT وليست أرصدة OpenBot. أضف أرصدة إلى مساحة العمل في حسابك على ChatGPT، أو اختر نموذجًا آخر من قائمة نماذج الوكيل.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "نفدت أرصدة مساحة عمل ChatGPT الخاصة بك. هذه أرصدة ChatGPT وليست أرصدة OpenBot. اطلب من مالك مساحة عمل ChatGPT إضافة أرصدة، أو اختر نموذجًا آخر من قائمة نماذج الوكيل.",
   "error.provider.claudeExternalApiKeyRefused":
     "يستخدم Claude Code مفتاح Anthropic API غير صالح بدلًا من خطة Claude الخاصة بك. أزل المفتاح من إعدادات Claude Code أو من متغيرات البيئة، ثم أعد تشغيل OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
@@ -830,6 +838,8 @@ export const messages = {
   "error.provider.museRequestUnsupported": "طلب خادم Muse Code غير مدعوم.",
   "error.provider.museConnectionFailed": "فشل اتصال Muse Code. استأنف المحادثة لاستعادة سجلها المحفوظ.",
   "error.provider.museChatStopped": "توقف Muse Code أثناء هذا الرد. أرسل رسالتك مرة أخرى.",
+  "error.provider.museSessionInUse":
+    "لا يزال Muse Code يُبقي هذه الدردشة مفتوحة من تشغيل سابق، لذلك لا يمكنه متابعتها الآن. انتظر دقيقة واحدة ثم أرسل رسالتك مرة أخرى. إذا لم يُفد ذلك، فأعد تشغيل OpenBot على الكمبيوتر الذي يشغّل هذا الوكيل.",
   "error.provider.museUnknownSession": "جلسة Muse Code غير معروفة.",
   "error.provider.museInvalidToolResult": "نتيجة أداة OpenBot غير صالحة.",
   "error.provider.museMcpRequired": "يجب أن يدعم Muse Code خوادم MCP للجلسة.",
