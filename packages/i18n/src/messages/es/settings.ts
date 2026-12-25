@@ -91,7 +91,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "El fondo no se guardó.",
   "settings.chatBackdrop.removeFailed": "El fondo no se quitó.",
   "settings.chatColor.title": "Color del chat",
-  "settings.chatColor.description": "Tiñe las burbujas de tus mensajes. Las personas de tus servidores también lo ven.",
+  "settings.chatColor.description":
+    "Tiñe las burbujas de tus mensajes. Las personas de tus servidores también lo ven. Con «Ninguno», tus burbujas pueden tomar el color del agente.",
   "settings.chatColor.yours": "Tu color del chat",
   "settings.chatColor.agentLabel": "Color del chat de {name}",
   "settings.chatColor.none": "Ninguno",
@@ -111,7 +112,7 @@ export const messages = {
   "settings.chatColor.blue": "Azul",
   "settings.bubbleStyle.title": "Tus burbujas",
   "settings.bubbleStyle.description":
-    "En un chat con un agente, tus burbujas toman el color del agente. Solo tú lo ves.",
+    "En un chat con un agente, «Sólido» y «Tenue» usan tu color del chat. Si es «Ninguno», usan el color del agente. Solo tú ves este estilo.",
   "settings.bubbleStyle.solid": "Sólido",
   "settings.bubbleStyle.tint": "Tenue",
   "settings.bubbleStyle.classic": "Clásico",
@@ -180,7 +181,7 @@ export const messages = {
     "Muestra Reaccionar, Responder y Más junto a un mensaje, y la hora entre los mensajes. Si está desactivado, todas las acciones y la hora se muestran debajo de cada mensaje.",
   "settings.busyMessage.title": "Orientar a los agentes mientras trabajan",
   "settings.busyMessage.description":
-    "Los mensajes nuevos se incorporan al trabajo actual del agente, no a la cola. Con los agentes que no lo admiten, esperan en la cola.",
+    "Los mensajes nuevos se incorporan al trabajo actual del agente, no a la cola. Con los agentes que no lo admiten, esperan en la cola. Mientras el agente trabaja en la solicitud de otro agente, tu mensaje espera en la cola.",
   "settings.agentDefaults.title": "Predeterminados",
   "settings.agentDefaults.description": "Los agentes siguen estos valores, salvo que los cambies para un agente.",
   "settings.agentDefaults.value": "Predeterminado: {value}",

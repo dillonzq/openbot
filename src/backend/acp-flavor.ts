@@ -16,6 +16,7 @@ import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
 import type { PlanUpdateStep } from "./agent/plan-updates";
 import { isSpentBalanceDiagnostic, isUsageLimitDiagnostic } from "./agent/provider-diagnostics";
+import { reportsMissingKimiGitBash } from "./agent-client";
 import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import {
@@ -136,6 +137,7 @@ export interface AcpFlavor {
     contextUse: () => AcpContextUse | null,
     offersLowerEffort: boolean,
   ): string;
+  shownFailure?: (error: unknown, message: string, redact: (text: string) => string) => string | null;
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
   planLimit?(error: unknown): boolean;
   limitRetryAfter?(error: unknown): { retryAfterMs?: number };
@@ -153,6 +155,7 @@ export interface AcpFlavor {
     label: string,
   ): string | null;
   emptyAnswerError?: RegExp;
+  emptyReasonedReply?: RegExp;
   textToolCallFailure?(answer: string, ranTool: boolean): string | null;
   withoutLeftoverToolTags?(answer: string): string;
   withoutToolCallEnding?(answer: string): string;
@@ -171,6 +174,7 @@ export interface AcpFlavor {
   serverLost?(error: unknown): boolean;
   sessionBusy?(error: unknown): boolean;
   sessionStillActive?(error: unknown): boolean;
+  sessionEnded?(error: unknown): boolean;
   configConflict?(error: unknown): boolean;
   staleSession?(error: unknown, sessionId: string): boolean;
   keepModelsOnRefreshFailure?: true;
@@ -203,6 +207,7 @@ export interface AcpFlavor {
   sessionProcesses?: true;
   modelsLoadWithSession?: true;
   sessionProcessesBefore?: string;
+  estimatedContext?: { readonly agentBefore: string; readonly windowTokens: number };
   computerUseSessionProcesses?: true;
   sdkHarness?: {
     failedSession(stderrLine: string): string | undefined;
@@ -275,6 +280,7 @@ export interface AcpFlavor {
   openWaitEnded?(error: unknown): boolean;
   mcpListLimit?: { ms: number; since: string };
   relayStdioMcpServers?: true | "unconfined" | "unconfined-working-directory";
+  retriesRefusedRequestsTyped?: true;
   mcpServerFailure?(method: string, params: DynamicRecord): AcpMcpServerFailure | null;
   mcpStartupWait?: { ms: number; ready(method: string, params: DynamicRecord): string | null };
   sessionMcpList?: AcpSessionMcpList;
@@ -285,7 +291,7 @@ export interface AcpFlavor {
   toolLoopRefusal?: { refused(error: unknown): boolean; sentBefore: string };
   sessionEffortGone?(error: unknown): boolean;
   enableMcpServers?(cwd: string, names: readonly string[]): void;
-  trustFolder?(cwd: string): void;
+  trustFolder?(cwd: string, env: NodeJS.ProcessEnv): void;
   mcpToolCallLimitMs?: number;
   ignoresMcpProgress?: true;
   mcpResourceLinksAsText?: true;
@@ -845,7 +851,10 @@ function cursorWebRequest({ kind, title }: RequestPermissionRequest["toolCall"])
   return kind === "other" && (title === "Allow web search?" || title === "Allow web fetch?");
 }
 
+const CURSOR_TURN_STALL_MS = 30 * 60_000;
+
 export const CURSOR_ACP_FLAVOR: AcpFlavor = {
+  turnStallMs: CURSOR_TURN_STALL_MS,
   sessionNotFound: (error, sessionId) =>
     error.code === -32602 ? isRecord(error.data) && error.data.message === `Session "${sessionId}" not found` : null,
   noiseChunk: /^\s*Error: (?:[\w$]+: )?WritableIterable is closed\s*$/u,
@@ -892,6 +901,13 @@ function kimiUnknownSession(error: unknown): boolean {
   );
 }
 
+function kimiNeedsGit(error: RequestError): string | null {
+  const details = isRecord(error.data) ? error.data.details : null;
+  return error.code === -32603 && typeof details === "string" && reportsMissingKimiGitBash(details)
+    ? sourceText("error.provider.kimiNeedsGit")
+    : null;
+}
+
 export const KIMI_ACP_FLAVOR: AcpFlavor = {
   mcpToolCheck: "kimi",
   sessionNotFound: (error, sessionId) =>
@@ -899,6 +915,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
       ? isRecord(error.data) && (error.data.session_id === "Session not found" || error.data.sessionId === sessionId)
       : null,
   restoreFailure: (error) => (kimiUnknownSession(error) ? "confirm-missing" : null),
+  setupRequired: kimiNeedsGit,
   modelSetUnsaved: (error) =>
     error.code === -32603 &&
     isRecord(error.data) &&
@@ -967,7 +984,14 @@ function geminiCliSessionNotFound(error: RequestError, sessionId: string): true 
   return typeof details === "string" && details.startsWith(`Invalid session identifier "${sessionId}"`) ? true : null;
 }
 
+const HISTORY_ONLY_SESSION = /\bcould not be confirmed stopped\b[\s\S]*\bhistory-only\b/iu;
+
+function customSessionEnded(error: unknown): boolean {
+  return error instanceof RequestError && error.code === -32603 && HISTORY_ONLY_SESSION.test(errorText(error));
+}
+
 function customSessionNotFound(error: RequestError, sessionId: string): boolean | null {
+  if (customSessionEnded(error)) return true;
   return geminiCliSessionNotFound(error, sessionId) ?? ompSessionNotFound(error, sessionId);
 }
 
@@ -1020,6 +1044,21 @@ const customTurnFailure: NonNullable<AcpFlavor["turnFailure"]> = (
   label,
 ) => customRefusal(error, detail, label);
 
+const customAgentTurnFailure: NonNullable<AcpFlavor["turnFailure"]> = (
+  error,
+  detail,
+  _redact,
+  _log,
+  _model,
+  _endpoint,
+  _savedKey,
+  _providerKeyStored,
+  label,
+) =>
+  customSessionEnded(error)
+    ? sourceText("error.provider.acpTurnStuck", { provider: label })
+    : customRefusal(error, detail, label);
+
 function customFailureCause(error: unknown): CauseCode | null {
   return error === "refusal" ? "unknown" : null;
 }
@@ -1054,13 +1093,15 @@ const OMP_ACP_FLAVOR: AcpFlavor = {
 
 const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   relayStdioMcpServers: "unconfined-working-directory",
+  retriesRefusedRequestsTyped: true,
   sessionNotFound: customSessionNotFound,
+  sessionEnded: customSessionEnded,
   unloadableOnBareRestoreError: true,
   opensWithoutRefusedMcp: true,
   sessionStillActive: customSessionStillActive,
   sessionBusy: customSessionBusy,
   emptyAnswerFailure: customEmptyAnswerFailure,
-  turnFailure: customTurnFailure,
+  turnFailure: customAgentTurnFailure,
   failureCause: customFailureCause,
   failureFromReply: customReportedFailure,
   restoreRefusalReplaces: true,
@@ -1159,6 +1200,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     messagePerId: true,
   },
   copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
+  "cursor-agent": { ...CUSTOM_ACP_FLAVOR, trustFolder: trustCursorFolder, turnStallMs: CURSOR_TURN_STALL_MS },
   devin: {
     ...CUSTOM_ACP_FLAVOR,
     mcpToolCallLimitMs: 120_000,

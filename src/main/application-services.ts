@@ -36,6 +36,7 @@ import {
   defaultVoiceSettings,
   type EmailErrorCode,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
+  type HostVoiceLanguageInput,
   type HostVoiceModelChange,
   IPC_ENDPOINTS,
   isAvatarColor,
@@ -66,7 +67,8 @@ import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CLIENT_COMPUTER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { OPENBOT_MCP_LINK_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
-import { localizeSourceText, sourceText } from "@openbot/i18n/source";
+import { sourceText } from "@openbot/i18n/source";
+import { localizeSourceText } from "@openbot/i18n/source-languages";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
@@ -101,6 +103,7 @@ import { pasteCodeLoginSupported } from "../backend/agent/cli-code-login";
 import { toHostedSiteOperationFailed } from "../backend/agent/hosted-site-coordinator";
 import { toMcpGatewayFailed } from "../backend/agent/mcp-gateway";
 import { ProviderAccountStore } from "../backend/agent/provider-account-store";
+import { routineRunAnswer } from "../backend/agent/routine-run-answer";
 import { toToolOperationFailed } from "../backend/agent/tool-operation";
 import { AgentApiKeys } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
@@ -110,6 +113,7 @@ import { AgentRoutineStore } from "../backend/agent-routine-store";
 import { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { AgentStore } from "../backend/agent-store";
 import { AgentThreadStore } from "../backend/agent-threads/agent-thread-store";
+import { TRANSFERS_FOLDER } from "../backend/attachment-files";
 import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
@@ -125,9 +129,10 @@ import { DashboardRefresher, dashboardCommandEnvironment } from "../backend/dash
 import { DASHBOARD_FILE, DashboardStore } from "../backend/dashboard-store";
 import { diskRestoreEnded, diskRestoring } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
+import { followUpMemberActive } from "../backend/follow-ups/sources";
 import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../backend/library-folders-store";
 import { MailboxStore } from "../backend/mailbox-store";
-import { McpOAuth } from "../backend/mcp-oauth-provider";
+import { MCP_OAUTH_REDIRECT_PORT, McpOAuth } from "../backend/mcp-oauth-provider";
 import { DiscordConnectFailed, toDiscordConnectFailed } from "../backend/messaging/discord/discord-connect";
 import { discordDriver, downloadDiscordAttachment } from "../backend/messaging/discord/discord-driver";
 import { MessagingOperationFailed, MessagingService } from "../backend/messaging/messaging-service";
@@ -141,9 +146,11 @@ import { WhatsAppRuntime } from "../backend/messaging/whatsapp/whatsapp-runtime"
 import { WhatsAppAgentRuntime, whatsAppAgentDriver } from "../backend/messaging/whatsapp-agent/whatsapp-agent-driver";
 import { microsoftSignIn } from "../backend/microsoft-mcp-sign-in";
 import { OpenBotDatabase } from "../backend/openbot-database";
-import { PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
+import { openRouterToolOnlyModels } from "../backend/openrouter-tool-only-models";
+import { OPENBOT_VAULT_LOGIN_PREFIX, PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
 import { passwordVaultRouter } from "../backend/password-vault-router";
 import { perfTime } from "../backend/perf-probe-hooks";
+import { codexHomeDirectory } from "../backend/process-confinement";
 import { sweepProviderTemp } from "../backend/provider-temp";
 import { routineFlowRoutines } from "../backend/routine-flows/routine-flow-routines";
 import { RoutineFlowStore } from "../backend/routine-flows/routine-flow-store";
@@ -427,6 +434,7 @@ import { localRoutineFeedDocument } from "./local-routine-calendar";
 import {
   formatLocalServerMembersRequest,
   type LocalServerChildEnvironment,
+  LocalServerKeys,
   LocalServerMarketplace,
   LocalServerMembers,
   reportLocalServerWorkingAgents,
@@ -488,11 +496,7 @@ import {
 } from "./mcp-access-store";
 import { McpHostSignIns } from "./mcp-host-sign-ins";
 import { McpOAuthProxySettingsFile } from "./mcp-oauth-proxy-store";
-import {
-  MCP_OAUTH_REDIRECT_PATHS,
-  MCP_OAUTH_REDIRECT_PORT,
-  startMcpOAuthRedirectServer,
-} from "./mcp-oauth-redirect-server";
+import { MCP_OAUTH_REDIRECT_PATHS, startMcpOAuthRedirectServer } from "./mcp-oauth-redirect-server";
 import { McpOAuthStore } from "./mcp-oauth-store";
 import { MCP_SERVER_OWNERS_FILE, McpServerOwnersStore } from "./mcp-server-owners-store";
 import {
@@ -506,6 +510,7 @@ import {
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
 import { MessagingInstallAttempts } from "./messaging-install-attempts";
+import { MissingLinkHosts } from "./missing-link-hosts";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { createNearIntentsGateway } from "./near-intents-gateway";
@@ -588,7 +593,7 @@ import type { SecretStorageCipher } from "./secret-storage-cipher";
 import { selectedText, watchSelectedText } from "./selected-text";
 import { SelectionSpeech } from "./selection-speech";
 import { SERVER_AUDIT_FILE, ServerAuditStore, serverAuditNames } from "./server-audit-store";
-import { AGENT_PROCESS_VARIABLE, agentProcessEnvironment, ServerMemory } from "./server-memory";
+import { AGENT_PROCESS_VARIABLE, agentProcessEnvironment, CgroupProcessLimit, ServerMemory } from "./server-memory";
 import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
@@ -1084,6 +1089,7 @@ function emailPostFailure(code: EmailErrorCode): MessagingPostFailure {
     case "tls":
       return "not-running";
     case "timeout":
+    case "maybe-sent":
       return "unknown";
     default:
       return "refused";
@@ -2017,6 +2023,7 @@ export async function createApplicationServices({
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
     memoryCritical: () => hostMemory?.level() === "critical",
     ...(hostMemory ? { tabLimit: () => hostMemory.browserTabLimit() } : { idleMemoryLow: desktopMemoryLow }),
+    ...(process.platform === "linux" ? { processLimit: new CgroupProcessLimit() } : {}),
     browserProfile: (agentId) => {
       const agent = store.get(agentId);
       return agent ? agentBrowserProfile(agent) : { kind: "shared" };
@@ -2352,6 +2359,7 @@ export async function createApplicationServices({
     prefersInstalledCli: (provider) => providerUse.installed().includes(provider),
     root: providerRuntimesRoot,
     downloadRoot: providerDownloads,
+    fetchImpl: sessionFetch,
     hermesInstaller,
     ...(processLauncher ? { launchProcess: processLauncher.launch } : {}),
     providerFails: (runtime) => {
@@ -2825,6 +2833,7 @@ export async function createApplicationServices({
   performance.mark("openbot:services.computer-use");
   if (process.platform === "win32") await Effect.runPromise(sweepProviderTemp(providerTempDirectory));
   const agentApiKeys = new AgentApiKeys(join(workspaceData, "agent-api-keys"), vault.items);
+  vault.guardPersonChanges((change) => agentApiKeys.guardVaultChange(change));
   await Effect.runPromise(agentApiKeys.registerSaved());
   await Effect.runPromise(agentApiKeys.syncVault().pipe(Effect.ignore));
   let workflowTriggers: WorkflowTriggers | null = null;
@@ -2853,6 +2862,7 @@ export async function createApplicationServices({
     roots: {
       database: store.database.path,
       downloads: store.downloadsRoot,
+      shared: { root: store.sharedRoot, skippedFolders: [TRANSFERS_FOLDER] },
       caches: ["remote-attachments", "remote-shared-files", "remote-workspace-files"].map((name) =>
         join(userData, name),
       ),
@@ -2929,8 +2939,8 @@ export async function createApplicationServices({
   if (gameEngine) {
     teardown.push(TEARDOWN_ORDER.gameEngine, "the game engine", () => Effect.runPromise(gameEngine.dispose()));
     gameEngine.on("status", forwardGameEngineStatus);
-    configureGameEngineProtocol(gameEngine);
   }
+  configureGameEngineProtocol(gameEngine);
   const gameWebTest = new GameWebTest(gameEngine);
   const service: AgentService = new AgentService({
     meet: {
@@ -2971,20 +2981,20 @@ export async function createApplicationServices({
       ...(certificateEnvironment.SSL_CERT_FILE ? { systemCertificatesFile: certificateEnvironment.SSL_CERT_FILE } : {}),
       runtimeDirectory: join(app.getPath("userData"), "runtimes", "yt-dlp"),
       target: runtimeTarget(process.platform, process.arch),
+      server: Boolean(hostedServer || serverModeEnvironment || localServerChild),
       transcribe: (audio) => {
         if (voiceServer.dictates()) return voiceServer.transcribe(audio, voice.getSettings().language);
         return voice.getModelStatus().pipe(
           Effect.flatMap((status) =>
-            status.phase === "ready" && (isLocalVoiceModelId(status.modelId) || isGroqVoiceModelId(status.modelId))
+            status.phase === "ready"
               ? voice.transcribe(audio)
               : Effect.fail(
                   new VoiceOperationError({
                     cause: new Error(
-                      sourceText(
-                        hostedServer || serverModeEnvironment || localServerChild
-                          ? "error.voice.videoModelMissingServer"
-                          : "error.voice.videoModelMissing",
-                      ),
+                      hostedServer || serverModeEnvironment || localServerChild
+                        ? sourceText("error.voice.videoModelMissingServer")
+                        : (!isLocalVoiceModelId(status.modelId) && status.message) ||
+                            sourceText("error.voice.videoModelMissing"),
                     ),
                   }),
                 ),
@@ -3134,7 +3144,7 @@ export async function createApplicationServices({
       { prefix: "", name: PASSWORD_MANAGER_BRANDS.onepassword, vault: onePasswordConnector },
       { prefix: "bitwarden:", name: PASSWORD_MANAGER_BRANDS.bitwarden, vault: bitwardenConnector },
       ...passwordManagers.routes(),
-      { prefix: "openbot:", name: "the OpenBot Vault", vault: vault.logins },
+      { prefix: OPENBOT_VAULT_LOGIN_PREFIX, name: "the OpenBot Vault", vault: vault.logins },
     ]),
     vaultItems: vault.items,
     linkWallet: linkAccount,
@@ -3205,11 +3215,13 @@ export async function createApplicationServices({
         teamStore.configured ? memberId === teamStore.getOwnerMemberId() : memberId === host.channelActor().id,
       memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
       memberFormerIds: (memberId) => teamStore.getMemberFormerIds(memberId),
-      active: (memberId) => {
-        if (memberId === host.channelActor().id) return true;
-        const member = teamStore.configured ? teamStore.getMember(memberId) : null;
-        return !!member && !member.disabled;
-      },
+      active: (memberId) =>
+        followUpMemberActive(
+          memberId,
+          host.channelActor().id,
+          teamStore.configured ? teamStore.getMember(memberId) : null,
+          localServerChild !== null,
+        ),
       canChat: (memberId, agentId) =>
         agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("chat"),
       canManage: (memberId, agentId) =>
@@ -3239,6 +3251,7 @@ export async function createApplicationServices({
       }),
     tables,
   });
+  providerRuntimes.setRunningExecutables(() => service.agentProcessExecutables());
   teardown.push(TEARDOWN_ORDER.meet, "the Meet call", () => Effect.runPromise(service.stopMeet()));
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
   const agentEventHandlers: Array<(event: AgentEvent) => void> = [];
@@ -3298,6 +3311,7 @@ export async function createApplicationServices({
     listAgents: () => service.listAgents(),
     customEndpoints: () => customProviders.list(),
     modelsChanged: () => service.notifyProviderSettingsChanged(),
+    openRouterToolOnlyModels: openRouterToolOnlyModels(),
   });
   await runCauseEffect(modelVisibility.load());
   const turnHistory = {
@@ -3348,15 +3362,28 @@ export async function createApplicationServices({
     finishRequestsBeforeExpiry: true,
   });
   const pinnedLinkHosts = new Set<string>();
+  const missingLinkHosts = new MissingLinkHosts();
+  const forgetMissingLinkHosts = () => missingLinkHosts.forgetAll();
+  centralAuth.on("hostCredentialChanged", forgetMissingLinkHosts);
+  centralAuth.on("changed", forgetMissingLinkHosts);
+  powerMonitor.on("resume", forgetMissingLinkHosts);
+  teardown.push(TEARDOWN_ORDER.teamWebRtcBridge, "the missing linked servers", () => {
+    centralAuth.off("hostCredentialChanged", forgetMissingLinkHosts);
+    centralAuth.off("changed", forgetMissingLinkHosts);
+    powerMonitor.off("resume", forgetMissingLinkHosts);
+  });
   linkTransport.on("error", (hostId, code, message) => {
     pinnedLinkHosts.delete(hostId);
     logger.warn("A server link connection failed.", { code, message: message.slice(0, 500) });
+  });
+  linkTransport.on("connectFailed", (hostId, cause) => {
+    if (authApiErrorCode(cause) === "host_not_found") pinnedLinkHosts.delete(hostId);
   });
   const pinLinkHostKey = (targetHostId: string) => {
     const own = linkHostId();
     if (pinnedLinkHosts.has(targetHostId)) return Effect.void;
     if (!own) return linkUnavailable();
-    return centralAuth.linkHostKey(own, targetHostId).pipe(
+    return missingLinkHosts.check(targetHostId, centralAuth.linkHostKey(own, targetHostId)).pipe(
       Effect.flatMap((key) => {
         if (!key) return linkUnavailable();
         linkTransport.pinHostKey(targetHostId, key);
@@ -3385,6 +3412,7 @@ export async function createApplicationServices({
     hostId: linkHostId,
     checkLink: (own, peer) =>
       centralAuth.linkHostKey(own, peer).pipe(
+        Effect.tap(() => Effect.sync(() => missingLinkHosts.forget(peer))),
         Effect.match({
           onSuccess: (key) => (key ? null : ("unverified" as const)),
           onFailure: ({ cause }) =>
@@ -3437,9 +3465,9 @@ export async function createApplicationServices({
       release: hostRelease,
       update: scheduledUpdate,
       routineAnswer: (run) => {
-        const delivery = run.deliveryId && mailbox.getDelivery(run.deliveryId)?.delivery;
-        return delivery && delivery.recipientAgentId === run.agentId && delivery.turnId
-          ? turnHistory.turnAnswer(run.agentId, delivery.turnId)
+        const context = run.deliveryId ? mailbox.getDelivery(run.deliveryId) : null;
+        return context?.delivery.recipientAgentId === run.agentId
+          ? routineRunAnswer(context, (turnId) => turnHistory.turnAnswer(run.agentId, turnId))
           : null;
       },
       instructions: agentInstructions,
@@ -3498,7 +3526,11 @@ export async function createApplicationServices({
         const found = lookupDelivery(deliveryId);
         return found ? { status: found.status, turnId: found.turnId, error: found.error } : null;
       },
+      laterTurns: (deliveryId) => service.routineLaterTurns(deliveryId),
       turnAnswer: (agentId, turnId) => flowRoutineStore.answerToHandOn(agentId, turnId),
+      stoppedByPerson: (agentId, turnId) => service.turnStoppedByPerson(agentId, turnId),
+      runAnswer: (agentId, deliveryId) =>
+        routineRunAnswer(mailbox.getDelivery(deliveryId), (turnId) => flowRoutineStore.answerToHandOn(agentId, turnId)),
       agentName: (agentId) => store.list().find((agent) => agent.id === agentId)?.name ?? agentId,
       sendHandoff: (input) => service.enqueueRoutineHandoff(input),
       stopRoutineRun: (input) => service.stopRoutineRun(input),
@@ -3826,6 +3858,7 @@ export async function createApplicationServices({
     ingress: () => signalIngress,
     held: githubRouteHeldFile(join(workspaceData, GITHUB_ROUTE_HELD_FILE)),
   });
+  const localKeys = new LocalServerKeys((line) => process.stdout.write(line));
   const { messaging, signalIngress } = await createMessagingServices({
     language,
     workspaceData,
@@ -3962,6 +3995,15 @@ export async function createApplicationServices({
     fitSkillIcon,
     () => customAgents.configs(),
     newAgentSkills,
+    (agent) => {
+      if (agent.provider !== "codex") return null;
+      const account = agent.providerAccountId ? providerAccounts.get("codex", agent.providerAccountId) : null;
+      return codexHomeDirectory({
+        ...process.env,
+        ...(account ? { CODEX_HOME: providerAccounts.home(account) } : {}),
+        ...providerEnvironmentSetting.resolve("codex"),
+      });
+    },
   );
   const marketplaceAgents = new AgentMarketplaceService(marketplaceAuth, service, skills);
   const agentTemplates = new AgentTemplateService(
@@ -4231,6 +4273,7 @@ export async function createApplicationServices({
     service,
     {
       library: () => skills.requireLocalLibrary(),
+      installedRevision: (agentId, skillId) => skills.installedRevision(agentId, skillId),
       installLocal: (input) => skills.installLocal(input),
     },
     () => host.channelActor(),
@@ -4253,7 +4296,12 @@ export async function createApplicationServices({
       listMcpServers: () => service.listMcpServers(),
       saveMcpServer: (config) => service.saveMcpServer({ config }),
     },
-    { library: () => skills.requireLocalLibrary(), installLocal: (input) => skills.installLocal(input) },
+    {
+      library: () => skills.requireLocalLibrary(),
+      installedRevision: (agentId, skillId) => skills.installedRevision(agentId, skillId),
+      installLocal: (input) => skills.installLocal(input),
+      replaceLocal: (input) => skills.replaceLocal(input),
+    },
     join(app.getPath("userData"), HERMES_IMPORT_LINKS_FILE),
     () => serverTimezone.effective(),
   );
@@ -4262,6 +4310,7 @@ export async function createApplicationServices({
     userDataPath: workspaceData,
     skills: {
       library: () => skills.requireLocalLibrary(),
+      installedRevision: (agentId, skillId) => skills.installedRevision(agentId, skillId),
       installLocal: (input) => skills.installLocal(input),
       restoreCatalogSkill: (input) => skills.restoreCatalogSkill(input),
     },
@@ -4800,6 +4849,7 @@ export async function createApplicationServices({
             voiceModel: {
               snapshot: () => hostVoiceModel.snapshot(),
               change: (change: HostVoiceModelChange) => hostVoiceModel.change(change),
+              setLanguage: (input: HostVoiceLanguageInput) => hostVoiceModel.setLanguage(input),
             },
           }
         : {}),
@@ -5037,6 +5087,7 @@ export async function createApplicationServices({
       centralAuth.updateRemoteHostAppearance(hostId, appearance).pipe(toRemoteWorkflowError),
     localDevelopmentHost: developmentRemoteRole === "host",
     passwordOwner: localServerChild !== null,
+    ...(localServerChild ? { localKeys } : {}),
     logDirectory: join(app.getPath("userData"), "logs", "remote"),
     removeLegacyRemoteDesktopCredential: () =>
       Effect.tryPromise({
@@ -5343,6 +5394,7 @@ export async function createApplicationServices({
     () => analytics.checkResources(),
     (profile) => analytics.handleMainLoopProfile(profile),
     (profile) => analytics.handleRendererProfile(profile),
+    (gone) => analytics.handleWindowGone(gone),
   );
   const startup = localServerChild
     ? null
@@ -5475,7 +5527,10 @@ export async function createApplicationServices({
     refused: (bearer) => centralAuth.liveSocketRefused(bearer),
     resolveProxy: resolveSessionProxy,
     changed: (topics) => {
-      if (topics.has("servers")) void Effect.runPromise(remoteServers.invalidateDirectory());
+      if (topics.has("servers")) {
+        forgetMissingLinkHosts();
+        void Effect.runPromise(remoteServers.invalidateDirectory());
+      }
       if (topics.has("profile")) void refreshAccountProfile();
       if (topics.has("credits")) forwardAccountCreditsChanged();
     },
@@ -5596,6 +5651,9 @@ export async function createApplicationServices({
                 state.status === "loading" || (state.status === "error" && state.issue.code === "auth_api_unavailable")
               );
             },
+            handOver: (handover) =>
+              centralAuth.handOverRemoteHostKey(handover.hostId, handover).pipe(toRemoteWorkflowError),
+            onKeyRotated: () => remoteServers.requestDirectoryRefresh(),
             register: (input) => centralAuth.registerRemoteHost(input).pipe(Effect.asVoid, toRemoteWorkflowError),
             registerRetryAfterMs: (cause) =>
               isFinalClientError(cause) ? null : (authApiRateLimit(cause)?.retryAfterSeconds ?? 0) * 1_000,
@@ -5633,16 +5691,24 @@ export async function createApplicationServices({
   performance.mark("openbot:services.remote-servers");
   criticalActionTargets = { agents: service, host, remoteServers };
   if (developmentRemoteRole && !defaultServerDeleted) {
-    await runCauseEffect(remoteServers.awaitHostDirectory());
-    await runCauseEffect(
-      startDevelopmentRemoteRole({
-        role: developmentRemoteRole,
-        testClientEnabled: developmentTestClientEnabled,
-        clientTransport: readDevelopmentClientTransport(process.env.OPENBOT_DEV_CLIENT_TRANSPORT),
-        host,
-        remoteServers,
-      }),
+    const developmentRoleStart = runCauseEffect(
+      remoteServers.awaitHostDirectory().pipe(
+        Effect.andThen(
+          startDevelopmentRemoteRole({
+            role: developmentRemoteRole,
+            testClientEnabled: developmentTestClientEnabled,
+            clientTransport: readDevelopmentClientTransport(process.env.OPENBOT_DEV_CLIENT_TRANSPORT),
+            host,
+            remoteServers,
+          }),
+        ),
+      ),
     );
+    if (developmentTestClientEnabled) await developmentRoleStart;
+    else
+      void developmentRoleStart.catch((error) =>
+        logger.error("The development host did not start:", toLogValue(error)),
+      );
   }
   if (localServers) {
     await Effect.runPromise(localServers.initialize());
@@ -5657,6 +5723,7 @@ export async function createApplicationServices({
         writeReady: (line) => process.stdout.write(line),
         members: localServerMembers,
         marketplace: localServerMarketplace,
+        keys: localKeys,
         setTelemetryOff: (off) => telemetry.set(off),
         readCommands: (onLine) => {
           if (localServerControl) createInterface({ input: localServerControl }).on("line", onLine);

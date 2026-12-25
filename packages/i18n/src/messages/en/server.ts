@@ -629,6 +629,7 @@ export const messages = defineMessages("server", {
     "Changes to the members, roles and agent access of this server, newest first. The host keeps the newest 500 changes.",
   "server.settings.remoteOnline": "The host is online. Publication is controlled by its owner.",
   "server.settings.remoteOffline": "The host is offline. Publication is controlled by its owner.",
+  "server.settings.thisComputerPublication": "OpenBot publishes the servers on this computer while you are signed in.",
   "server.settings.reachable": "Reachable online. Only invited people can sign in.",
   "server.settings.notReachable": "Not reachable online. Existing members and invitations remain.",
   "server.settings.notPublished": "Not reachable online.",
@@ -792,6 +793,17 @@ export const messages = defineMessages("server", {
     one: "This server has the maximum of {count} member. Remove a member to invite a new person.",
     other: "This server has the maximum of {count} members. Remove a member to invite a new person.",
   },
+  "server.invite.planFull": {
+    one: "This server's plan allows {count} member, including the owner. To invite more people, change the plan in Billing.",
+    other:
+      "This server's plan allows {count} members, including the owner. To invite more people, change the plan in Billing.",
+  },
+  "server.invite.planFullAskOwner": {
+    one: "This server's plan allows {count} member, including the owner. To invite more people, ask the owner to change the plan.",
+    other:
+      "This server's plan allows {count} members, including the owner. To invite more people, ask the owner to change the plan.",
+  },
+  "server.invite.planFullLicense": "Your license has no free user, so a new person also adds 1 user to your license.",
   "server.invite.qrLabel": "Invitation QR code",
   "server.invite.qrDescription": "Scan this code in OpenBot Mobile to join this server.",
   "server.invite.accepted": "Invitation accepted",
@@ -964,6 +976,7 @@ export const messages = defineMessages("server", {
   "server.update.reason.fileTransfer": "a file transfer",
   "server.update.reason.browserControl": "browser control by an agent",
   "server.update.reason.updateOperation": "another update step",
+  "server.update.reason.temporarySpace": "free space for temporary files on the server",
   "server.update.reason.initialization": "the start of OpenBot",
   "server.update.reason.openQuestion": "an answer to an agent's question",
   "server.update.reason.other": "other work",

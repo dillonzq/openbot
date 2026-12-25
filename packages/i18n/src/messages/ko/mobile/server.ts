@@ -423,6 +423,14 @@ export const messages = {
   "mobile.server.members.create": "초대 링크 만들기",
   "mobile.server.members.permanentLimit": "새 영구 초대 링크를 만들려면 기존 영구 링크를 먼저 취소해 주세요.",
   "mobile.server.members.full": "이 서버는 최대 멤버 {limit}명에 도달했어요. 새로 초대하려면 멤버를 삭제해 주세요.",
+  "mobile.server.members.planFull": {
+    other:
+      "이 서버의 요금제는 소유자를 포함해 멤버를 {count}명까지 허용해요. 더 초대하려면 컴퓨터의 OpenBot에서 요금제를 변경하세요.",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    other:
+      "이 서버의 요금제는 소유자를 포함해 멤버를 {count}명까지 허용해요. 더 초대하려면 소유자에게 요금제 변경을 요청하세요.",
+  },
   "mobile.server.members.inviteUsed": "초대가 수락되었어요. 멤버가 이 서버에 참여했어요.",
   "mobile.server.members.inviteSent": "{email}(으)로 초대를 보냈어요.",
   "mobile.server.members.permanentCreated":
@@ -458,6 +466,7 @@ export const messages = {
   "mobile.server.route.storage": "저장 공간",
   "mobile.server.route.storageFiles": "모든 파일",
   "mobile.server.storage.group.workspaces": "에이전트 워크스페이스",
+  "mobile.server.storage.group.shared": "공유 폴더",
   "mobile.server.storage.group.files": "채팅 파일",
   "mobile.server.storage.group.chats": "채팅 기록",
   "mobile.server.storage.group.downloads": "다운로드",
@@ -597,6 +606,9 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "상파울루",
   "mobile.server.settings.voiceModelDescription":
     "이 서버의 에이전트는 자막이 없는 동영상의 소리를 이 모델로 받아 적어요.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "말하는 언어예요. 이 모델은 이 언어들만 알고, 언어를 스스로 찾지 않아요.",
+  "mobile.server.settings.voiceLanguageAutomatic": "말하는 언어예요. 자동을 선택하면 녹음에서 언어를 찾아내요.",
   "mobile.server.settings.voiceModelLoading": "음성 인식을 불러오는 중…",
   "mobile.server.settings.voiceModelLoadFailed": "서버의 음성 인식 모델을 불러오지 못했어요.",
   "mobile.server.settings.voiceModelSaveFailed": "음성 인식 모델을 변경하지 못했어요. 다시 시도해 주세요.",
@@ -1172,6 +1184,8 @@ export const messages = {
     "OpenBot이 {number}의 WhatsApp에서 로그아웃해요. OpenBot이 꺼져 있었다면 WhatsApp > 연결된 기기에서도 기기를 삭제하세요.",
   "mobile.server.connectors.whatsapp.disconnectEffect": "더 이상 {number}을(를) 통해 내 에이전트에게 연락할 수 없어요.",
   "mobile.server.connectors.whatsapp.removeEffectKept": "대화와 WhatsApp 오케스트레이터는 OpenBot에 그대로 남아요.",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "대화와 WhatsApp 오케스트레이터는 OpenBot에 그대로 남아요. 에이전트가 더 이상 필요 없으면 삭제할 수 있어요.",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "마지막 번호라서 WhatsApp 오케스트레이터와 대화가 OpenBot에서 삭제돼요.",
   "mobile.server.connectors.whatsapp.keep": "연결 유지",
@@ -1669,6 +1683,7 @@ export const messages = {
   "mobile.server.update.cancel": "업데이트 취소",
   "mobile.server.update.scheduledTitle": "에이전트가 대기 상태가 되면 {name}이(가) 다시 시작돼요",
   "mobile.server.update.scheduledNowTitle": "업데이트 다운로드가 끝나면 {name}이(가) 다시 시작돼요",
+  "mobile.server.update.waitingTitle": "{name} 업데이트",
   "mobile.server.update.requestedBy": "{member} 님이 이 업데이트를 요청했어요.",
   "mobile.server.update.automatic": "{name}이(가) 업데이트를 자동으로 설치해요.",
   "mobile.server.update.autoDownloadTitle": "업데이트 자동 다운로드",
@@ -1710,6 +1725,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "파일 전송",
   "mobile.server.update.reason.browserControl": "에이전트의 브라우저 제어",
   "mobile.server.update.reason.updateOperation": "다른 업데이트 단계",
+  "mobile.server.update.reason.temporarySpace": "서버의 임시 파일을 위한 여유 공간",
   "mobile.server.update.reason.initialization": "OpenBot 시작",
   "mobile.server.update.reason.other": "기타 작업",
   "mobile.server.update.actionFailed": "서버 작업에 실패했어요.",

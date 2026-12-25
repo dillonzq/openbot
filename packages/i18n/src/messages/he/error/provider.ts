@@ -267,6 +267,8 @@ export const messages = {
     "נקודת הקצה ״{provider}״ דורשת מפתח API. יש להוסיף את המפתח בהגדרות שרת ← ספקים, ואז לנסות שוב.",
   "error.provider.customEndpointEffortRefused":
     "נקודת הקצה ״{provider}״ דחתה את רמת המאמץ של המודל הזה. בהגדרות שרת ← ספקים, יש לערוך את ״{provider}״. תחת רמות מאמץ, יש להשאיר רק את הרמות שהמודל מקבל, או לבחור ללא הנמקה. ואז לנסות שוב.",
+  "error.provider.customEndpointEffortNeeded":
+    "המודל הזה צריך אחת מרמות המאמץ האלה: {levels}. בהגדרות שרת ← ספקים, יש לערוך את ״{provider}״. תחת רמות מאמץ, יש לבחור רק את הרמות האלה. ואז לנסות שוב.",
   "error.provider.customEndpointNotFound":
     "OpenBot לא מוצא את {host}, הכתובת של נקודת הקצה ״{provider}״. יש לבדוק את כתובת הבסיס שלה בהגדרות שרת ← ספקים. אם הכתובת נכונה, יש לבדוק את חיבור הרשת של המחשב שמריץ את OpenBot. ואז לנסות שוב.\n{detail}",
   "error.provider.customEndpointRefused":
@@ -312,6 +314,18 @@ export const messages = {
     "התוכנית של ספק המודלים מקבלת רק {limit} טוקנים בדקה. ההודעה הזו צריכה {requested} טוקנים, כי היא כוללת גם את ההוראות והכלים של הסוכן. המתנה או הודעה קצרה יותר לא יפתרו זאת. יש לבחור מודל אחר, או תוכנית גדולה יותר בחשבון הספק.",
   "error.provider.opencodeFreeLimit":
     "מודלי OpenCode החינמיים הגיעו למגבלת השימוש. כל המודלים החינמיים חולקים את המגבלה הזו. כדי להמשיך, יש להדביק מפתח OpenCode Go בהגדרות OpenCode, או לבחור מודל מספק אחר.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "מודלי OpenCode החינמיים הגיעו למגבלת השימוש. כל המודלים החינמיים חולקים את המגבלה הזו, והיא אינה קשורה לחשבון. היא תתאפס בעוד כדקה. כדי להמשיך עכשיו, יש להדביק מפתח OpenCode Go בהגדרות OpenCode, או לבחור מודל מספק אחר.",
+    two: "מודלי OpenCode החינמיים הגיעו למגבלת השימוש. כל המודלים החינמיים חולקים את המגבלה הזו, והיא אינה קשורה לחשבון. היא תתאפס בעוד כשתי דקות. כדי להמשיך עכשיו, יש להדביק מפתח OpenCode Go בהגדרות OpenCode, או לבחור מודל מספק אחר.",
+    other:
+      "מודלי OpenCode החינמיים הגיעו למגבלת השימוש. כל המודלים החינמיים חולקים את המגבלה הזו, והיא אינה קשורה לחשבון. היא תתאפס בעוד כ־{count} דקות. כדי להמשיך עכשיו, יש להדביק מפתח OpenCode Go בהגדרות OpenCode, או לבחור מודל מספק אחר.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "מודלי OpenCode החינמיים הגיעו למגבלת השימוש. כל המודלים החינמיים חולקים את המגבלה הזו, והיא אינה קשורה לחשבון. היא תתאפס בעוד כשעה. כדי להמשיך עכשיו, יש להדביק מפתח OpenCode Go בהגדרות OpenCode, או לבחור מודל מספק אחר.",
+    two: "מודלי OpenCode החינמיים הגיעו למגבלת השימוש. כל המודלים החינמיים חולקים את המגבלה הזו, והיא אינה קשורה לחשבון. היא תתאפס בעוד כשעתיים. כדי להמשיך עכשיו, יש להדביק מפתח OpenCode Go בהגדרות OpenCode, או לבחור מודל מספק אחר.",
+    other:
+      "מודלי OpenCode החינמיים הגיעו למגבלת השימוש. כל המודלים החינמיים חולקים את המגבלה הזו, והיא אינה קשורה לחשבון. היא תתאפס בעוד כ־{count} שעות. כדי להמשיך עכשיו, יש להדביק מפתח OpenCode Go בהגדרות OpenCode, או לבחור מודל מספק אחר.",
+  },
   "error.provider.opencodeProviderFailed":
     "ספק המודלים נכשל מצדו. החיבור שלך אינו הסיבה. יש לנסות שוב מאוחר יותר או לבחור מודל אחר.\n{detail}",
   "error.provider.opencodeModelUnavailable": "המודל הזה אינו זמין עבורך. יש לבחור מודל אחר לסוכן הזה.\n{detail}",
@@ -339,15 +353,22 @@ export const messages = {
     "ספק המודל חסם את ההודעה הזאת בגלל כללי הבטיחות שלו. יש לשלוח את הבקשה שוב במילים אחרות. אם הוא חוסם גם את ההודעות הבאות, יש להתחיל צ'אט חדש או לבחור מודל אחר.",
   "error.provider.opencodeNetwork":
     "OpenCode לא הצליח להתחבר לספק המודלים. יש לבדוק את חיבור הרשת של המחשב שמריץ את OpenBot ואז לנסות שוב.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "ספק המודל סגר את החיבור לפני שענה. זה קורה יותר בצ'אטים ארוכים מאוד. יש להמתין כמה דקות ואז לשלוח את ההודעה שוב. אם זה נכשל שוב, יש להתחיל צ'אט חדש או להוסיף מודל גיבוי בהגדרות הסוכן.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT עדיין מכין את ההיסטוריה המקומית שלו אחרי הפעלה קודמת. יש להמתין כמה דקות ואז לנסות שוב.",
   "error.provider.codexWorkspaceMissing":
     "{provider} לא קיבל את סביבת העבודה שבחרת. יש להתחבר שוב ולבחור בחשבון האישי שלך או בסביבת עבודה אחרת.",
   "error.provider.codexThreadInUse":
     "אפליקציית Codex אחרת פתחה את הצ'אט הזה, למשל אפליקציית Codex למחשב, Codex CLI או תוסף IDE. רק אפליקציה אחת בכל פעם יכולה לכתוב לצ'אט של Codex. יש לסגור את הצ'אט באותה אפליקציה ואז לשלוח את ההודעה שוב.",
+  "error.provider.codexManagedPolicyRefused":
+    "מדיניות Codex של הארגון לא מתירה את הגישה שהסוכן הזה משתמש בה. יש לבקש ממנהל המערכת לשנות את המדיניות, או לבחור ספק אחר לסוכן הזה.",
   "error.provider.realtimeLimitZero":
     "Linux עצר את הספק כי ל-OpenBot יש מגבלת מעבד בזמן אמת של 0. המגבלה מגיעה מהמערכת שלך. יש להתקין ולהפעיל את rtkit (`rtkit-daemon`), להריץ `systemctl --user restart xdg-desktop-portal`, ואז להפעיל מחדש את OpenBot. הפעלה מחדש של xdg-desktop-portal בלבד לא תעזור כל עוד rtkit חסר.",
   "error.provider.cpuUnsupported": "המעבד של המחשב הזה לא יכול להריץ את הספק הזה. השתמש בספק אחר.",
+  "error.provider.programRefused": "מערכת ההפעלה של המחשב הזה לא יכולה להפעיל את הספק הזה. השתמש בספק אחר.",
+  "error.provider.programRefusedUpdate":
+    "מערכת ההפעלה של המחשב הזה לא יכולה להפעיל את הגרסה החדשה של {provider}. OpenBot ממשיך להשתמש בגרסה הנוכחית.",
   "error.provider.largeMemoryPages":
     "הספק הזה לא יכול לרוץ על ליבת Linux הזו, כי הליבה משתמשת בדפי זיכרון גדולים מ-4 KiB, כמו ב-Raspberry Pi 5 או ב-Asahi Linux. השתמש בליבה עם דפים של 4 KiB או בספק אחר.",
   "error.provider.ipv6Missing":
@@ -481,6 +502,8 @@ export const messages = {
   "error.provider.kimiMissing": "Kimi לא הורד. יש להוריד אותו ב-OpenBot כדי להמשיך.",
   "error.provider.kimiOutdated": "Kimi CLI {version} ישן מדי. OpenBot דורש גרסה 1.52.0 ומעלה.",
   "error.provider.kimiNotStarted": "Kimi לא הצליח לפעול. יש להריץ `kimi --version` בטרמינל.",
+  "error.provider.kimiNeedsGit":
+    "Kimi לא התחיל כי הוא צריך את Git for Windows. התקן את Git for Windows מ-gitforwindows.org במחשב שמריץ את OpenBot ונסה שוב.",
   "error.provider.kimiVersionUnreadable": "לא ניתן לקרוא את הגרסה של Kimi CLI.",
   "error.provider.kimiSignIn": "יש להתחבר עם Kimi Code כדי להשתמש ב-Kimi.",
   "error.provider.kimiAccessDenied":
@@ -530,14 +553,22 @@ export const messages = {
     "אין קרדיט API במפתח Anthropic API. מינוי Claude לא משלם על בקשות עם מפתח API. אפשר להוסיף קרדיט ב-Anthropic Console, או להתחבר ל-Claude בהגדרות ולבחור את חשבון Claude בתפריט המודל של הסוכן.",
   "error.provider.claudeAccountNoCredit":
     "יתרת הקרדיט בחשבון Claude שלך נמוכה מדי. חלק מהבקשות, כמו המצב המהיר, משתמשות בקרדיטים לשימוש גם כשנשאר שימוש במינוי Claude. אפשר להוסיף קרדיטים לשימוש בחשבון Claude, או לבחור מודל אחר בתפריט המודל של הסוכן.",
+  "error.provider.claudeSpendLimitReached":
+    "הארגון שלך ב-Claude הגדיר מגבלת הוצאות לחשבון Claude שלך, והגעת אליה. אפשר לבקש ממנהל הארגון שלך ב-Claude להעלות את המגבלה. כדי להמשיך עכשיו, אפשר לבחור בתפריט המודל של הסוכן מודל של ספק אחר או של חשבון Claude אחר.",
   "error.provider.claudeEnvTokenRefused":
     "Claude דחה את אסימון ההתחברות ב-CLAUDE_CODE_OAUTH_TOKEN. התחברות מחדש לא מחליפה אותו. הסר או החלף את המשתנה בסביבה או בהגדרות Claude Code של המחשב שמריץ את OpenBot, ואז הפעל מחדש את OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude דחה את אסימון ההתחברות ב-CLAUDE_CODE_OAUTH_TOKEN, בקטע הסביבה של הגדרות Claude. התחברות מחדש לא מחליפה אותו. הסר או החלף שם את המשתנה, ואז שלח את ההודעה שוב.",
+  "error.provider.codexWorkspaceNoCredit":
+    "נגמרו הקרדיטים בסביבת העבודה שלך ב-ChatGPT. אלה קרדיטים של ChatGPT, לא קרדיטים של OpenBot. הוסף קרדיטים לסביבת העבודה בחשבון ChatGPT שלך, או בחר מודל אחר בתפריט המודלים של הסוכן.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "נגמרו הקרדיטים בסביבת העבודה שלך ב-ChatGPT. אלה קרדיטים של ChatGPT, לא קרדיטים של OpenBot. בקש מהבעלים של סביבת העבודה ב-ChatGPT להוסיף קרדיטים, או בחר מודל אחר בתפריט המודלים של הסוכן.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code משתמש במפתח API של Anthropic שאינו תקף במקום בתוכנית Claude שלך. הסר את המפתח מההגדרות של Claude Code או ממשתני הסביבה, ואז הפעל מחדש את OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code שולח בקשות אל {host}, לא אל Anthropic: ההגדרות של Claude Code או משתני הסביבה קובעים את כתובת ה-API הזו. {host} דחה את הבקשה בגלל יתרת החשבון, לא בגלל מינוי Claude שלך. אפשר להוסיף כסף לחשבון {host} שלך, או לבחור מודל אחר בתפריט המודל של הסוכן.\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "חשבון Claude של הסוכן הזה משתמש ב-{host}, שדחה את הבקשה בגלל היתרה שלו. אפשר להוסיף כסף שם, או לבחור חשבון Claude אחר בתפריט המודל. מוסיפים חשבונות ב-ספקים > Claude.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "השירות של Claude חסם את הבקשה הזו. בדרך כלל זו תקלה קצרה אצל Claude, ולא בעיה בחשבון שלך. אפשר לשלוח את ההודעה שוב בעוד כמה דקות.",
   "error.provider.foreignReasoning":
@@ -696,6 +727,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "הסוכן נעצר לפני שהשיב.",
   "error.provider.customAgentProtocolVersion": "הסוכן משתמש ב-ACP גרסה {version}. OpenBot משתמש בגרסה 1.",
   "error.provider.customAgentCheckFailed": "הסוכן לא השיב כסוכן ACP.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} לא קיבל את בקשת השיחה מ-OpenBot. יש לעדכן את {agent} או לשנות את הפקודה שלו בסוכנים מותאמים אישית.",
   "error.provider.customAgentRemoveBusy": "יש להמתין לסיום הפעולה הפעילה והתור לפני הסרת הסוכן המותאם הזה.",
   "error.provider.customAgentNone": "לא נשמר סוכן מותאם.",
   "error.provider.customAgentsUnavailable": "השרת הזה לא יכול לשנות את הסוכנים המותאמים שלו. יש לעדכן בו את OpenBot.",
@@ -707,6 +740,10 @@ export const messages = {
     "במחשב הזה אין אחסון מאובטח, ולכן לא ניתן לשמור ערכי סביבה. יש להסיר אותם ולנסות שוב.",
   "error.provider.customAgentNotSaved": "הסוכן המותאם הזה לא נשמר. יש לרענן את הרשימה ולנסות שוב.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. מצב סביבת עבודה בלבד חוסם זאת. אפשר לנסות גישה מלאה.",
+  "error.provider.qoderSessionFolder":
+    "המצב ״סביבת עבודה בלבד״ מנע מ־Qoder לשמור את השיחה. בהגדרות סוכן > תיקיות > הוספת תיקייה… יש לבחור או להזין רק את ״~/{home}/projects/{folder}״. יש להשתמש בגישה מלאה רק אם סומכים על Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "המצב ״סביבת עבודה בלבד״ מנע מ־Qoder לשמור את השיחה. בהגדרות סוכן > תיקיות > הוספת תיקייה… יש לבחור או להזין רק את התיקייה של הפרויקט הזה בתוך ״~/{home}/projects״. יש להשתמש בגישה מלאה רק אם סומכים על Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} לא הציג את המודלים שלו. {reason}",
   "error.provider.customAgentTooMany": "אפשר לשמור עד {count} סוכנים מותאמים.",
   "error.provider.customAgentEnvValueMissing": "יש להזין ערך עבור {name}.",
@@ -790,6 +827,8 @@ export const messages = {
   "error.provider.piWorkspaceOnlyBlocked":
     "Pi נעצר כי מצב סביבת עבודה בלבד חוסם קובץ שהוא משתמש בו. אפשר לנסות גישה מלאה.",
   "error.provider.piThreadStopped": "Pi נעצר באופן בלתי צפוי לפני שסיים את התור הזה. שלחו הודעה כדי להמשיך.",
+  "error.provider.piSummaryRefused":
+    "המודל לא הצליח לסכם את הצ'אט הזה, ולכן הצ'אט לא השתנה. בחרו מודל אחר בהגדרות הסוכן, או התחילו צ'אט חדש.",
   "error.provider.piModelInvalid": "יש לבחור מודל Pi שכולל את הספק שלו.",
   "error.provider.piNetwork":
     "OpenBot לא הצליח להתחבר לספק המודלים. יש לבדוק את חיבור הרשת של המחשב שמריץ את OpenBot ואז לנסות שוב.\n{detail}",
@@ -812,6 +851,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "החיבור אל Muse Code נכשל. יש לחדש את השיחה כדי לשחזר את ההיסטוריה השמורה שלה.",
   "error.provider.museChatStopped": "Muse Code נעצר במהלך התשובה הזו. יש לשלוח את ההודעה שוב.",
+  "error.provider.museSessionInUse":
+    "Muse Code עדיין משאיר את הצ׳אט הזה פתוח מהפעלה קודמת, ולכן אינו יכול להמשיך אותו כעת. יש להמתין דקה אחת ולשלוח את ההודעה שוב. אם זה לא עוזר, יש להפעיל מחדש את OpenBot במחשב שמריץ את הסוכן הזה.",
   "error.provider.museUnknownSession": "סשן Muse Code לא מוכר.",
   "error.provider.museInvalidToolResult": "תוצאת כלי OpenBot לא תקינה.",
   "error.provider.museMcpRequired": "Muse Code חייב לתמוך בשרתי MCP של סשן.",

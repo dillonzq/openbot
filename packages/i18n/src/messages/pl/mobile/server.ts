@@ -493,6 +493,20 @@ export const messages = {
   "mobile.server.members.permanentLimit": "Unieważnij stały link z zaproszeniem, zanim utworzysz kolejny.",
   "mobile.server.members.full":
     "Ten serwer ma maksymalną liczbę członków ({limit}). Usuń członka, aby zaprosić nową osobę.",
+  "mobile.server.members.planFull": {
+    one: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w OpenBot na komputerze.",
+    few: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w OpenBot na komputerze.",
+    many: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w OpenBot na komputerze.",
+    other:
+      "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, zmień plan w OpenBot na komputerze.",
+  },
+  "mobile.server.members.planFullAskOwner": {
+    one: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+    few: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+    many: "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+    other:
+      "Limit członków w planie tego serwera, razem z właścicielem: {count}. Aby zaprosić więcej osób, poproś właściciela o zmianę planu.",
+  },
   "mobile.server.members.inviteUsed": "Zaproszenie przyjęte. Członek dołączył do tego serwera.",
   "mobile.server.members.inviteSent": "Wysłano zaproszenie na adres {email}.",
   "mobile.server.members.permanentCreated":
@@ -534,6 +548,7 @@ export const messages = {
   "mobile.server.route.storage": "Pamięć dyskowa",
   "mobile.server.route.storageFiles": "Wszystkie pliki",
   "mobile.server.storage.group.workspaces": "Obszary robocze agentów",
+  "mobile.server.storage.group.shared": "Folder współdzielony",
   "mobile.server.storage.group.files": "Pliki czatów",
   "mobile.server.storage.group.chats": "Historia czatów",
   "mobile.server.storage.group.downloads": "Pobrane",
@@ -688,6 +703,9 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
+  "mobile.server.settings.voiceLanguageModelOnly":
+    "Język, którym mówisz. Ten model zna tylko te języki i nie rozpoznaje języka sam.",
+  "mobile.server.settings.voiceLanguageAutomatic": "Język, w którym mówisz. Automatycznie rozpoznaje go z nagrania.",
   "mobile.server.settings.voiceModelLoading": "Wczytywanie rozpoznawania mowy…",
   "mobile.server.settings.voiceModelLoadFailed": "Nie udało się wczytać modelu rozpoznawania mowy serwera.",
   "mobile.server.settings.voiceModelSaveFailed": "Nie udało się zmienić modelu rozpoznawania mowy. Spróbuj ponownie.",
@@ -1349,6 +1367,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.disconnectEffect":
     "Ludzie nie będą już mogli kontaktować się z twoimi agentami przez numer {number}.",
   "mobile.server.connectors.whatsapp.removeEffectKept": "Rozmowy i WhatsApp Orchestrator zostają w OpenBot.",
+  "mobile.server.connectors.whatsapp.removeEffectKeptLast":
+    "Rozmowy i WhatsApp Orchestrator zostają w OpenBot. Możesz usunąć agenta, jeśli nie jest już potrzebny.",
   "mobile.server.connectors.whatsapp.removeEffectDeleted":
     "To ostatni numer, więc WhatsApp Orchestrator i jego rozmowy zostaną usunięte z OpenBot.",
   "mobile.server.connectors.whatsapp.keep": "Nie odłączaj",
@@ -1882,6 +1902,7 @@ export const messages = {
   "mobile.server.update.cancel": "Anuluj aktualizację",
   "mobile.server.update.scheduledTitle": "{name} uruchomi się ponownie, gdy agenci będą bezczynni",
   "mobile.server.update.scheduledNowTitle": "{name} uruchomi się ponownie po pobraniu aktualizacji",
+  "mobile.server.update.waitingTitle": "Aktualizacja serwera {name}",
   "mobile.server.update.requestedBy": "O tę aktualizację prosi: {member}.",
   "mobile.server.update.automatic": "{name} instaluje aktualizacje automatycznie.",
   "mobile.server.update.autoDownloadTitle": "Pobieraj aktualizacje automatycznie",
@@ -1924,6 +1945,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "transfer pliku",
   "mobile.server.update.reason.browserControl": "sterowanie przeglądarką przez agenta",
   "mobile.server.update.reason.updateOperation": "inny krok aktualizacji",
+  "mobile.server.update.reason.temporarySpace": "wolne miejsce na pliki tymczasowe na serwerze",
   "mobile.server.update.reason.initialization": "uruchomienie OpenBot",
   "mobile.server.update.reason.other": "inną pracę",
   "mobile.server.update.actionFailed": "Działanie serwera nie powiodło się.",

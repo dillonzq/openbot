@@ -52,9 +52,11 @@ import { noteSocialFollowReplyCompleted } from "../conversation/social-follow-pr
 import { appendTurnStepLine } from "../conversation/turn-step-lines";
 import { serverCanManageMcp } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
+import { appSettingLinkTarget } from "../settings/setting-link-targets";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { readDictatedReplies, setAgentSpeechVoices } from "../speech/speech-replies";
+import { setVoiceSettingOpener } from "../speech/voice-key-notice";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
 import {
@@ -62,7 +64,7 @@ import {
   claimErrorToast,
   createTurnErrorBanners,
   isCompactionRefusal,
-  isRetryNotice,
+  isWarningNotice,
   mcpFailureFixableInMarketplace,
   providerErrorTitle,
   readableAgentError,
@@ -100,7 +102,7 @@ export function AgentEventBridge() {
   const channels = useChannels();
   const platform = usePlatform();
   const { activeServer, activeServerId, hostStatus } = useServers();
-  const { setSkillsMarketplaceOpen } = useSettings();
+  const { openAppSettingRow, setSkillsMarketplaceOpen } = useSettings();
   const { applyAccountUsage, accountUsageTargetKey, refreshAccountUsage, centralAuth } = useAuth();
   const { readerMemberId } = usePresence();
   const isReader = (senderId: string) => {
@@ -126,7 +128,7 @@ export function AgentEventBridge() {
     hostAccountsChanged,
   } = useAgents();
   const conversationController = useConversationController();
-  const { setConversationErrors, setConversationErrorRuns } = conversationController;
+  const { conversationErrors, setConversationErrors, setConversationErrorRuns } = conversationController;
   const trackPromptSuggestion = createPromptSuggestionTracker(conversationController);
   const { setUiErrors } = useUiErrors();
   const agentTasks = useAgentTasks();
@@ -538,14 +540,16 @@ export function AgentEventBridge() {
         if (agentId) {
           const key = composerDraftKey({ agentId, serverId: activeServerId() });
           const message = readableAgentError(shownError);
+          const closed = errorBanners.userClosedReroute(key, event.message, message, conversationErrors()[key]);
           errorBanners.noteError(key, event.message, message, event.code);
+          if (closed) return;
           setConversationErrors((current) => ({ ...current, [key]: message }));
           const provider = event.provider ? providerDisplayName(event.provider) : null;
           const run =
             provider && event.model ? currentText().t("agent.error.run", { provider, model: event.model }) : provider;
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
-          const notice = isRetryNotice(event.message);
+          const notice = isWarningNotice(event.message);
           const compactionRefusal = isCompactionRefusal(event.message);
           const retry = event.retry;
           setConversationErrorRuns((current) => {
@@ -777,6 +781,10 @@ export function AgentEventBridge() {
     setAgentSpeechVoices((serverId, agentId) =>
       serverId === activeServerId() ? agentList().find((agent) => agent.id === agentId)?.spokenVoice : undefined,
     );
+    setVoiceSettingOpener((setting) => {
+      const { tab, row } = appSettingLinkTarget(setting, undefined);
+      openAppSettingRow(tab, row);
+    });
     const unsubscribe = agentsPort().agent.onEvent((event) => {
       rendererPerfCount(`agent.event ${event.type}`);
       if (event.type === "channels-changed") {
@@ -805,6 +813,7 @@ export function AgentEventBridge() {
       stopSync();
       syncedReloads.clear();
       setAgentSpeechVoices(undefined);
+      setVoiceSettingOpener(undefined);
       completedTurnByAgent.clear();
     };
   });

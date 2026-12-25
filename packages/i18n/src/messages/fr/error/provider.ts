@@ -303,6 +303,8 @@ export const messages = {
     "Le point de terminaison « {provider} » a besoin d’une clé d’API. Ajoutez la clé dans Réglages du serveur → Fournisseurs, puis réessayez.",
   "error.provider.customEndpointEffortRefused":
     "Le point de terminaison « {provider} » a refusé l’effort de raisonnement de ce modèle. Dans Réglages du serveur → Fournisseurs, modifiez « {provider} ». Sous Effort, gardez seulement les niveaux que ce modèle accepte, ou choisissez Sans raisonnement. Puis réessayez.",
+  "error.provider.customEndpointEffortNeeded":
+    "Ce modèle a besoin de l’un de ces efforts de raisonnement : {levels}. Dans Réglages du serveur → Fournisseurs, modifiez « {provider} ». Sous Effort, choisissez seulement ces niveaux. Puis réessayez.",
   "error.provider.customEndpointNotFound":
     "OpenBot ne trouve pas {host}, l’adresse du point de terminaison « {provider} ». Vérifiez son URL de base dans Réglages du serveur → Fournisseurs. Si l’adresse est correcte, vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot. Puis réessayez.\n{detail}",
   "error.provider.customEndpointRefused":
@@ -348,6 +350,16 @@ export const messages = {
     "L'offre du fournisseur du modèle accepte seulement {limit} jetons par minute. Ce message a besoin de {requested} jetons, car il contient aussi les instructions et les outils de l'agent. Attendre ou raccourcir le message ne corrige pas ce problème. Choisissez un autre modèle, ou une offre plus grande dans le compte du fournisseur.",
   "error.provider.opencodeFreeLimit":
     "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation. Tous les modèles gratuits partagent cette limite. Pour continuer, collez une clé OpenCode Go dans les réglages d’OpenCode, ou choisissez un modèle d’un autre fournisseur.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation commune. Elle n’est liée à aucun compte et se réinitialise dans environ {count} minute. Pour continuer maintenant, collez une clé OpenCode Go dans les réglages d’OpenCode, ou choisissez un modèle d’un autre fournisseur.",
+    other:
+      "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation commune. Elle n’est liée à aucun compte et se réinitialise dans environ {count} minutes. Pour continuer maintenant, collez une clé OpenCode Go dans les réglages d’OpenCode, ou choisissez un modèle d’un autre fournisseur.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation commune. Elle n’est liée à aucun compte et se réinitialise dans environ {count} heure. Pour continuer maintenant, collez une clé OpenCode Go dans les réglages d’OpenCode, ou choisissez un modèle d’un autre fournisseur.",
+    other:
+      "Les modèles gratuits d’OpenCode ont atteint leur limite d’utilisation commune. Elle n’est liée à aucun compte et se réinitialise dans environ {count} heures. Pour continuer maintenant, collez une clé OpenCode Go dans les réglages d’OpenCode, ou choisissez un modèle d’un autre fournisseur.",
+  },
   "error.provider.opencodeProviderFailed":
     "Le fournisseur du modèle a échoué de son côté. Votre connexion n’en est pas la cause. Réessayez plus tard ou choisissez un autre modèle.\n{detail}",
   "error.provider.opencodeModelUnavailable":
@@ -376,16 +388,24 @@ export const messages = {
     "Le fournisseur du modèle a bloqué ce message à cause de ses règles de sécurité. Renvoyez votre demande avec d'autres mots. S'il bloque aussi vos prochains messages, commencez une nouvelle conversation ou choisissez un autre modèle.",
   "error.provider.opencodeNetwork":
     "OpenCode n’a pas pu se connecter au fournisseur du modèle. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot, puis réessayez.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "Le fournisseur du modèle a fermé la connexion avant de répondre. Cela arrive plus souvent dans les très longues conversations. Attendez quelques minutes, puis envoyez votre message à nouveau. Si cela échoue encore, commencez une nouvelle conversation ou ajoutez un modèle de secours dans les réglages de l’agent.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT prépare encore son historique local après un démarrage précédent. Attendez quelques minutes, puis réessayez.",
   "error.provider.codexWorkspaceMissing":
     "{provider} n'a pas accepté l'espace de travail sélectionné. Reconnectez-vous et choisissez votre compte personnel ou un autre espace de travail.",
   "error.provider.codexThreadInUse":
     "Une autre application Codex a ouvert cette conversation, par exemple l'application de bureau Codex, Codex CLI ou une extension d'IDE. Une seule application à la fois peut écrire dans une conversation Codex. Fermez la conversation dans cette application, puis renvoyez votre message.",
+  "error.provider.codexManagedPolicyRefused":
+    "La politique Codex de votre organisation n'autorise pas l'accès qu'utilise cet agent. Demandez à votre administrateur de modifier la politique ou choisissez un autre fournisseur pour cet agent.",
   "error.provider.realtimeLimitZero":
     "Linux a arrêté le fournisseur, car OpenBot a une limite de CPU en temps réel de 0. Cette limite vient de votre système. Installez et démarrez rtkit (`rtkit-daemon`), exécutez `systemctl --user restart xdg-desktop-portal`, puis redémarrez OpenBot. Redémarrer seulement xdg-desktop-portal ne suffit pas tant que rtkit est absent.",
   "error.provider.cpuUnsupported":
     "Le processeur de cet ordinateur ne peut pas exécuter ce fournisseur. Utilisez un autre fournisseur.",
+  "error.provider.programRefused":
+    "Le système d’exploitation de cet ordinateur ne peut pas démarrer ce fournisseur. Utilisez un autre fournisseur.",
+  "error.provider.programRefusedUpdate":
+    "Le système d’exploitation de cet ordinateur ne peut pas démarrer la nouvelle version de {provider}. OpenBot continue d'utiliser la version actuelle.",
   "error.provider.largeMemoryPages":
     "Ce fournisseur ne peut pas s’exécuter sur ce noyau Linux, car le noyau utilise des pages mémoire de plus de 4 Kio, comme sur Raspberry Pi 5 ou Asahi Linux. Utilisez un noyau avec des pages de 4 Kio ou un autre fournisseur.",
   "error.provider.ipv6Missing":
@@ -529,6 +549,8 @@ export const messages = {
   "error.provider.kimiOutdated":
     "La CLI Kimi {version} est trop ancienne. OpenBot nécessite la version 1.52.0 ou ultérieure.",
   "error.provider.kimiNotStarted": "Kimi n’a pas pu démarrer. Exécutez `kimi --version` dans un terminal.",
+  "error.provider.kimiNeedsGit":
+    "Kimi n’a pas démarré, car il a besoin de Git for Windows. Installez Git for Windows depuis gitforwindows.org sur l’ordinateur qui exécute OpenBot, puis réessayez.",
   "error.provider.kimiVersionUnreadable": "Impossible de lire la version de la CLI Kimi.",
   "error.provider.kimiSignIn": "Connectez-vous avec Kimi Code pour utiliser Kimi.",
   "error.provider.kimiAccessDenied":
@@ -581,14 +603,22 @@ export const messages = {
     "La clé API Anthropic n'a pas de crédit API. Un forfait Claude ne paie pas les requêtes faites avec une clé API. Ajoutez du crédit dans l'Anthropic Console, ou connectez-vous à Claude dans les réglages et sélectionnez le compte Claude dans le menu des modèles de l'agent.",
   "error.provider.claudeAccountNoCredit":
     "Le solde de crédits de votre compte Claude est trop bas. Certaines requêtes, comme le mode rapide, utilisent des crédits d’utilisation même si votre forfait Claude n’est pas épuisé. Ajoutez des crédits dans votre compte Claude, ou choisissez un autre modèle dans le menu des modèles de l’agent.",
+  "error.provider.claudeSpendLimitReached":
+    "Votre organisation Claude a fixé une limite de dépenses pour votre compte Claude, et vous l’avez atteinte. Demandez à son administrateur de l’augmenter. Pour continuer maintenant, vous pouvez choisir dans le menu des modèles de l’agent un modèle d’un autre fournisseur ou compte Claude.",
   "error.provider.claudeEnvTokenRefused":
     "Claude a refusé le jeton de connexion de CLAUDE_CODE_OAUTH_TOKEN. Une nouvelle connexion ne le remplace pas. Supprimez ou remplacez la variable dans l’environnement ou les réglages de Claude Code de l’ordinateur qui exécute OpenBot, puis redémarrez OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude a refusé le jeton de connexion de CLAUDE_CODE_OAUTH_TOKEN, dans la section Environnement des réglages de Claude. Une nouvelle connexion ne le remplace pas. Supprimez ou remplacez la variable à cet endroit, puis renvoyez votre message.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Votre espace de travail ChatGPT n'a plus de crédits. Ce sont des crédits ChatGPT, pas des crédits OpenBot. Ajoutez des crédits à l'espace de travail dans votre compte ChatGPT, ou sélectionnez un autre modèle dans le menu des modèles de l'agent.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Votre espace de travail ChatGPT n'a plus de crédits. Ce sont des crédits ChatGPT, pas des crédits OpenBot. Demandez au propriétaire de l'espace de travail ChatGPT d'ajouter des crédits, ou sélectionnez un autre modèle dans le menu des modèles de l'agent.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code utilise une clé API Anthropic non valide à la place de votre forfait Claude. Retirez la clé des paramètres de Claude Code ou des variables d'environnement, puis redémarrez OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code envoie les requêtes à {host}, pas à Anthropic : les réglages de Claude Code ou les variables d’environnement définissent cette adresse d’API. {host} a refusé la requête à cause du solde du compte, pas à cause de votre forfait Claude. Ajoutez des fonds à votre compte {host}, ou choisissez un autre modèle dans le menu des modèles de l’agent.\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "Le compte Claude de cet agent utilise {host}, qui a refusé la requête à cause de son solde. Ajoutez des fonds sur {host}, ou choisissez un autre compte Claude dans le menu des modèles. Ajoutez des comptes dans Fournisseurs > Claude.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Le service de Claude a bloqué cette requête. C'est en général un problème passager chez Claude, pas un problème avec votre compte. Renvoyez le message dans quelques minutes.",
   "error.provider.foreignReasoning":
@@ -752,6 +782,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "L’agent utilise la version {version} d’ACP. OpenBot utilise la version 1.",
   "error.provider.customAgentCheckFailed": "L’agent n’a pas répondu comme un agent ACP.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} n’a pas accepté la demande de session d’OpenBot. Mettez à jour {agent} ou modifiez sa commande dans Agents personnalisés.",
   "error.provider.customAgentRemoveBusy":
     "Attendez la fin du tour actif et de la file d’attente avant de supprimer cet agent personnalisé.",
   "error.provider.customAgentNone": "Aucun agent personnalisé n’est enregistré.",
@@ -765,6 +797,10 @@ export const messages = {
     "Cet agent personnalisé n’est pas enregistré. Actualisez la liste et réessayez.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. « Espace de travail seul » bloque cette action. Essayez « Accès complet ».",
+  "error.provider.qoderSessionFolder":
+    "« Espace de travail seul » empêche Qoder d’enregistrer ce chat. Dans Réglages de l’agent > Dossiers > Ajouter un dossier…, indiquez seulement « ~/{home}/projects/{folder} ». N’utilisez « Accès complet » que si vous faites confiance à Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "Le mode « Espace de travail seul » empêche Qoder d’enregistrer ce chat. Dans Réglages de l’agent > Dossiers > Ajouter un dossier…, choisissez ou saisissez seulement le dossier de ce projet dans « ~/{home}/projects ». N’utilisez « Accès complet » que si vous faites confiance à Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} n’a pas listé ses modèles. {reason}",
   "error.provider.customAgentTooMany": "Vous pouvez enregistrer au plus {count} agents personnalisés.",
   "error.provider.customAgentEnvValueMissing": "Saisissez une valeur pour {name}.",
@@ -858,6 +894,8 @@ export const messages = {
     "Pi s’est arrêté, car « Espace de travail seul » bloque un fichier qu’il utilise. Essayez « Accès complet ».",
   "error.provider.piThreadStopped":
     "Pi s’est arrêté de façon inattendue avant de terminer ce tour. Envoyez un message pour continuer.",
+  "error.provider.piSummaryRefused":
+    "Le modèle n’a pas pu résumer cette discussion, elle n’a donc pas changé. Choisissez un autre modèle dans les réglages de l’agent ou démarrez une nouvelle discussion.",
   "error.provider.piModelInvalid": "Sélectionnez un modèle Pi qui inclut son fournisseur.",
   "error.provider.piNetwork":
     "OpenBot n’a pas pu se connecter au fournisseur du modèle. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot, puis réessayez.\n{detail}",
@@ -880,6 +918,8 @@ export const messages = {
   "error.provider.museConnectionFailed":
     "La connexion à Muse Code a échoué. Reprenez la conversation pour récupérer son historique enregistré.",
   "error.provider.museChatStopped": "Muse Code s'est arrêté pendant cette réponse. Envoyez à nouveau votre message.",
+  "error.provider.museSessionInUse":
+    "Muse Code garde encore ce chat ouvert depuis un démarrage précédent et ne peut pas le poursuivre maintenant. Attendez une minute et renvoyez votre message. Si cela ne suffit pas, redémarrez OpenBot sur l'ordinateur qui exécute cet agent.",
   "error.provider.museUnknownSession": "Session Muse Code inconnue.",
   "error.provider.museInvalidToolResult": "Résultat d’outil OpenBot non valide.",
   "error.provider.museMcpRequired": "Muse Code doit prendre en charge les serveurs MCP de session.",

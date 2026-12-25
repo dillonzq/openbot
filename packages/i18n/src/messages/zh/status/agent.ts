@@ -10,6 +10,7 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "允许 {name} 的这次请求。",
   "status.agent.mcpConsentAllowAlways": "始终允许",
   "status.agent.mcpConsentAllowAlwaysDetail": "为以后的 {name} 请求记住此访问权限。",
+  "status.agent.mcpConsentAllowAlwaysToolDetail": "不再为此工具询问。{name} 的其他工具仍可能询问。",
   "status.agent.mcpConsentDecline": "不允许",
   "status.agent.mcpConsentDeclineDetail": "继续阻止访问。",
   "status.agent.claudeWriteOutside": "写入 {path}，它位于助手的工作区、共享文件夹和临时文件夹之外。",
@@ -91,6 +92,8 @@ export const messages = {
     "将 {agents} 移到浏览器配置文件 {profile}。它们会使用其中的登录信息和 Cookie。它们打开的标签页会关闭。",
   "status.agent.commitCoAuthorOff": "不再将 OpenBot 作为共同作者添加到所有智能体的提交中。",
   "status.agent.commitCoAuthorOn": "重新将 OpenBot 作为共同作者添加到所有智能体的提交中。",
+  "status.agent.whatsappReadOnly":
+    "将 WhatsApp 号码 {number} 上的 {place} 设为只读。OpenBot 会继续读取，但不再在那里发帖或回复。",
   "status.agent.browserProfileNew":
     "新建浏览器配置文件 {profile} 并将 {agents} 移到其中。它没有登录信息。它们打开的标签页会关闭。",
   "status.agent.browserProfileShared":

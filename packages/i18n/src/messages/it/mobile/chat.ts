@@ -290,6 +290,8 @@ export const messages = {
     "Questo server non supporta GPT Live Voice. Aggiorna OpenBot sul computer che lo esegue.",
   "mobile.chat.liveVoice.gptFailed": "Impossibile avviare GPT Live Voice. Riattiva il microfono per riprovare.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice si è fermato. Riattiva il microfono per avviarlo di nuovo.",
+  "mobile.chat.liveVoice.wordsKept":
+    "L’agente non ha ricevuto le tue ultime parole. Sono nella casella del messaggio della sua chat.",
   "mobile.chat.liveVoice.gptFailedTitle": "Impossibile avviare GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice si è fermato",
   "mobile.chat.liveVoice.gptMicrophoneOff":
@@ -724,6 +726,11 @@ export const messages = {
   "mobile.chat.queue.deleteMessage": "L’agente non lo riceverà mai.",
   "mobile.chat.queue.keep": "Conserva",
   "mobile.chat.queue.editedElsewhere": "Questo messaggio è in modifica su un altro dispositivo.",
+  "mobile.chat.queue.waitsForAgent": "In attesa di un altro agente",
+  "mobile.chat.queue.waitsForRoutine": "In attesa di una routine",
+  "mobile.chat.queue.waitsForRoutineReason": "È in corso una routine, quindi il messaggio resta in coda.",
+  "mobile.chat.queue.waitsForAgentReason":
+    "È in corso la richiesta di un altro agente, quindi il messaggio resta in coda.",
   "mobile.chat.queue.steerNeedsTurn": "Indirizza richiede un turno in corso.",
   "mobile.chat.queue.sendNowNeedsTurn": "«Invia ora» richiede un turno in corso.",
   "mobile.chat.queue.stillHoldingTitle": "Il messaggio è ancora bloccato",
@@ -769,6 +776,7 @@ export const messages = {
   "mobile.chat.threads.draftNote":
     "Il tuo primo messaggio avvia un nuovo thread. La chat principale con {name} non cambia.",
   "mobile.chat.threads.draftPlaceholder": "Nuovo thread con {name}",
+  "mobile.chat.threads.modelScope": "Solo questo thread",
   "mobile.chat.threads.rename": "Rinomina",
   "mobile.chat.threads.renameTitle": "Rinomina thread",
   "mobile.chat.threads.renameSave": "Salva",

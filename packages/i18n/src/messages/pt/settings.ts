@@ -92,7 +92,7 @@ export const messages = {
   "settings.chatBackdrop.removeFailed": "O fundo não foi removido.",
   "settings.chatColor.title": "Cor do chat",
   "settings.chatColor.description":
-    "Dá um tom aos balões das suas mensagens. As pessoas dos seus servidores também a veem.",
+    'Dá um tom aos balões das suas mensagens. As pessoas dos seus servidores também a veem. Com "Nenhuma", seus balões podem ficar com a cor do agente.',
   "settings.chatColor.yours": "Sua cor do chat",
   "settings.chatColor.agentLabel": "Cor do chat de {name}",
   "settings.chatColor.none": "Nenhuma",
@@ -111,7 +111,8 @@ export const messages = {
   "settings.chatColor.green": "Verde",
   "settings.chatColor.blue": "Azul",
   "settings.bubbleStyle.title": "Seus balões",
-  "settings.bubbleStyle.description": "Em um chat com um agente, seus balões ficam com a cor do agente. Só você vê.",
+  "settings.bubbleStyle.description":
+    'Em um chat com um agente, "Sólido" e "Suave" usam sua cor do chat. Se for "Nenhuma", usam a cor do agente. Só você vê esse estilo.',
   "settings.bubbleStyle.solid": "Sólido",
   "settings.bubbleStyle.tint": "Suave",
   "settings.bubbleStyle.classic": "Clássico",
@@ -180,7 +181,7 @@ export const messages = {
     "Mostra Reagir, Responder e Mais ao lado de uma mensagem, e a hora entre as mensagens. Desativado, todas as ações e a hora aparecem abaixo de cada mensagem.",
   "settings.busyMessage.title": "Orientar agentes enquanto trabalham",
   "settings.busyMessage.description":
-    "Novas mensagens entram no trabalho atual do agente, não na fila. Com agentes que não suportam isso, elas esperam na fila.",
+    "Novas mensagens entram no trabalho atual do agente, não na fila. Com agentes que não suportam isso, elas esperam na fila. Enquanto o agente trabalha na solicitação de outro agente, sua mensagem espera na fila.",
   "settings.agentDefaults.title": "Padrões",
   "settings.agentDefaults.description": "Os agentes seguem estes padrões, a menos que você os altere para um agente.",
   "settings.agentDefaults.value": "Padrão: {value}",

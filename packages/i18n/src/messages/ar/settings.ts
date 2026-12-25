@@ -87,7 +87,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "لم يتم حفظ الخلفية.",
   "settings.chatBackdrop.removeFailed": "لم تتم إزالة الخلفية.",
   "settings.chatColor.title": "لون الدردشة",
-  "settings.chatColor.description": "يلوّن فقاعات رسائلك. يراه الأشخاص على خوادمك أيضًا.",
+  "settings.chatColor.description":
+    'يلوّن فقاعات رسائلك. يراه الأشخاص على خوادمك أيضًا. مع "بلا"، يمكن أن تأخذ فقاعاتك لون الوكيل.',
   "settings.chatColor.yours": "لون دردشتك",
   "settings.chatColor.agentLabel": "لون دردشة {name}",
   "settings.chatColor.none": "بلا",
@@ -106,7 +107,8 @@ export const messages = {
   "settings.chatColor.green": "أخضر",
   "settings.chatColor.blue": "أزرق",
   "settings.bubbleStyle.title": "فقاعاتك",
-  "settings.bubbleStyle.description": "في الدردشة مع وكيل، تأخذ فقاعاتك لون الوكيل. أنت فقط تراه.",
+  "settings.bubbleStyle.description":
+    'في الدردشة مع وكيل، يستخدم "مصمت" و"خفيف" لون دردشتك. إذا كان "بلا"، يستخدمان لون الوكيل. أنت فقط ترى هذا النمط.',
   "settings.bubbleStyle.solid": "مصمت",
   "settings.bubbleStyle.tint": "خفيف",
   "settings.bubbleStyle.classic": "كلاسيكي",
@@ -173,7 +175,7 @@ export const messages = {
     "يعرض التفاعل والرد والمزيد بجانب الرسالة، والوقت بين الرسائل. عند إيقافه تظهر كل الإجراءات والوقت تحت كل رسالة.",
   "settings.busyMessage.title": "توجيه الوكلاء أثناء عملهم",
   "settings.busyMessage.description":
-    "تنضم الرسائل الجديدة إلى العمل الحالي للوكيل، لا إلى قائمة الانتظار. مع الوكلاء الذين لا يدعمون ذلك، تنتظر الرسائل في قائمة الانتظار.",
+    "تنضم الرسائل الجديدة إلى العمل الحالي للوكيل، لا إلى قائمة الانتظار. مع الوكلاء الذين لا يدعمون ذلك، تنتظر الرسائل في قائمة الانتظار. أثناء عمل الوكيل على طلب من وكيل آخر، تنتظر رسالتك في قائمة الانتظار.",
   "settings.agentDefaults.title": "الإعدادات الافتراضية",
   "settings.agentDefaults.description": "يتبع الوكلاء هذه الإعدادات الافتراضية، ما لم تغيّرها لوكيل.",
   "settings.agentDefaults.value": "الافتراضي: {value}",

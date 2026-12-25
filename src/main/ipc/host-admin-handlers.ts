@@ -40,6 +40,7 @@ import {
   type HostTurnLimitsInput,
   type HostUpdateSettingsChange,
   type HostUpdateStatus,
+  type HostVoiceLanguageInput,
   type HostVoiceModelChange,
   hostAgentMemoryLimit,
   hostAgentSkillLimit,
@@ -63,6 +64,7 @@ import {
   parseAgentAccessChange,
   parseHostAgentLimitInput,
   parseHostTurnLimitsInput,
+  parseHostVoiceLanguageInput,
   parseHostVoiceModelChange,
   parseMediaApprovalCreditsUpdate,
   parseProviderModelVisibilityChange,
@@ -168,7 +170,15 @@ import {
   HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
   HOST_UPDATE_EARLY_ACCESS_ROUTES,
 } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
+import {
+  HOST_UPDATE_STATUS_V2_CAPABILITY,
+  HOST_UPDATE_STATUS_V2_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-status-v2";
 import { HOST_UPDATE_CAPABILITY, HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
+import {
+  HOST_VOICE_LANGUAGE_CAPABILITY,
+  HOST_VOICE_LANGUAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/host-voice-language-v1";
 import {
   HOST_VOICE_MODEL_CAPABILITY,
   HOST_VOICE_MODEL_ROUTES,
@@ -289,7 +299,7 @@ interface HostAdminIpcDependencies {
   host: Pick<HostService, "updateIdentity" | "rotateIdentityKey">;
   remoteServers: HostAdminRemoteServers;
   serverTimezone: Pick<ServerTimezonePreferenceStore, "get" | "set">;
-  voiceModel: Pick<HostVoiceModelService, "snapshot" | "change">;
+  voiceModel: Pick<HostVoiceModelService, "snapshot" | "change" | "setLanguage">;
   signalHome: Pick<HostSignalHomeService, "snapshot" | "set">;
   hostTurnLimits: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   hostAgentLimit: Pick<HostAgentLimitSetting, "get" | "set">;
@@ -366,15 +376,28 @@ export function hostAdminIpcHandlers({
 }: HostAdminIpcDependencies): Pick<IpcGroupHandlers, "hostAdmin"> {
   function remoteUpdate(serverId: string, route: string, body: HostUpdateBody): Promise<HostUpdateStatus> {
     const role = remoteServers.list().find((server) => server.id === serverId)?.role;
+    const detailed =
+      route === HOST_UPDATE_ROUTES.status &&
+      remoteServers.supportsCapability(serverId, HOST_UPDATE_STATUS_V2_CAPABILITY);
     const memberRoute = role === "member" && memberUpdateRoute(route);
     if (memberRoute && remoteServers.supportsCapability(serverId, HOST_MEMBER_UPDATE_CAPABILITY)) {
       return runCauseEffect(
-        remoteServers.request(serverId, memberRoute, decodeHostUpdateStatus, { method: "POST", body: {} }),
+        remoteServers.request(
+          serverId,
+          detailed ? HOST_UPDATE_STATUS_V2_ROUTES.member : memberRoute,
+          decodeHostUpdateStatus,
+          { method: "POST", body: {} },
+        ),
       );
     }
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_CAPABILITY))
       throw new Error(sourceText("error.team.hostUpdateUnsupported"));
-    return runCauseEffect(remoteServers.request(serverId, route, decodeHostUpdateStatus, { method: "POST", body }));
+    return runCauseEffect(
+      remoteServers.request(serverId, detailed ? HOST_UPDATE_STATUS_V2_ROUTES.admin : route, decodeHostUpdateStatus, {
+        method: "POST",
+        body,
+      }),
+    );
   }
   function remoteEarlyAccess(serverId: string, route: string, body: { earlyAccess?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_EARLY_ACCESS_CAPABILITY))
@@ -399,6 +422,16 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, HOST_VOICE_MODEL_CAPABILITY))
       throw new Error(sourceText("error.team.hostVoiceModelUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostVoiceModel, { method: "POST", body }));
+  }
+  function setRemoteVoiceLanguage(serverId: string, input: HostVoiceLanguageInput) {
+    if (!remoteServers.supportsCapability(serverId, HOST_VOICE_LANGUAGE_CAPABILITY))
+      throw new Error(sourceText("error.team.hostVoiceModelUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, HOST_VOICE_LANGUAGE_ROUTES.update, decodeHostVoiceModel, {
+        method: "POST",
+        body: input,
+      }),
+    );
   }
   function remoteTurnLimits(serverId: string, route: string, body: Record<string, never> | HostTurnLimitsInput) {
     if (!remoteServers.supportsCapability(serverId, HOST_TURN_LIMITS_CAPABILITY))
@@ -734,6 +767,10 @@ export function hostAdminIpcHandlers({
       changeVoiceModel: scopedHandler(parseHostVoiceModelChange, {
         local: (change) => runCauseEffect(voiceModel.change(change)),
         remote: (change, serverId) => remoteVoiceModel(serverId, HOST_VOICE_MODEL_ROUTES.change, change),
+      }),
+      setVoiceLanguage: scopedHandler(parseHostVoiceLanguageInput, {
+        local: (input) => runCauseEffect(voiceModel.setLanguage(input)),
+        remote: (input, serverId) => setRemoteVoiceLanguage(serverId, input),
       }),
       getSignalHome: scopedQueryHandler({
         local: () => runCauseEffect(signalHome.snapshot()),

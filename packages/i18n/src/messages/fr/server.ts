@@ -518,6 +518,8 @@ export const messages = {
     "Choisissez les agents que les membres peuvent utiliser. Un membre a l’accès le plus élevé de Tout le monde et de ses rôles. Les propriétaires et les admins peuvent utiliser tous les agents.",
   "server.settings.remoteOnline": "L’hôte est en ligne. Son propriétaire contrôle la publication.",
   "server.settings.remoteOffline": "L’hôte est hors ligne. Son propriétaire contrôle la publication.",
+  "server.settings.thisComputerPublication":
+    "OpenBot publie les serveurs de cet ordinateur tant que vous êtes connecté.",
   "server.settings.reachable": "Accessible en ligne. Seules les personnes invitées peuvent se connecter.",
   "server.settings.notReachable": "Inaccessible en ligne. Les membres et les invitations existants restent.",
   "server.settings.notPublished": "Inaccessible en ligne.",
@@ -657,6 +659,18 @@ export const messages = {
     one: "Ce serveur a atteint la limite de {count} membre. Retirez un membre pour inviter une nouvelle personne.",
     other: "Ce serveur a atteint la limite de {count} membres. Retirez un membre pour inviter une nouvelle personne.",
   },
+  "server.invite.planFull": {
+    one: "L’offre de ce serveur permet {count} membre, propriétaire compris. Pour inviter plus de personnes, changez d’offre dans Facturation.",
+    other:
+      "L’offre de ce serveur permet {count} membres, propriétaire compris. Pour inviter plus de personnes, changez d’offre dans Facturation.",
+  },
+  "server.invite.planFullAskOwner": {
+    one: "L’offre de ce serveur permet {count} membre, propriétaire compris. Pour inviter plus de personnes, demandez au propriétaire de changer d’offre.",
+    other:
+      "L’offre de ce serveur permet {count} membres, propriétaire compris. Pour inviter plus de personnes, demandez au propriétaire de changer d’offre.",
+  },
+  "server.invite.planFullLicense":
+    "Votre licence n’a plus d’utilisateur disponible : une nouvelle personne ajoute donc aussi 1 utilisateur à votre licence.",
   "server.invite.qrLabel": "Code QR de l’invitation",
   "server.invite.qrDescription": "Scannez ce code dans OpenBot Mobile pour rejoindre ce serveur.",
   "server.invite.accepted": "Invitation acceptée",
@@ -836,6 +850,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "un transfert de fichier",
   "server.update.reason.browserControl": "le contrôle du navigateur par un agent",
   "server.update.reason.updateOperation": "une autre étape de mise à jour",
+  "server.update.reason.temporarySpace": "de l’espace libre pour les fichiers temporaires du serveur",
   "server.update.reason.initialization": "le démarrage d’OpenBot",
   "server.update.reason.openQuestion": "une réponse à la question d’un agent",
   "server.update.reason.other": "d’autres travaux",

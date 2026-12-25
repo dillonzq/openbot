@@ -50,6 +50,10 @@ export function speechModelMissing(): boolean {
   return (phase === "missing" || phase === "error") && server !== undefined && server?.routes.speech !== true;
 }
 
+export function speechModelMessage(): string | null {
+  return speechModelStatus()?.message ?? null;
+}
+
 export function speechModelLanguage(
   text: string,
   detected: SpeechLanguage | null,

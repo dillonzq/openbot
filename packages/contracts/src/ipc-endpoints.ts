@@ -573,8 +573,10 @@ import type {
   ConnectTelegramChatInput,
   ConnectWhatsAppAgentInput,
   ConnectWhatsAppAgentResult,
+  DisconnectWhatsAppNumberInput,
   DiscordAccess,
   DiscordRoleList,
+  FinishMessagingInstallInput,
   HostAddMessagingOrchestratorInput,
   HostDiscordAccessInput,
   HostMessagingConnectInput,
@@ -803,6 +805,7 @@ import type {
   TerminalSnapshot,
   TerminalWriteInput,
 } from "./ipc-terminal";
+import type { SetThreadModelInput, ThreadModelChoice } from "./ipc-thread-models";
 import type { RetryTurnInput } from "./ipc-turn-retry";
 import type { VaultImportResult, VaultSaveInput, VaultSecretRequest, VaultState, VaultTwoStepCodes } from "./ipc-vault";
 import type {
@@ -813,6 +816,7 @@ import type {
   GeminiLiveStart,
   GeminiLiveStatus,
   GeminiLiveStop,
+  HostVoiceLanguageInput,
   HostVoiceModel,
   HostVoiceModelChange,
   MeetModelRequest,
@@ -921,6 +925,7 @@ import type {
 import type { AssistanceChange, AssistanceSnapshot } from "./team-protocol/proactive-assistance-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
+import type { UsageRefreshResult } from "./team-protocol/usage-refresh-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -1075,6 +1080,7 @@ export const IPC_ENDPOINTS = {
     connectProviderInMainlandChina: request<AgentProviderId, AgentStatus>()("app:connect-provider-mainland-china"),
     cancelProviderSignIn: request<AgentProviderId, AgentStatus>()("app:cancel-provider-sign-in"),
     refreshAgentProviders: request<{ automatic: boolean } | undefined, AgentStatus>()("app:refresh-agent-providers"),
+    recheckMissingProviders: request<undefined, AgentStatus>()("app:recheck-missing-providers"),
     restartProvider: request<AgentProviderId, AgentStatus>()("app:restart-provider"),
     cancelProviderRestart: request<AgentProviderId, AgentStatus>()("app:cancel-provider-restart"),
     chooseInstalledCli: request<{ provider: ManagedProviderId; installed: boolean }, AgentStatus>()(
@@ -1143,7 +1149,7 @@ export const IPC_ENDPOINTS = {
     setServer: request<VoiceServerSave, VoiceServerSettings | null>()("voice:set-server"),
     serverSettings: event<VoiceServerSettings | null>()("voice:server-settings"),
     startLive: scopedRequest<VoiceLiveStart, VoiceLiveSession>()("voice:start-live"),
-    stopLive: request<VoiceLiveStop, void>()("voice:stop-live"),
+    stopLive: request<VoiceLiveStop, string | undefined>()("voice:stop-live"),
     liveEvent: event<VoiceLiveEvent>()("voice:live-event"),
     getGeminiLiveStatus: scopedQuery<GeminiLiveStatus>()("voice:get-gemini-live-status"),
     setGeminiLiveKey: scopedRequest<GeminiLiveKeyInput, GeminiLiveStatus>()("voice:set-gemini-live-key"),
@@ -1431,6 +1437,7 @@ export const IPC_ENDPOINTS = {
     addSlackOrchestrator: request<AddSlackOrchestratorInput, AddSlackOrchestratorResult>()(
       "messaging:add-slack-orchestrator",
     ),
+    finishMessagingInstall: request<FinishMessagingInstallInput, boolean>()("messaging:finish-install"),
     getDiscordOverview: request<undefined, MessagingOverview>()("messaging:get-discord-overview"),
     connectDiscordGuild: request<undefined, void>()("messaging:connect-discord-guild"),
     disconnectDiscordGuild: request<MessagingWorkspaceInput, void>()("messaging:disconnect-discord-guild"),
@@ -1454,7 +1461,7 @@ export const IPC_ENDPOINTS = {
     startWhatsAppLink: request<StartWhatsAppLinkInput, WhatsAppLinkState>()("messaging:start-whatsapp-link"),
     getWhatsAppLinkState: request<undefined, WhatsAppLinkState>()("messaging:get-whatsapp-link-state"),
     cancelWhatsAppLink: request<undefined, void>()("messaging:cancel-whatsapp-link"),
-    disconnectWhatsAppNumber: request<MessagingWorkspaceInput, void>()("messaging:disconnect-whatsapp-number"),
+    disconnectWhatsAppNumber: request<DisconnectWhatsAppNumberInput, void>()("messaging:disconnect-whatsapp-number"),
     reconnectWhatsAppNumber: request<MessagingWorkspaceInput, void>()("messaging:reconnect-whatsapp-number"),
     setWhatsAppEnabled: request<SetMessagingEnabledInput, void>()("messaging:set-whatsapp-enabled"),
     addWhatsAppOrchestrator: request<AddWhatsAppOrchestratorInput, AddMessagingOrchestratorResult>()(
@@ -1512,7 +1519,7 @@ export const IPC_ENDPOINTS = {
     ),
     hostGetWhatsAppLinkState: scopedQuery<WhatsAppLinkState, "required">()("messaging:host-get-whatsapp-link-state"),
     hostCancelWhatsAppLink: scopedQuery<void, "required">()("messaging:host-cancel-whatsapp-link"),
-    hostDisconnectWhatsAppNumber: scopedRequest<MessagingWorkspaceInput, void, "required">()(
+    hostDisconnectWhatsAppNumber: scopedRequest<DisconnectWhatsAppNumberInput, void, "required">()(
       "messaging:host-disconnect-whatsapp-number",
     ),
     hostReconnectWhatsAppNumber: scopedRequest<MessagingWorkspaceInput, void, "required">()(
@@ -1587,6 +1594,9 @@ export const IPC_ENDPOINTS = {
     getVoiceModel: scopedQuery<HostVoiceModel, "required">()("host-admin:get-voice-model"),
     changeVoiceModel: scopedRequest<HostVoiceModelChange, HostVoiceModel, "required">()(
       "host-admin:change-voice-model",
+    ),
+    setVoiceLanguage: scopedRequest<HostVoiceLanguageInput, HostVoiceModel, "required">()(
+      "host-admin:set-voice-language",
     ),
     getTurnLimits: scopedQuery<HostTurnLimits, "required">()("host-admin:get-turn-limits"),
     setTurnLimits: scopedRequest<HostTurnLimitsInput, HostTurnLimits, "required">()("host-admin:set-turn-limits"),
@@ -1949,6 +1959,7 @@ export const IPC_ENDPOINTS = {
     getMemberMessageStats: scopedQuery<SentMessageStats | null, "required">()("agent:get-member-message-stats"),
     getServerRecap: scopedRequest<ServerRecapRequest, ServerRecap | null, "required">()("host:get-recap"),
     getUsage: scopedRequest<string | undefined, AccountUsage>()("agent:get-usage"),
+    refreshUsage: scopedRequest<AgentProviderId, UsageRefreshResult>()("agent:refresh-usage"),
     listModels: scopedQuery<ClientAgentModelOption[]>()("agent:list-models"),
     listAgents: scopedQuery<ClientAgentSummary[]>()("agent:list"),
     meetModelSettings: scopedRequest<MeetModelRequest, MeetModelSettings, "required">()("agent:meet-model-settings"),
@@ -2059,6 +2070,7 @@ export const IPC_ENDPOINTS = {
     readTaskAround: scopedRequest<ReadAgentTaskAroundInput, AgentTaskWindow>()("agent:tasks:read-around"),
     startTask: scopedRequest<StartAgentTaskInput, AgentTask>()("agent:tasks:start"),
     runQueuedMessageAsTask: scopedRequest<RunQueuedMessageAsTaskInput, AgentTask>()("agent:tasks:run-queued-message"),
+    setTaskModel: scopedRequest<SetThreadModelInput, ThreadModelChoice | null>()("agent:tasks:set-model"),
     branchTask: scopedRequest<BranchAgentTaskInput, AgentTask>()("agent:tasks:branch"),
     stopTask: scopedRequest<AgentTaskInput, void>()("agent:tasks:stop"),
     closeTask: scopedRequest<AgentTaskInput, void>()("agent:tasks:close"),

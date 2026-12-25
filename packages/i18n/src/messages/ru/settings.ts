@@ -89,7 +89,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "Фон не сохранён.",
   "settings.chatBackdrop.removeFailed": "Фон не удалён.",
   "settings.chatColor.title": "Цвет чата",
-  "settings.chatColor.description": "Подкрашивает пузыри ваших сообщений. Люди на ваших серверах тоже его видят.",
+  "settings.chatColor.description":
+    "Подкрашивает пузыри ваших сообщений. Люди на ваших серверах тоже его видят. Если выбрано «Нет», ваши пузыри могут принимать цвет агента.",
   "settings.chatColor.yours": "Ваш цвет чата",
   "settings.chatColor.agentLabel": "Цвет чата {name}",
   "settings.chatColor.none": "Нет",
@@ -108,7 +109,8 @@ export const messages = {
   "settings.chatColor.green": "Зелёный",
   "settings.chatColor.blue": "Синий",
   "settings.bubbleStyle.title": "Ваши пузыри",
-  "settings.bubbleStyle.description": "В чате с агентом ваши пузыри принимают цвет агента. Это видите только вы.",
+  "settings.bubbleStyle.description":
+    "В чате с агентом «Заливка» и «Оттенок» используют ваш цвет чата. Если выбрано «Нет», они используют цвет агента. Этот стиль видите только вы.",
   "settings.bubbleStyle.solid": "Заливка",
   "settings.bubbleStyle.tint": "Оттенок",
   "settings.bubbleStyle.classic": "Классика",
@@ -176,7 +178,7 @@ export const messages = {
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",
   "settings.busyMessage.title": "Направлять агентов во время работы",
   "settings.busyMessage.description":
-    "Новые сообщения попадают в текущую работу агента, а не в очередь. Если агент так не умеет, новые сообщения остаются в очереди.",
+    "Новые сообщения попадают в текущую работу агента, а не в очередь. Если агент так не умеет, новые сообщения остаются в очереди. Пока агент выполняет запрос другого агента, ваше сообщение ждёт в очереди.",
   "settings.agentDefaults.title": "По умолчанию",
   "settings.agentDefaults.description": "Агенты следуют этим настройкам, если вы не измените их для агента.",
   "settings.agentDefaults.value": "По умолчанию: {value}",

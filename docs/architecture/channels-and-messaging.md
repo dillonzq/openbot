@@ -239,8 +239,8 @@ the preview from the task through `/v1/agent-tasks/read`. The web client notifie
 tells the phone. A host does not send the event of another side thread, and a client without the
 capability gets nothing, as before.
 
-The notification data has the thread of the event, not a task id, and the phone does not know the
-thread of an agent's own chat. So the app (`outside-target.ts`, used by `(app)/_layout.tsx`) opens
+The notification data has the thread of the event, not a task id, and a tap can come before the phone
+has the agent. So the app (`outside-target.ts`, used by `(app)/_layout.tsx`) opens
 the channel whose thread it is, or the side thread when the phone has read the agent's thread list.
 Else it opens the agent's chat at once and reads the thread list from the host
 (`agent-tasks-v1`); when the thread is a side thread, it opens on top of that chat. While the app is
@@ -276,10 +276,38 @@ that shows, ignores an update older than the last one, and opens the seal with t
 active host that the app writes into `live-update-keys.json`. A seal that it cannot open shows the
 fallback view as stale. A host advertises the capability only when it has an Android sender.
 
+Android has no time limit for the view, so the host does not apply the limits of an iPhone activity
+(8 hours for updates, 12 hours for the registration). It sends updates while there is something to
+show, and an idle state ends the view. The registration also ends when the phone removes it, when the
+session closes, when the member loses access, and when the Worker answers `410` for a closed session
+or a Firebase token that no longer reaches the app. The phone thus keeps a removal that did not reach
+the host until the host gets it or leaves the server list. Each update can start a background refresh
+of the app, which registers again. While the phone stays away, that registration does not send an
+unchanged view again before 4 minutes after the last update. A view that the phone publishes itself in
+the background is stale after 5 minutes. The phone renews that time when it publishes again after 30
+seconds or more (`renewedStaleDate`), so the host update comes first.
+
+A reply shows as a notification or on the Live Update, not on both. The Live Update is silent and the
+host does not know if it shows, so on Android the notification comes first. While the first send of a
+reply notification runs, `LiveActivityPushService` holds a view that would show that reply. When the
+relay takes the notification, `PushNotificationService` keeps the unread count and the first unread
+message of that agent for the phone session (`notifiedReplies`, in memory), and the Live Update does
+not count these replies. With nothing else to show, the host sends an urgent `end`. When the send
+fails, or the host sends no notification for the reply, the Live Update shows the reply. Work,
+questions, approvals, browser steps, failed turns and side threads do not use this rule. After an
+`end`, the Live Update comes back when the app runs and has something to show.
+
+The app uses the same rule, because each push starts a background refresh that could show the Live
+Update again. Before `use-live-activity.ts` shows a message view on Android, it reads the reply
+notifications of the main chats that Android shows now. It keeps the unread replies of their agents in
+`live-activity-dismissals.json` (`notifiedUnread`), so they stay off the Live Update after the user
+swipes the notification away or the app restarts. A new reply without a notification shows again.
+
 ## Android notifications
 
 An Android phone gets the same notifications in the same conditions, through Firebase Cloud
-Messaging. The host does not check the Android Live Update before it sends a notification. The phone registers with
+Messaging. The host does not check the Android Live Update before it sends a notification; a reply that
+sent a notification stays off the Live Update ([Android Live Updates](#android-live-updates)). The phone registers with
 every connected server that supports `push-notifications-android-v1`
 (`POST /v1/push-notifications/android-registration`): the Firebase token of the app, the secret of
 that host, the language, the level, a mute end, the preview switch, and the sound. A registration
@@ -364,6 +392,19 @@ ask a question: the routing model used that outcome to answer the person as Coor
 model that still returns the old `question` outcome routes to the lead, so the coordinator posts only
 routing failures. A message that mentions a member that can take work is never idle: routing that
 returns idle gives it to the mentioned members, as a person who is named in a group chat answers.
+A message of a person that names nobody and stops, pauses or corrects open work goes to that task (`taskIds`), in any
+language, also when a member that is not the lead works on it (#7704). A stop for everyone goes to each open task. The
+running turn of each task is interrupted, its open subtasks pause, and its owner gets the message as a follow-up. The task
+itself does not stay paused. When routing names several tasks, the host uses their root tasks, because a subtask gets the
+text of a message only when the message belongs to that subtask. When the owner of the root is deleted, the first named
+subtask gets the message and the others only pause. One failed interrupt does not keep the other members at work. The prompt gives routing the parent of each open task,
+says if the same person asked for it (`samePerson`), and lists the kinds of message that go to it (`accepts`: `stop`,
+`correction`). A task accepts none when it or its root is paused or failed. It accepts only `stop` when a running owner
+of it or its subtasks keeps messages until its turn ends ("Queue" is on, or the provider cannot steer). Routing answers
+with the kind (`message`), and the host checks it on the tasks as they are after routing. When a task does not accept the
+kind, the message becomes a new task of each owner, or of the lead for stopped work. An addition, a new request, a
+question about the work and an unclear message are routed by area. For a routine run or a message from another agent, the
+prompt has none of this: no rule, no kinds and no extra task fields. Thus these do not stop or correct the work of a person.
 An existing task that routing selects keeps its instruction, and the new message is its follow-up.
 Each selected owner or existing task adds one channel message from the lead, so the selection is
 visible and the user can correct it. Deterministic selection adds no message, and a lead that selects
@@ -804,10 +845,20 @@ refused erases nothing, and no thread can be made while the channel is deleted.
   (`src/main/agent-import-manifest.ts`) has no field for it, so an imported channel starts with it off.
 - The folders of a channel (`Channel.folders`, at most 8 host paths, in `channel_json`, so no
   migration) let each member agent change files and run commands there (#3711). `setChannelFolderSource`
-  in `src/backend/agent/workspace-sandbox.ts` feeds `effectiveAgentFolders`, which adds the folders of
-  each channel that an agent is a member of to its own folders. The writable roots, the attachment
-  gateway and the workspace file access use it, so the folders also apply to the agent's own chats and
-  tasks. `ChannelStore` keeps the member folders in a cache. A projection or a delete clears it only
+  in `src/backend/agent/workspace-sandbox.ts` feeds `effectiveAgentFolders`, which adds channel folders
+  to the agent's own folders. A provider session gets only the folders of its own channel, and a thread
+  of a channel gets the folders of that channel (#15280):
+  `ThreadLifecycle.withThreadFolders` finds the channel of the thread, and the session start, the
+  resume, the tool fingerprint, the instructions, the turn sandbox and the automatic answer to a
+  confined write use that list. The agent's own chats, side threads and routines get no channel folder.
+  A user who wants the folder there adds it to the agent's own folders. Code that knows only the agent
+  uses the folders of all its channels: the attachment gateway, the workspace file access, site
+  publishing, the excluded folders, `writeAreas`, the check script of a routine, and the confined
+  process of an agent. That process serves all threads of the agent, and its key has the writable
+  roots, so a list for each thread would stop the work of the other threads. Thus the process of a
+  "Workspace only" agent of such a provider can still write to a channel folder from another chat.
+  A channel turn cannot start a side thread, so a side thread never needs the folders of a channel.
+  `ChannelStore` keeps the member folders in a cache. A projection or a delete clears it only
   when the folders, the member list or the archived state of a channel change, and then the member
   agents unload their loaded threads, as for an agent folder change. A row that does not decode gives
   no folders. The packet gives the folders in the channel facts with a rule line, and a line when the
@@ -1082,8 +1133,9 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   lane, other work first in the queue (also a request from an earlier chat message), or a drain
   scheduler hold for other work. It goes in the
   sidebar's Integrations section, which `MessagingService` creates the first time; the renderer shows
-  that section collapsed. A disconnect deletes the orchestrator that no other connected place uses
-  (`AgentService.deleteAgent`, which also removes its links), and then the section when no agent is
+  that section collapsed. A WhatsApp unlink keeps the orchestrator (`disconnectWhatsAppNumber` with
+  `keepOrchestrator`), and the next linked number uses it. Every other disconnect deletes the orchestrator
+  that no other connected place uses (`AgentService.deleteAgent`, which also removes its links), and then the section when no agent is
   assigned to it. It checks first that the agent can be deleted, so a busy orchestrator stops the
   disconnect before the token is revoked or the place unlinked.
 - **Execution threads.** Each Slack thread is a link with its own execution thread in
@@ -1214,6 +1266,12 @@ the token and does the platform work for the hosts:
   with the same link, so main reports only its first delivery. The web client reports the same result
   from its tab hand-off. The connect dialog shows an error for a refused link, and after 10 minutes
   with no result, which is the life of the account service's sign-in state.
+- **Copied link.** When "Open OpenBot" on the return page opens nothing, the page offers "Copy link", and
+  the desktop connect dialog has a field for it while it waits (`messaging:finish-install`). Main finishes
+  it as the opened link: on this computer, then on the joined server. A refused copy keeps the install
+  waiting and sends no result. The page does not offer it after its own automatic open, because Firefox
+  gives the page no event while it asks for permission. Reconnect uses the same dialog when it opens the
+  install page.
 - **Events.** Signal keeps one Gateway connection (`@discordjs/ws`) with the guilds, guild messages
   and direct messages intents, and no privileged intent. It passes on only a guild message that
   mentions the bot or the bot's own role, and a press of an OpenBot button, which it acknowledges to

@@ -287,6 +287,8 @@ export const messages = {
     "Não foi possível iniciar o GPT Live Voice. Ative o microfone para tentar de novo.",
   "mobile.chat.liveVoice.gptEnded": "O GPT Live Voice parou. Ative o microfone para iniciá-lo de novo.",
   "mobile.chat.liveVoice.gptFailedTitle": "Não foi possível iniciar o GPT Live Voice",
+  "mobile.chat.liveVoice.wordsKept":
+    "O agente não recebeu suas últimas palavras. Elas estão na caixa de mensagem do chat dele.",
   "mobile.chat.liveVoice.gptEndedTitle": "O GPT Live Voice parou",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Permita que o OpenBot use o microfone em Ajustes. Depois ative o microfone para tentar de novo.",
@@ -712,6 +714,11 @@ export const messages = {
   "mobile.chat.queue.deleteMessage": "O agente nunca a recebe.",
   "mobile.chat.queue.keep": "Não apagar",
   "mobile.chat.queue.editedElsewhere": "A mensagem está sendo editada em outro dispositivo.",
+  "mobile.chat.queue.waitsForAgent": "Esperando outro agente",
+  "mobile.chat.queue.waitsForRoutine": "Esperando uma rotina",
+  "mobile.chat.queue.waitsForRoutineReason": "Uma rotina está em execução, então a mensagem espera na fila.",
+  "mobile.chat.queue.waitsForAgentReason":
+    "Uma solicitação de outro agente está em execução, então a mensagem espera na fila.",
   "mobile.chat.queue.steerNeedsTurn": "Orientar exige um turno em andamento.",
   "mobile.chat.queue.sendNowNeedsTurn": "Enviar agora precisa de um turno em execução.",
   "mobile.chat.queue.stillHoldingTitle": "A mensagem ainda está retida",
@@ -756,6 +763,7 @@ export const messages = {
   "mobile.chat.pullInfo.channel": "Info do canal",
   "mobile.chat.threads.draftNote": "Sua primeira mensagem inicia um novo tópico. O chat principal com {name} não muda.",
   "mobile.chat.threads.draftPlaceholder": "Novo tópico com {name}",
+  "mobile.chat.threads.modelScope": "Apenas este tópico",
   "mobile.chat.threads.rename": "Renomear",
   "mobile.chat.threads.renameTitle": "Renomear tópico",
   "mobile.chat.threads.renameSave": "Salvar",

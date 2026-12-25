@@ -87,7 +87,8 @@ export const messages = {
   "settings.chatBackdrop.saveFailed": "背景未儲存。",
   "settings.chatBackdrop.removeFailed": "背景未移除。",
   "settings.chatColor.title": "聊天顏色",
-  "settings.chatColor.description": "為你的訊息氣泡著色。你伺服器上的成員也能看到。",
+  "settings.chatColor.description":
+    "為你的訊息氣泡著色。你伺服器上的成員也能看到。選擇「無」時，你的氣泡可以使用助手的顏色。",
   "settings.chatColor.yours": "你的聊天顏色",
   "settings.chatColor.agentLabel": "{name} 的聊天顏色",
   "settings.chatColor.none": "無",
@@ -106,7 +107,8 @@ export const messages = {
   "settings.chatColor.green": "綠",
   "settings.chatColor.blue": "藍",
   "settings.bubbleStyle.title": "你的氣泡",
-  "settings.bubbleStyle.description": "在與助手的聊天中，你的氣泡使用助手的顏色。只有你能看到。",
+  "settings.bubbleStyle.description":
+    "在與助手的聊天中，「純色」和「淡色」使用你的聊天顏色。如果選擇「無」，則使用助手的顏色。只有你能看到此樣式。",
   "settings.bubbleStyle.solid": "純色",
   "settings.bubbleStyle.tint": "淡色",
   "settings.bubbleStyle.classic": "經典",
@@ -167,7 +169,7 @@ export const messages = {
     "在訊息旁顯示「回應」「回覆」和「更多」，並在訊息之間顯示時間。關閉後，所有操作和時間都顯示在每條訊息下方。",
   "settings.busyMessage.title": "在助手工作時引導它們",
   "settings.busyMessage.description":
-    "新訊息會併入助手目前的工作，而不是進入佇列。不支援此功能的助手會讓訊息在佇列中等待。",
+    "新訊息會併入助手目前的工作，而不是進入佇列。不支援此功能的助手會讓訊息在佇列中等待。助手處理另一個助手的請求時，你的訊息會在佇列中等待。",
   "settings.agentDefaults.title": "預設設定",
   "settings.agentDefaults.description": "除非你為某個助手單獨更改，助手都會遵循這些預設值。",
   "settings.agentDefaults.value": "預設為：{value}",
