@@ -91,7 +91,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     return routine;
   }
 
-  update(input: UpdateChannelRoutineInput): ChannelRoutine {
+  update(input: UpdateChannelRoutineInput & { timezone?: string }): ChannelRoutine {
     const routine = this.#routines.update({ ...input, channelId: this.#requireChannel(input.channelId) });
     this.#changed(routine.channelId);
     return routine;
@@ -185,6 +185,10 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   quietRun(requestMessageId: string): boolean {
     const run = this.#routines.runForRequest(requestMessageId);
     return run !== null && quietRoutineRun(run);
+  }
+
+  scheduledRun(requestMessageId: string): boolean {
+    return this.#routines.runForRequest(requestMessageId)?.kind === "scheduled";
   }
 
   skipMissed(now: Date, held?: RoutineHoldWindow, closedPeriod?: ClosedPeriod): void {

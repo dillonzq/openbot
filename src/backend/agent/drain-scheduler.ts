@@ -97,6 +97,7 @@ import { REPLY_DELAYS_MS, RoutineStartRetry } from "./routine-start-retry";
 import { sessionSettingsOverrides } from "./session-settings";
 import {
   isCodexCompactionRefusal,
+  isCodexHistoryLocked,
   isCodexManagedPolicyRefusal,
   isCodexPolicyNetworkRefusal,
   isCodexThreadInUse,
@@ -1150,7 +1151,7 @@ export class DrainScheduler {
             ? this.#store.database.activeProviderSession(publicThreadId, agent.provider)
             : null;
         if (session) this.#compaction.expectInput(session.externalSessionId, context.delivery.text.length);
-        if (session && this.#compaction.reserve(agentId, session.externalSessionId)) {
+        if (session && (yield* this.#compaction.reserveAtLimit(agentId, session.externalSessionId))) {
           yield* this.#compaction.request(agentId, session.externalSessionId);
           return;
         }
@@ -1703,6 +1704,10 @@ export class DrainScheduler {
             effort: agent.reasoningEffort,
             sessionSettings: sessionSettingsOverrides(ownRun ?? this.#store.get(agent.id) ?? agent),
             clientUserMessageId: delivery.id,
+            ...(client.provider === "claude" &&
+            (this.#routines.fromScheduledRun(delivery) || this.#channels?.fromScheduledRun(delivery.id))
+              ? { scheduledRoutine: true }
+              : {}),
             ...((context.resumeAfterUsageLimit || resendsPersonMessage || planNote !== undefined) &&
             client.provider !== "codex"
               ? { clientTurnId: randomUUID() }
@@ -1964,7 +1969,13 @@ export class DrainScheduler {
               : Effect.succeed(true);
           const failsOver = (modelNotOffered || modelLimited) && mayFailOver && (yield* staysInQueue());
           if (modelNotOffered)
-            this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message, requestedRun);
+            this.#usageLimits.notOffered(
+              delivery.recipientAgentId,
+              requestedModel,
+              error.message,
+              requestedRun,
+              error.temporary,
+            );
           if (failsOver) {
             if (modelLimited) {
               logger.warn("The provider refused the agent's model at a limit. The agent moves to its backup model.", {
@@ -2128,6 +2139,7 @@ export class DrainScheduler {
           const detail = this.#hooks.redactMcp(error instanceof Error ? error.message : String(error));
           const threadInUse = isCodexThreadInUse(error);
           const managedPolicyRefused = isCodexManagedPolicyRefusal(error);
+          const historyLocked = isCodexHistoryLocked(error);
           const stoppedKey =
             providerStopped && !signInUnreachable
               ? "error.provider.stoppedBeforeStart"
@@ -2149,7 +2161,9 @@ export class DrainScheduler {
             ? sourceText("error.provider.codexThreadInUse")
             : managedPolicyRefused
               ? sourceText("error.provider.codexManagedPolicyRefused")
-              : (stoppedReason ?? sessionError ?? detail);
+              : historyLocked
+                ? sourceText("error.provider.codexHistoryBusy")
+                : (stoppedReason ?? sessionError ?? detail);
           if (!messagingDelivery && !isPoolSignInText(reason) && isPlanLimitDiagnostic(reason)) {
             if (!channelDelivery) {
               for (const item of batch)
@@ -2206,7 +2220,7 @@ export class DrainScheduler {
           else if (!reported)
             this.#hooks.emitError(
               "delivery_start_failed",
-              threadInUse || managedPolicyRefused || stoppedReason || sessionError ? reason : error,
+              threadInUse || managedPolicyRefused || historyLocked || stoppedReason || sessionError ? reason : error,
               delivery.recipientAgentId,
             );
           this.scheduleDrain(delivery.recipientAgentId);
@@ -2776,6 +2790,7 @@ export class DrainScheduler {
   #startReason(recipient: AgentSummary | undefined, error: unknown): string | null {
     if (isCodexThreadInUse(error)) return sourceText("error.provider.codexThreadInUse");
     if (isCodexManagedPolicyRefusal(error)) return sourceText("error.provider.codexManagedPolicyRefused");
+    if (isCodexHistoryLocked(error)) return sourceText("error.provider.codexHistoryBusy");
     if (!recipient || !(error instanceof Error)) return null;
     if (error instanceof ProviderSignInUnreachableError || error instanceof WindowsBlockedStartError)
       return error.message;

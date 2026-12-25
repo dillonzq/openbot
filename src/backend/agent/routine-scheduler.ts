@@ -80,6 +80,7 @@ import {
   openBotToolResult,
   ROUTINE_LIST_OMITTED_NOTE,
   routineListInstruction,
+  routineSavedByTool,
   routineToolAgentId,
   routineToolArguments,
   routineToolCheckScript,
@@ -366,6 +367,10 @@ export class RoutineScheduler implements RoutineDueSource {
     return this.#routines.runForDelivery(deliveryId);
   }
 
+  fromScheduledRun({ sender }: QueueDelivery): boolean {
+    return sender.kind === "routine" && this.#routines.run(sender.runId)?.kind === "scheduled";
+  }
+
   sourceThreadId(deliveryId: string): string | null | undefined {
     const run = this.runForDelivery(deliveryId);
     if (!run) return undefined;
@@ -395,14 +400,27 @@ export class RoutineScheduler implements RoutineDueSource {
     if (delivery?.sender.kind !== "routine") return false;
     const run = this.#workflowRuns.run(delivery.sender.runId);
     if (!run) return false;
-    const step = this.#workflowRuns
-      .agentStepsOf(run.id, delivery.recipientAgentId)
+    const step = this.#workflowStepOf(run.id, delivery.recipientAgentId, deliveryId);
+    return step !== undefined && feedsWorkingStep(run.graph, step.nodeId);
+  }
+
+  workflowStepOfTurn(turnId: string): string | null {
+    const delivery = this.#mailbox.findDeliveryByTurn(turnId)?.delivery;
+    if (delivery?.sender.kind !== "routine") return null;
+    const { runId } = delivery.sender;
+    if (this.#workflowRuns.handoffSource(runId) === null) return null;
+    const step = this.#workflowStepOf(runId, delivery.recipientAgentId, delivery.id) ?? this.#workflowRuns.step(runId);
+    return step?.status === "running" ? step.id : null;
+  }
+
+  #workflowStepOf(runId: string, agentId: string, deliveryId: string) {
+    return this.#workflowRuns
+      .agentStepsOf(runId, agentId)
       .find(
         (candidate) =>
           candidate.deliveryId === deliveryId ||
           this.#mailbox.deliveryForKey(`workflow-step:${candidate.id}`)?.delivery.id === deliveryId,
       );
-    return step !== undefined && feedsWorkingStep(run.graph, step.nodeId);
   }
 
   endTimeForDelivery(deliveryId: string): string | undefined {
@@ -673,7 +691,7 @@ export class RoutineScheduler implements RoutineDueSource {
     return routine;
   }
 
-  update(input: UpdateRoutineInput, options: RoutineMutationOptions = {}): Routine {
+  update(input: UpdateRoutineInput & { timezone?: string }, options: RoutineMutationOptions = {}): Routine {
     this.#conversation.requireKnownAgent(input.agentId);
     const fields = input.runIn
       ? { ...input, legacyChat: options.legacyChat === true && input.runIn === "chat" }
@@ -1207,7 +1225,7 @@ export class RoutineScheduler implements RoutineDueSource {
         },
         this.#toolMutationOptions(agentId, senderAgentId, params),
       );
-      return openBotToolResult(routine);
+      return openBotToolResult(routineSavedByTool(routine, args));
     }
 
     if (params.tool === CREATE_WEBHOOK_ROUTINE_TOOL) {
@@ -1357,7 +1375,8 @@ export class RoutineScheduler implements RoutineDueSource {
         throw new RoutineInputError(`Routine ${input.routineId} is a webhook routine. Use update_webhook_routine.`);
       }
       if (!requestedByPerson()) refuseEndTimeExtension(current, input);
-      return openBotToolResult(this.update(input, this.#toolMutationOptions(input.agentId, senderAgentId, params)));
+      const updated = this.update(input, this.#toolMutationOptions(input.agentId, senderAgentId, params));
+      return openBotToolResult(routineSavedByTool(updated, args));
     }
 
     if (params.tool === "delete_routine") {

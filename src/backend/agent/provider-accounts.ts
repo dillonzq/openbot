@@ -441,6 +441,7 @@ export class ProviderAccounts {
             methodId: command.methodId,
             timeoutMs: command.timeoutMs,
             refusal: command.refusal,
+            folder: command.folder,
             ...(added ? {} : { logout: true }),
             privateTemp: this.#host.signInTemp(provider),
             launchProcess: this.#host.launchProcess,
@@ -789,6 +790,12 @@ export class ProviderAccounts {
       .pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })));
     this.#host.changed();
   }).bind(this);
+
+  planless(provider: AgentProviderId, accountId: string): boolean {
+    if (provider === "claude" && accountId === CLAUDE_API_KEY_ACCOUNT_ID) return true;
+    const account = this.account(provider, accountId);
+    return account !== null && this.#planless(account);
+  }
 
   planAccounts(provider: AgentProviderId): string[] {
     if (!this.#support(provider)) return [];
@@ -1639,6 +1646,7 @@ export class ProviderAccounts {
             timeoutMs: command.timeoutMs,
             logoutOnly: true,
             signOutMethod: command.acpLogout === true ? undefined : command.acpLogout,
+            folder: command.acpFolder,
             privateTemp,
             launchProcess,
           });

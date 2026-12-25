@@ -51,7 +51,7 @@ import { type ChatMessageAuthor, ChatMessageRow } from "@openbot/ui/features/con
 import { ComposerAddMenu } from "@openbot/ui/features/conversation/ComposerAddMenu";
 import {
   ComposerAttachmentRow,
-  type ComposerPendingImage,
+  type ComposerPendingFile,
   type ComposerUploadFile,
 } from "@openbot/ui/features/conversation/ComposerAttachmentRow";
 import {
@@ -86,6 +86,7 @@ import type { ImageCopies } from "@openbot/ui/features/conversation/ImageLightbo
 import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import {
   preferredMessageScrollBehavior,
+  revealInChat,
   ScrollToLatestButton,
 } from "@openbot/ui/features/conversation/MessageNavigation";
 import {
@@ -270,7 +271,7 @@ export interface AgentThreadViewProps {
   draft: string;
   draftAttachments?: DraftAttachment[] | undefined;
   rowAttachments?: readonly DraftAttachment[] | undefined;
-  pendingImages?: readonly ComposerPendingImage[] | undefined;
+  pendingImages?: readonly ComposerPendingFile[] | undefined;
   uploads?: readonly ComposerUploadFile[] | undefined;
   uploadFailed?: boolean | undefined;
   onRemoveUpload?: ((uploadId: string) => void) | undefined;
@@ -677,6 +678,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     row.addEventListener("animationend", end);
     return true;
   }
+  const revealSteps = (steps: HTMLElement) =>
+    revealInChat(steps, {
+      element: scroller,
+      followsLatest: atEnd,
+      leaveLatest: () => {
+        atEnd = false;
+      },
+    });
   let focusedNonce: number | undefined;
   createEffect(
     () => ({
@@ -1233,6 +1242,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                     <AgentStepsDisclosure
                       steps={steps()}
                       defaultOpen={props.stepsOpenByDefault ?? false}
+                      onReveal={revealSteps}
                       trace={message().kind === "thinking" ? undefined : props.traceAbove?.(message().id)}
                       facts={props.factsAbove?.(message().id)}
                     />
@@ -1357,7 +1367,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           showFull={props.showFullMessage?.(message())}
                           agents={props.agents}
                           skills={props.skills}
-                          onSelectAgent={() => undefined}
+                          onSelectAgent={(agentId) => props.onSelectAgent?.(agentId)}
                           onOpenTag={props.onOpenTag}
                           onOpenLink={props.onOpenLink}
                           mailLinks={props.mailLinks}
@@ -1388,7 +1398,9 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                                 steps={props.stepsAbove?.(message().id) ?? []}
                                 control={stepsControl}
                                 list={props.stepsAbove?.(message().id) !== undefined}
+                                onReveal={revealSteps}
                                 trace={props.traceAbove?.(message().id)}
+                                facts={props.channel ? undefined : props.factsAbove?.(message().id)}
                               />
                             </Show>
                           }

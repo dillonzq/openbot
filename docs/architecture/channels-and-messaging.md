@@ -96,7 +96,23 @@ ends (its newest message is an agent's and stopped streaming, and `openTasks` is
 channel has unread messages. Work that writes many messages, asks a question on the way, or passes
 parts to other agents thus notifies once, at its end. The desktop reads the agent list for a
 notification only when a reply is new, and it reads no channel list for a server whose replies
-cannot notify. The title of a prompt, an approval or
+cannot notify.
+
+Work that stops with no person's Stop also notifies (#6741). When the provider process exits, or
+OpenBot restarts, during a channel turn, the host pauses the task and stores `unexpectedStop` with the
+task revision and the time. Each later change of the task raises the revision, so Stop, Continue,
+Reassign and Cancel end the mark. A Stop by a person never sets it. On a host with
+`channel-stopped-work-v1`, each channel and side thread summary gives the newest marked stop of each
+agent as `stoppedWork` (agent and time). `newChannelStops` compares the times with the list before it,
+so one stop notifies once. The agent, level and rule filters run first, then each chat keeps one
+notification with a stop before a reply, so a muted agent never hides another agent's stop or reply. The first list
+after a start has no list before it: the desktop then shows only the stops of its own host since it
+started, which covers its own restart. It shows none of a joined server, and the web client shows none.
+When the provider does not start again and no other provider runs, no recovery follows, so
+`onProviderNotBack` settles the channel work, as it does a person's message in the agent's own chat. The notification uses the level, rules and
+mutes of a channel reply. A task that fails with an error does not use this mark.
+
+The title of a prompt, an approval or
 a takeover on a channel thread names the agent and the channel (`notification.channelTitle`), and a
 click opens the channel. The phone gets no channel reply notification. For a phone that sends
 `channel-attention-v1`, the host names the channel in the title of a prompt, an approval or a
@@ -535,7 +551,9 @@ is open. The reply goes to the main chat of the agent when the request came from
 the side thread is archived or deleted, and for a request sent before this id was kept (#15476). When
 the owner (or the lead) is the sending agent, the result is a message from that agent to itself. Its
 prompt calls it the result of the agent's own channel request, the chat shows it once as the incoming
-card, and a restart during its turn queues it again one time, as for a teammate result. No result is
+card, and a restart during its turn queues it again one time, as for a teammate result. The prompt lets the
+agent end that turn with `routine_no_update` when the work is complete and its instructions keep channel
+results in the channel (#39570). A blocked or paused result still goes to the user. No result is
 sent when one of the two agents was deleted. When the lead moves a request into an open
 task, the request message gets the `taskId` of that task, and the cancelled routing task (it has
 no owner) sends nothing; the open task sends the result. Each member task of a request with more
@@ -1208,6 +1226,9 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   nothing, and the adapter's `remove` deletes the status post. An adapter without `remove` edits it
   to the no-answer text. A follow-up turn that ends quiet with no answer, such as a wake after background
   work with nothing to tell (#37414), ends in the same way. A person's own request keeps the no-answer text.
+  The bridge never takes a quiet answer (`routine_quiet_answer`) as the text to post (`isAgentAnswer`), so
+  text that OpenBot folds in its own chat after a `routine_no_update` call does not reach the chat app
+  (#35580).
 - **Quiet end.** On a personal WhatsApp number, a post in another person's chat shows as the
   owner's own message (`WhatsAppConnect.postsAsOwner`). There OpenBot posts no waiting or
   "Working on it…" post: WhatsApp shows "This message was deleted" for each deleted post, and a
@@ -1395,6 +1416,11 @@ is one linked number (`workspace_id` is the number in digits).
   unless the owner allowed them, and OpenBot never writes to anyone first. On a number used only by
   OpenBot, an unknown direct sender gets one pairing code; at most three requests wait, for an hour,
   in memory. Groups count only when allowed (migration 51, `projection_messaging_allowed_senders`).
+  A Brazilian or Mexican number has two forms, and only one has the WhatsApp account
+  (`whatsAppNumberForms`). A saved contact can have the other form, and it stays as the user saved it.
+  Before a post, `postPlaceId` asks WhatsApp which form has the account and uses it for the send, the
+  saved post and the reply. With no connection or no answer, the saved form stays in use, and the next
+  post asks again. `messaging_history` reads both forms.
 - **Messages.** `whatsapp-events.ts` turns a message into an `InboundMessage`: a direct chat is
   keyed by the phone number (LID forms are mapped through `remoteJidAlt`, `participantAlt` and the
   LID mapping), is one conversation (`dm`), and in a group a mention starts a conversation keyed by

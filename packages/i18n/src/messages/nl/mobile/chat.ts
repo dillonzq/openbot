@@ -65,6 +65,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { one: "{count} subagent uitgevoerd", other: "{count} subagents uitgevoerd" },
   "mobile.chat.subagents.progress": "{finished} van {total}",
   "mobile.chat.subagents.done": { one: "{count} klaar", other: "{count} klaar" },
+  "mobile.chat.subagents.stopped": { one: "{count} gestopt", other: "{count} gestopt" },
   "mobile.chat.subagents.failed": { one: "{count} mislukt", other: "{count} mislukt" },
   "mobile.chat.subagents.state.running": "Bezig",
   "mobile.chat.subagents.state.completed": "Klaar",
@@ -243,15 +244,16 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Annuleer antwoord",
   "mobile.chat.composer.messageAgent": "Bericht aan {name}",
   "mobile.chat.composer.pasteFailed": "Kan geplakte tekst niet bijvoegen",
+  "mobile.chat.composer.suggestionCount": { one: "{count} suggestie", other: "{count} suggesties" },
   "mobile.chat.composer.suggestionUse": "Spatie om te gebruiken",
   "mobile.chat.composer.suggestionHint": "Voorgesteld bericht: {text}. Typ een spatie om het te gebruiken.",
   "mobile.chat.voice.listening": "Luisteren…",
   "mobile.chat.liveVoice.voiceMissingTitle": "De antwoordstem is niet klaar",
   "mobile.chat.liveVoice.voiceModelMissing":
     "Download het spraakmodel in Instellingen > Stem om een spraakgesprek te starten.",
-  "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice kon niet starten",
   "mobile.chat.liveVoice.wordsKept":
     "De agent heeft je laatste woorden niet ontvangen. Ze staan in het berichtvak van zijn chat.",
+  "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice kon niet starten",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice is gestopt",
   "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT Live Voice is niet beschikbaar op deze server",
   "mobile.chat.liveVoice.gptCodexMissing":

@@ -38,19 +38,48 @@ const DISABLED_PRESS_LEAD = `${DISABLED_CONTROL_FACTS} If it looks usable, do no
 
 const DISABLED_VALUE_LEAD = `${DISABLED_CONTROL_FACTS} If it looks usable, do not send set_value to it again. If it is a button or a picker, call click with its element_token: that answer says how to continue. For another control, ask the user in one plain sentence to set it.`;
 
-const DISABLED_HINT = "Do what the message says before the driver message.";
+const MESSAGE_HINT = "Do what the message says before the driver message.";
+
+const UNSENT_CLICK_TOOLS: ReadonlySet<string> = new Set([CLICK_TOOL, RUN_STEPS_TOOL]);
+const UNSENT_CLICK =
+  /AT-SPI element click failed: X11 error X11Error \{ error_kind: Window, error_code: 3, sequence: 1,[^\n]*request_name: Some\("GetWindowAttributes"\) \}/u;
+const NO_POINTER_FALLBACK = "foreground_unavailable: this Wayland element has no pointer fallback";
+const NO_BACKGROUND_INPUT = "the requested target has no focus-free input backend";
+
+const UNSENT_CLICK_LEAD =
+  "The driver sent no pointer click to this element: the element has no action that this click can use, or its window is closed. In run_steps, the steps before this click did run. Do not click this element again by its element_token, role or name, in any delivery mode. Call get_window_state for a new picture first. A GNOME menu button shows as two elements with the same name: a button with no actions, and in it a toggle button with the action click. If you wanted to press such a button and the window shows that toggle button, click the toggle button once, then read the window before another click. If there is no such toggle button, for example for a row of a list, call click once with the x,y of the control in that picture, the same pid and window_id, delivery_mode foreground and no element_token, then read the window. If that click is refused or changes nothing, do not click again: ask the user in one plain sentence to click the control.";
+
+const UNSENT_CLICK_STEP_LEAD =
+  "The driver sent no pointer click in this step. Do what the message of this answer says.";
+
+const INCOMPLETE_TYPING_CODE = "type_text_incomplete";
+const NO_TYPING_PROGRESS =
+  /type_text incomplete: delivered 0 of (\d+) character\(s\)([^;\n]*); retry only the remaining suffix/u;
+const RESEND_HINT =
+  "Only the first 0 characters landed. Read the field to confirm, then type only the missing rest; do not resend it all.";
+const LIST_WINDOWS_TOOL = "list_windows";
+const HIDDEN_WINDOW_TYPING_RULE =
+  "Do not type or set this text again while its window is not on the screen. The text can be there already, and an empty read of a hidden window proves nothing. If the window cannot be made visible, tell the user to look at it.";
+const UNCONFIRMED_TYPING_HINT =
+  "Call list_windows to see if the window is on the screen, before you type anything again. Do what the message says.";
+const UNCONFIRMED_TYPING_FACTS =
+  "but the field did not show the text in time. The text can still arrive late, and it can then be there twice. A window that is hidden or on another Space can read as empty until it is visible, so an empty read of a hidden window proves nothing. Do not type the text again now.";
+const VISIBLE_WINDOW_STEPS =
+  "If its is_on_screen is true, do not bring it to the front: call get_window_state without since. If it is false, call bring_to_front with the same pid and window_id, then get_window_state without since. The field of a visible window can be slow: if the text is not there, call get_window_state one more time, after the result of the first call. Type only what two new reads of the visible window, both made after this answer, show as missing. A read from before you typed does not count. Do not type again if the window is not in the list, if it does not become visible, or if you may not bring it to the front: tell the user that the text can be there already, and that the window must be visible to check it.";
 
 const REPEATED_TEXT_MIN_CHARS = 256;
 const BINARY_TEXT_MIN_CHARS = 1_024;
 const BASE64_TEXT = /^[A-Za-z0-9+/]+={0,2}$/u;
 
-export function rewriteCallAnswer(parsed: DynamicRecord, tool?: string): string | null {
+export function rewriteCallAnswer(parsed: DynamicRecord, tool?: string, atPoint = false): string | null {
   if (parsed.ok === false) return refusalWithMessage(parsed);
   if (parsed.ok !== true) return null;
   const changed =
     withUnconfirmedPress(parsed.result, tool) ??
     withBrowserSetupHint(parsed.result) ??
     withDisabledControlLead(parsed.result, tool) ??
+    withUnsentClickLead(parsed.result, tool, atPoint) ??
+    withUnconfirmedTyping(parsed.result) ??
     withClickSentLead(parsed.result) ??
     withCoveredWindowLead(parsed.result);
   const copied = withStructuredText(changed ?? parsed.result) ?? changed;
@@ -172,7 +201,99 @@ function withDriverAdvice(driverText: string, structured: unknown): string {
 function withDisabledHint<T>(value: T): T | DynamicRecord {
   if (!isDynamicRecord(value) || value.code !== DISABLED_CODE) return value;
   const { next_call: _driverCall, ...rest } = value;
-  return { ...rest, hint: DISABLED_HINT };
+  return { ...rest, hint: MESSAGE_HINT };
+}
+
+function withUnsentClickLead(result: unknown, tool: string | undefined, atPoint: boolean): DynamicRecord | null {
+  if (tool === undefined || !UNSENT_CLICK_TOOLS.has(tool) || !isDynamicRecord(result)) return null;
+  const { structuredContent: structured } = result;
+  const steps = isDynamicRecord(structured) && Array.isArray(structured.steps) ? structured.steps : [];
+  const onElement = tool === CLICK_TOOL ? !atPoint : steps.some(isRefusedElementStep);
+  const led = withDriverText(result, (text) =>
+    isUnsentClick(text, onElement) ? afterLead(UNSENT_CLICK_LEAD, text) : null,
+  );
+  if (!led || !isDynamicRecord(structured)) return led;
+  const reported = steps.length > 0 ? { steps: steps.map(withUnsentClickStep) } : {};
+  return { ...led, structuredContent: { ...withoutRetryAdvice(structured), ...reported } };
+}
+
+function isUnsentClick(driverText: string, onElement: boolean): boolean {
+  if (UNSENT_CLICK.test(driverText) || driverText.includes(NO_POINTER_FALLBACK)) return true;
+  return onElement && driverText.includes(NO_BACKGROUND_INPUT);
+}
+
+function isRefusedElementStep(step: unknown): boolean {
+  if (!isDynamicRecord(step) || step.tool !== CLICK_TOOL || step.ok !== false) return false;
+  return isDynamicRecord(step.target) && typeof step.target.element === "string";
+}
+
+function withUnsentClickStep<T>(step: T): T | DynamicRecord {
+  if (!isDynamicRecord(step) || typeof step.message !== "string") return step;
+  if (!isUnsentClick(step.message, isRefusedElementStep(step))) return step;
+  return { ...withoutRetryAdvice(step), message: afterLead(UNSENT_CLICK_STEP_LEAD, step.message) };
+}
+
+function withoutRetryAdvice(value: DynamicRecord): DynamicRecord {
+  if (typeof value.hint !== "string") return value;
+  const { next_call: _driverCall, suggestion: _retry, escalation: _foreground, ...rest } = value;
+  return { ...rest, hint: MESSAGE_HINT };
+}
+
+function withUnconfirmedTyping(result: unknown): DynamicRecord | null {
+  if (!isDynamicRecord(result) || !isDynamicRecord(result.structuredContent)) return null;
+  const { structuredContent: structured } = result;
+  const steps = Array.isArray(structured.steps) ? structured.steps : [];
+  const unconfirmed = [structured, ...steps].find(isUnconfirmedTyping);
+  if (!unconfirmed) return null;
+  const corrected = withDriverText(result, (text) => unconfirmedTypingText(text, typedWindow(unconfirmed)));
+  if (!corrected) return null;
+  const reported = steps.length > 0 ? { steps: steps.map(withUnconfirmedTypingReport) } : {};
+  return { ...corrected, structuredContent: { ...withUnconfirmedTypingReport(structured), ...reported } };
+}
+
+function isUnconfirmedTyping(value: unknown): value is DynamicRecord {
+  if (!isDynamicRecord(value) || value.code !== INCOMPLETE_TYPING_CODE) return false;
+  return value.delivered_chars === 0 || (typeof value.message === "string" && NO_TYPING_PROGRESS.test(value.message));
+}
+
+function typedWindow({ next_call: driverCall }: DynamicRecord): DynamicRecord | null {
+  return isDynamicRecord(driverCall) && isDynamicRecord(driverCall.arguments) ? driverCall.arguments : null;
+}
+
+function withUnconfirmedTypingReport<T>(value: T): T | DynamicRecord {
+  if (!isUnconfirmedTyping(value)) return value;
+  const { delivered_chars: _count, retry_from_character: _offset, next_call: _driverCall, message, ...rest } = value;
+  const window = typedWindow(value);
+  const said = typeof message === "string" ? { message: unconfirmedTypingText(message, window) ?? message } : {};
+  return {
+    ...rest,
+    ...said,
+    ...windowListCall(window),
+    code: UNCONFIRMED_CODE,
+    effect: "unverifiable",
+    retryable: false,
+    hint: UNCONFIRMED_TYPING_HINT,
+  };
+}
+
+function windowListCall(window: DynamicRecord | null): DynamicRecord {
+  if (typeof window?.pid !== "number") return {};
+  const session = typeof window.session === "string" ? { session: window.session } : {};
+  return { next_call: { tool: LIST_WINDOWS_TOOL, arguments: { pid: window.pid, ...session } } };
+}
+
+function unconfirmedTypingText(driverText: string, window: DynamicRecord | null): string | null {
+  if (!NO_TYPING_PROGRESS.test(driverText)) return null;
+  const target =
+    typeof window?.window_id === "number" ? `window_id ${window.window_id}` : "the window that you typed in";
+  const corrected = driverText
+    .replace(
+      NO_TYPING_PROGRESS,
+      (_sentence, requested: string, route: string) =>
+        `type_text sent the keys for ${requested} character(s)${route}, ${UNCONFIRMED_TYPING_FACTS} First call list_windows with the same pid and find ${target}. ${VISIBLE_WINDOW_STEPS}`,
+    )
+    .replace(RESEND_HINT, () => UNCONFIRMED_TYPING_HINT);
+  return `${HIDDEN_WINDOW_TYPING_RULE}\n${corrected}`;
 }
 
 function afterLead(lead: string, driverText: string): string {

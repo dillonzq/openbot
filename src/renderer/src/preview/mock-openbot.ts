@@ -2026,6 +2026,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     openExternal: async () => undefined,
     getSentMessageStats: async () => ({ firstSentAt: "2026-10-01T09:00:00.000Z", sentCount: 40 }),
+    fileWindowsWork: async () => true,
     connectProvider: async () => clone(agentStatus),
     connectProviderInMainlandChina: async () => clone(agentStatus),
     refreshAgentProviders: async () => clone(agentStatus),
@@ -3396,8 +3397,20 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       duplicateAgent: async (agentId) => {
         const source = agents.find((agent) => agent.id === agentId);
         if (!source) throw new Error("Agent not found");
-        const { id: _sourceId, workspacePath: _sourceWorkspacePath, setupGuide: _setupGuide, ...copied } = source;
+        const {
+          id: _sourceId,
+          workspacePath: _sourceWorkspacePath,
+          setupGuide: _setupGuide,
+          ownBrowserSession: _ownBrowserSession,
+          hiddenAt: _hiddenAt,
+          pendingRuntime: _pendingRuntime,
+          usageLimitReturn: _usageLimitReturn,
+          sessionSettingResets: _sessionSettingResets,
+          allowNewChat: _allowNewChat,
+          ...copied
+        } = source;
         const agent = {
+          ...copied,
           ...createAgentSummary({
             ...copied,
             name: `${source.name} copy`,

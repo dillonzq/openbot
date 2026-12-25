@@ -684,9 +684,9 @@ export const messages = {
       "{count} plan için ödeme yapıyorsunuz. Bunları Faturalandırma'da iptal edin ve ödenmiş sürelerin bitmesini bekleyin.",
   },
   "settings.profile.deletion.sharedServers": {
-    one: "Başka kişilerin kullandığı {count} sunucunun sahibisiniz. Diğer kişileri çıkarın veya sunucuyu yeni bir sahibe devredin.",
+    one: "Başka kişilerin kullandığı {count} sunucunun sahibisiniz. Diğer kişileri Sunucunun ayarları > Katılımcılar bölümünde çıkarın. Orada “Sahipliği devret” görünüyorsa bunun yerine sunucuyu yeni bir sahibe devredebilirsiniz.",
     other:
-      "Başka kişilerin kullandığı {count} sunucunun sahibisiniz. Diğer kişileri çıkarın veya sunucuları yeni sahiplere devredin.",
+      "Başka kişilerin kullandığı {count} sunucunun sahibisiniz. Her sunucu için diğer kişileri Sunucunun ayarları > Katılımcılar bölümünde çıkarın. Orada “Sahipliği devret” görünüyorsa bunun yerine o sunucuyu yeni bir sahibe devredebilirsiniz.",
   },
   "settings.profile.deletion.openBilling": "Faturalandırma'yı aç",
   "settings.profile.deletion.action": "Hesabı sil",
@@ -900,11 +900,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "Konuştuğunuz dil. Bu model yalnızca bu dilleri bilir ve dili kendisi bulmaz.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet konuşulan dili kendisi bulur. Yanlış dilde yazarsa dilinizi buradan seçin. Dikte bundan sonra Whisper large-v3 turbo ({size}) kullanır ve metin yalnızca durduktan sonra görünür.",
+    "Parakeet konuşulan dili kendisi bulur. Yanlış dilde yazarsa dilinizi buradan seçin. İngilizce, Parakeet Unified EN ({englishSize}) kullanır. Diğer diller, metni yalnızca durduktan sonra gösteren Whisper large-v3 turbo ({size}) kullanır.",
   "settings.voice.language.englishOnly":
     "Bark yalnızca İngilizceyi tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
-  "settings.voice.language.parakeetUnifiedEnglishOnly":
-    "Parakeet Unified yalnızca İngilizceyi tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
+  "settings.voice.language.parakeetEnglish":
+    "Parakeet Unified yalnızca İngilizceyi tanır. Otomatik seçenek Parakeet TDT ({automaticSize}) kullanır. Diğer diller, metni yalnızca durduktan sonra gösteren Whisper large-v3 turbo ({size}) kullanır.",
   "settings.voice.language.automatic": "Otomatik",
   "settings.voice.pause.title": "Göndermeden önce duraklama",
   "settings.voice.pause.description":
@@ -1053,6 +1053,7 @@ export const messages = {
   "settings.voice.model.results": "Sonuçlar",
   "settings.voice.model.noMatches": "Aramayla eşleşen model yok.",
   "settings.voice.model.noSuggested": "Buradaki hiçbir model tüm dillerinizi iyi bilmiyor.",
+  "settings.voice.model.noneKnowsWell": "Buradaki hiçbir model şu dilleri henüz iyi bilmiyor: {languages}.",
   "settings.voice.model.gradeHelp":
     "Notlar, bir modelin dillerinizin her birini ne kadar iyi bildiğine dair OpenBot tahminidir; A (en iyi) ile C arasındadır. 3 veya daha fazla dilde satır en düşük notu gösterir. Tire, modelin o dili desteklemediği anlamına gelir.",
   "settings.voice.model.parakeetUltra.description":

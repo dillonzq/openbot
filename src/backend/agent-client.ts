@@ -17,10 +17,12 @@ import type { ReadProviderHistory } from "./provider-history";
 export type AgentProvider = AgentProviderId;
 
 export const CLAUDE_CONTEXT_COMPACTION = "native";
+export const ANTIGRAVITY_CONTEXT_COMPACTION = "handoff";
 export const CUSTOM_ACP_CONTEXT_COMPACTION = "unsupported";
 
 export function fixedContextCompaction(provider: AgentProvider): AgentClient["contextCompaction"] {
   if (provider === "claude") return CLAUDE_CONTEXT_COMPACTION;
+  if (provider === "antigravity") return ANTIGRAVITY_CONTEXT_COMPACTION;
   if (provider === "acp") return CUSTOM_ACP_CONTEXT_COMPACTION;
   return undefined;
 }
@@ -59,6 +61,11 @@ export interface QuietBackgroundRelease {
   tellAgent?: boolean;
 }
 
+export interface ModelResponseSignal {
+  method: string;
+  precedesCalls: boolean;
+}
+
 export interface AgentClient {
   readonly provider: AgentProvider;
   readonly cliVersion?: string;
@@ -69,6 +76,7 @@ export interface AgentClient {
   contextWindow?(externalThreadId: string): number | null;
   autoCompactTokenLimit?(externalThreadId: string): number | null | undefined;
   servesLocalModel?(externalThreadId: string): boolean;
+  modelResponseSignal?(externalThreadId: string): ModelResponseSignal | undefined;
   readsOnlyText?(externalThreadId: string): Effect.Effect<boolean>;
   readonly compactsItself?: (externalThreadId: string) => boolean;
   readonly provisionalAnswers?: boolean;
@@ -101,6 +109,7 @@ export interface AgentClient {
   unsentPrompt?(externalThreadId: string): UnsentPrompt | null;
   runsTypedCommand?(externalThreadId: string, text: string): Effect.Effect<boolean>;
   blockedThreads?(): ReadonlySet<string>;
+  mustResume?(externalThreadId: string): boolean;
   readonly replaceForNextTurn?: (threadIds: readonly string[]) => Effect.Effect<boolean>;
   prepareCompaction?(
     externalThreadId: string,
@@ -132,6 +141,7 @@ export interface AgentClient {
     target: CommandWaitTarget,
   ): Effect.Effect<"message" | "check_output" | readonly CommandWaitResult[]>;
   stopTurnCommands?(externalThreadId: string, turnId: string): Effect.Effect<void, ProviderClientOperationError>;
+  endReplacedTurn?(externalThreadId: string, turnId: string): void;
   wakesAfterBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   waitsOnBackgroundSubagent?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   wakeAfterLostWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
@@ -251,7 +261,11 @@ export class ProviderExitedBeforeStartError extends ProviderStoppedError {
 }
 
 export class ProviderModelNotOfferedError extends Error {
-  constructor(providerName: string, model: string) {
+  constructor(
+    providerName: string,
+    model: string,
+    readonly temporary = false,
+  ) {
     super(sourceText("error.provider.acpModelNotOffered", { provider: providerName, model }));
     this.name = "ProviderModelNotOfferedError";
   }

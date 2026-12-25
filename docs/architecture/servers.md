@@ -466,7 +466,10 @@ history" in agent settings, and "New conversation", "Compact now" and "Delete hi
 settings. A member with manage access to the agent deletes its history. A member who sees a channel
 starts a new conversation or compacts it; only an owner or admin deletes the channel history, and the
 desktop hides that row from a member. A host without the capability does not show the rows. Protocol
-9 only.
+9 only. "New conversation" and "Delete history" refuse with 409 while a channel task runs, has a
+timed retry, or is queued and can start. A request that waits only for a stopped or failed subtask does
+not block them, and a subtask that is queued behind that subtask does not block them. The tasks stay,
+and "Continue" then uses the task text without the earlier messages.
 
 `channel-compact-availability-v1` adds `POST /v1/channels/context/compact-availability` with
 `{ channelId }`. The host answers `{ available }`: false when no member of the channel can compact on
@@ -514,7 +517,9 @@ sends the request only when the host advertises the capability.
 
 `side-question-v1` adds `POST /v1/side-questions/ask` with `{ agentId, question, earlier }` and answers
 `{ answer }`. Any member who can see the agent can send it. The host answers with the agent's provider
-and model, from the agent's profile and the end of its chat, with no tools. The question and the
+and model, from the agent's profile and the end of its chat, with no tools. While a turn runs in that
+chat, the prompt also has the progress notes and the tool steps of the turn (label, command and state,
+no results), so the agent can say how far it is. The question and the
 answer do not go into the chat, and the host keeps nothing, so `earlier` carries at most 20 earlier
 questions and answers of the side question. An earlier answer has at most 32,000 characters. A
 failed generation, such as a busy provider or a usage limit, answers 409 with a sentence for the
@@ -548,8 +553,18 @@ the agent. Each request that the voice sends to the agent goes into the chat as 
 The start needs an open event connection of the same logical session, or it answers 409. A missing
 Codex sign-in, a timeout or a refused call also answers 409 with a sentence for the member. Any other Codex failure
 answers 409 with `error.voice.live.startFailed`: the next step and at most 160 characters of the
-redacted reason. The host log keeps the longer redacted reason. A phone that gets 500 from an older
+redacted reason. A refused sign-in (401) and a limit (429) have their own sentence with no raw reason,
+because the clients replace a text that contains such a status (`packages/user-errors`). The host keeps
+the longer redacted reason of each failure in `logs/providers/providers.log`. A phone that gets 500 from an older
 host shows `error.voice.live.hostFailed`.
+
+Codex joins the call at OpenAI also when its model requests go to a gateway. The gateway can lack a voice
+route or use a different account, and then the call fails. The host thus creates the call directly at
+ChatGPT (`readCodexVoiceChatgptRoute`) in two cases: a custom provider with `requires_openai_auth`, and
+`openai_base_url` with a ChatGPT sign-in. Only the voice thread changes its route. With an API key
+sign-in, `openai_base_url` keeps the gateway, because the key can belong to it. A Codex config with an
+`experimental_realtime_*` address keeps its own route. The host reads the sign-in type with
+`getAuthStatus`: `account/read` also makes a network request, which can fail.
 
 The host starts a temporary voice thread with Codex-managed handoffs. OpenBot supplies the voice
 instructions without the chat history. The voice can answer simple questions and follow-ups about
@@ -1856,6 +1871,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `provider-environment-v1` | Read and set the environment variables that each process of the host's Claude, Codex and Gemini starts with. Protocol 9 only | `hostAdmin` |
 | `provider-account-models-v1` | Read the models that each account after the first of the host's providers serves and the provider's own sign-in does not, for the model picker of that account. Protocol 9 only | `hostAdmin` |
 | `provider-account-speeds-v1` | Read the speeds that each account after the first has for the models that the provider's own sign-in also serves, for the speed menu of an agent on that account. Protocol 10 only | `hostAdmin` |
+| `channel-stopped-work-v1` | Read, in each channel and side thread summary, the agents and times of channel work that a provider exit or a restart stopped, for its notification. A person's Stop gives none. Protocol 10 only | none: the channel list and the thread list read it |
 | `model-visibility-v1` | Read every model of one provider of the host, and set which of them the model picker shows. Every member reads which models the picker folds under Older models or labels New. Protocol 9 only | `hostAdmin` |
 | `model-visibility-kept-v1` | Every member reads the models that an admin turned off and that the model list keeps because an agent uses them. A client shows each one only in a model choice that holds it. Protocol 10 only | none: the model list reads it |
 | `model-steering-v1` | Every member reads which models of a provider that reports steering for each agent (a custom ACP agent) take a message into the running turn. A model that is not listed does not steer: the client shows "Send now" for it, and the host queues the message. Protocol 9 only | `hostAdmin` |
@@ -2229,8 +2245,12 @@ host's agents (`openbot-claude-compact-window-v1.json`; `tokens` is a whole numb
 The 200,000 default keeps the chats of agents small: Claude Code's own size on a 1M model is 400,000.
 With `null` (the "Claude Code default" choice) it sets nothing, so Claude Code uses its own size for each model, and the Claude settings
 and the environment of the host still apply. An environment value of the agent still wins. Automatic
-compaction stays on. A change applies to the next Claude process, not to a running one. The Context
-section of the Claude page in Server settings → Providers sets it for this computer, for a joined
+compaction stays on. A change applies to an open chat at its next turn: the host sends the new size to the
+running Claude process (`applyFlagSettings`). A turn that runs keeps the old size. For a change to `null` the
+host closes the idle process and resumes the session in a new one, because Claude Code uses another size when
+the variable is cleared in a running process. While that process has background work, it keeps the old size.
+`scripts/claude-slash-command-e2e.ts` checks this with the real Claude Code program.
+The Context section of the Claude page in Server settings → Providers sets it for this computer, for a joined
 server, on the web client and in the mobile app.
 
 `context-compaction-sizes-v1` (protocol 10) reads and sets the context size of each provider that
