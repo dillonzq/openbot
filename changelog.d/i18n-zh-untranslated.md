@@ -13,3 +13,5 @@
   replies model of the voice server now use the same names as the settings.
 - In Simplified and Traditional Chinese, the Voice page of the desktop settings now has the same name
   as in the messages that send you to it and in the mobile app.
+- In Simplified and Traditional Chinese, the Fast and Ultrafast speeds in the model picker no longer
+  have the same name.
