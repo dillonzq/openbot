@@ -285,6 +285,8 @@ export const messages = {
     '"{provider}" uç noktası bir API anahtarı gerektiriyor. Anahtarı Sunucu ayarları → Sağlayıcılar bölümünde ekleyin, ardından tekrar deneyin.',
   "error.provider.customEndpointEffortRefused":
     '"{provider}" uç noktası bu modelin akıl yürütme eforunu reddetti. Sunucu ayarları → Sağlayıcılar bölümünde "{provider}" öğesini düzenleyin. Efor altında yalnızca bu modelin kabul ettiği düzeyleri bırakın veya Akıl yürütme yok seçeneğini seçin. Ardından tekrar deneyin.',
+  "error.provider.customEndpointEffortNeeded":
+    'Bu model şu akıl yürütme eforlarından birini gerektiriyor: {levels}. Sunucu ayarları → Sağlayıcılar bölümünde "{provider}" öğesini düzenleyin. Efor altında yalnızca bu düzeyleri seçin. Ardından tekrar deneyin.',
   "error.provider.customEndpointNotFound":
     "OpenBot, \"{provider}\" uç noktasının adresi olan {host} adresini bulamıyor. Sunucu ayarları → Sağlayıcılar bölümünde Temel URL'sini kontrol edin. Adres doğruysa OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin. Ardından tekrar deneyin.\n{detail}",
   "error.provider.customEndpointRefused":
@@ -368,6 +370,8 @@ export const messages = {
     "Model sağlayıcısı, güvenlik kuralları nedeniyle bu mesajı engelledi. İsteğinizi farklı kelimelerle yeniden gönderin. Sonraki mesajlarınızı da engellerse yeni bir sohbet başlatın veya başka bir model seçin.",
   "error.provider.opencodeNetwork":
     "OpenCode model sağlayıcısına bağlanamadı. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edip tekrar deneyin.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "Model sağlayıcısı yanıt vermeden önce bağlantıyı kapattı. Bu, çok uzun sohbetlerde daha sık olur. Birkaç dakika bekleyin, ardından mesajınızı yeniden gönderin. Yine başarısız olursa yeni bir sohbet başlatın veya ajan ayarlarında bir yedek model ekleyin.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT önceki bir başlatmadan sonra yerel geçmişini hâlâ hazırlıyor. Birkaç dakika bekleyin, sonra yeniden deneyin.",
   "error.provider.codexWorkspaceMissing":
@@ -380,6 +384,10 @@ export const messages = {
     "OpenBot'un gerçek zamanlı CPU sınırı 0 olduğu için Linux sağlayıcıyı durdurdu. Bu sınır sisteminizden geliyor. rtkit'i kurup başlatın (`rtkit-daemon`), `systemctl --user restart xdg-desktop-portal` komutunu çalıştırın, ardından OpenBot'u yeniden başlatın. rtkit eksikken yalnızca xdg-desktop-portal'ı yeniden başlatmak işe yaramaz.",
   "error.provider.cpuUnsupported":
     "Bu bilgisayarın işlemcisi bu sağlayıcıyı çalıştıramıyor. Başka bir sağlayıcı kullanın.",
+  "error.provider.programRefused":
+    "Bu bilgisayarın işletim sistemi bu sağlayıcıyı başlatamıyor. Başka bir sağlayıcı kullanın.",
+  "error.provider.programRefusedUpdate":
+    "Bu bilgisayarın işletim sistemi yeni {provider} sürümünü başlatamıyor. OpenBot geçerli sürümü kullanmaya devam ediyor.",
   "error.provider.largeMemoryPages":
     "Bu sağlayıcı bu Linux çekirdeğinde çalışamıyor, çünkü çekirdek 4 KiB’den büyük bellek sayfaları kullanıyor; Raspberry Pi 5 veya Asahi Linux’ta olduğu gibi. 4 KiB sayfalı bir çekirdek ya da başka bir sağlayıcı kullanın.",
   "error.provider.ipv6Missing":
@@ -520,6 +528,8 @@ export const messages = {
   "error.provider.kimiMissing": "Kimi indirilmedi. Devam etmek için OpenBot içinde indirin.",
   "error.provider.kimiOutdated": "Kimi CLI {version} çok eski. OpenBot 1.52.0 veya daha yenisini gerektirir.",
   "error.provider.kimiNotStarted": "Kimi başlatılamadı. Bir terminalde `kimi --version` komutunu çalıştırın.",
+  "error.provider.kimiNeedsGit":
+    "Kimi başlamadı çünkü Git for Windows gerektiriyor. OpenBot'u çalıştıran bilgisayara gitforwindows.org adresinden Git for Windows'u yükleyin, sonra yeniden deneyin.",
   "error.provider.kimiVersionUnreadable": "Kimi CLI sürümü okunamıyor.",
   "error.provider.kimiSignIn": "Kimi'yi kullanmak için Kimi Code ile oturum açın.",
   "error.provider.kimiAccessDenied":
@@ -574,6 +584,8 @@ export const messages = {
     "Anthropic API anahtarında API kredisi yok. Claude planı, API anahtarıyla yapılan istekleri ödemez. Anthropic Console'da kredi ekleyin ya da Ayarlar'da Claude'da oturum açıp ajanın model menüsünde Claude hesabını seçin.",
   "error.provider.claudeAccountNoCredit":
     "Claude hesabınızın kredi bakiyesi çok düşük. Hızlı mod gibi bazı istekler, Claude planınızda kullanım kalsa da kullanım kredisi harcar. Claude hesabınıza kullanım kredisi ekleyin ya da ajanın model menüsünde başka bir model seçin.",
+  "error.provider.claudeSpendLimitReached":
+    "Claude kuruluşunuz Claude hesabınız için bir harcama sınırı belirledi ve bu sınıra ulaştınız. Kuruluşun yöneticisinden sınırı yükseltmesini isteyin. Şimdi devam etmek için ajanın model menüsünde başka bir sağlayıcının veya Claude hesabının modelini seçebilirsiniz.",
   "error.provider.claudeEnvTokenRefused":
     "Claude, CLAUDE_CODE_OAUTH_TOKEN içindeki oturum açma belirtecini reddetti. Yeniden oturum açmak onun yerine geçmez. Değişkeni OpenBot'u çalıştıran bilgisayarın ortamında veya Claude Code ayarlarında kaldırın ya da değiştirin, sonra OpenBot'u yeniden başlatın.",
   "error.provider.claudeEnvTokenRefusedSetting":
@@ -586,6 +598,8 @@ export const messages = {
     "Claude Code, Claude planınız yerine geçerli olmayan bir Anthropic API anahtarı kullanıyor. Anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code istekleri Anthropic'e değil, {host} adresine gönderiyor: bu API adresini Claude Code ayarları veya ortam değişkenleri belirliyor. {host}, isteği Claude planınız yüzünden değil, hesap bakiyesi yüzünden reddetti. {host} hesabınıza bakiye ekleyin ya da ajanın model menüsünde başka bir model seçin.\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "Bu ajanın Claude hesabı {host} kullanıyor ve {host}, isteği bakiye yüzünden reddetti. Oraya bakiye ekleyin ya da model menüsünde başka bir Claude hesabı seçin. Hesapları Sağlayıcılar > Claude bölümünden ekleyin.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude hizmeti bu isteği engelledi. Bu genellikle Claude tarafında kısa süreli bir sorundur, hesabınızla ilgili değildir. Mesajı birkaç dakika sonra yeniden gönderin.",
   "error.provider.foreignReasoning":
@@ -761,6 +775,10 @@ export const messages = {
   "error.provider.customAgentNotSaved": "Bu özel ajan kayıtlı değil. Listeyi yenileyin ve yeniden deneyin.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. “Yalnızca çalışma alanı” bunu engelliyor. “Tam erişim”i deneyin.",
+  "error.provider.qoderSessionFolder":
+    "Sadece çalışma alanı modu Qoder’ın bu sohbeti kaydetmesini engelledi. Ajanın ayarları > Klasörler > Klasör ekle… bölümünde yalnızca “~/{home}/projects/{folder}” klasörünü ekleyin. Tam erişimi yalnızca Qoder’a güveniyorsanız kullanın.",
+  "error.provider.qoderSessionBlocked":
+    "Sadece çalışma alanı modu Qoder’ın bu sohbeti kaydetmesini engelledi. Ajanın ayarları > Klasörler > Klasör ekle… bölümünde yalnızca “~/{home}/projects” içindeki bu projenin klasörünü seçin veya girin. Tam erişimi yalnızca Qoder’a güveniyorsanız kullanın.",
   "error.provider.customAgentModelsNotListed": "{agent} modellerini listelemedi. {reason}",
   "error.provider.customAgentTooMany": "{count} özel ajandan fazlasını kaydedemezsiniz.",
   "error.provider.customAgentEnvValueMissing": "{name} değişkenine bir değer girin.",
@@ -854,6 +872,8 @@ export const messages = {
     "Pi durdu çünkü “Yalnızca çalışma alanı” kullandığı bir dosyayı engelliyor. “Tam erişim”i deneyin.",
   "error.provider.piThreadStopped":
     "Pi bu turu bitirmeden beklenmedik şekilde durdu. Devam etmek için bir mesaj gönderin.",
+  "error.provider.piSummaryRefused":
+    "Model bu sohbeti özetleyemedi, bu yüzden sohbet değişmedi. Ajanın ayarlarında başka bir model seçin veya yeni bir sohbet başlatın.",
   "error.provider.piModelInvalid": "Sağlayıcısını içeren bir Pi modeli seçin.",
   "error.provider.piNetwork":
     "OpenBot model sağlayıcısına bağlanamadı. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin, ardından tekrar deneyin.\n{detail}",

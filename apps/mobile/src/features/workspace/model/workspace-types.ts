@@ -87,6 +87,7 @@ import type {
   DashboardSnapshot,
   DecideWorkflowStepInput,
   DeleteBrowserProxyInput,
+  DisconnectWhatsAppNumberInput,
   DraftAttachment,
   ExportInstanceInput,
   ForeignProviderId,
@@ -692,7 +693,7 @@ export interface MobileWorkspaceContextValue {
   startWhatsAppLink: (input: StartWhatsAppLinkInput, serverId: string) => Promise<WhatsAppLinkState>;
   loadWhatsAppLinkState: (serverId: string) => Promise<WhatsAppLinkState>;
   cancelWhatsAppLink: (serverId: string) => Promise<void>;
-  disconnectWhatsAppNumber: (input: MessagingWorkspaceInput, serverId: string) => Promise<void>;
+  disconnectWhatsAppNumber: (input: DisconnectWhatsAppNumberInput, serverId: string) => Promise<void>;
   reconnectWhatsAppNumber: (input: MessagingWorkspaceInput, serverId: string) => Promise<void>;
   setWhatsAppEnabled: (input: SetMessagingEnabledInput, serverId: string) => Promise<void>;
   addWhatsAppOrchestrator: (serverId: string) => Promise<AddMessagingOrchestratorResult>;
@@ -945,7 +946,7 @@ export interface MobileWorkspaceContextValue {
   setAgentLiveVoice: (agentId: string, live: CodexLiveVoice | null, serverId: string) => Promise<AgentVoiceEntry[]>;
   startLiveVoice: (input: LiveVoiceStartRequest, serverId: string) => Promise<LiveVoiceSessionResponse>;
   prepareVoiceAgent: (agentId: string, serverId: string) => Promise<void>;
-  stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
+  stopLiveVoice: (sessionId: string, serverId: string) => Promise<string | undefined>;
   canCompactContext: (serverId: string) => boolean;
   compactContext: (agentId: string, serverId: string, taskId?: string) => Promise<void>;
   canDeleteChatHistory: (serverId: string) => boolean;

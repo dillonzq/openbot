@@ -266,6 +266,8 @@ export const messages = {
     "تحتاج نقطة النهاية «{provider}» إلى مفتاح API. أضف المفتاح في إعدادات الخادم ← المزوّدون، ثم أعد المحاولة.",
   "error.provider.customEndpointEffortRefused":
     "رفضت نقطة النهاية «{provider}» جهد التفكير لهذا النموذج. في إعدادات الخادم ← المزوّدون، عدّل «{provider}». في جهد التفكير، أبقِ فقط المستويات التي يقبلها هذا النموذج، أو اختر بدون تفكير. ثم أعد المحاولة.",
+  "error.provider.customEndpointEffortNeeded":
+    "يحتاج هذا النموذج إلى أحد مستويات جهد التفكير هذه: {levels}. في إعدادات الخادم ← المزوّدون، عدّل «{provider}». في جهد التفكير، اختر هذه المستويات فقط. ثم أعد المحاولة.",
   "error.provider.customEndpointNotFound":
     "لا يجد OpenBot العنوان {host} الخاص بنقطة النهاية «{provider}». تحقق من URL الأساسي في إعدادات الخادم ← المزوّدون. إذا كان العنوان صحيحًا، فتحقق من اتصال الشبكة في الكمبيوتر الذي يشغّل OpenBot. ثم أعد المحاولة.\n{detail}",
   "error.provider.customEndpointRefused":
@@ -356,6 +358,8 @@ export const messages = {
     "حظر مزوّد النموذج هذه الرسالة بسبب قواعد الأمان الخاصة به. أرسل طلبك مرة أخرى بكلمات مختلفة. إذا حظر رسائلك التالية أيضًا، فابدأ محادثة جديدة أو اختر نموذجًا آخر.",
   "error.provider.opencodeNetwork":
     "تعذّر على OpenCode الاتصال بمزوّد النموذج. تحقق من اتصال الشبكة للحاسوب الذي يشغّل OpenBot، ثم أعد المحاولة.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "أغلق مزوّد النموذج الاتصال قبل أن يرد. يحدث هذا أكثر في المحادثات الطويلة جدًا. انتظر بضع دقائق، ثم أرسل رسالتك مرة أخرى. إذا فشل ذلك مرة أخرى، فابدأ محادثة جديدة أو أضف نموذجًا احتياطيًا في إعدادات الوكيل.\n{detail}",
   "error.provider.codexStateBusy": "لا يزال ChatGPT يجهّز سجله المحلي بعد تشغيل سابق. انتظر بضع دقائق، ثم أعد المحاولة.",
   "error.provider.codexWorkspaceMissing":
     "لم يقبل {provider} مساحة العمل التي اخترتها. سجّل الدخول مرة أخرى واختر حسابك الشخصي أو مساحة عمل أخرى.",
@@ -366,6 +370,9 @@ export const messages = {
   "error.provider.realtimeLimitZero":
     "أوقف Linux المزوّد لأن حد وقت المعالج في الوقت الحقيقي لدى OpenBot هو 0. يأتي هذا الحد من نظامك. ثبّت rtkit وشغّله (`rtkit-daemon`)، ثم نفّذ `systemctl --user restart xdg-desktop-portal`، ثم أعد تشغيل OpenBot. إعادة تشغيل xdg-desktop-portal وحدها لا تكفي ما دام rtkit غير مثبّت.",
   "error.provider.cpuUnsupported": "لا يمكن لمعالج هذا الكمبيوتر تشغيل هذا المزوّد. استخدم مزوّدًا آخر.",
+  "error.provider.programRefused": "لا يمكن لنظام تشغيل هذا الكمبيوتر تشغيل هذا المزوّد. استخدم مزوّدًا آخر.",
+  "error.provider.programRefusedUpdate":
+    "لا يمكن لنظام تشغيل هذا الكمبيوتر تشغيل الإصدار الجديد من {provider}. يواصل OpenBot استخدام الإصدار الحالي.",
   "error.provider.largeMemoryPages":
     "لا يمكن تشغيل هذا المزوّد على نواة Linux هذه، لأن النواة تستخدم صفحات ذاكرة أكبر من 4 KiB، كما في Raspberry Pi 5 أو Asahi Linux. استخدم نواة بصفحات 4 KiB أو مزوّدًا آخر.",
   "error.provider.ipv6Missing":
@@ -498,6 +505,8 @@ export const messages = {
   "error.provider.kimiMissing": "لم يُنزَّل Kimi. نزّله في OpenBot للمتابعة.",
   "error.provider.kimiOutdated": "إصدار Kimi CLI {version} قديم جدًا. يتطلب OpenBot الإصدار 1.52.0 أو أحدث.",
   "error.provider.kimiNotStarted": "تعذّر تشغيل Kimi. شغّل `kimi --version` في نافذة طرفية.",
+  "error.provider.kimiNeedsGit":
+    "لم يبدأ Kimi لأنه يحتاج إلى Git for Windows. ثبّت Git for Windows من gitforwindows.org على الكمبيوتر الذي يشغّل OpenBot، ثم حاول مرة أخرى.",
   "error.provider.kimiVersionUnreadable": "تتعذّر قراءة إصدار Kimi CLI.",
   "error.provider.kimiSignIn": "سجّل الدخول باستخدام Kimi Code لاستخدام Kimi.",
   "error.provider.kimiAccessDenied":
@@ -548,6 +557,8 @@ export const messages = {
     "لا يوجد رصيد API في مفتاح Anthropic API. لا تدفع خطة Claude مقابل الطلبات التي تستخدم مفتاح API. أضف رصيدًا في Anthropic Console، أو سجّل الدخول إلى Claude في الإعدادات واختر حساب Claude في قائمة نموذج الوكيل.",
   "error.provider.claudeAccountNoCredit":
     "رصيد حسابك على Claude منخفض جدًا. بعض الطلبات، مثل الوضع السريع، تستخدم أرصدة الاستخدام حتى إذا بقي استخدام في خطة Claude. أضف أرصدة استخدام في حسابك على Claude، أو اختر نموذجًا آخر في قائمة نموذج الوكيل.",
+  "error.provider.claudeSpendLimitReached":
+    "حددت مؤسستك على Claude حدًا للإنفاق لحسابك على Claude، وقد بلغته. اطلب من مسؤول مؤسستك على Claude رفع الحد. للمتابعة الآن، يمكنك اختيار نموذج من مزوّد آخر أو من حساب Claude آخر في قائمة نموذج الوكيل.",
   "error.provider.claudeEnvTokenRefused":
     "رفض Claude رمز تسجيل الدخول في CLAUDE_CODE_OAUTH_TOKEN. تسجيل الدخول مرة أخرى لا يحل محله. احذف المتغير أو استبدله في البيئة أو في إعدادات Claude Code على الكمبيوتر الذي يشغّل OpenBot، ثم أعد تشغيل OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
@@ -560,6 +571,8 @@ export const messages = {
     "يستخدم Claude Code مفتاح Anthropic API غير صالح بدلًا من خطة Claude الخاصة بك. أزل المفتاح من إعدادات Claude Code أو من متغيرات البيئة، ثم أعد تشغيل OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
     "يرسل Claude Code الطلبات إلى {host}، لا إلى Anthropic: إعدادات Claude Code أو متغيرات البيئة تحدد عنوان API هذا. رفض {host} الطلب بسبب رصيد الحساب، لا بسبب خطة Claude. أضف رصيدًا إلى حسابك على {host}، أو اختر نموذجًا آخر في قائمة نموذج الوكيل.\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "يستخدم حساب Claude لهذا الوكيل {host}، الذي رفض الطلب بسبب رصيده. أضف رصيدًا هناك، أو اختر حساب Claude آخر في قائمة النموذج. أضف الحسابات في المزوّدون > Claude.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "حظرت خدمة Claude هذا الطلب. عادةً تكون هذه مشكلة قصيرة من جهة Claude، وليست مشكلة في حسابك. أرسل الرسالة مرة أخرى بعد بضع دقائق.",
   "error.provider.foreignReasoning":
@@ -732,6 +745,10 @@ export const messages = {
     "لا يحتوي هذا الحاسوب على تخزين آمن، لذا لا يمكن حفظ قيم البيئة. أزلها وأعد المحاولة.",
   "error.provider.customAgentNotSaved": "هذا الوكيل المخصص غير محفوظ. حدّث القائمة وأعد المحاولة.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. وضع «مساحة العمل فقط» يحظر هذا. جرّب «الوصول الكامل».",
+  "error.provider.qoderSessionFolder":
+    "منع وضع «مساحة العمل فقط» Qoder من حفظ هذه المحادثة. في إعدادات الوكيل > المجلدات > إضافة مجلد…، اختر أو أدخل «~/{home}/projects/{folder}» فقط. لا تستخدم «وصول كامل» إلا إذا كنت تثق في Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "منع وضع «مساحة العمل فقط» Qoder من حفظ هذه المحادثة. في إعدادات الوكيل > المجلدات > إضافة مجلد…، اختر أو أدخل مجلد هذا المشروع فقط في «~/{home}/projects». لا تستخدم «وصول كامل» إلا إذا كنت تثق في Qoder.",
   "error.provider.customAgentModelsNotListed": "لم يعرض {agent} نماذجه. {reason}",
   "error.provider.customAgentTooMany": "يمكنك حفظ {count} من الوكلاء المخصصين كحد أقصى.",
   "error.provider.customAgentEnvValueMissing": "أدخل قيمة لـ {name}.",
@@ -815,6 +832,8 @@ export const messages = {
     "توقف Pi لأنه لم يتمكن من تحميل إضافة. أزل هذه الإضافة أو حدّثها، ثم حاول مرة أخرى. {detail}",
   "error.provider.piWorkspaceOnlyBlocked": "توقف Pi لأن وضع «مساحة العمل فقط» يحظر ملفًا يستخدمه. جرّب «الوصول الكامل».",
   "error.provider.piThreadStopped": "توقف Pi بشكل غير متوقع قبل أن ينهي هذا الدور. أرسل رسالة للمتابعة.",
+  "error.provider.piSummaryRefused":
+    "لم يتمكن النموذج من تلخيص هذه الدردشة، لذا لم تتغير الدردشة. اختر نموذجًا آخر في إعدادات الوكيل، أو ابدأ دردشة جديدة.",
   "error.provider.piModelInvalid": "اختر نموذج Pi يتضمن مزوّده.",
   "error.provider.piNetwork":
     "تعذّر على OpenBot الاتصال بمزوّد النموذج. تحقق من اتصال الشبكة للحاسوب الذي يشغّل OpenBot، ثم أعد المحاولة.\n{detail}",

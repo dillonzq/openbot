@@ -16,6 +16,8 @@ export const messages = {
   "status.agent.mcpConsentAllowOnceDetail": "Izinkan permintaan {name} ini.",
   "status.agent.mcpConsentAllowAlways": "Selalu izinkan",
   "status.agent.mcpConsentAllowAlwaysDetail": "Ingat akses ini untuk permintaan {name} berikutnya.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "Jangan tanya lagi untuk alat ini. Alat {name} lainnya masih dapat bertanya.",
   "status.agent.mcpConsentDecline": "Jangan izinkan",
   "status.agent.mcpConsentDeclineDetail": "Akses tetap diblokir.",
   "status.agent.planApprovalHeader": "Persetujuan rencana",
@@ -128,6 +130,8 @@ export const messages = {
     "Pindahkan {agents} ke profil browser {profile}. Mereka akan mendapatkan data masuk dan cookie profil itu. Tab mereka yang terbuka akan ditutup.",
   "status.agent.commitCoAuthorOff": "Berhenti menambahkan OpenBot sebagai rekan penulis pada commit semua agen.",
   "status.agent.commitCoAuthorOn": "Tambahkan kembali OpenBot sebagai rekan penulis pada commit semua agen.",
+  "status.agent.whatsappReadOnly":
+    "Jadikan {place} hanya baca pada nomor WhatsApp {number}. OpenBot tetap membacanya, tetapi tidak lagi menulis atau menjawab di sana.",
   "status.agent.browserProfileNew":
     "Buat profil browser baru {profile} dan pindahkan {agents} ke sana. Profil ini belum memiliki data masuk. Tab mereka yang terbuka akan ditutup.",
   "status.agent.browserProfileShared":

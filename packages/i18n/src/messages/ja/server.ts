@@ -502,6 +502,8 @@ export const messages = {
     "メンバーが使えるエージェントを選びます。メンバーには、全員と自分のロールのうち最も高いアクセス権が適用されます。オーナーと管理者はすべてのエージェントを使えます。",
   "server.settings.remoteOnline": "ホストはオンラインです。公開設定はオーナーが管理しています。",
   "server.settings.remoteOffline": "ホストはオフラインです。公開設定はオーナーが管理しています。",
+  "server.settings.thisComputerPublication":
+    "サインインしている間、OpenBot はこのコンピューター上のサーバーを公開します。",
   "server.settings.reachable": "オンラインでアクセスできます。招待されたユーザーのみがサインインできます。",
   "server.settings.notReachable": "オンラインでアクセスできません。既存のメンバーと招待はそのまま残ります。",
   "server.settings.notPublished": "オンラインでアクセスできません。",
@@ -827,6 +829,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "ファイル転送",
   "server.update.reason.browserControl": "エージェントによるブラウザー操作",
   "server.update.reason.updateOperation": "別のアップデート手順",
+  "server.update.reason.temporarySpace": "サーバーの一時ファイル用の空き容量",
   "server.update.reason.initialization": "OpenBot の起動",
   "server.update.reason.openQuestion": "エージェントの質問への回答",
   "server.update.reason.other": "その他の作業",

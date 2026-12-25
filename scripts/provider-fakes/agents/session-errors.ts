@@ -51,6 +51,8 @@ const LOAD_ERRORS: Readonly<Partial<Record<string, (sessionId: string) => AcpErr
   }),
   "unknown-id": (sessionId) => ({ code: -32602, message: `Session not found: ${sessionId}` }),
   "unknown-id-other": () => ({ code: -32602, message: "Session not found: another-session" }),
+  "not-found-without-id": () => ({ code: -32602, message: "Session not found" }),
+  "invalid-params": () => ({ code: -32602, message: "Invalid params" }),
   "droid-unknown": () => ({ code: -32602, message: "Invalid params", data: "Unknown session identifier" }),
   "droid-unknown-internal": () => internalError("Unknown session identifier"),
   "droid-other-params": () => ({ code: -32602, message: "Invalid params", data: "Unknown model identifier" }),
@@ -72,8 +74,17 @@ const LOAD_ERRORS: Readonly<Partial<Record<string, (sessionId: string) => AcpErr
   "model-refused-in-message": () => ({ code: -32603, message: "Internal error: Could not restore model model-a" }),
   "model-refused-alias": () => internalError("Could not restore model opus"),
   "model-list-failed": () => internalError("Failed to load model list"),
-  "not-found-without-id": () => ({ code: -32602, message: "Session not found" }),
-  "invalid-params": () => ({ code: -32602, message: "Invalid params" }),
+  "history-only": () => HISTORY_ONLY,
+};
+
+const HISTORY_ONLY: AcpError = {
+  code: -32603,
+  message: "Internal error: Execution could not be confirmed stopped. This session is history-only.",
+};
+
+const PROMPT_ERRORS: Readonly<Partial<Record<string, AcpError>>> = {
+  "history-only": HISTORY_ONLY,
+  internal: { code: -32603, message: "Internal error", data: { details: "database is locked" } },
 };
 
 function invalidSessionIdentifier(sessionId: string): string {
@@ -90,6 +101,7 @@ const FIRST_LOAD_ERRORS: Readonly<Partial<Record<string, () => AcpError>>> = {
 };
 
 const mode = process.env.FAKE_LOAD_ERROR ?? "";
+const promptError = PROMPT_ERRORS[process.env.FAKE_PROMPT_ERROR ?? ""];
 let sessions = 0;
 let loads = 0;
 serveFakeAcpAgent(
@@ -111,6 +123,10 @@ serveFakeAcpAgent(
       if (firstError) peer.fail(request, firstError());
       else if (error) peer.fail(request, error(request.params.sessionId ?? ""));
       else peer.reply(request, {});
+    },
+    "session/prompt": (request, peer) => {
+      if (promptError) peer.fail(request, promptError);
+      else peer.reply(request, { stopReason: "end_turn" });
     },
   },
   { onRequest: (request) => logEntry({ method: request.method, sessionId: request.params.sessionId ?? null }) },

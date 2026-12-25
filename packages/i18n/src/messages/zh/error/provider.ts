@@ -246,6 +246,8 @@ export const messages = {
     "端点“{provider}”需要 API 密钥。请在“服务器设置 → 服务商”中添加密钥，然后重试。",
   "error.provider.customEndpointEffortRefused":
     "端点“{provider}”拒绝了此模型的推理强度。请在“服务器设置 → 服务商”中编辑“{provider}”。在“推理强度”中只保留此模型接受的强度，或选择“不推理”。然后重试。",
+  "error.provider.customEndpointEffortNeeded":
+    "此模型需要以下推理强度之一：{levels}。请在“服务器设置 → 服务商”中编辑“{provider}”。在“推理强度”中只选择这些强度。然后重试。",
   "error.provider.customEndpointNotFound":
     "OpenBot 找不到端点“{provider}”的地址 {host}。请在“服务器设置 → 服务商”中检查它的基础 URL。如果地址正确，请检查运行 OpenBot 的电脑的网络连接。然后重试。\n{detail}",
   "error.provider.customEndpointRefused":
@@ -326,6 +328,8 @@ export const messages = {
     "模型服务商因其安全规则拦截了此消息。请换一种说法重新发送你的请求。如果后续消息也被拦截，请开始新的聊天或选择其他模型。",
   "error.provider.opencodeNetwork":
     "OpenCode 无法连接模型服务商。请检查运行 OpenBot 的电脑的网络连接，然后重试。\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "模型服务商在回答前关闭了连接。在很长的对话中更常发生。请等待几分钟，然后重新发送消息。如果再次失败，请开始新对话，或在智能体设置中添加备用模型。\n{detail}",
   "error.provider.codexStateBusy": "ChatGPT 仍在为上一次启动准备本地历史记录。请等几分钟，然后重试。",
   "error.provider.codexWorkspaceMissing":
     "{provider} 不接受你选择的工作区。请重新登录，并选择你的个人账户或其他工作区。",
@@ -336,6 +340,8 @@ export const messages = {
   "error.provider.realtimeLimitZero":
     "由于 OpenBot 的实时 CPU 限制为 0，Linux 停止了该提供方。此限制来自你的系统。请安装并启动 rtkit（`rtkit-daemon`），运行 `systemctl --user restart xdg-desktop-portal`，然后重新启动 OpenBot。缺少 rtkit 时，仅重启 xdg-desktop-portal 没有作用。",
   "error.provider.cpuUnsupported": "这台电脑的处理器无法运行此服务商。请使用其他服务商。",
+  "error.provider.programRefused": "这台电脑的操作系统无法启动该服务商。请使用其他服务商。",
+  "error.provider.programRefusedUpdate": "这台电脑的操作系统无法启动 {provider} 的新版本。OpenBot 会继续使用当前版本。",
   "error.provider.largeMemoryPages":
     "此服务商无法在这个 Linux 内核上运行，因为该内核使用大于 4 KiB 的内存页（例如 Raspberry Pi 5 或 Asahi Linux）。请使用 4 KiB 页的内核，或使用其他服务商。",
   "error.provider.ipv6Missing":
@@ -461,6 +467,8 @@ export const messages = {
   "error.provider.kimiMissing": "Kimi 尚未下载。请在 OpenBot 中下载后继续。",
   "error.provider.kimiOutdated": "Kimi CLI {version} 版本过低。OpenBot 需要 1.52.0 或更高版本。",
   "error.provider.kimiNotStarted": "Kimi 无法启动。请在终端中运行 `kimi --version`。",
+  "error.provider.kimiNeedsGit":
+    "Kimi 未能启动，因为它需要 Git for Windows。请在运行 OpenBot 的电脑上从 gitforwindows.org 安装 Git for Windows，然后重试。",
   "error.provider.kimiVersionUnreadable": "无法读取 Kimi CLI 版本。",
   "error.provider.kimiSignIn": "请使用 Kimi Code 登录以使用 Kimi。",
   "error.provider.kimiAccessDenied": "Kimi 拒绝访问（HTTP 403）。请检查你的套餐是否包含 Kimi Code 和所选模型。",
@@ -506,6 +514,8 @@ export const messages = {
     "该 Anthropic API 密钥没有 API 额度。Claude 套餐不支付使用 API 密钥的请求。请在 Anthropic Console 中充值，或在设置中登录 Claude，并在智能体的模型菜单中选择 Claude 账号。",
   "error.provider.claudeAccountNoCredit":
     "你的 Claude 账户额度余额不足。部分请求（例如快速模式）即使在 Claude 套餐仍有用量时也会使用用量额度。请在你的 Claude 账户中添加用量额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.claudeSpendLimitReached":
+    "你的 Claude 组织为你的 Claude 账户设置了支出上限，你已达到该上限。请让你的 Claude 组织管理员提高上限。如需现在继续，你可以在智能体的模型菜单中选择其他服务商或其他 Claude 账户的模型。",
   "error.provider.claudeEnvTokenRefused":
     "Claude 拒绝了 CLAUDE_CODE_OAUTH_TOKEN 中的登录令牌。重新登录不会替换它。请在运行 OpenBot 的电脑的环境或 Claude Code 设置中删除或替换该变量，然后重启 OpenBot。",
   "error.provider.claudeEnvTokenRefusedSetting":
@@ -518,6 +528,8 @@ export const messages = {
     "Claude Code 正在使用一个无效的 Anthropic API 密钥，而不是你的 Claude 套餐。请从 Claude Code 设置或环境变量中移除该密钥，然后重启 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code 将请求发送到 {host}，而不是 Anthropic：Claude Code 设置或环境变量中指定了这个 API 地址。{host} 因账户余额拒绝了请求，不是你的 Claude 套餐的问题。请为你的 {host} 账户充值，或在智能体的模型菜单中选择其他模型。\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "这个智能体的 Claude 账户使用 {host}，{host} 因余额拒绝了请求。请在那里充值，或在模型菜单中选择其他 Claude 账户。可在 服务商 > Claude 中添加账户。\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude 服务拦截了这个请求。这通常是 Claude 方面的短暂问题，不是你的账号问题。请过几分钟再发送一次消息。",
   "error.provider.foreignReasoning":
@@ -678,6 +690,10 @@ export const messages = {
   "error.provider.customAgentNoSecureStorage": "这台电脑没有安全存储，因此无法保存环境变量的值。请移除它们后重试。",
   "error.provider.customAgentNotSaved": "该自定义助手尚未保存。请刷新列表后重试。",
   "error.provider.customAgentWorkspaceOnly": "{reason}。“仅工作区”阻止了此操作。请尝试“完全访问”。",
+  "error.provider.qoderSessionFolder":
+    "“仅限工作区”阻止了 Qoder 保存此聊天。请打开“助手的设置”>“文件夹”>“添加文件夹…”，仅选择或输入“~/{home}/projects/{folder}”。仅当你信任 Qoder 时，才尝试“完全访问”。",
+  "error.provider.qoderSessionBlocked":
+    "“仅限工作区”阻止了 Qoder 保存此聊天。请打开“助手的设置”>“文件夹”>“添加文件夹…”，仅选择或输入“~/{home}/projects”中此项目的文件夹。仅当你信任 Qoder 时，才尝试“完全访问”。",
   "error.provider.customAgentModelsNotListed": "{agent} 未列出其模型。{reason}",
   "error.provider.customAgentTooMany": "最多可以保存 {count} 个自定义助手。",
   "error.provider.customAgentEnvValueMissing": "输入 {name} 的值。",
@@ -756,6 +772,8 @@ export const messages = {
   "error.provider.piExtensionFailed": "Pi 无法加载某个扩展，因此已停止。请移除或更新该扩展，然后重试。{detail}",
   "error.provider.piWorkspaceOnlyBlocked": "“仅工作区”阻止了 Pi 使用的文件，因此 Pi 已停止。请尝试“完全访问”。",
   "error.provider.piThreadStopped": "Pi 在完成本轮之前意外停止。发送一条消息以继续。",
+  "error.provider.piSummaryRefused":
+    "模型无法总结这个聊天，所以聊天没有改变。请在助手的设置中选择其他模型，或开始新聊天。",
   "error.provider.piModelInvalid": "请选择包含提供商信息的 Pi 模型。",
   "error.provider.piNetwork": "OpenBot 无法连接模型服务商。请检查运行 OpenBot 的电脑的网络连接后重试。\n{detail}",
   "error.provider.piToolInvalid": "该工具返回了无效的结果。",

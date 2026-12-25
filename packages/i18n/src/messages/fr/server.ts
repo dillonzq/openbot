@@ -518,6 +518,8 @@ export const messages = {
     "Choisissez les agents que les membres peuvent utiliser. Un membre a l’accès le plus élevé de Tout le monde et de ses rôles. Les propriétaires et les admins peuvent utiliser tous les agents.",
   "server.settings.remoteOnline": "L’hôte est en ligne. Son propriétaire contrôle la publication.",
   "server.settings.remoteOffline": "L’hôte est hors ligne. Son propriétaire contrôle la publication.",
+  "server.settings.thisComputerPublication":
+    "OpenBot publie les serveurs de cet ordinateur tant que vous êtes connecté.",
   "server.settings.reachable": "Accessible en ligne. Seules les personnes invitées peuvent se connecter.",
   "server.settings.notReachable": "Inaccessible en ligne. Les membres et les invitations existants restent.",
   "server.settings.notPublished": "Inaccessible en ligne.",
@@ -848,6 +850,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "un transfert de fichier",
   "server.update.reason.browserControl": "le contrôle du navigateur par un agent",
   "server.update.reason.updateOperation": "une autre étape de mise à jour",
+  "server.update.reason.temporarySpace": "de l’espace libre pour les fichiers temporaires du serveur",
   "server.update.reason.initialization": "le démarrage d’OpenBot",
   "server.update.reason.openQuestion": "une réponse à la question d’un agent",
   "server.update.reason.other": "d’autres travaux",

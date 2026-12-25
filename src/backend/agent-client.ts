@@ -96,6 +96,7 @@ export interface AgentClient {
   readonly handOverCutAnswers?: () => void;
   readonly runsBackgroundWork?: () => boolean;
   readonly backgroundWorkThreads?: () => readonly string[];
+  readonly turnsWithOpenWork?: () => readonly string[];
   runsTurn?(externalThreadId: string, turnId: string): boolean;
   unsentPrompt?(externalThreadId: string): UnsentPrompt | null;
   runsTypedCommand?(externalThreadId: string, text: string): Effect.Effect<boolean>;
@@ -134,6 +135,7 @@ export interface AgentClient {
   wakesAfterBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   waitsOnBackgroundSubagent?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   wakeAfterLostWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
+  skipLostWorkWake?(externalThreadId: string): void;
   archiveEndsWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   archiveThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   deleteThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
@@ -330,12 +332,19 @@ const KILLED_BY_SYSTEM = /\(signal SIGKILL\)/u;
 const ILLEGAL_INSTRUCTION = /\(signal SIGILL\)/u;
 const GROK_DEFAULT_MODEL_NOT_ALLOWED =
   /\(your default\) isn't allowed by allowed_models\b|\bNone of your models are allowed by allowed_models\b/u;
+const KIMI_GIT_BASH_MISSING =
+  /\bGit Bash was not found on this Windows host\b|\bkimi-cli on Windows requires Git for Windows\b/u;
+
+export function reportsMissingKimiGitBash(output: string): boolean {
+  return KIMI_GIT_BASH_MISSING.test(output);
+}
 
 export function knownProcessExitText(error: AgentProcessExitError, redact: (text: string) => string): string | null {
   const detailed = error.withDetail(redact).message;
   if (OPENCODE_NEWER_DATABASE.test(detailed)) return sourceText("error.provider.opencodeDatabaseNewer");
   if (CODEX_STATE_BUSY.test(detailed)) return sourceText("error.provider.codexStateBusy");
   if (GROK_DEFAULT_MODEL_NOT_ALLOWED.test(detailed)) return sourceText("error.provider.grokDefaultModelNotAllowed");
+  if (reportsMissingKimiGitBash(detailed)) return sourceText("error.provider.kimiNeedsGit");
   if (KILLED_BY_SYSTEM.test(error.message) && hasZeroRealtimeLimit())
     return sourceText("error.provider.realtimeLimitZero");
   if (reportsMissingProcessorFeature(detailed, ILLEGAL_INSTRUCTION.test(error.message)))
