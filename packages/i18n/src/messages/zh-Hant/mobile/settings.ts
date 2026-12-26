@@ -55,6 +55,7 @@ export const messages = {
   "mobile.settings.offers.popular": "最受歡迎",
   "mobile.settings.offers.creditsUnit": "點數",
   "mobile.settings.offers.rate": "{price} = {credits}",
+  "mobile.settings.offers.pricesExclVat": "價格不含增值稅。",
   "mobile.settings.offers.regularPrice": "原價 {price}",
   "mobile.settings.offers.recommended": "推薦",
   "mobile.settings.offers.packImages": { other: "{amount} 張圖片 {model}（{resolution}）" },

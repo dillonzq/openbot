@@ -54,6 +54,7 @@ export const messages = {
   "mobile.settings.offers.popular": "最受欢迎",
   "mobile.settings.offers.creditsUnit": "积分",
   "mobile.settings.offers.rate": "{price} = {credits}",
+  "mobile.settings.offers.pricesExclVat": "价格不含增值税。",
   "mobile.settings.offers.regularPrice": "原价 {price}",
   "mobile.settings.offers.recommended": "推荐",
   "mobile.settings.offers.packImages": { other: "{amount} 张图片 {model}（{resolution}）" },

@@ -358,6 +358,7 @@ export const messages = {
   "billing.credits.images": { other: "{amount} 張圖片 {model}（{resolution}）" },
   "billing.credits.videos": { other: "{amount} 段影片 {model}（{seconds} 秒，{resolution}）" },
   "billing.credits.pay": "支付 {amount}",
+  "billing.credits.payExclVat": "支付 {amount} + 增值稅",
   "billing.credits.confirmPay": "確認並支付 {amount}",
   "billing.credits.discount": "折扣",
   "billing.credits.discountAmount": "−{amount}",

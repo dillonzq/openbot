@@ -122,23 +122,7 @@
   "billing.credits.ofBalance": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "billing.credits.packLabel": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "billing.credits.pay": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
-  "billing.credits.payExclVat": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "billing.credits.payExclVat": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "billing.credits.popular": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "billing.credits.rate": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "billing.credits.redeem": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
@@ -794,8 +778,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.agent.cardNotSaved": [
     "ar",
@@ -812,8 +795,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.agent.instructionsHiddenSecrets": [
     "ar",
@@ -6481,8 +6463,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.settings.offers.rate": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "mobile.settings.offers.recommended": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
