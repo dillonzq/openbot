@@ -77,6 +77,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { one: "תת-סוכן אחד רץ", two: "שני תתי-סוכנים רצו", other: "{count} תתי-סוכנים רצו" },
   "mobile.chat.subagents.progress": "{finished} מתוך {total}",
   "mobile.chat.subagents.done": { one: "אחד הסתיים", two: "שניים הסתיימו", other: "{count} הסתיימו" },
+  "mobile.chat.subagents.stopped": { one: "אחד נעצר", two: "שניים נעצרו", other: "{count} נעצרו" },
   "mobile.chat.subagents.failed": { one: "אחד נכשל", two: "שניים נכשלו", other: "{count} נכשלו" },
   "mobile.chat.subagents.state.running": "עובד",
   "mobile.chat.subagents.state.completed": "הסתיים",
@@ -254,6 +255,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "ביטול התשובה",
   "mobile.chat.composer.messageAgent": "הודעה אל {name}",
   "mobile.chat.composer.pasteFailed": "לא ניתן לצרף את הטקסט שהודבק",
+  "mobile.chat.composer.suggestionCount": { one: "הצעה אחת", two: "שתי הצעות", other: "{count} הצעות" },
   "mobile.chat.composer.suggestionUse": "רווח לשימוש",
   "mobile.chat.composer.suggestionHint": "הודעה מוצעת: {text}. יש להקליד רווח כדי להשתמש בה.",
   "mobile.chat.voice.listening": "מאזין…",
@@ -287,6 +289,7 @@ export const messages = {
   "mobile.chat.liveVoice.gptUnsupported": "השרת הזה לא תומך ב-GPT Live Voice. עדכנו את OpenBot במחשב שמריץ אותו.",
   "mobile.chat.liveVoice.gptFailed": "לא ניתן היה להפעיל את GPT Live Voice. בטלו את ההשתקה כדי לנסות שוב.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice נעצר. בטלו את ההשתקה כדי להפעיל אותו שוב.",
+  "mobile.chat.liveVoice.wordsKept": "הסוכן לא קיבל את המילים האחרונות שלך. הן נמצאות בתיבת ההודעה בצ'אט שלו.",
   "mobile.chat.liveVoice.gptFailedTitle": "לא ניתן היה להפעיל את GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice נעצר",
   "mobile.chat.liveVoice.gptMicrophoneOff":

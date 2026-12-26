@@ -74,6 +74,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { one: "{count} Subagent ausgeführt", other: "{count} Subagenten ausgeführt" },
   "mobile.chat.subagents.progress": "{finished} von {total}",
   "mobile.chat.subagents.done": { one: "{count} fertig", other: "{count} fertig" },
+  "mobile.chat.subagents.stopped": { one: "{count} gestoppt", other: "{count} gestoppt" },
   "mobile.chat.subagents.failed": { one: "{count} fehlgeschlagen", other: "{count} fehlgeschlagen" },
   "mobile.chat.subagents.state.running": "Arbeitet",
   "mobile.chat.subagents.state.completed": "Fertig",
@@ -253,6 +254,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Antwort abbrechen",
   "mobile.chat.composer.messageAgent": "Nachricht an {name}",
   "mobile.chat.composer.pasteFailed": "Eingefügter Text konnte nicht angehängt werden",
+  "mobile.chat.composer.suggestionCount": { one: "{count} Vorschlag", other: "{count} Vorschläge" },
   "mobile.chat.composer.suggestionUse": "Leertaste zum Übernehmen",
   "mobile.chat.composer.suggestionHint":
     "Vorgeschlagene Nachricht: {text}. Gib ein Leerzeichen ein, um sie zu übernehmen.",
@@ -293,6 +295,8 @@ export const messages = {
   "mobile.chat.liveVoice.gptFailed":
     "GPT Live Voice konnte nicht starten. Hebe die Stummschaltung auf, um es erneut zu versuchen.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice wurde beendet. Hebe die Stummschaltung auf, um es neu zu starten.",
+  "mobile.chat.liveVoice.wordsKept":
+    "Der Agent hat deine letzten Worte nicht erhalten. Sie stehen im Nachrichtenfeld seines Chats.",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice konnte nicht starten",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice wurde beendet",
   "mobile.chat.liveVoice.gptMicrophoneOff":

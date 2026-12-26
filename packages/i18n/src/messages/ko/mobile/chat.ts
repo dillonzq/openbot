@@ -72,6 +72,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { other: "하위 에이전트 {count}개 실행함" },
   "mobile.chat.subagents.progress": "{total}개 중 {finished}개",
   "mobile.chat.subagents.done": { other: "{count}개 완료" },
+  "mobile.chat.subagents.stopped": { other: "{count}개 중지됨" },
   "mobile.chat.subagents.failed": { other: "{count}개 실패" },
   "mobile.chat.subagents.state.running": "작업 중",
   "mobile.chat.subagents.state.completed": "완료",
@@ -248,6 +249,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "답장 취소",
   "mobile.chat.composer.messageAgent": "{name}에게 메시지 보내기",
   "mobile.chat.composer.pasteFailed": "붙여넣은 텍스트를 첨부할 수 없어요",
+  "mobile.chat.composer.suggestionCount": { other: "추천 {count}개" },
   "mobile.chat.composer.suggestionUse": "스페이스로 사용",
   "mobile.chat.composer.suggestionHint": "추천 메시지: {text}. 스페이스를 입력하면 사용해요.",
   "mobile.chat.voice.listening": "듣는 중…",
@@ -282,6 +284,8 @@ export const messages = {
     "이 서버는 GPT Live Voice를 지원하지 않습니다. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
   "mobile.chat.liveVoice.gptFailed": "GPT Live Voice를 시작할 수 없습니다. 음소거를 해제하여 다시 시도하세요.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice가 중지되었습니다. 음소거를 해제하면 다시 시작합니다.",
+  "mobile.chat.liveVoice.wordsKept":
+    "에이전트가 마지막 말을 받지 못했어요. 그 말은 해당 채팅의 메시지 입력란에 있어요.",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice를 시작할 수 없습니다",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice가 중지되었습니다",
   "mobile.chat.liveVoice.gptMicrophoneOff":

@@ -736,11 +736,11 @@ export const messages = {
     other: "Płacisz za {count} planu. Anuluj je w sekcji Rozliczenia i poczekaj, aż skończą się opłacone okresy.",
   },
   "settings.profile.deletion.sharedServers": {
-    one: "Masz {count} serwer, z którego korzystają inne osoby. Usuń inne osoby lub przekaż serwer nowemu właścicielowi.",
-    few: "Masz {count} serwery, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
-    many: "Masz {count} serwerów, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+    one: "Masz {count} serwer, z którego korzystają inne osoby. Usuń inne osoby w sekcji Ustawienia serwera > Członkowie. Jeśli widzisz tam „Przekaż własność”, możesz zamiast tego przekazać serwer nowemu właścicielowi.",
+    few: "Masz {count} serwery, z których korzystają inne osoby. Na każdym serwerze usuń inne osoby w sekcji Ustawienia serwera > Członkowie. Jeśli widzisz tam „Przekaż własność”, możesz zamiast tego przekazać ten serwer nowemu właścicielowi.",
+    many: "Masz {count} serwerów, z których korzystają inne osoby. Na każdym serwerze usuń inne osoby w sekcji Ustawienia serwera > Członkowie. Jeśli widzisz tam „Przekaż własność”, możesz zamiast tego przekazać ten serwer nowemu właścicielowi.",
     other:
-      "Masz {count} serwera, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+      "Masz {count} serwera, z których korzystają inne osoby. Na każdym serwerze usuń inne osoby w sekcji Ustawienia serwera > Członkowie. Jeśli widzisz tam „Przekaż własność”, możesz zamiast tego przekazać ten serwer nowemu właścicielowi.",
   },
   "settings.profile.deletion.openBilling": "Otwórz Rozliczenia",
   "settings.profile.deletion.action": "Usuń konto",
@@ -972,11 +972,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "Język, którym mówisz. Ten model zna tylko te języki i nie rozpoznaje języka sam.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet sam rozpoznaje język mowy. Jeśli pisze w złym języku, wybierz tutaj swój język. Dyktowanie użyje wtedy Whisper large-v3 turbo ({size}), a tekst pojawi się dopiero po zatrzymaniu.",
+    "Parakeet sam rozpoznaje język mowy. Jeśli pisze w złym języku, wybierz tutaj swój. Angielski używa Parakeet Unified EN ({englishSize}). Inne języki używają Whisper large-v3 turbo ({size}), który pokazuje tekst dopiero po zatrzymaniu.",
   "settings.voice.language.englishOnly":
     "Bark rozpoznaje tylko angielski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
-  "settings.voice.language.parakeetUnifiedEnglishOnly":
-    "Parakeet Unified rozpoznaje tylko angielski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
+  "settings.voice.language.parakeetEnglish":
+    "Parakeet Unified rozpoznaje tylko angielski. Wybór automatyczny używa Parakeet TDT ({automaticSize}). Inne języki używają Whisper large-v3 turbo ({size}), który pokazuje tekst dopiero po zatrzymaniu.",
   "settings.voice.language.automatic": "Automatycznie",
   "settings.voice.pause.title": "Pauza przed wysłaniem",
   "settings.voice.pause.description":
@@ -1125,6 +1125,7 @@ export const messages = {
   "settings.voice.model.results": "Wyniki",
   "settings.voice.model.noMatches": "Żaden model nie pasuje do wyszukiwania.",
   "settings.voice.model.noSuggested": "Żaden model tutaj nie zna dobrze wszystkich Twoich języków.",
+  "settings.voice.model.noneKnowsWell": "Żaden model tutaj nie zna jeszcze dobrze tych języków: {languages}.",
   "settings.voice.model.gradeHelp":
     "Oceny to szacunek OpenBot, jak dobrze model zna każdy z Twoich języków, od A (najlepiej) do C. Przy 3 lub więcej językach wiersz pokazuje najsłabszą ocenę. Kreska oznacza, że model nie obsługuje języka.",
   "settings.voice.model.parakeetUltra.description":

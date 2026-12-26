@@ -106,6 +106,14 @@ export const messages = {
     many: "اكتمل {count}",
     other: "اكتمل {count}",
   },
+  "mobile.chat.subagents.stopped": {
+    zero: "لم يتوقف شيء",
+    one: "توقف واحد",
+    two: "توقف اثنان",
+    few: "توقف {count}",
+    many: "توقف {count}",
+    other: "توقف {count}",
+  },
   "mobile.chat.subagents.failed": {
     zero: "لم يفشل شيء",
     one: "فشل واحد",
@@ -335,6 +343,14 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "إلغاء الرد",
   "mobile.chat.composer.messageAgent": "مراسلة {name}",
   "mobile.chat.composer.pasteFailed": "تعذّر إرفاق النص الملصق",
+  "mobile.chat.composer.suggestionCount": {
+    zero: "{count} اقتراح",
+    one: "اقتراح واحد",
+    two: "اقتراحان",
+    few: "{count} اقتراحات",
+    many: "{count} اقتراحًا",
+    other: "{count} اقتراح",
+  },
   "mobile.chat.composer.suggestionUse": "مسافة للاستخدام",
   "mobile.chat.composer.suggestionHint": "رسالة مقترحة: {text}. اكتب مسافة لاستخدامها.",
   "mobile.chat.voice.listening": "جارٍ الاستماع…",
@@ -368,6 +384,7 @@ export const messages = {
   "mobile.chat.liveVoice.gptUnsupported": "هذا الخادم لا يدعم GPT Live Voice. حدّث OpenBot على الكمبيوتر الذي يشغّله.",
   "mobile.chat.liveVoice.gptFailed": "تعذّر بدء GPT Live Voice. ألغِ كتم الميكروفون للمحاولة مرة أخرى.",
   "mobile.chat.liveVoice.gptEnded": "توقّف GPT Live Voice. ألغِ كتم الميكروفون لبدئه مرة أخرى.",
+  "mobile.chat.liveVoice.wordsKept": "لم يتلقَّ الوكيل كلماتك الأخيرة. ستجدها في مربع الرسالة في محادثته.",
   "mobile.chat.liveVoice.gptFailedTitle": "تعذّر بدء GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "توقّف GPT Live Voice",
   "mobile.chat.liveVoice.gptMicrophoneOff":

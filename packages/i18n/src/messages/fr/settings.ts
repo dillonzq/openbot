@@ -725,9 +725,9 @@ export const messages = {
     other: "Vous payez {count} offres. Résiliez-les dans « Facturation », puis attendez la fin de leur période payée.",
   },
   "settings.profile.deletion.sharedServers": {
-    one: "Vous possédez {count} serveur que d’autres personnes utilisent. Retirez ces personnes ou transférez le serveur à un nouveau propriétaire.",
+    one: "Vous possédez {count} serveur que d’autres personnes utilisent. Retirez ces personnes dans Réglages du serveur > Membres. Si « Transférer » y est affiché, vous pouvez plutôt transférer le serveur à un nouveau propriétaire.",
     other:
-      "Vous possédez {count} serveurs que d’autres personnes utilisent. Retirez ces personnes ou transférez les serveurs à de nouveaux propriétaires.",
+      "Vous possédez {count} serveurs que d’autres personnes utilisent. Pour chaque serveur, retirez ces personnes dans Réglages du serveur > Membres. Si « Transférer » y est affiché, vous pouvez plutôt transférer ce serveur à un nouveau propriétaire.",
   },
   "settings.profile.deletion.openBilling": "Ouvrir Facturation",
   "settings.profile.deletion.action": "Supprimer le compte",
@@ -940,11 +940,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "La langue que vous parlez. Ce modèle ne connaît que ces langues et ne détecte pas la langue lui-même.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet détecte seul la langue parlée. S’il écrit dans la mauvaise langue, choisissez votre langue ici. La dictée utilise alors Whisper large-v3 turbo ({size}), et le texte ne s’affiche qu’après l’arrêt.",
+    "Parakeet détecte seul la langue parlée. S’il écrit dans la mauvaise langue, choisissez la vôtre ici. L’anglais utilise Parakeet Unified EN ({englishSize}). Les autres langues utilisent Whisper large-v3 turbo ({size}), qui n’affiche le texte qu’après l’arrêt.",
   "settings.voice.language.englishOnly":
     "Bark reconnaît uniquement l’anglais. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
-  "settings.voice.language.parakeetUnifiedEnglishOnly":
-    "Parakeet Unified reconnaît uniquement l’anglais. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.parakeetEnglish":
+    "Parakeet Unified reconnaît uniquement l’anglais. Le choix automatique utilise Parakeet TDT ({automaticSize}). Les autres langues utilisent Whisper large-v3 turbo ({size}), qui n’affiche le texte qu’après l’arrêt.",
   "settings.voice.language.automatic": "Automatique",
   "settings.voice.pause.title": "Pause avant l’envoi",
   "settings.voice.pause.description":
@@ -1094,6 +1094,7 @@ export const messages = {
   "settings.voice.model.results": "Résultats",
   "settings.voice.model.noMatches": "Aucun modèle ne correspond à la recherche.",
   "settings.voice.model.noSuggested": "Aucun modèle ici ne connaît bien toutes vos langues.",
+  "settings.voice.model.noneKnowsWell": "Aucun modèle ici ne connaît encore bien ces langues : {languages}.",
   "settings.voice.model.gradeHelp":
     "Les notes sont l’estimation d’OpenBot de la façon dont un modèle connaît chacune de vos langues, de A (la meilleure) à C. Avec 3 langues ou plus, la ligne affiche la note la plus faible. Un tiret signifie que le modèle ne prend pas en charge la langue.",
   "settings.voice.model.parakeetUltra.description":

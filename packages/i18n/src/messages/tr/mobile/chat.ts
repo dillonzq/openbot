@@ -73,6 +73,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { one: "{count} alt ajan çalıştı", other: "{count} alt ajan çalıştı" },
   "mobile.chat.subagents.progress": "{finished}/{total}",
   "mobile.chat.subagents.done": { one: "{count} bitti", other: "{count} bitti" },
+  "mobile.chat.subagents.stopped": { one: "{count} durduruldu", other: "{count} durduruldu" },
   "mobile.chat.subagents.failed": { one: "{count} başarısız", other: "{count} başarısız" },
   "mobile.chat.subagents.state.running": "Çalışıyor",
   "mobile.chat.subagents.state.completed": "Bitti",
@@ -249,6 +250,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Yanıtlamaktan vazgeç",
   "mobile.chat.composer.messageAgent": "{name} adlı ajana mesaj",
   "mobile.chat.composer.pasteFailed": "Yapıştırılan yazı eklenemedi",
+  "mobile.chat.composer.suggestionCount": { one: "{count} öneri", other: "{count} öneri" },
   "mobile.chat.composer.suggestionUse": "Kullanmak için boşluk",
   "mobile.chat.composer.suggestionHint": "Önerilen mesaj: {text}. Kullanmak için bir boşluk yazın.",
   "mobile.chat.voice.listening": "Dinleniyor…",
@@ -285,6 +287,7 @@ export const messages = {
     "Bu sunucu GPT Live Voice'u desteklemiyor. Onu çalıştıran bilgisayarda OpenBot'u güncelleyin.",
   "mobile.chat.liveVoice.gptFailed": "GPT Live Voice başlatılamadı. Yeniden denemek için mikrofonun sesini açın.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice durdu. Yeniden başlatmak için mikrofonun sesini açın.",
+  "mobile.chat.liveVoice.wordsKept": "Ajan son sözlerinizi almadı. Sözleriniz ajanın sohbetindeki mesaj kutusunda.",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice başlatılamadı",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice durdu",
   "mobile.chat.liveVoice.gptMicrophoneOff":

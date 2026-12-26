@@ -18,6 +18,7 @@ export const messages = {
   "mobile.email.page.failed": "无法保存更改。",
   "mobile.email.list.empty": "没有邮件",
   "mobile.email.list.noMatch": "没有匹配的邮件",
+  "mobile.email.list.unsearchable": "{mailboxes} 的邮件服务器无法搜索邮件。请在邮件服务商的网页邮箱中搜索。",
   "mobile.email.list.clear": "清除搜索和筛选",
   "mobile.email.list.loading": "正在加载邮件",
   "mobile.email.place.inbox": "收件箱",

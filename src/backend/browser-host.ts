@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { isIP } from "node:net";
-import { basename, extname, join } from "node:path";
+import { join } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentBrowserProfile,
@@ -111,6 +111,7 @@ import {
   locationOwner,
 } from "./browser-location";
 import {
+  closeAfterPageLeaves,
   describeBrowserTarget,
   isCommittedNavigationTimeout,
   isPageKeptOpen,
@@ -229,7 +230,9 @@ import {
 } from "./browser-tools";
 import { pageHoldsUnsentText, watchUserEdits } from "./browser-unsent-text";
 import { coalescedPasses } from "./coalesced-passes";
+import { downloadFileName, uniqueDownloadPath } from "./download-path";
 import { runCauseEffect } from "./effect-boundary";
+import type { HostProcessLimit } from "./host-memory";
 import {
   BROWSER_VALUE_MORE,
   BROWSER_VALUE_TEXT_LIMIT,
@@ -315,7 +318,6 @@ const DOWNLOAD_STALL_MS = 5 * 60_000;
 const DOWNLOAD_STALLED =
   "Download stopped: the site sent no data for several minutes. No file was saved. Try again. When it stops again, the user can download it in their own web browser.";
 const MAX_DOWNLOAD_NOTES = 20;
-const MAX_DOWNLOAD_NAME_BYTES = 240;
 
 interface BrowserDownloadNote {
   tab: Pick<BrowserHostTab, "id" | "ownerThreadId" | "ownerAgentId" | "sharedThreadIds">;
@@ -410,6 +412,10 @@ function proxyErrorInText(text: string): BrowserProxyFailure | undefined {
   return code === undefined ? undefined : PROXY_ERROR_CODES.get(code);
 }
 
+function processLimitText(limit: number, detail: string): string {
+  return sourceText("error.backend.browserProcessLimit", { limit, detail });
+}
+
 function agentNavigationFailure(failure: BrowserOperationError): BrowserOperationError {
   return isPageKeptOpen(failure) ? browserFailure(new Error(NAVIGATION_REFUSED)) : failure;
 }
@@ -502,10 +508,11 @@ function alertTextWithoutSecrets(alerts: readonly string[], secrets: readonly st
   return alerts.map((text) => scrub.text(text)).join("\n");
 }
 
-function createBackgroundWindow(): BaseWindow {
+export function createBackgroundWindow(): BaseWindow {
   const window = new BaseWindow({
     show: false,
     ...(process.platform === "win32" ? { type: "toolbar" } : {}),
+    ...(process.platform === "linux" ? { type: "notification" } : {}),
     frame: false,
     transparent: true,
     hasShadow: false,
@@ -530,6 +537,8 @@ function keepNewPagesDrawing(contents: WebContents): void {
 }
 
 const MIN_HIDDEN_VIEWPORT = { width: 800, height: 600 };
+const ONE_PIXEL = { x: 0, y: 0, width: 1, height: 1 };
+const HELD_FRAME_PAUSE_MS = 33;
 const CHROME_TOOLBAR_HEIGHT = 85;
 
 function browserWebPreferences(preload: string | undefined) {
@@ -736,7 +745,7 @@ export interface BrowserAgentChat {
 
 export class BrowserHost {
   static readonly CONTROL_IDLE_GRACE_MS = BrowserControlSessions.IDLE_GRACE_MS;
-  readonly #window: BrowserWindow;
+  readonly #window: BrowserWindow | null;
   readonly #session: Session;
   readonly #tabSessions = new Map<string, Session>();
   readonly #browserProfile: (agentId: string) => AgentBrowserProfile;
@@ -763,11 +772,15 @@ export class BrowserHost {
   readonly #statePath: string;
   #stateWritePath: string;
   readonly #tabs = new Map<string, BrowserHostTab>();
-  readonly #closingTabDrains = new Map<string, Fiber.Fiber<void, BrowserOperationError>>();
+  readonly #closingTabDrains = new Map<
+    string,
+    { tab: BrowserHostTab; drain: Fiber.Fiber<void, BrowserOperationError> }
+  >();
   readonly #listeners = new Set<(...args: BrowserHostEvents["changed"]) => void>();
   readonly #documentListeners = new Set<(...args: BrowserHostEvents["documentChanged"]) => void>();
   readonly #siteVisitListeners = new Set<(...args: BrowserHostEvents["siteVisited"]) => void>();
   readonly #controls = new BrowserControlSessions();
+  readonly #frameHolds = new WeakMap<WebContents, symbol>();
   readonly #elementNotes = new BrowserElementNotePicker(() => this.#emitChanged());
   readonly #reservedDownloadPaths = new Set<string>();
   #downloadNotes: BrowserDownloadNote[] = [];
@@ -795,7 +808,7 @@ export class BrowserHost {
   #mainPageListener: ((page: BrowserMainPage | null) => void) | null = null;
   #target: BrowserViewTarget = "main";
   #offersUserControl = false;
-  readonly #mountedViews = new Map<WebContentsView, BrowserWindow>();
+  readonly #mountedViews = new Map<WebContentsView, BaseWindow>();
   readonly #callWindows = new Map<WebContentsView, BaseWindow>();
   #backgroundWindow: BaseWindow | null = null;
   #mainViewsInBackground = false;
@@ -826,6 +839,8 @@ export class BrowserHost {
   readonly #idleMemoryLow: Effect.Effect<boolean>;
   readonly #memoryCritical: () => boolean;
   readonly #tabLimit: () => number;
+  readonly #processLimit: HostProcessLimit | null;
+  #launchProcessLimit: { limit: number; runningPids: ReadonlySet<number> } | null = null;
   readonly #idleTabSweep: NodeJS.Timeout;
   #pageChangeTimer: NodeJS.Timeout | null = null;
   #pageChangePending = false;
@@ -841,7 +856,7 @@ export class BrowserHost {
   readonly #serviceWorkerPreload: string | undefined;
 
   constructor(
-    window: BrowserWindow,
+    window: BrowserWindow | null,
     downloadsRoot: string,
     statePath: string,
     options: {
@@ -852,6 +867,7 @@ export class BrowserHost {
       idleMemoryLow?: Effect.Effect<boolean>;
       memoryCritical?: () => boolean;
       tabLimit?: () => number;
+      processLimit?: HostProcessLimit;
       browserProfile?: (agentId: string) => AgentBrowserProfile;
       profileExists?: (profileId: string) => boolean;
       agentChat?: (threadId: string) => BrowserAgentChat | null;
@@ -880,25 +896,28 @@ export class BrowserHost {
     } = {},
   ) {
     this.#window = window;
-    if (USES_BACKGROUND_WINDOW) {
-      const syncBackgroundWindow = () => {
-        if (this.#syncBackgroundWindow()) this.#syncAttachedView();
-      };
-      window.on("hide", syncBackgroundWindow);
-      window.on("show", syncBackgroundWindow);
-      window.on("minimize", syncBackgroundWindow);
-      window.on("restore", syncBackgroundWindow);
-      window.once("closed", () => this.#closeBackgroundWindow());
+    if (window) {
+      if (USES_BACKGROUND_WINDOW) {
+        const syncBackgroundWindow = () => {
+          if (this.#syncBackgroundWindow()) this.#syncAttachedView();
+        };
+        window.on("hide", syncBackgroundWindow);
+        window.on("show", syncBackgroundWindow);
+        window.on("minimize", syncBackgroundWindow);
+        window.on("restore", syncBackgroundWindow);
+        window.once("closed", () => this.#closeBackgroundWindow());
+      }
+      const wakeSeenTabs = () => this.#wakeSeenTabs();
+      window.on("show", wakeSeenTabs);
+      window.on("restore", wakeSeenTabs);
+      window.on("focus", wakeSeenTabs);
+      this.#followWindowSound(window);
     }
-    const wakeSeenTabs = () => this.#wakeSeenTabs();
-    window.on("show", wakeSeenTabs);
-    window.on("restore", wakeSeenTabs);
-    window.on("focus", wakeSeenTabs);
-    this.#followWindowSound(window);
     this.#memoryLow = options.memoryLow ?? (() => false);
     this.#idleMemoryLow = options.idleMemoryLow ?? Effect.sync(this.#memoryLow);
     this.#memoryCritical = options.memoryCritical ?? (() => false);
     this.#tabLimit = options.tabLimit ?? (() => INPUT_LIMITS.browserTabs);
+    this.#processLimit = options.processLimit ?? null;
     this.#awakeTabGraceMs = options.tabSleep?.awakeGraceMs ?? AWAKE_TAB_GRACE_MS;
     this.#lowMemoryTabSleepMs = options.tabSleep?.lowMemoryMs ?? LOW_MEMORY_TAB_SLEEP_MS;
     this.#idleTabFreezeMs = options.tabSleep?.freezeMs ?? IDLE_TAB_FREEZE_MS;
@@ -946,7 +965,10 @@ export class BrowserHost {
     );
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
     this.#configureSession(this.#session, true);
-    this.#controls.onChanged((state) => this.#syncAgentPinchZoom(state));
+    this.#controls.onChanged((state) => {
+      this.#syncAgentPinchZoom(state);
+      this.#syncFrameHolds();
+    });
     this.#idleTabSweep = setInterval(() => {
       void runCauseEffect(this.#sleepIdleTabs()).catch((error) =>
         logger.warn("Unable to sleep browser tabs", { error: toLogValue(error) }),
@@ -1229,6 +1251,7 @@ export class BrowserHost {
   #throttle(tab: BrowserHostTab): void {
     if (tab.contents.getBackgroundThrottling()) return;
     tab.contents.setBackgroundThrottling(true);
+    this.#syncFrameHolds();
     this.#setIdleFocus(tab, false);
   }
 
@@ -1286,6 +1309,7 @@ export class BrowserHost {
     this.#thawSameOrigin(tab);
     if (!tab.contents.getBackgroundThrottling()) return;
     tab.contents.setBackgroundThrottling(false);
+    this.#syncFrameHolds();
     this.#setIdleFocus(tab, true);
   }
 
@@ -1432,8 +1456,8 @@ export class BrowserHost {
     engine.releaseDialogs();
     this.#forgetLocation(tab.id);
     yield* engine.destroy();
-    yield* browserSync(() => {
-      if (tab.closing || this.#destroying || this.#tabs.get(tab.id) !== tab) return;
+    const replaced = yield* browserSync(() => {
+      if (tab.closing || this.#destroying || this.#tabs.get(tab.id) !== tab) return false;
       const next = this.#createView(undefined, this.#tabSession(tab));
       this.#mountView(next);
       next.setBounds(view.getBounds());
@@ -1442,10 +1466,11 @@ export class BrowserHost {
       tab.engine = engine.forContents(next.webContents);
       this.#bindTabEvents(tab);
       this.#unmountView(view);
-      if (!contents.isDestroyed()) contents.close();
       this.#releaseScriptedDocument(tab);
       this.#syncAttachedView();
+      return true;
     });
+    if (replaced) yield* closeAfterPageLeaves(contents);
   });
 
   onChanged(listener: (...args: BrowserHostEvents["changed"]) => void): () => void {
@@ -1483,6 +1508,7 @@ export class BrowserHost {
       }
       tab.engine.handOffDialogs(threadId, turnId);
     }
+    this.#syncFrameHolds();
   }
 
   clearControls(): void {
@@ -1492,6 +1518,7 @@ export class BrowserHost {
       if (this.#pressHolds.has(tab.id)) this.#endPressHoldWithTurn(tab);
       tab.engine.handOffDialogs();
     }
+    this.#syncFrameHolds();
   }
 
   isPrivate(tabId: string): boolean {
@@ -1557,7 +1584,7 @@ export class BrowserHost {
   }
 
   forwardDockShortcut(input: Input): boolean {
-    if (this.#window.isDestroyed()) return false;
+    if (!this.#window || this.#window.isDestroyed()) return false;
     if (isToggleDevToolsShortcut(input)) {
       this.#window.webContents.toggleDevTools();
       return true;
@@ -1726,9 +1753,11 @@ export class BrowserHost {
             if (proxyFailure !== operationFailure) return yield* pageLoadFailure(proxyFailure);
             const certificateFailure = closeOnFailure ? operationFailure : certificateLoadFailure(operationFailure);
             if (certificateFailure !== operationFailure) return yield* pageLoadFailure(certificateFailure);
-            const openFailure = browserFailure(
-              new Error(sourceText("error.backend.browserOpenFailed", { url: normalizedUrl, reason: String(error) })),
-            );
+            const openFailed = sourceText("error.backend.browserOpenFailed", {
+              url: normalizedUrl,
+              reason: String(error),
+            });
+            const openFailure = browserFailure(new Error(this.#crashText(tab, openFailed)));
             return yield* isTabClosedDuringNavigation(operationFailure) ? openFailure : pageLoadFailure(openFailure);
           }),
         ),
@@ -2140,9 +2169,7 @@ export class BrowserHost {
             host: logUrlHost(tab.requestedUrl),
             pendingOperations: tab.pendingOperations,
           });
-          yield* browserSync(() => {
-            if (!tab.contents.isDestroyed()) tab.contents.close();
-          });
+          yield* closeAfterPageLeaves(tab.contents);
           drained = yield* queueDrains(CLOSED_PAGE_DRAIN_MS);
         }
         yield* Effect.all(childDrains, { concurrency: "unbounded", discard: true });
@@ -2150,9 +2177,7 @@ export class BrowserHost {
         yield* tab.engine.destroy();
         if (drained) yield* Scope.close(tab.scope, Exit.void);
         else yield* Effect.forkDetach(Scope.close(tab.scope, Exit.void), { startImmediately: true });
-        yield* browserSync(() => {
-          if (!tab.contents.isDestroyed()) tab.contents.close();
-        });
+        yield* closeAfterPageLeaves(tab.contents);
         const privateSession = tab.privateSession;
         if (privateSession && ![...this.#tabs.values()].some((other) => other.privateSession === privateSession))
           yield* this.#privateSessions.release(privateSession, [tab.contents]);
@@ -2161,11 +2186,11 @@ export class BrowserHost {
       this.#scope,
       { startImmediately: true, uninterruptible: true },
     );
-    this.#closingTabDrains.set(tab.id, destroy);
+    this.#closingTabDrains.set(tab.id, { tab, drain: destroy });
     const results = yield* Effect.all([Fiber.join(destroy), this.#persistState()].map(Effect.exit), {
       concurrency: "unbounded",
     });
-    if (this.#closingTabDrains.get(tab.id) === destroy) this.#closingTabDrains.delete(tab.id);
+    if (this.#closingTabDrains.get(tab.id)?.drain === destroy) this.#closingTabDrains.delete(tab.id);
     const failure = results.find(Exit.isFailure);
     if (failure) return yield* Effect.failCause(failure.cause);
   }, Effect.uninterruptible).bind(this);
@@ -2447,6 +2472,7 @@ export class BrowserHost {
     const asked = this.#tabs.get(args.tabId);
     if (asked && this.#canUseToolTab(params, asked)) this.#endPressHold(asked);
     yield* browserSync(() => this.#requireToolTab(params, args.tabId));
+    yield* this.#stopElementPicking(args.tabId);
     const tab = yield* this.#requireTab(args.tabId);
     if (tab.secret) return yield* browserFailure(new Error(sourceText("error.backend.authActive")));
     const url = yield* browserSync(() => new URL(currentTabUrl(tab)));
@@ -3060,7 +3086,7 @@ export class BrowserHost {
       if (input.target) this.#target = input.target;
       this.#offersUserControl = input.target === "main" && input.offersUserControl === true;
       this.#syncAttachedView();
-      if (restoreRendererFocus) this.#window.webContents.focus();
+      if (restoreRendererFocus && this.#window && !this.#window.isDestroyed()) this.#window.webContents.focus();
       const shown = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
       if (input.visible && input.focus && shown) this.#focusTab(shown);
     });
@@ -3551,29 +3577,38 @@ export class BrowserHost {
           args.keep === true,
         );
         this.#controls.updateTab(params, tab.id);
-        yield* this.#enqueue(tab.id, (current) =>
-          current.engine.settle(AGENT_OPEN_SETTLE_MS, startedAt).pipe(Effect.ignore),
-        ).pipe(Effect.ignore);
-        let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
-        for (
-          let again = 0;
-          again < OPEN_REDIRECT_READS &&
-          Result.isFailure(read) &&
-          read.failure.cause instanceof Error &&
-          read.failure.cause.message === SNAPSHOT_NAVIGATED_MESSAGE;
-          again += 1
-        ) {
-          const contents = this.#tabs.get(tab.id)?.contents;
-          if (contents?.isLoadingMainFrame())
-            yield* waitForLoading(contents, OPEN_REDIRECT_WAIT_MS).pipe(Effect.ignore);
-          read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
-        }
-        if (Result.isSuccess(read)) return snapshotTextResult(this.#snapshotReader(params), read.success);
-        const error = read.failure.cause;
-        return textResult({
-          tab,
-          snapshotError: redactText(error instanceof Error ? error.message : String(error)),
-        });
+        if (this.#crashedAtLimit(tab.id)) return yield* this.#crashedOpenFailure(tab.id, args.url);
+        const opened = yield* Effect.raceFirst(
+          Effect.gen({ self: this }, function* () {
+            yield* this.#enqueue(tab.id, (current) =>
+              current.engine.settle(AGENT_OPEN_SETTLE_MS, startedAt).pipe(Effect.ignore),
+            ).pipe(Effect.ignore);
+            let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
+            for (
+              let again = 0;
+              again < OPEN_REDIRECT_READS &&
+              Result.isFailure(read) &&
+              read.failure.cause instanceof Error &&
+              read.failure.cause.message === SNAPSHOT_NAVIGATED_MESSAGE;
+              again += 1
+            ) {
+              const contents = this.#tabs.get(tab.id)?.contents;
+              if (contents?.isLoadingMainFrame())
+                yield* waitForLoading(contents, OPEN_REDIRECT_WAIT_MS).pipe(Effect.ignore);
+              read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
+            }
+            if (Result.isSuccess(read)) return snapshotTextResult(this.#snapshotReader(params), read.success);
+            const error = read.failure.cause;
+            return textResult({
+              tab,
+              snapshotError: redactText(error instanceof Error ? error.message : String(error)),
+            });
+          }),
+          this.#rendererGone(tab.id).pipe(
+            Effect.andThen(() => (this.#crashedAtLimit(tab.id) ? Effect.succeed(null) : Effect.never)),
+          ),
+        );
+        return opened ?? (yield* this.#crashedOpenFailure(tab.id, args.url));
       }),
     list_tabs: (_call, params) => browserSync(() => textResult(this.#toolTabs(params))),
     status: (_call, params) =>
@@ -3843,7 +3878,16 @@ export class BrowserHost {
           },
         });
         const crashKept = run.status === "page_crashed" && this.#tabs.get(tabId)?.pendingRestore === undefined;
-        let result: BrowserScriptResult = crashKept ? { ...run, error: BROWSER_PAGE_CRASH_KEPT } : run;
+        let result: BrowserScriptResult =
+          run.status === "page_crashed"
+            ? {
+                ...run,
+                error: this.#crashText(
+                  this.#tabs.get(tabId),
+                  crashKept ? BROWSER_PAGE_CRASH_KEPT : BROWSER_PAGE_CRASH_RELOADED,
+                ),
+              }
+            : run;
         let snapshot: BrowserSnapshot | undefined;
         let snapshotError: string | undefined;
         if (
@@ -4474,7 +4518,7 @@ export class BrowserHost {
     const result = yield* Effect.exit(
       Effect.gen({ self: this }, function* () {
         const persistence = yield* Effect.forkIn(this.#persistState(), this.#scope, { startImmediately: true });
-        const drains = [...this.#closingTabDrains.values()].map(Fiber.join);
+        const drains = [...this.#closingTabDrains.values()].map(({ drain }) => Fiber.join(drain));
         for (const target of this.#persistentSessions()) target.flushStorageData();
         for (const tab of this.#tabs.values()) {
           tab.closing = true;
@@ -4485,7 +4529,7 @@ export class BrowserHost {
               yield* Deferred.await(tab.queue);
               yield* tab.engine.destroy();
               yield* Scope.close(tab.scope, Exit.void);
-              if (!tab.contents.isDestroyed()) tab.contents.close();
+              yield* closeAfterPageLeaves(tab.contents);
             }),
           );
         }
@@ -4552,6 +4596,10 @@ export class BrowserHost {
     tabSession: BrowserTabSession,
   ): Effect.fn.Return<void, BrowserOperationError> {
     const partition = browserTabPartition(tabSession);
+    const closing = [...this.#closingTabDrains.values()].filter(
+      ({ tab }) => tab.tabSession && browserTabPartition(tab.tabSession) === partition,
+    );
+    yield* Effect.forEach(closing, ({ drain }) => Fiber.await(drain), { concurrency: "unbounded", discard: true });
     if (this.tabIdsInSession(tabSession).length > 0)
       return yield* browserFailure(new Error(sourceText("error.backend.browserSessionInUse")));
     if (!this.#tabSessions.has(partition) && !existsSync(join(app.getPath("sessionData"), "Partitions", partition)))
@@ -4847,6 +4895,7 @@ export class BrowserHost {
     tabSession?: BrowserTabSession,
   ): BrowserHostTab {
     if (this.#destroying) throw new Error("BrowserHost is shutting down.");
+    const processLimitHits = this.#processLimit?.limitHits() ?? null;
     const view = this.#createView(
       popupOptions,
       this.#tabSession({
@@ -4863,6 +4912,7 @@ export class BrowserHost {
       view,
       contents: view.webContents,
       popup: popupOptions !== undefined,
+      processLimitHits,
       ...(privateSession ? { privateSession } : {}),
       ...(tabSession ? { tabSession } : {}),
       requestedUrl,
@@ -5167,6 +5217,8 @@ export class BrowserHost {
       callback(signIn.username, signIn.password);
     });
     contents.on("did-navigate", () => {
+      if (this.#launchProcessLimit?.runningPids.has(contents.getOSProcessId()) === false)
+        this.#launchProcessLimit = null;
       proxySignIns = 0;
       this.#proxySignInRefused.delete(tab);
       delete tab.httpSignInAnswer;
@@ -5228,21 +5280,23 @@ export class BrowserHost {
     });
     contents.on("before-input-event", (event, input) => {
       if (input.type === "keyDown") this.#noteTakeoverInput(tab);
-      if (this.#mountedViews.get(tab.view) === this.#window && this.#quitShortcut(input)) {
+      if (this.#window && this.#mountedViews.get(tab.view) === this.#window && this.#quitShortcut(input)) {
         event.preventDefault();
         return;
       }
       if (isToggleDevToolsShortcut(input)) {
         event.preventDefault();
-        this.#window.webContents.toggleDevTools();
+        if (this.#window && !this.#window.isDestroyed()) this.#window.webContents.toggleDevTools();
         return;
       }
       if (isGlobalSearchShortcut(input)) {
         event.preventDefault();
-        this.#window.webContents.focus();
-        const modifiers: Array<"meta" | "control"> = [input.meta ? "meta" : "control"];
-        this.#window.webContents.sendInputEvent({ type: "keyDown", keyCode: "K", modifiers });
-        this.#window.webContents.sendInputEvent({ type: "keyUp", keyCode: "K", modifiers });
+        if (this.#window && !this.#window.isDestroyed()) {
+          this.#window.webContents.focus();
+          const modifiers: Array<"meta" | "control"> = [input.meta ? "meta" : "control"];
+          this.#window.webContents.sendInputEvent({ type: "keyDown", keyCode: "K", modifiers });
+          this.#window.webContents.sendInputEvent({ type: "keyUp", keyCode: "K", modifiers });
+        }
         return;
       }
       if (isCollapseBrowserShortcut(input)) {
@@ -5280,7 +5334,7 @@ export class BrowserHost {
       if (items.length === 0) return;
       event.preventDefault();
       const window = this.#mountedViews.get(tab.view);
-      if (!window || window.isDestroyed()) return;
+      if (!(window instanceof BrowserWindow) || window.isDestroyed()) return;
       const onPage = (act: (target: WebContents) => void) => () => {
         if (!contents.isDestroyed()) act(contents);
       };
@@ -5344,6 +5398,14 @@ export class BrowserHost {
       if (tab.closing || tab.contents !== contents || contents.isDestroyed() || details.reason === "clean-exit") return;
       if (tab.endingSilentPage) return;
       tab.crashes = (tab.crashes ?? 0) + 1;
+      const launchFailed = details.reason === "launch-failed";
+      const reachedLimit = this.#processLimit?.reachedLimit(tab.processLimitHits ?? null) ?? null;
+      if (launchFailed && reachedLimit !== null)
+        this.#launchProcessLimit = {
+          limit: reachedLimit,
+          runningPids: new Set(app.getAppMetrics().map((metric) => metric.pid)),
+        };
+      tab.crashProcessLimit = reachedLimit ?? (launchFailed ? (this.#launchProcessLimit?.limit ?? null) : null);
       if (tab.secret) return;
       const reload =
         (tab.ownerThreadId !== null || tab.ownerAgentId !== null) &&
@@ -5354,7 +5416,7 @@ export class BrowserHost {
       tab.diagnostics.add({
         kind: "load",
         level: "error",
-        message: reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT,
+        message: this.#crashText(tab, reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT),
       });
       if (reload) tab.pendingRestore = () => reloadCrashedPage(tab);
       this.#emitChanged();
@@ -5376,6 +5438,7 @@ export class BrowserHost {
     };
     contents.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
+      tab.processLimitHits = this.#processLimit?.limitHits() ?? null;
       focusPageAtCommit = tab.focusOnCommit === true;
       focusedBeforeCommit = focusPageAtCommit ? null : this.#focusedContentsOutsideTabs();
       tab.focusOnCommit = false;
@@ -5551,12 +5614,14 @@ export class BrowserHost {
 
   #shortcutWindow(view: WebContentsView): BrowserWindow | null {
     const mounted = this.#mountedViews.get(view);
-    if (mounted === this.#window) return mounted;
-    return this.#pictureInPictureShortcuts && mounted === this.#pictureInPictureWindow ? mounted : null;
+    if (this.#window && mounted === this.#window) return this.#window;
+    return this.#pictureInPictureShortcuts && this.#pictureInPictureWindow && mounted === this.#pictureInPictureWindow
+      ? this.#pictureInPictureWindow
+      : null;
   }
 
-  #forwardKeyToWindow(input: Input, window: BrowserWindow = this.#window): void {
-    if (window.isDestroyed()) return;
+  #forwardKeyToWindow(input: Input, window: BrowserWindow | null = this.#window): void {
+    if (!window || window.isDestroyed()) return;
     const keyCode = FORWARDED_KEY_CODES[input.key] ?? (input.key.length === 1 ? input.key.toUpperCase() : input.key);
     const modifiers: Array<"shift" | "control" | "alt" | "meta"> = [];
     if (input.shift) modifiers.push("shift");
@@ -5576,7 +5641,7 @@ export class BrowserHost {
       .executeJavaScript(EDITABLE_FOCUS_SCRIPT, true)
       .then((editable) => {
         if (editable !== false) return;
-        if (!this.#collapsesOnEscape(tab) || this.#window.isDestroyed()) return;
+        if (!this.#collapsesOnEscape(tab) || !this.#window || this.#window.isDestroyed()) return;
         this.#window.webContents.focus();
         this.#window.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
         this.#window.webContents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
@@ -5650,7 +5715,7 @@ export class BrowserHost {
   }
 
   #blockMainPinchZoom(blocked: boolean): void {
-    if (!this.#window.isDestroyed()) blockPinchZoom(this.#window.webContents, blocked);
+    if (this.#window && !this.#window.isDestroyed()) blockPinchZoom(this.#window.webContents, blocked);
   }
 
   #syncAgentPinchZoom(state: BrowserControlState): void {
@@ -5672,7 +5737,7 @@ export class BrowserHost {
     for (const { contents, view } of this.#tabs.values()) {
       if (contents.isDestroyed()) continue;
       const window = this.#mountedViews.get(view);
-      const muted = !this.#viewShown(view) || !window || !this.#windowSeen(window);
+      const muted = !this.#viewShown(view) || !(window instanceof BrowserWindow) || !this.#windowSeen(window);
       if (contents.isAudioMuted() !== muted) contents.setAudioMuted(muted);
     }
   }
@@ -5721,6 +5786,7 @@ export class BrowserHost {
     this.#unthrottle(tab);
     tab.view.setVisible(true);
     this.#attachedViewShown = true;
+    this.#syncFrameHolds();
     this.#fitHeldPage();
     tab.contents.invalidate();
     this.#raisePictureInPictureOverlay();
@@ -5770,6 +5836,32 @@ export class BrowserHost {
 
   #hideView(view: WebContentsView): void {
     view.setVisible(SHOWS_VIEWS_IN_BACKGROUND && this.#inBackgroundWindow(view));
+    this.#syncFrameHolds();
+  }
+
+  #syncFrameHolds(): void {
+    const state = this.#controls.state();
+    for (const tab of this.#tabs.values()) {
+      const { contents } = tab;
+      if (contents.isDestroyed()) continue;
+      const used = Boolean(tab.activeToolTurns?.size) || drivenByAgent(state, tab);
+      const hold = used && !tab.closing && !tab.view.getVisible() && !contents.getBackgroundThrottling();
+      if (!hold) this.#frameHolds.delete(contents);
+      else if (!this.#frameHolds.has(contents)) this.#holdFrames(tab);
+    }
+  }
+
+  #holdFrames({ contents, scope }: BrowserHostTab): void {
+    const hold = Symbol("frame-hold");
+    this.#frameHolds.set(contents, hold);
+    Effect.runFork(
+      Effect.tryPromise(() => contents.capturePage(ONE_PIXEL)).pipe(
+        Effect.ignore,
+        Effect.andThen(Effect.sleep(HELD_FRAME_PAUSE_MS)),
+        Effect.repeat({ while: () => !contents.isDestroyed() && this.#frameHolds.get(contents) === hold }),
+        Effect.forkIn(scope, { startImmediately: true }),
+      ),
+    );
   }
 
   #viewShown(view: WebContentsView): boolean {
@@ -5779,7 +5871,9 @@ export class BrowserHost {
 
   #viewSeen(view: WebContentsView): boolean {
     if (!this.#viewShown(view)) return false;
-    return this.#mountedViews.get(view) !== this.#window || this.#windowSeen(this.#window);
+    const owner = this.#mountedViews.get(view);
+    if (!owner || owner === this.#backgroundWindow) return false;
+    return owner !== this.#window || (this.#window !== null && this.#windowSeen(this.#window));
   }
 
   #windowSeen(window: BrowserWindow): boolean {
@@ -5811,8 +5905,24 @@ export class BrowserHost {
     tab.contents.focus();
   }
 
-  #mountView(view: WebContentsView, window = this.#window): void {
+  #mountView(view: WebContentsView, window: BrowserWindow | null = this.#window): void {
     if (this.#callWindows.has(view)) this.#unmountView(view);
+    if (window === null) {
+      const background = this.#ensureHeadlessBackgroundWindow();
+      const currentOwner = this.#mountedViews.get(view);
+      if (currentOwner === background) {
+        background.contentView.addChildView(view);
+        return;
+      }
+      const currentParent = currentOwner && this.#nativeParent(currentOwner);
+      if (currentParent && !currentParent.isDestroyed()) currentParent.contentView.removeChildView(view);
+      background.contentView.addChildView(view);
+      this.#mountedViews.set(view, background);
+      view.setVisible(true);
+      view.setBounds(this.#hiddenViewBounds(null));
+      this.#hideView(view);
+      return;
+    }
     if (window === this.#window) this.#syncBackgroundWindow();
     const parent = this.#nativeParent(window);
     const currentWindow = this.#mountedViews.get(view);
@@ -5829,8 +5939,20 @@ export class BrowserHost {
     this.#hideView(view);
   }
 
-  #hiddenViewBounds(window: BrowserWindow): Rectangle {
-    if (this.#bounds && window === this.#window) {
+  #ensureHeadlessBackgroundWindow(): BaseWindow {
+    if (!this.#backgroundWindow || this.#backgroundWindow.isDestroyed()) {
+      const background = this.#openBackgroundWindow();
+      const bounds = this.#hiddenViewBounds(null);
+      background.setBounds(SHOWS_VIEWS_IN_BACKGROUND ? ONE_PIXEL : bounds);
+      background.showInactive();
+      this.#backgroundWindow = background;
+    }
+    this.#mainViewsInBackground = true;
+    return this.#backgroundWindow;
+  }
+
+  #hiddenViewBounds(window: BrowserWindow | null): Rectangle {
+    if (this.#bounds && window && window === this.#window) {
       const zoomFactor = window.webContents.getZoomFactor();
       const { width, height } = validateBounds({
         x: 0,
@@ -5850,20 +5972,21 @@ export class BrowserHost {
     };
   }
 
-  #nativeParent(window: BrowserWindow): BaseWindow {
-    return window === this.#window && this.#mainViewsInBackground && this.#backgroundWindow
+  #nativeParent(window: BaseWindow): BaseWindow {
+    return this.#window && window === this.#window && this.#mainViewsInBackground && this.#backgroundWindow
       ? this.#backgroundWindow
       : window;
   }
 
   #inBackgroundWindow(view: WebContentsView): boolean {
     const window = this.#mountedViews.get(view);
-    return window !== undefined && this.#nativeParent(window) !== window;
+    return window !== undefined && (window === this.#backgroundWindow || this.#nativeParent(window) !== window);
   }
 
   #syncBackgroundWindow(): boolean {
     const window = this.#window;
     if (
+      !window ||
       !USES_BACKGROUND_WINDOW ||
       window.isDestroyed() ||
       this.#destroying ||
@@ -5892,7 +6015,7 @@ export class BrowserHost {
       this.#backgroundWindow = null;
       if (!this.#mainViewsInBackground) return;
       this.#mainViewsInBackground = false;
-      if (!this.#window.isDestroyed()) this.#moveMainViews(background, this.#window, false);
+      if (this.#window && !this.#window.isDestroyed()) this.#moveMainViews(background, this.#window, false);
     });
     return background;
   }
@@ -5905,6 +6028,7 @@ export class BrowserHost {
       if (SHOWS_VIEWS_IN_BACKGROUND)
         view.setVisible(background || (view === this.#attachedView && this.#attachedViewShown));
     }
+    this.#syncFrameHolds();
   }
 
   #backgroundBounds(window: BrowserWindow): Rectangle {
@@ -5952,6 +6076,24 @@ export class BrowserHost {
     }
   }
 
+  #crashText(tab: BrowserHostTab | undefined, text: string): string {
+    const limit = tab?.crashProcessLimit ?? null;
+    return limit === null ? text : processLimitText(limit, text);
+  }
+
+  #crashedAtLimit(tabId: string): boolean {
+    return (this.#tabs.get(tabId)?.crashProcessLimit ?? null) !== null;
+  }
+
+  #crashedOpenFailure(tabId: string, url: string): Effect.Effect<never, BrowserOperationError> {
+    return Effect.gen({ self: this }, function* () {
+      const limit = this.#tabs.get(tabId)?.crashProcessLimit ?? null;
+      yield* this.close(tabId).pipe(Effect.ignore);
+      const openFailed = sourceText("error.backend.browserOpenFailed", { url, reason: BROWSER_PAGE_CRASH_KEPT });
+      return yield* browserFailure(new Error(limit === null ? openFailed : processLimitText(limit, openFailed)));
+    });
+  }
+
   #rendererGone(tabId: string): Effect.Effect<BrowserStepOutcome> {
     return Effect.callback<BrowserStepOutcome>((resume) => {
       const contents = this.#tabs.get(tabId)?.contents;
@@ -5972,9 +6114,12 @@ export class BrowserHost {
         Effect.fail(
           browserFailure(
             new Error(
-              this.#tabs.get(tabId)?.pendingRestore === undefined
-                ? BROWSER_PAGE_CRASH_KEPT
-                : BROWSER_PAGE_CRASH_RELOADED,
+              this.#crashText(
+                this.#tabs.get(tabId),
+                this.#tabs.get(tabId)?.pendingRestore === undefined
+                  ? BROWSER_PAGE_CRASH_KEPT
+                  : BROWSER_PAGE_CRASH_RELOADED,
+              ),
             ),
           ),
         ),
@@ -6050,6 +6195,7 @@ export class BrowserHost {
     tab.activeToolTurns ??= new Map();
     tab.activeToolTurns.set(params.threadId, params.turnId);
     if (this.#fittedTab === tab) this.#fitHeldPage();
+    this.#syncFrameHolds();
   }
 
   toolCanUseTab(params: DynamicToolCallParams, tabId: string, access?: "use"): boolean {
@@ -6660,35 +6806,4 @@ function deliveredSnapshot(
   snapshot: BrowserSnapshot | ClosedTabResult | DialogTabResult | null | undefined,
 ) {
   return snapshot && "elements" in snapshot ? deliver(snapshot) : snapshot;
-}
-
-function downloadFileName(suggested: string): string {
-  const name = basename(suggested)
-    .normalize("NFC")
-    .replace(/[^\p{L}\p{M}\p{N}._ -]/gu, "_");
-  if (Buffer.byteLength(name) <= MAX_DOWNLOAD_NAME_BYTES) return name;
-  const extension = extname(name);
-  const keptExtension = Buffer.byteLength(extension) <= MAX_DOWNLOAD_NAME_BYTES / 4 ? extension : "";
-  const stem = name.slice(0, name.length - keptExtension.length);
-  return `${leadingUtf8Bytes(stem, MAX_DOWNLOAD_NAME_BYTES - Buffer.byteLength(keptExtension))}${keptExtension}`;
-}
-
-function leadingUtf8Bytes(value: string, limit: number): string {
-  let kept = "";
-  let size = 0;
-  for (const character of value) {
-    size += Buffer.byteLength(character);
-    if (size > limit) break;
-    kept += character;
-  }
-  return kept;
-}
-
-function uniqueDownloadPath(root: string, name: string, reserved: Set<string>): string {
-  const extension = extname(name);
-  const stem = extension ? name.slice(0, -extension.length) : name;
-  for (let suffix = 1; ; suffix += 1) {
-    const candidate = join(root, suffix === 1 ? name : `${stem} (${suffix})${extension}`);
-    if (!reserved.has(candidate) && !existsSync(candidate)) return candidate;
-  }
 }

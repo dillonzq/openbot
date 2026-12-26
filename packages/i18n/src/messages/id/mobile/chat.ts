@@ -101,6 +101,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { other: "Telah menjalankan {count} subagen" },
   "mobile.chat.subagents.progress": "{finished} dari {total}",
   "mobile.chat.subagents.done": { other: "{count} selesai" },
+  "mobile.chat.subagents.stopped": { other: "{count} dihentikan" },
   "mobile.chat.subagents.failed": { other: "{count} gagal" },
   "mobile.chat.subagents.state.running": "Sedang bekerja",
   "mobile.chat.subagents.state.completed": "Selesai",
@@ -277,6 +278,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Batalkan balasan",
   "mobile.chat.composer.messageAgent": "Kirim pesan ke {name}",
   "mobile.chat.composer.pasteFailed": "Gagal melampirkan teks yang ditempel",
+  "mobile.chat.composer.suggestionCount": { other: "{count} saran" },
   "mobile.chat.composer.suggestionUse": "Spasi untuk menggunakan",
   "mobile.chat.composer.suggestionHint": "Saran pesan: {text}. Ketik spasi untuk menggunakannya.",
   "mobile.chat.voice.listening": "Mendengarkan…",
@@ -313,6 +315,8 @@ export const messages = {
     "Server ini tidak mendukung suara langsung GPT. Perbarui OpenBot di komputer yang menjalankannya.",
   "mobile.chat.liveVoice.gptFailed": "Suara langsung GPT gagal dimulai. Aktifkan mikrofon untuk mencoba lagi.",
   "mobile.chat.liveVoice.gptEnded": "Suara langsung GPT berhenti. Aktifkan mikrofon untuk memulainya lagi.",
+  "mobile.chat.liveVoice.wordsKept":
+    "Agen tidak menerima kata-kata terakhir Anda. Kata-kata itu ada di kotak pesan obrolannya.",
   "mobile.chat.liveVoice.gptFailedTitle": "Suara langsung GPT gagal dimulai",
   "mobile.chat.liveVoice.gptEndedTitle": "Suara langsung GPT berhenti",
   "mobile.chat.liveVoice.gptMicrophoneOff":
