@@ -15,12 +15,12 @@ import {
   VOICE_TURN_PAUSES,
 } from "@openbot/contracts/ipc";
 import { speechLanguageOf, writtenInChinese } from "@openbot/contracts/speech-language";
+import { KOKORO_MODEL_DIRECTORY, SUPERTONIC_MODEL_DIRECTORY } from "@openbot/contracts/speech-models";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { parseSpeechInput, parseSpeechSettings } from "../src/main/ipc/voice-inputs";
 import { SpeechPreferenceStore } from "../src/main/speech-preference-store";
 import { VoiceApiKeyStore } from "../src/main/voice-api-key-store";
-import { KOKORO_MODEL_DIRECTORY, SUPERTONIC_MODEL_DIRECTORY } from "../src/main/voice-model-service";
 import type { VoiceSpeechHostProcess, VoiceSpeechResponse } from "../src/main/voice-speech-protocol";
 import { VoiceSpeechService } from "../src/main/voice-speech-service";
 
