@@ -175,8 +175,9 @@ export const messages = {
   "mobile.settings.sessions.disconnect": "斷開",
   "mobile.settings.sessions.disconnectFailed": "無法斷開該裝置。",
   "mobile.settings.dictation.footer":
-    "在語音對話和聽寫中，你對手機語音識別說的語言。「自動」會使用你打字所用鍵盤的語言，其次是手機設定中第一個受支援的語言。",
-  "mobile.settings.dictation.serviceFooter": "在語音對話和聽寫中你說的語言。選擇「自動」時，語音服務會自己識別語言。",
+    "在語音對話和聽寫中，你對手機語音識別說的語言。「自動識別」會使用你打字所用鍵盤的語言，其次是手機設定中第一個受支援的語言。",
+  "mobile.settings.dictation.serviceFooter":
+    "在語音對話和聽寫中你說的語言。選擇「自動識別」時，語音服務會自己識別語言。",
   "mobile.settings.dictation.automatic": "自動識別",
   "mobile.settings.dictation.otherEngineInUse":
     "目前使用 {model} 進行語音識別。它不使用語音輸入語言。要用這種語言進行語音輸入，請使用手機語音識別。",

@@ -843,13 +843,13 @@ export const messages = {
   "settings.voice.model.useLabel": "使用 {name} 進行聽寫",
   "settings.voice.model.removeLabel": "從本機刪除 {name}",
   "settings.voice.language.section": "識別語言",
-  "settings.voice.language.description": "你所說的語言。「自動」會根據錄音識別語言。",
+  "settings.voice.language.description": "你所說的語言。「自動識別」會根據錄音識別語言。",
   "settings.voice.language.modelLanguages": "你說的語言。此模型只支援這些語言，不會自動識別語言。",
   "settings.voice.language.parakeetChoose":
     "Parakeet 會自動識別語言。如果它寫成了錯誤的語言，請在這裡選擇你的語言。英語使用 Parakeet Unified EN（{englishSize}）。其他語言使用 Whisper large-v3 turbo（{size}），文字只在你停止後顯示。",
   "settings.voice.language.englishOnly": "Bark 只能識別英語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.parakeetEnglish":
-    "Parakeet Unified 只能識別英語。「自動」使用 Parakeet TDT（{automaticSize}）。其他語言使用 Whisper large-v3 turbo（{size}），文字只在你停止後顯示。",
+    "Parakeet Unified 只能識別英語。「自動識別」使用 Parakeet TDT（{automaticSize}）。其他語言使用 Whisper large-v3 turbo（{size}），文字只在你停止後顯示。",
   "settings.voice.language.automatic": "自動識別",
   "settings.voice.pause.title": "傳送前的停頓",
   "settings.voice.pause.description":

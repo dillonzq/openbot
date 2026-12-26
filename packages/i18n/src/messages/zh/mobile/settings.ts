@@ -174,8 +174,8 @@ export const messages = {
   "mobile.settings.sessions.disconnect": "断开",
   "mobile.settings.sessions.disconnectFailed": "无法断开该设备。",
   "mobile.settings.dictation.footer":
-    "在语音对话和听写中，你对手机语音识别说的语言。“自动”会使用你打字所用键盘的语言，其次是手机设置中第一个受支持的语言。",
-  "mobile.settings.dictation.serviceFooter": "在语音对话和听写中你说的语言。选择“自动”时，语音服务会自己识别语言。",
+    "在语音对话和听写中，你对手机语音识别说的语言。“自动识别”会使用你打字所用键盘的语言，其次是手机设置中第一个受支持的语言。",
+  "mobile.settings.dictation.serviceFooter": "在语音对话和听写中你说的语言。选择“自动识别”时，语音服务会自己识别语言。",
   "mobile.settings.dictation.automatic": "自动识别",
   "mobile.settings.dictation.otherEngineInUse":
     "当前使用 {model} 进行语音识别。它不使用语音输入语言。要用这种语言进行语音输入，请使用手机语音识别。",

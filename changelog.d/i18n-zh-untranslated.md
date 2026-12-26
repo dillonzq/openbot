@@ -15,3 +15,5 @@
   as in the messages that send you to it and in the mobile app.
 - In Simplified and Traditional Chinese, the Fast and Ultrafast speeds in the model picker no longer
   have the same name.
+- In Simplified and Traditional Chinese, the text about the language that you speak now names the
+  Automatic option as the language menu shows it.
