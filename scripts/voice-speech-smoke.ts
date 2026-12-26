@@ -16,6 +16,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { speechLanguageOf, writtenInChinese } from "@openbot/contracts/speech-language";
 import { KOKORO_MODEL_DIRECTORY, SUPERTONIC_MODEL_DIRECTORY } from "@openbot/contracts/speech-models";
+import { encodeVoiceServerWav } from "@openbot/contracts/voice-server";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { parseSpeechInput, parseSpeechSettings } from "../src/main/ipc/voice-inputs";
@@ -159,30 +160,6 @@ function responseFromJson(message: unknown): VoiceSpeechResponse {
   return { id: message.id, pcm: Uint8Array.from(bytes), sampleRate: message.sampleRate };
 }
 
-function wav({ pcm, sampleRate }: SpeechAudio): Uint8Array {
-  const header = new DataView(new ArrayBuffer(44));
-  const ascii = (offset: number, text: string) => {
-    for (let index = 0; index < text.length; index += 1) header.setUint8(offset + index, text.charCodeAt(index));
-  };
-  ascii(0, "RIFF");
-  header.setUint32(4, 36 + pcm.byteLength, true);
-  ascii(8, "WAVE");
-  ascii(12, "fmt ");
-  header.setUint32(16, 16, true);
-  header.setUint16(20, 1, true);
-  header.setUint16(22, 1, true);
-  header.setUint32(24, sampleRate, true);
-  header.setUint32(28, sampleRate * 2, true);
-  header.setUint16(32, 2, true);
-  header.setUint16(34, 16, true);
-  ascii(36, "data");
-  header.setUint32(40, pcm.byteLength, true);
-  const file = new Uint8Array(44 + pcm.byteLength);
-  file.set(new Uint8Array(header.buffer), 0);
-  file.set(pcm, 44);
-  return file;
-}
-
 function levels({ pcm, sampleRate }: SpeechAudio) {
   const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
   let loudest = 0;
@@ -290,9 +267,6 @@ async function main(): Promise<void> {
           readReplies: true,
           modelId: sample.modelId,
           voice: sample.voice,
-          speed: 1,
-          codexLive: false,
-          codexLiveVoice: null,
         }),
       );
       if (downloadMs[sample.modelId] === undefined) {
@@ -322,7 +296,7 @@ async function main(): Promise<void> {
       if (tailMs < 80 || tailMs > 250)
         throw new Error(`${sample.name} needs a short pause after speech. Got ${tailMs}ms.`);
       const file = join(OUTPUT, `${sample.name}.wav`);
-      await writeFile(file, wav(audio));
+      await writeFile(file, encodeVoiceServerWav(audio.pcm, audio.sampleRate));
       results.push({
         ...sample,
         file,

@@ -20,7 +20,6 @@ import {
   followUpCoverage,
   followUpDueText,
   followUpEventRows,
-  followUpHours,
   followUpInstant,
   followUpListFull,
   followUpLocalDate,
@@ -207,24 +206,35 @@ function configure(patch: Partial<FollowUpSettings> = {}, member = owner, recent
   const { revision, settings } = snapshot(member);
   return service.change(member, { kind: "settings", revision, settings: { ...settings, ...patch }, recent });
 }
-function append(text: string, member = owner, agentId = "ada", overrides: Partial<ConversationMessage> = {}) {
+function saveUserMessage(
+  db: OpenBotDatabase,
+  id: string,
+  text: string,
+  agentId: string,
+  sender?: string,
+  overrides: Partial<ConversationMessage> = {},
+) {
   const message: ConversationMessage = {
-    id: `m${++serial}`,
+    id,
     author: "user",
     source: "user",
     status: "completed",
     createdAt: iso(now),
     text,
-    senderMember: { id: member, name: member },
+    ...(sender ? { senderMember: { id: sender, name: sender } } : {}),
     ...overrides,
   };
-  database.appendConversationMessage({
+  db.appendConversationMessage({
     agentId,
     threadId: `main-${agentId}`,
     message,
     activeTurnId: null,
     eventType: "message.created",
   });
+  return message;
+}
+function append(text: string, member = owner, agentId = "ada", overrides: Partial<ConversationMessage> = {}) {
+  const message = saveUserMessage(database, `m${++serial}`, text, agentId, member, overrides);
   service.completed(agentId, [message]);
   return message;
 }
@@ -776,22 +786,7 @@ try {
     const pause = { ...fresh, revision: 2, enabled: false };
     const resume = { ...fresh, revision: 3 };
     const send = (db: OpenBotDatabase, server: FollowUps, id: string, text: string, agentId = "ada") => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: owner, name: owner },
-      };
-      db.appendConversationMessage({
-        agentId,
-        threadId: `main-${agentId}`,
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(db, id, text, agentId, owner);
       server.completed(agentId, [message]);
     };
     const check = async (host: FollowUps) => runCauseEffect(host.processDue(new Date(now), () => true));
@@ -1127,21 +1122,8 @@ try {
     assert.equal(north.list(owner).settings.enabled, false);
     pass("A changed mailbox owner removes access even if checks are paused");
     north.status(localMember, defaultFollowUpPreferences("Europe/Paris"));
-    const localMessage: ConversationMessage = {
-      id: "local-chat",
-      author: "user",
-      source: "user",
-      status: "completed",
-      createdAt: iso(now),
-      text: "I will contact the hotel.",
+    const localMessage = saveUserMessage(firstDb, "local-chat", "I will contact the hotel.", "ada", localMember, {
       senderMember: { id: localMember, name: other },
-    };
-    firstDb.appendConversationMessage({
-      agentId: "ada",
-      threadId: "main-ada",
-      message: localMessage,
-      activeTurnId: null,
-      eventType: "message.created",
     });
     north.completed("ada", [localMessage]);
     assert.equal(north.list(localMember).pending, 1);
@@ -1268,8 +1250,6 @@ try {
       ),
       "1 of 2",
     );
-    assert.equal(followUpHours(fresh, format), null);
-    assert.equal(followUpHours({ ...fresh, alerts: true }, format), "09:00 – 19:00");
     north.change(owner, { kind: "snooze", id: northTask.id, until: iso(now + HOUR) });
     assert.equal(overview().rows[0]?.serverId, "south");
     assert.deepEqual(followUpOverview(all().slice(1), "today", now).views, ["today"]);
@@ -1412,23 +1392,22 @@ try {
     const first = list().items[0];
     assert.ok(first);
     assert.equal(first.dueAt, `${thursday}:00.000Z`);
-    const planGuidance = (...input: Parameters<typeof south.chatGuidance>) => south.chatGuidance(...input);
-    assert.ok(planGuidance("ada", "main-ada", owner, quote)?.startsWith("OpenBot Proactivity is on"));
-    assert.equal(planGuidance("ada", "main-ada", owner, "ok"), null);
-    assert.equal(planGuidance("ada", "main-ada", other, "Book the crew."), null);
-    assert.ok(!planGuidance("ada", "main-ada", owner, "Book the crew."));
+    assert.ok(south.chatGuidance("ada", "main-ada", owner, quote)?.startsWith("OpenBot Proactivity is on"));
+    assert.equal(south.chatGuidance("ada", "main-ada", owner, "ok"), null);
+    assert.equal(south.chatGuidance("ada", "main-ada", other, "Book the crew."), null);
+    assert.ok(!south.chatGuidance("ada", "main-ada", owner, "Book the crew."));
     const related = "Can we shorten the quote for Maya?";
-    const help = planGuidance("ada", "main-ada", owner, related);
+    const help = south.chatGuidance("ada", "main-ada", owner, related);
     assert.ok(help);
     assert.ok(help.includes("one next step"));
     assert.ok(!help.includes(quote) && !help.includes(first.title) && !help.includes("First private draft"));
-    assert.ok(planGuidance("ada", "main-ada", owner, "What should I tell Maya?"));
-    assert.ok(planGuidance("ada", "main-ada", owner, "What should I say?", first.messageId));
-    assert.ok(!planGuidance("ada", "main-ada", owner, "What day comes after Thursday?"));
-    assert.ok(!planGuidance("ada", "main-ada", owner, related, "another-message"));
-    assert.ok(!planGuidance("ada", "main-ada", other, related));
-    assert.ok(!planGuidance("ada", "other-chat", owner, related));
-    assert.ok(!planGuidance("lee", "main-lee", owner, related));
+    assert.ok(south.chatGuidance("ada", "main-ada", owner, "What should I tell Maya?"));
+    assert.ok(south.chatGuidance("ada", "main-ada", owner, "What should I say?", first.messageId));
+    assert.ok(!south.chatGuidance("ada", "main-ada", owner, "What day comes after Thursday?"));
+    assert.ok(!south.chatGuidance("ada", "main-ada", owner, related, "another-message"));
+    assert.ok(!south.chatGuidance("ada", "main-ada", other, related));
+    assert.ok(!south.chatGuidance("ada", "other-chat", owner, related));
+    assert.ok(!south.chatGuidance("lee", "main-lee", owner, related));
     pass("Only a related request or a direct reply in the original chat gets help without private reminder text");
     const revised = finding(update, {
       change: "reschedule",
@@ -1444,7 +1423,7 @@ try {
     assert.equal(revisedItem.id, first.id);
     assert.equal(revisedItem.previous?.messageId, first.messageId);
     assert.equal(revisedItem.previous?.evidence, quote);
-    assert.ok(planGuidance("ada", "main-ada", owner, related));
+    assert.ok(south.chatGuidance("ada", "main-ada", owner, related));
     assert.ok(!JSON.stringify(list()).includes("First private draft"));
     assert.equal(revisedItem.dueAt, `${friday}:00.000Z`);
     assert.equal(list().items.length, 1);
@@ -1471,9 +1450,9 @@ try {
     assert.equal(south.nextDueAt(), iso(now + MINUTE));
     chatSenders = [];
     south.change(owner, { kind: "snooze", id: first.id, until: iso(now + HOUR) });
-    assert.ok(!planGuidance("ada", "main-ada", owner, related));
+    assert.ok(!south.chatGuidance("ada", "main-ada", owner, related));
     south.change(owner, { kind: "item", id: first.id, action: "unsnooze" });
-    assert.ok(planGuidance("ada", "main-ada", owner, related));
+    assert.ok(south.chatGuidance("ada", "main-ada", owner, related));
     const transfer = finding(handoff, {
       change: "handoff",
       replaces: first.id,
@@ -1510,12 +1489,12 @@ try {
     assert.ok(replyToEarlier()?.includes("one next step"));
     pass("An earlier deadline stays private while the topic is off. Resume restores its source and undo history");
     assert.equal(alerts(), startAlerts);
-    assert.equal(planGuidance("ada", "main-ada", owner, "What day comes after Thursday?"), null);
-    assert.equal(planGuidance("ada", "main-ada", owner, "¿Cuál es la capital de Italia?"), null);
-    assert.ok(planGuidance("ada", "main-ada", owner, "Book the crew."));
-    assert.ok(!planGuidance("ada", "main-ada", other, "Book the crew."));
-    assert.ok(!planGuidance("ada", "other-chat", owner, "Book the crew."));
-    assert.ok(!planGuidance("lee", "main-lee", owner, "Book the crew."));
+    assert.equal(south.chatGuidance("ada", "main-ada", owner, "What day comes after Thursday?"), null);
+    assert.equal(south.chatGuidance("ada", "main-ada", owner, "¿Cuál es la capital de Italia?"), null);
+    assert.ok(south.chatGuidance("ada", "main-ada", owner, "Book the crew."));
+    assert.ok(!south.chatGuidance("ada", "main-ada", other, "Book the crew."));
+    assert.ok(!south.chatGuidance("ada", "other-chat", owner, "Book the crew."));
+    assert.ok(!south.chatGuidance("lee", "main-lee", owner, "Book the crew."));
     pass(
       "A changed plan drops Thursday’s alert. The active chat holds Friday’s alert and a handoff removes the deadline and draft",
     );
@@ -1524,8 +1503,8 @@ try {
     await resolveTask("Maya approved it!", "done");
     assert.equal(list().items[0]?.state, "done");
     assert.equal(list().today.length, 0);
-    assert.ok(!planGuidance("ada", "main-ada", owner, related));
-    assert.ok(!planGuidance("ada", "main-ada", owner, "Book the crew."));
+    assert.ok(!south.chatGuidance("ada", "main-ada", owner, related));
+    assert.ok(!south.chatGuidance("ada", "main-ada", owner, "Book the crew."));
     const reopen = () =>
       south.change(owner, { kind: "item", id: first.id, action: "reopen" }).items.find((item) => item.id === first.id);
     assert.equal(reopen()?.messageId, currentTask?.messageId);
@@ -1984,22 +1963,7 @@ try {
     spare = true;
     reviewHook = () => {};
     const say = (id: string, text: string, agentId: string) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: owner, name: owner },
-      };
-      parkedDb.appendConversationMessage({
-        agentId,
-        threadId: `main-${agentId}`,
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(parkedDb, id, text, agentId, owner);
       host.completed(agentId, [message]);
     };
     const start = host.list(owner);
@@ -2680,32 +2644,8 @@ try {
       }
       assert.fail("The background check does not reach the time");
     };
-    const say = (
-      id: string,
-      text: string,
-      agentId = "ada",
-      member = owner,
-      extra: Partial<ConversationMessage> = {},
-    ) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: member, name: member },
-        ...extra,
-      };
-      controlsDb.appendConversationMessage({
-        agentId,
-        threadId: `main-${agentId}`,
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
-      return message;
-    };
+    const say = (id: string, text: string, agentId = "ada", member = owner, extra: Partial<ConversationMessage> = {}) =>
+      saveUserMessage(controlsDb, id, text, agentId, member, extra);
     const ask = (id: string, text: string, agentId = "ada", member = owner) =>
       host.completed(agentId, [say(id, text, agentId, member)]);
     const update = (patch: Partial<FollowUpSettings>, member = owner) => {
@@ -3656,22 +3596,7 @@ try {
     reviewResult = () => undefined;
     let host = open(damagedDb);
     const ask = async (id: string, text: string) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: owner, name: owner },
-      };
-      damagedDb.appendConversationMessage({
-        agentId: "ada",
-        threadId: "main-ada",
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(damagedDb, id, text, "ada", owner);
       host.completed("ada", [message]);
       for (let round = 0; round < 5 && host.list(owner).pending; round++) {
         now += HOUR;
@@ -3788,22 +3713,7 @@ try {
     const hostRule = (actorId: string, accountlessServer: boolean) => (member: string) =>
       followUpMemberActive(member, actorId, member === owner ? { disabled: false } : null, accountlessServer);
     const say = (server: FollowUps, id: string, text: string, sender?: string) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        ...(sender ? { senderMember: { id: sender, name: sender } } : {}),
-      };
-      accountlessDb.appendConversationMessage({
-        agentId: "ada",
-        threadId: "main-ada",
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(accountlessDb, id, text, "ada", sender);
       server.completed("ada", [message]);
     };
     const check = async (server: FollowUps) => {
