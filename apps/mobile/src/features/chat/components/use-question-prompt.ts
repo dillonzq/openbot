@@ -1,13 +1,17 @@
-import type { AgentPromptResolution, RespondToPromptInput } from "@openbot/contracts/ipc";
+import {
+  type AgentPromptResolution,
+  answeredPromptResolution,
+  type RespondToPromptInput,
+} from "@openbot/contracts/ipc";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@/features/chat/model/chat-messages";
 import { healthRequestOf, waitsForHealthRequest } from "@/features/chat/model/health-request";
 import {
-  answeredPromptResolution,
-  nextUnansweredQuestion,
-  questionOpens,
-  secretQuestionsLast,
-} from "@/features/chat/model/question-prompt";
+  deleteQuestionProgress,
+  keepQuestionProgress,
+  keptQuestionProgress,
+} from "@/features/chat/model/question-progress";
+import { nextUnansweredQuestion, questionOpens, secretQuestionsLast } from "@/features/chat/model/question-prompt";
 import { RefusedActionError } from "@/features/workspace/model/pending-approvals";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText } from "@/shared/lib/text";
@@ -18,29 +22,35 @@ interface PromptState {
   answers: Record<string, string[]>;
   drafts: Record<string, string>;
   picks: Record<string, string[]>;
+  choice: string[] | null;
   pending: boolean;
   failedAnswers: Record<string, string[]> | null;
   refusal: string | null;
   resolution: AgentPromptResolution | null;
   replyInChat: boolean;
+  replyRestored: boolean;
 }
 
 function initialState(scope: string): PromptState {
+  const kept = keptQuestionProgress(scope);
   return {
     scope,
-    index: 0,
-    answers: {},
+    index: kept?.index ?? 0,
+    answers: kept?.answers ?? {},
     drafts: {},
-    picks: {},
+    picks: kept?.picks ?? {},
+    choice: kept?.choice ?? null,
     pending: false,
     failedAnswers: null,
     refusal: null,
     resolution: null,
-    replyInChat: false,
+    replyInChat: kept?.replyInChat ?? false,
+    replyRestored: kept?.replyInChat ?? false,
   };
 }
 
 export function useQuestionPrompt(
+  serverId: string,
   agentId: string,
   message: Extract<ChatMessage, { kind: "question" }> | undefined,
   canSend: boolean,
@@ -48,7 +58,7 @@ export function useQuestionPrompt(
   onUnsentPreview?: (text: string) => void,
   automaticAnswer = false,
 ) {
-  const scope = JSON.stringify([agentId, message?.id]);
+  const scope = JSON.stringify([serverId, agentId, message?.id]);
   const keptStates = useRef(new Map<string, PromptState>());
   const [stored, setState] = useState(() => initialState(scope));
   const state = stored.scope === scope ? stored : (keptStates.current.get(scope) ?? initialState(scope));
@@ -71,6 +81,11 @@ export function useQuestionPrompt(
   const locked = state.pending || Boolean(resolution) || !prompt;
   const disabled = !canSend || locked;
   const messageId = message?.id;
+  useEffect(() => {
+    if (messageId === undefined) return;
+    if (resolution) deleteQuestionProgress(scope);
+    else keepQuestionProgress(serverId, scope, questions, state);
+  }, [serverId, scope, messageId, questions, state, resolution]);
   const buttonsOnly =
     healthRequestOf(message?.uiBlock) !== null || waitsForHealthRequest(message?.prompt, message?.uiBlock);
 
@@ -95,7 +110,14 @@ export function useQuestionPrompt(
       unsentPreview.current = undefined;
       try {
         await respond(agentId, { requestId: prompt.requestId, answers });
-        update({ resolution: answeredPromptResolution(prompt.questions, answers), answers: {}, drafts: {}, picks: {} });
+        deleteQuestionProgress(scope);
+        update({
+          resolution: answeredPromptResolution(prompt.questions, answers),
+          answers: {},
+          drafts: {},
+          picks: {},
+          choice: null,
+        });
       } catch (error) {
         unsentPreview.current ??= unsent;
         throw error;
@@ -167,11 +189,14 @@ export function useQuestionPrompt(
       setUnsentPreview: (text: string | undefined) => {
         unsentPreview.current = text === undefined ? undefined : { scope, text };
       },
+      choice: state.choice,
+      setChoice: (choice: string[]) => update({ choice }),
       replyInChat: state.replyInChat,
+      replyRestored: state.replyRestored,
       setReplyInChat: (replyInChat: boolean) => {
         if (disabled) return;
         void haptics.selection();
-        update({ replyInChat });
+        update({ replyInChat, replyRestored: false });
       },
       setIndex: (index: number) => {
         if (disabled || !questionOpens(questions, state.answers, index)) return;

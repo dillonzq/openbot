@@ -189,6 +189,7 @@ import {
   readAgentAnalytics,
   remoteRecoveryMessage,
   runTeamEffect,
+  runTeamRequest,
 } from "@openbot/team-client";
 import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
@@ -261,6 +262,7 @@ import {
   forgetLocationAlwaysAllowed,
   retainLocationAlwaysAllowed,
 } from "@/features/chat/model/location-always-allowed";
+import { deleteServerQuestionProgress } from "@/features/chat/model/question-progress";
 import { deleteServerSideQuestions } from "@/features/chat/model/side-questions";
 import { forgetDashboardViews, retainDashboardViews } from "@/features/dashboard/model/dashboard-selection";
 import { publishEmailEvent } from "@/features/email/model/email-events";
@@ -409,7 +411,6 @@ import {
   resetRoutineQueries,
   syncEventQueries,
 } from "@/features/workspace/model/team-events";
-import { runTeamRequest } from "@/features/workspace/model/team-request";
 import { hostAwaitsQuestion, reduceThreadWaits } from "@/features/workspace/model/thread-waits";
 import { trustedHostKeys } from "@/features/workspace/model/trusted-host-keys";
 import { appendTurnStepLine, latestThoughtId, withRunningTurnSteps } from "@/features/workspace/model/turn-step-lines";
@@ -877,6 +878,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       if (!serverIds.size) return;
       deleteServerDrafts(serverIds);
       deleteServerSideQuestions(serverIds);
+      deleteServerQuestionProgress(serverIds);
       const removedAgentIds = new Set<string>();
       for (const serverId of serverIds) {
         removedServers.current.add(serverId);

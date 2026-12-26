@@ -208,6 +208,7 @@ export interface AcpFlavor {
   subagentUsage?(argv: readonly string[], sessionId: string): readonly DynamicRecord[];
   effortCategories?: readonly string[];
   promptMediaBase64Bytes?: number;
+  refusesDamagedPictures?: true;
   modelHearsAudio?(modelId: string): boolean;
   sessionProcesses?: true;
   modelsLoadWithSession?: true;
@@ -915,6 +916,8 @@ const KIMI_TASK_TURNS: AcpTaskTurns = {
   toolCallKey: (toolCallId) => toolCallId.replace(KIMI_CODE_TOOL_CALL_TURN, ""),
 };
 
+const KIMI_BACKGROUND_TURNS_SENT_SINCE = { tasks: "2.11.0", jobs: "2.11.0" };
+
 function kimiUnknownSession(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -953,6 +956,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   staleSession: kimiStaleSession,
   unsentBackgroundTurns: true,
   unsentTaskTurns: KIMI_TASK_TURNS,
+  backgroundTurnsSentSince: KIMI_BACKGROUND_TURNS_SENT_SINCE,
   messagePerId: true,
 };
 
@@ -1225,6 +1229,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     staleSession: kimiStaleSession,
     unsentBackgroundTurns: true,
     unsentTaskTurns: KIMI_TASK_TURNS,
+    backgroundTurnsSentSince: KIMI_BACKGROUND_TURNS_SENT_SINCE,
     messagePerId: true,
   },
   copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000, untrustedReadPaths: copilotReadPaths },

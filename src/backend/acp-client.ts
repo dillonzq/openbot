@@ -101,7 +101,7 @@ import {
   withoutTurnContext,
 } from "./agent/developer-instructions";
 import type { GeneratedMediaKind } from "./agent/image-generation";
-import type { ImageFitter } from "./agent/image-reader";
+import { damagedPictureNote, type ImageFitter } from "./agent/image-reader";
 import { acpPlanSteps, PLAN_UPDATED_METHOD, type PlanUpdateStep } from "./agent/plan-updates";
 import { acpElicitationQuestions, elicitationValue, isElicitationChoiceAnswer } from "./agent/prompts";
 import {
@@ -606,6 +606,7 @@ interface AcpThread {
   outlivingPrompt: Deferred.Deferred<void> | null;
   responseEndedAt: number | null;
   transport: AcpConnection | null;
+  computerUseProcess: boolean;
   dynamicTools: DynamicToolNamespace[];
   workspaceRoots: string[];
   computerUse: boolean;
@@ -624,6 +625,7 @@ interface AcpThread {
   stoppedEntries: Set<string>;
   promptUnconfirmed: boolean;
   backgroundReplay: Deferred.Deferred<void> | null;
+  bookedTotals: AcpSessionTotals | null;
   workHold: { since: number; changedAt: number; commands: Map<string, number> } | null;
   ownWork: Map<string, AcpOwnWorkItem>;
   ownWorkWatch: symbol | null;
@@ -682,6 +684,8 @@ const COMPACT_COMMAND = "/compact";
 const ACP_COMPACTION_CONTEXT_RATIO = 0.6;
 
 const ACP_IDLE_SESSION_LIMIT = 1;
+
+const ACP_IDLE_COMPUTER_USE_PROCESS_LIMIT = 3;
 
 const ACP_SESSION_CLOSE_WAIT_MS = 10_000;
 
@@ -819,6 +823,14 @@ export interface AcpSavedSignInCheck {
   refusedAtStart(): Effect.Effect<boolean>;
 }
 
+interface AcpSessionTotals {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedReadTokens: number;
+  readonly cachedWriteTokens: number;
+  readonly totalTokens: number;
+}
+
 interface AcpStoredTurnUsage {
   readonly usage: DynamicRecord;
   readonly replyTokens: number;
@@ -857,6 +869,7 @@ export interface AcpProviderOptions {
   providerRefusal?: (sessionId: string) => AcpProviderRefusal | null;
   truncatedReplyTokens?: (sessionId: string) => number | null;
   storedTurnUsage?: (sessionId: string, sinceMs: number) => AcpStoredTurnUsage | null;
+  storedSessionTotals?: (sessionId: string) => AcpSessionTotals | null;
   savedKeyShadowed?: () => boolean;
   redactValues?: () => readonly string[];
   profileGeneration?: boolean;
@@ -964,6 +977,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     scope: () => this.#scope,
     releaseAfterMs: ACP_SESSION_IDLE_RELEASE_MS,
     idleLimit: ACP_IDLE_SESSION_LIMIT,
+    separateIdle: {
+      limit: ACP_IDLE_COMPUTER_USE_PROCESS_LIMIT,
+      holds: (thread) => thread.computerUseProcess && thread.transport !== null,
+    },
     canRelease: (thread) =>
       this.#loadsSessions &&
       (thread.transport !== null || this.#closesSessions) &&
@@ -1528,6 +1545,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.#threads.releaseIdle();
   }
 
+  releaseExtraIdleThreads(): Effect.Effect<void, ProviderClientOperationError> {
+    return this.#threads.releaseExtraIdle();
+  }
+
   readonly releaseQuietBackgroundThreads = Effect.fn("AcpAgentClient.releaseQuietBackgroundThreads")(function* (
     this: AcpAgentClient,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
@@ -1611,7 +1632,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#showCommandWait(thread, false);
       yield* this.#threads.close(thread).pipe(toProviderClientOperationError);
     }
-    idleStoppedSessions.delete(sessionId);
+    if (!resumes) idleStoppedSessions.delete(sessionId);
   });
 
   readonly deleteThread = Effect.fn("AcpAgentClient.deleteThread")(function* (
@@ -2662,6 +2683,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       acceptsImages: this.imageInput(),
       fitImage: this.options.fitImage,
       base64Bytes: this.#flavor.promptMediaBase64Bytes ?? ACP_PROMPT_MEDIA_BASE64_BYTES,
+      refusesDamagedPictures: this.#flavor.refusesDamagedPictures === true,
     };
   }
 
@@ -3294,6 +3316,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               outlivingPrompt: null,
               responseEndedAt: null,
               transport: sessionTransport,
+              computerUseProcess: this.#handsOffComputerUse(usable, handoff.servers),
               dynamicTools,
               workspaceRoots: additionalDirectories,
               ...mcpScope,
@@ -3310,6 +3333,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               stoppedEntries: new Set(),
               promptUnconfirmed: false,
               backgroundReplay: null,
+              bookedTotals: null,
               workHold: null,
               ownWork: new Map(),
               ownWorkWatch: null,
@@ -4685,6 +4709,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (turn.compactionRequested || turn.contextCompacted) this.#reportStoredTurnUsage(thread, turn);
       return;
     }
+    const previous = thread.bookedTotals;
+    const totals = previous && (this.options.storedSessionTotals?.(thread.id) ?? null);
+    thread.bookedTotals = previous && totals && totals.totalTokens > previous.totalTokens ? totals : null;
+    if (previous && thread.bookedTotals) {
+      this.#emitUsage(thread, turn, thread.bookedTotals, turn.reportedCost, previous);
+      return;
+    }
     const stored = this.#storedTurnUsage(thread, turn);
     const sameReply = stored !== null && stored.replyTokens === response.usage?.totalTokens;
     this.#emitUsage(thread, turn, sameReply ? stored.usage : usage, turn.reportedCost);
@@ -4725,8 +4756,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #emitUsage(
     thread: AcpThread,
     turn: AcpTurn,
-    usage: DynamicRecord | NonNullable<PromptResponse["usage"]>,
+    usage: DynamicRecord | AcpSessionTotals | NonNullable<PromptResponse["usage"]>,
     cost: number | null,
+    previousUsage: AcpSessionTotals | null = null,
   ): void {
     turn.usageReportedAt = Date.now();
     const subagentUsage = this.#flavor.subagentUsage?.(this.options.argv, thread.id) ?? [];
@@ -4737,6 +4769,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turnId: turn.id,
         promptId: randomUUID(),
         usage,
+        ...(previousUsage === null ? {} : { previousUsage }),
         ...(subagentUsage.length === 0 ? {} : { subagentUsage }),
         ...(cost === null ? {} : { cost }),
       },
@@ -4917,6 +4950,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       turn.openPrompt = open;
       turn.replyEnd = null;
       thread.responseEndedAt = null;
+      thread.bookedTotals ??= this.options.storedSessionTotals?.(thread.id) ?? null;
       const answer = providerCall(() =>
         this.#trackedPrompt(
           thread,
@@ -8369,6 +8403,7 @@ interface PromptMedia {
   acceptsImages: boolean;
   fitImage: ImageFitter | null | undefined;
   base64Bytes: number;
+  refusesDamagedPictures: boolean;
 }
 
 const promptBlocksEffect = Effect.fn("AcpAgentClient.promptBlocks")(function* (params: unknown, media: PromptMedia) {
@@ -8396,9 +8431,11 @@ const promptBlocksEffect = Effect.fn("AcpAgentClient.promptBlocks")(function* (p
     if (item.type === "localImage" && isString(item.path)) {
       const path = item.path;
       const image =
-        imagesFull || !media.acceptsImages
-          ? null
-          : promptImage(yield* providerCall(() => readFile(path)), path, media.fitImage);
+        imagesFull || !media.acceptsImages ? null : promptImage(yield* providerCall(() => readFile(path)), path, media);
+      if (image === "damaged") {
+        blocks.push({ type: "text", text: damagedPictureNote(path) });
+        continue;
+      }
       if (!image || mediaBase64Bytes + image.data.length > media.base64Bytes) {
         imagesFull = true;
         blocks.push({ type: "text", text: `Attached local file: ${path}` });
@@ -8414,9 +8451,11 @@ const promptBlocksEffect = Effect.fn("AcpAgentClient.promptBlocks")(function* (p
 function promptImage(
   bytes: Buffer,
   path: string,
-  fitImage: ImageFitter | null | undefined,
-): { data: string; mimeType: string } {
-  const fitted = fitImage && bytes.length > ACP_PROMPT_IMAGE_FIT_BYTES ? fitImage(bytes) : null;
+  { fitImage, refusesDamagedPictures }: PromptMedia,
+): { data: string; mimeType: string } | "damaged" {
+  const checked = refusesDamagedPictures || bytes.length > ACP_PROMPT_IMAGE_FIT_BYTES;
+  const fitted = fitImage && checked ? fitImage(bytes, ACP_PROMPT_IMAGE_FIT_BYTES) : null;
+  if (refusesDamagedPictures && fitted === "damaged") return "damaged";
   const dataUrl = fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
   if (dataUrl?.[1] && dataUrl[2]) return { mimeType: dataUrl[1], data: dataUrl[2] };
   return { data: bytes.toString("base64"), mimeType: imageMimeTypeOfBytes(bytes) ?? attachmentMimeTypeForName(path) };

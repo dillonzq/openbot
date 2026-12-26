@@ -471,6 +471,13 @@ timed retry, or is queued and can start. A request that waits only for a stopped
 not block them, and a subtask that is queued behind that subtask does not block them. The tasks stay,
 and "Continue" then uses the task text without the earlier messages.
 
+"Delete history" also deletes the provider sessions of the deleted chats ([agents.md](agents.md)) when the
+request has the optional `deleteProviderHistory: true`. A released client does not send it, and its dialog
+does not name the provider history, so the host then deletes only its own copy, as before. A released host
+ignores the field. There is no capability for it: the capability lists of protocol 10 are at their limit
+of 256 names. So the dialog text of each client says that a server with an older version keeps this history. It also says
+that some providers cannot delete theirs: Hermes, for example, has no `session/delete`.
+
 `channel-compact-availability-v1` adds `POST /v1/channels/context/compact-availability` with
 `{ channelId }`. The host answers `{ available }`: false when no member of the channel can compact on
 request, for example when all members use Claude Code or a custom ACP agent, which compact by
@@ -2351,6 +2358,12 @@ new release shows after an admin edits the list too. The default below puts a mo
 or under Older models; an admin cannot move a model between them. `shown: null` on the update route
 resets a provider, and the settings route's `changed` tells the Models section to offer the reset. A
 choice for a model that the provider does not list now stays in the file.
+
+Each normal start copies the file to `openbot-model-visibility-v1.json.last-good`. When the file is
+damaged or missing at a start, OpenBot loads that copy, so the models that were off at the last normal
+start stay off (#41599). Changes after that start are not in the copy. The damaged file stays as
+`.corrupt-<time>`, and the log gets one line with no model names. A deleted file also comes back from
+the copy; "Reset to default" in the app clears the list.
 
 A model that an admin turned off stays in the model list while an agent of the server uses it, as its
 model, its next or return model, or a backup model. `model-visibility-v1` gives no sign of this, so a

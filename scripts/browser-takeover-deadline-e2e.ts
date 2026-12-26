@@ -42,6 +42,7 @@ interface AgentAnswer {
   next?: string;
   vaultSkipped?: string;
   secureInput?: string;
+  vault?: string;
   page?: string;
   code?: string;
 }
@@ -327,8 +328,8 @@ async function completeOpenCard(): Promise<void> {
   await runCauseEffect(registry.respondToBrowserTakeover({ requestId, decision: "complete" }));
 }
 
-async function cardShown(before: number): Promise<void> {
-  while (count("browser-takeover-requested") === before) await new Promise((done) => setImmediate(done));
+async function cardShown(before: number, cards = () => count("browser-takeover-requested")): Promise<void> {
+  while (cards() === before) await new Promise((done) => setImmediate(done));
 }
 
 async function cardOrAnswer(call: Promise<unknown>, cards: () => number, before: number): Promise<void> {
@@ -909,6 +910,95 @@ try {
     assert.equal(limitedCards().length, 1, "the end of the turn closed the released card");
     assert.deepEqual(limitedLog, [`begin:${TAB}`], "the tab went back to the agent");
     return answer;
+  });
+
+  await step("a routine question stays after its run only when the provider stops the call (#41902)", async () => {
+    const lateAnswers: { taskId?: string | undefined; text: string }[] = [];
+    const routineCards = limitedRegistry(() => null, {
+      routineAnswerTarget: () => ({ taskId: "routine-task", untilNextRun: true }),
+      sendLateAnswer: (_agentId, target, text) => lateAnswers.push({ taskId: target.taskId, text }),
+    });
+    const showQuestion = (turnId: string, isSecret = false) => {
+      const id = nextRequest;
+      void askQuestion(routineCards, turnId, isSecret);
+      return id;
+    };
+    const open = () => routineCards.runtimeAttention().pendingPrompts;
+    const answer = answerOf(await askQuestion(routineCards, "routine-1", false, { answerBeforeMs: DEADLINE_MS }));
+    assert.equal(answer.status, "waiting");
+    assert.match(answer.next ?? "", /this routine runs again/u);
+    assert.doesNotMatch(answer.next ?? "", /choose the best option/u);
+    routineCards.clearForTurn(THREAD, "routine-1", true);
+    assert.equal(open().length, 1, "the end of the run closed the question");
+    assert.equal(routineCards.hasAttentionFor(AGENT), false, "the question holds the other chats of the agent");
+    assert.equal(routineCards.hasAttentionFor(AGENT, "routine-task"), true, "the question does not hold its thread");
+    routineCards.closeQuestionsOfEarlierRuns(AGENT, "other-thread");
+    assert.equal(open().length, 1, "a run in a different thread closed the question");
+    routineCards.closeQuestionsOfEarlierRuns(AGENT, THREAD);
+    assert.equal(open().length, 0, "the next run left the old question open");
+    assert.deepEqual(lateAnswers, []);
+    assert.equal(routineCards.takeClosedQuestions(AGENT, THREAD).length, 1, "the agent does not learn that it closed");
+
+    const day = 24 * 60 * 60_000;
+    const asked = Date.now();
+    await askQuestion(routineCards, "routine-hold", false, { answerBeforeMs: DEADLINE_MS });
+    routineCards.clearForTurn(THREAD, "routine-hold", true);
+    assert.equal(routineCards.hasDetachedQuestionHoldingRestart(asked), true, "the question does not hold a restart");
+    assert.equal(
+      routineCards.hasDetachedQuestionHoldingRestart(asked + day),
+      false,
+      "the question of the next run started a new restart hold",
+    );
+    const holdsAfter = async (turnId: string, act: () => Promise<void> | void) => {
+      await act();
+      const actedAt = Date.now();
+      await askQuestion(routineCards, turnId, false, { answerBeforeMs: DEADLINE_MS });
+      routineCards.clearForTurn(THREAD, turnId, true);
+      return routineCards.hasDetachedQuestionHoldingRestart(actedAt + day);
+    };
+    const answerQuestion = (automatic: boolean) => () => {
+      const requestId = open()[0]?.requestId;
+      assert(requestId !== undefined);
+      return runCauseEffect(
+        routineCards.respondToPrompt(
+          { requestId, answers: { q1: ["Pro"] } },
+          { privileged: true, ...(automatic ? { automatic } : {}) },
+        ),
+      );
+    };
+    const nextRunThenMessage = () => {
+      routineCards.closeQuestionsOfEarlierRuns(AGENT, THREAD);
+      assert.equal(open().length, 0);
+      routineCards.closeDetachedForUserMessage(AGENT, THREAD);
+    };
+    assert.equal(await holdsAfter("routine-automatic", answerQuestion(true)), false, "an automatic answer renewed it");
+    assert.equal(await holdsAfter("routine-follow-up", answerQuestion(false)), true, "an answer did not renew it");
+    assert.equal(await holdsAfter("routine-message", nextRunThenMessage), true, "a message did not renew it");
+    routineCards.closeQuestionsOfEarlierRuns(AGENT, THREAD);
+    routineCards.takeClosedQuestions(AGENT, THREAD);
+    lateAnswers.length = 0;
+
+    const stoppedId = showQuestion("routine-2");
+    routineCards.cancelRequest(client, stoppedId, true);
+    routineCards.clearForTurn(THREAD, "routine-2", true);
+    assert.equal(open().length, 1, "a call that the provider stopped closed the question");
+    await runCauseEffect(routineCards.respondToPrompt({ requestId: stoppedId, answers: { q1: ["Pro"] } }));
+    assert.deepEqual(lateAnswers, [{ taskId: "routine-task", text: "> Which plan?\n\nPro" }]);
+
+    const heldId = showQuestion("routine-3");
+    const chatCards = limitedRegistry(() => ({}));
+    await askQuestion(chatCards, "turn-at-the-limit");
+    chatCards.clearPrompts();
+    assert(!client.answers.has(heldId), "a provider that can wait got an early answer");
+    const secretId = showQuestion("routine-4", true);
+    routineCards.cancelRequest(client, secretId, true);
+    assert.deepEqual(
+      open().map((prompt) => prompt.requestId),
+      [heldId],
+      "a secret question stayed open",
+    );
+    routineCards.clearForTurn(THREAD, "routine-3", true);
+    return { answer, lateAnswers };
   });
 
   await step("a second call in the same turn does not wait and shows no new card", async () => {
@@ -1504,6 +1594,147 @@ try {
     return answer;
   });
 
+  await step("a password that the user saves stays in the Vault after an unconfirmed fill (#41519)", async () => {
+    const cipher = {
+      encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
+      decrypt: (value: Buffer) => Buffer.from(value).reverse().toString("utf8"),
+    };
+    const vault = new VaultService({
+      store: new VaultStore(join(OUT, "typed-password-vault.json"), cipher),
+      canPersist: () => true,
+    });
+    await Effect.runPromise(vault.load());
+    const notes: string[] = [];
+    const cards: AgentEvent[] = [];
+    let stopTurn = false;
+    let failNote = false;
+    let failure = "";
+    const typing = new AttentionRegistry({
+      ...registryOptions,
+      browser: {
+        ...quietBrowser,
+        prepareSecret: () =>
+          Effect.sync(() => ({
+            ...preparedSecret(),
+            submit: () =>
+              Effect.suspend(() => {
+                if (stopTurn) typing.clearForTurn(THREAD, "turn-typed-stopped", true);
+                return Effect.fail(browserFailure(new Error(failure)));
+              }),
+          })),
+      },
+      emit: (event) => cards.push(event),
+      vaultItems: vault.items,
+      noteVaultChange: (_agentId, _threadId, _turnId, text) => {
+        if (failNote) throw new Error("the chat could not be written");
+        notes.push(text);
+      },
+    });
+    const shown = () => cards.filter((event) => event.type === "browser-takeover-requested").length;
+    const type = async (
+      username: string,
+      reason: string,
+      {
+        decision = "complete",
+        save = true,
+        secret = SECRET,
+      }: { decision?: "complete" | "cancel" | "stopped"; save?: boolean; secret?: string } = {},
+    ) => {
+      failure = reason;
+      stopTurn = decision === "stopped";
+      notes.length = 0;
+      const before = shown();
+      const pending = callOn(
+        typing,
+        "submit_secret",
+        stopTurn ? "turn-typed-stopped" : `turn-typed-${username}`,
+        undefined,
+        {
+          method: "password",
+          targets: [{ kind: "css", selector: "#password" }],
+          submission: "click",
+          submitTarget: { kind: "css", selector: "#submit" },
+          username,
+        },
+      );
+      await cardShown(before, shown);
+      const requestId = typing.runtimeAttention().pendingBrowserTakeovers[0]?.requestId;
+      assert(requestId !== undefined);
+      await runCauseEffect(
+        typing.respondToBrowserSecret({
+          requestId,
+          agentId: AGENT,
+          decision: "submit",
+          secret,
+          ...(save ? { saveToVault: true } : {}),
+        }),
+      );
+      const noted = [...notes];
+      if (decision !== "stopped") await runCauseEffect(typing.respondToBrowserTakeover({ requestId, decision }));
+      const answer = answerOf(await pending);
+      assert(!JSON.stringify([answer, noted]).includes(secret), "the agent or the chat got the secret");
+      assert.deepEqual(notes, noted, "the end of the takeover changed the Vault again");
+      return { noted, vault: answer.vault };
+    };
+    const saved = () => vault.items.listForAgent(AGENT).logins.map((login) => login.username);
+    const password = (username: string) =>
+      Effect.runPromise(
+        vault.logins.loginsFor("https://example.test", AGENT).pipe(
+          Effect.flatMap((logins) => {
+            const login = logins?.find((candidate) => candidate.username === username);
+            return login
+              ? vault.logins.secretFor(login.id, "https://example.test", "password", AGENT)
+              : Effect.succeed(null);
+          }),
+        ),
+      );
+    const timedOut = "Authentication submission timed out.";
+
+    const done = await type("ada", timedOut);
+    assert.deepEqual(done.noted, ["Saved to Vault: example.test"]);
+    assert.equal(await password("ada"), SECRET);
+    assert.match(done.vault ?? "", /The user saved this password in the Vault as login .*could not confirm/u);
+
+    const cancelled = await type("bea", "Authentication submit button is not ready.", { decision: "cancel" });
+    assert.equal(await password("bea"), SECRET, "a cancel lost the password");
+
+    const stopped = await type("cy", timedOut, { decision: "stopped" });
+    assert.equal(await password("cy"), SECRET, "a stopped turn lost the password");
+
+    await Effect.runPromise(
+      vault.items.saveLogin(
+        { origin: "https://example.test", username: "dan", password: VAULT_SECRET },
+        { id: AGENT, name: "Ada" },
+      ),
+    );
+    const other = await type("dan", timedOut);
+    assert.equal(await password("dan"), VAULT_SECRET, "an unconfirmed password replaced the saved one");
+    assert.deepEqual(other.noted, ["Password not saved to Vault: example.test"]);
+    assert.match(other.vault ?? "", /has a different password/u);
+
+    await type("gus", timedOut, { secret: "e2e-mistyped-password-51" });
+    const again = await type("gus", timedOut);
+    assert.equal(await password("gus"), SECRET, "a mistyped unconfirmed password blocked the next one");
+    assert.deepEqual(again.noted, ["Changed in Vault: example.test"]);
+    const used = await type("gus", timedOut, { secret: "e2e-mistyped-password-52" });
+    assert.equal(await password("gus"), SECRET, "an unconfirmed password replaced one that OpenBot used");
+    assert.deepEqual(used.noted, ["Password not saved to Vault: example.test"]);
+
+    const cut = await type("eve", "Authentication field did not keep the value.");
+    assert.equal(await password("eve"), null, "a password that the field did not keep was saved");
+    assert.deepEqual(cut.noted, ["Password not saved to Vault: example.test"]);
+
+    const off = await type("fay", timedOut, { save: false });
+    assert.equal(await password("fay"), null, "a password was saved with the save box off");
+    assert.deepEqual(off, { noted: [], vault: undefined });
+    assert.deepEqual(saved().sort(), ["ada", "bea", "cy", "dan", "gus"]);
+    failNote = true;
+    const quiet = await type("hal", timedOut);
+    failNote = false;
+    assert.equal(await password("hal"), SECRET, "a failed chat note lost the password");
+    return { done, cancelled, stopped, other, again, used, cut, off, quiet };
+  });
+
   await step("a premature takeover returns to the agent for a 1Password sign-in", async () => {
     const store = new OnePasswordConnectorStore(join(OUT, "fixture.json"), {
       encrypt: (value) => Buffer.from(value).reverse(),
@@ -1632,6 +1863,13 @@ try {
       assert.equal(count("browser-takeover-requested"), shown);
       assert.equal((await handoff(turnId)).status, "waiting");
       assert.equal((await handoff("turn-blocked", "sign-in-blocked")).status, "waiting");
+      assert.equal((await handoff("turn-phone-code")).status, "waiting");
+      page.url = "https://verify.example.test/code";
+      vaultRegistry.cancelTakeoversForMissingTabs([page]);
+      assert.equal((await handoff("turn-other-address")).status, "waiting");
+      page.url = "https://other.test";
+      vaultRegistry.cancelTakeoversForMissingTabs([page]);
+      page.url = origin;
       assert.equal((await handoff("turn-passkey")).success, false);
       assert.equal((await handoff("turn-passkey")).status, "waiting");
       page.httpSignIn = { origin };
@@ -1644,13 +1882,13 @@ try {
       assert.equal(changed.success, false);
       assert.doesNotMatch(changed.next ?? "", /saved logins/u);
       assert.equal((await handoff("turn-changed")).status, "waiting");
-      assert.equal(count("browser-takeover-requested") - shown, 5);
+      assert.equal(count("browser-takeover-requested") - shown, 7);
       page.url = origin;
       const stalled = Promise.withResolvers<void>();
       onRead = () => stalled.promise;
       try {
         assert.equal((await handoff("turn-stalled")).status, "waiting");
-        assert.equal(count("browser-takeover-requested") - shown, 6);
+        assert.equal(count("browser-takeover-requested") - shown, 8);
       } finally {
         stalled.resolve();
       }

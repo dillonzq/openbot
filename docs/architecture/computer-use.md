@@ -401,7 +401,12 @@ The host builds a Godot project first, then reads `index.html`. Each test uses a
 session. The window has no preload. It blocks external requests, navigation, downloads,
 popups and permission requests. The tool sends input only to that window. It returns the
 app image before and after the inputs, the visible text and canvas labels at each step,
-and up to 12 warnings or errors. A cancelled test releases the window. Run
+and up to 12 warnings or errors. A cancelled test releases the window.
+
+Chromium draws a hidden window that changes all the time about one time each second, also with
+`backgroundThrottling` off, so a game almost stops. For this reason, the test starts a screencast
+that sends almost no frames (`KEEPS_HIDDEN_WINDOW_DRAWING`): while it is active, Chromium draws at the
+full frame rate. Do not stop it or start a second screencast in this window. Run
 `bun scripts/browser-game-playtest-e2e.ts` to check this path.
 
 ### App Studio app window
@@ -1241,6 +1246,15 @@ a private network route, and a live connection test do not change the route: the
 session when its viewer reloads. When the TCP relay does not connect, the script shows the text about
 the slow connection after Moonlight's error, or changes the encoder of a Windows host as below when
 neither attempt gave a frame. A slow stream that loses few packets is not restarted.
+
+On Windows, Sunshine reads the paths in its arguments and opens its files with the code page of Windows, but its
+C++ library reads the same paths as UTF-8. So a path with a letter outside ASCII, such as a Korean user name, stops
+Sunshine at the start (#12444, SunshineStream/Sunshine#3464). `windowsAsciiFolder` (`src/main/windows-ascii-folder.ts`)
+gives Sunshine another path to the same state folder: the Windows short name when it is ASCII, or else a junction in
+`%ProgramData%\OpenBot-remote-desktop-<pid>-<random>` (#39551). A short name can be missing, or can itself have such
+letters. `src/backend/windows-link-folder.ts` makes that private folder in the home folder and moves it, as for the
+Gemini CLI, so it keeps the permissions of the home folder. The keys and the pairing data stay in the state folder. When
+the junction cannot be made, OpenBot logs a warning with no path and uses the original path.
 
 A Windows host lets Sunshine pick a hardware encoder, and some hardware encoders
 (AMD AMF on some drivers) pass Sunshine's start probe but never send a frame that the viewer can

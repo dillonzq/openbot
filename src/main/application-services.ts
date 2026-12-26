@@ -1975,6 +1975,7 @@ export async function createApplicationServices({
     developmentUrl: developmentUrl ?? null,
     iceTransportPolicy: developmentUrl && process.env.OPENBOT_DEV_ICE_TRANSPORT_POLICY === "relay" ? "relay" : "all",
     prepareWindow: () => ensureDefaultSessionConfigured(),
+    hostedAppVersion: hostedServer ? app.getVersion() : undefined,
   });
   teamWebRtcBridge.on("accountProfileChanged", refreshAccountProfile);
   teardown.push(TEARDOWN_ORDER.teamWebRtcBridge, "the team WebRTC bridge", () =>
@@ -3575,6 +3576,7 @@ export async function createApplicationServices({
     createTeammate: automationTeammateCreator({ service, sidebarLayout, approvalAutomation }),
     runRoutine: (input) => service.runRoutineFromAutomation(input),
     sendMessage: (input) => service.sendQueuedMessage(input),
+    agentActivity: () => service.agentActivity(),
     getLocalAttention: (agentId) => service.getLocalAttention(agentId),
     respondToLocalAttention: (agentId, input) => service.respondToLocalAttention(agentId, input),
     delivery: lookupDelivery,
@@ -3649,6 +3651,7 @@ export async function createApplicationServices({
         const { status, turnId, error } = found;
         return { status, turnId, error, startWait: status === "queued" ? service.deliveryStartWait(deliveryId) : null };
       },
+      queuedWait: (deliveryId) => service.queuedWait(deliveryId),
       ...turnHistory,
       sendHandoff: (input) => service.enqueueRoutineHandoff(input),
       filePath: (attachmentId) =>
@@ -4060,7 +4063,7 @@ export async function createApplicationServices({
     providerRuntimes.startUpdateChecks();
   }
   providerRuntimes.on("ready", (runtime) => {
-    if (isManagedToolRuntime(runtime)) Effect.runFork(service.refreshAllAgentRuntimes("after-background-work"));
+    if (isManagedToolRuntime(runtime)) Effect.runFork(service.refreshAfterToolRuntimeReady());
   });
   agentEventHandlers.push((event) => {
     if (event.type === "agents-changed" || event.type === "agent-tasks-changed") storageUsage.invalidate();

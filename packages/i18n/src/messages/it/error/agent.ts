@@ -59,6 +59,8 @@ export const messages = {
   "error.agent.instructionsReadFailed": "Impossibile leggere il file delle istruzioni.",
   "error.agent.instructionsSaveFailed": "Impossibile salvare il file delle istruzioni.",
   "error.agent.profileGenerationBusy": "Il sistema di generazione del profilo è occupato. Riprova a breve.",
+  "error.agent.routineHiddenText":
+    "Questa routine contiene parti che gli script non possono vedere, come indirizzi email o chiavi, e la modifica le cancellerebbe. Invia il testo con i valori reali o modifica la routine in OpenBot.",
   "error.agent.instructionsChanged":
     "L'agente ha modificato il file delle istruzioni. L'ultima modifica non è stata salvata. Ripetila.",
   "error.agent.initialMessageRequired": "Il messaggio iniziale è obbligatorio.",
@@ -240,6 +242,19 @@ export const messages = {
     "Nessun modello di riserva può subentrare: su Windows e Linux, quelli di questo agente non funzionano con Solo workspace. Imposta Permessi su Accesso completo nelle impostazioni dell'agente, aggiungi un modello di riserva di Claude o ChatGPT, oppure attendi il ripristino.",
   "error.agent.backupModelsProviderPaused":
     "Nessun modello di riserva può subentrare ora: il provider di un modello di riserva non si è avviato più volte di seguito. OpenBot prova ad avviarlo di nuovo. Quando si avvia, invia di nuovo il messaggio. Se non si avvia, aggiorna i provider o attendi il ripristino.",
+  "error.agent.backupNoteAtLimit":
+    "{detail}\n\nNessun modello di riserva è subentrato: ognuno è al suo limite o ha avuto un errore poco fa. Aggiungine uno di un altro provider nelle impostazioni dell'agente.",
+  "error.agent.backupNoteWorkspaceOnly":
+    "{detail}\n\nNessun modello di riserva è subentrato: un modello di riserva non funziona qui con Solo workspace. Aggiungine uno di Claude o ChatGPT nelle impostazioni dell'agente.",
+  "error.agent.backupNoteProviderPaused":
+    "{detail}\n\nNessun modello di riserva è subentrato: il provider di un modello di riserva non si è avviato più volte di seguito. OpenBot prova ad avviarlo di nuovo.",
+  "error.agent.backupNoteStarting":
+    "{detail}\n\nNessun modello di riserva è subentrato: il provider di un modello di riserva si stava ancora avviando. Riprova tra un momento.",
+  "error.agent.backupNoteSignIn":
+    "{detail}\n\nNessun modello di riserva è subentrato: devi accedere al provider di un modello di riserva. Accedi, poi riprova.",
+  "error.agent.backupNoteShort": "{detail}\n\nNessun modello di riserva era pronto.",
+  "error.agent.backupNoteUnavailable":
+    "{detail}\n\nNessun modello di riserva è subentrato: al momento nessuno è disponibile. Controlla Modelli di riserva nelle impostazioni dell'agente.",
   "error.agent.taskLimitLocalOnly": "Il limite di attività si può impostare solo sul computer che esegue l'agente.",
   "error.agent.localScriptsOff": "Questo agente non consente script locali.",
   "error.agent.localScriptsRateLimited":

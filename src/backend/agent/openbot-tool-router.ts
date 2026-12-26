@@ -303,6 +303,7 @@ import { dataToolErrorMessage, handleDataTool, isDataTool } from "./data-tools";
 import { handleDeleteAgentTool } from "./delete-agent-tool";
 import {
   backdropMessageId,
+  type QueuedWait,
   responseAttachmentMessageId,
   visualReplyFileName,
   visualReplyMessageId,
@@ -329,7 +330,12 @@ import { type GamePlaytestHost, PLAYTEST_GAME_TOOL, playtestGame } from "./game-
 import { HistoryTools, historyCursorThread, isHistoryBrowse, MAIN_CHAT_TASK_ID } from "./history-tools";
 import type { HostedSiteCoordinator } from "./hosted-site-coordinator";
 import { isHostedSiteMutationTool } from "./hosted-site-events";
-import { type ImageFitter, READ_IMAGE_MAX_FILE_BYTES, readImageToolSchema } from "./image-reader";
+import {
+  DAMAGED_PICTURE_FAILURE,
+  type ImageFitter,
+  READ_IMAGE_MAX_FILE_BYTES,
+  readImageToolSchema,
+} from "./image-reader";
 import {
   type AgentLibraryFolders,
   libraryFileAgents,
@@ -372,6 +378,7 @@ import {
   requireReasoningEffort,
   requireRunnableChange,
   requireRunnableProvider,
+  skippedBackupsNote,
   unlistedModelText,
 } from "./model-tools";
 import {
@@ -557,12 +564,14 @@ const PIN_REFUSALS: Record<AgentPinRefusal, string> = {
 const FEEDBACK_URL_LIMIT = 8000;
 const REMEMBERED_THREAD_LIMIT = 4_096;
 const COMMAND_OUTPUT_LIMIT = 32_000;
+const STILL_RUNNING_ADVICE =
+  "The command still runs. Check its progress, such as its output, process and files. If it works, wait again without a message to the user. If it is stuck, stop it before you try another way, or tell the user. Never start it twice.";
 
 function commandResults(results: readonly CommandWaitResult[], multiple: boolean, redact: (text: string) => string) {
   const limit = Math.floor(COMMAND_OUTPUT_LIMIT / results.length);
-  const entries = results.map(({ sessionId, result }) => {
+  const entries = results.map(({ sessionId, result, stillRunning }) => {
     const id = multiple ? { session_id: Number(sessionId) } : {};
-    if (!result) return { ...id, status: "check_output" };
+    if (!result) return { ...id, status: stillRunning ? "still_running" : "check_output" };
     const call = multiple ? { call_id: redactText(redact(result.itemId)) } : {};
     const text = redactText(redact(result.output));
     const truncated = text.length > limit;
@@ -570,7 +579,9 @@ function commandResults(results: readonly CommandWaitResult[], multiple: boolean
     const output = truncated ? `${text.slice(0, side)}\n…\n${text.slice(-side)}` : text;
     return { ...id, ...call, status: "completed", exitCode: result.exitCode, output, truncated };
   });
-  return openBotToolResult(multiple ? { status: "completed", results: entries } : entries[0]);
+  const answer = multiple ? { status: "completed", results: entries } : entries[0];
+  if (!results.some(({ stillRunning }) => stillRunning)) return openBotToolResult(answer);
+  return openBotToolResult({ ...answer, status: "still_running", next: STILL_RUNNING_ADVICE });
 }
 
 export type FeedbackSendResult =
@@ -808,6 +819,7 @@ export interface OpenBotToolRouterHooks {
   startNewChatFor(agentId: string, requesterId: string): Effect.Effect<NewChatStart>;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
   providerWait(agentId: string, deliveryId: string): ProviderWait | null;
+  threadQueue(agentId: string): { messages: number; wait: QueuedWait | null };
   personWaits(agentId: string, deliveryId: string): AgentPersonWait[];
   searchWeb(agentId: string, query: string): Effect.Effect<string, ToolOperationFailed>;
   providerVersion(provider: AgentProvider): string | null;
@@ -3540,8 +3552,9 @@ export class OpenBotToolRouter {
         const queued = deliveries.filter((delivery) => delivery.status === "queued");
         const queuedMessages = queued.length;
         const working = workingAgentIds.has(agent.id);
-        const providerWait = working ? null : this.#firstProviderWait(agent.id, queued);
-        const limitResetsAt = providerWait && limitResetTime(providerWait);
+        const threadQueue = this.#hooks.threadQueue(agent.id);
+        const queuedWait = working ? null : (this.#firstProviderWait(agent.id, queued) ?? threadQueue.wait);
+        const limitResetsAt = queuedWait && limitResetTime(queuedWait);
         const activeTurnId =
           this.#conversation.workingSnapshot(agent.id)?.activeTurnId ??
           this.#conversation.workingChannelSnapshots(agent.id).find((snapshot) => snapshot.activeTurnId)
@@ -3562,13 +3575,14 @@ export class OpenBotToolRouter {
             ? "deleting"
             : working
               ? "working"
-              : queuedMessages > 0
+              : queuedMessages + threadQueue.messages > 0
                 ? "queued"
                 : awaited
                   ? "waiting"
                   : "ready",
           queuedMessages,
-          ...(providerWait ? { queuedBecause: providerWait.reason } : {}),
+          ...(threadQueue.messages > 0 ? { queuedThreadMessages: threadQueue.messages } : {}),
+          ...(queuedWait ? { queuedBecause: queuedWait.reason } : {}),
           ...(limitResetsAt ? { limitResetsAt } : {}),
           ...(working && startedAt !== null ? { turnStartedAt: new Date(startedAt).toISOString() } : {}),
           ...(waitingFor.length > 0 ? { waitingFor } : {}),
@@ -4487,6 +4501,7 @@ export class OpenBotToolRouter {
     const image = fitImage(file.success);
     if (image === "unsupported")
       return openBotToolFailure("OpenBot can open only PNG and JPEG images. Make a PNG or JPEG copy first.");
+    if (image === "damaged") return openBotToolFailure(DAMAGED_PICTURE_FAILURE);
     if (image === "tooLarge")
       return openBotToolFailure("The image has too many pixels. Make a smaller copy first, such as 4000 pixels wide.");
     const { dataUrl, ...size } = image;
@@ -5885,6 +5900,10 @@ export class OpenBotToolRouter {
       } else if (args.avatarSeed !== undefined) {
         updated = yield* this.#hooks.setAvatar(agentId, null).pipe(toToolOperationFailed);
       }
+      const notes = [
+        requested?.ownRequested ? ownBackupNote(own, returnTo !== undefined) : null,
+        backups !== undefined || access === "workspace" ? skippedBackupsNote(updated) : null,
+      ].filter((note) => note !== null);
       return {
         success: true,
         contentItems: [
@@ -5909,7 +5928,7 @@ export class OpenBotToolRouter {
               access: workspaceAccessEnforced(updated) ? "workspace" : "full",
               computerUse: agentComputerUseEnabled(updated),
               notifications: updated.notifications,
-              ...(requested?.ownRequested ? { note: ownBackupNote(own, returnTo !== undefined) } : {}),
+              ...(notes.length > 0 ? { note: notes.join(" ") } : {}),
             }),
           },
         ],
@@ -5972,7 +5991,7 @@ export class OpenBotToolRouter {
         .map((candidate) => candidate.delivery.id);
       const target = quote
         ? this.#messagePins.findByQuote(threadId, quote, {
-            exclude: new Set(turnMessages),
+            turnMessages: new Set(turnMessages),
             pinned,
           })?.id
         : turnMessages.at(-1);
@@ -6431,8 +6450,8 @@ const OWN_TURN_NOTES = {
 const isOwnTurnReason = (steer: AgentMessageSteer): steer is OwnTurnReason =>
   steer !== null && Object.hasOwn(OWN_TURN_NOTES, steer);
 
-function limitResetTime(wait: ProviderWait): string | null {
-  return wait.reason === "usage-limit" && wait.endsAt !== null ? new Date(wait.endsAt).toISOString() : null;
+function limitResetTime(wait: ProviderWait | QueuedWait): string | null {
+  return "endsAt" in wait && wait.endsAt !== null ? new Date(wait.endsAt).toISOString() : null;
 }
 
 const LOW_MEMORY_NOTE =

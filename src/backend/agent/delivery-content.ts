@@ -201,13 +201,27 @@ export interface ShownReport {
 
 export const TASK_HOLD_REASON = {
   "task-limit": "waits for a free thread",
-  "agent-restarting": "waits for the agent to restart",
+  "agent-restarting": "waits for the agent to restart, which happens by itself when the running tasks end",
   "usage-limit": "waits for the usage limit to end",
   "server-busy": "waits for a free place on the computer",
   "agent-busy": "waits for other work of this agent",
   "one-turn": "waits for the other conversations of this agent, which run one at a time",
   "sign-in": "waits for the user to sign in to the provider",
 } as const satisfies Record<AgentTaskHold, string>;
+
+export interface QueuedWait {
+  reason: AgentTaskHold | "provider-restart";
+  endsAt: number | null;
+}
+
+export function queuedStepNote(wait: QueuedWait | null): string {
+  if (!wait)
+    return "This step waits in the agent's queue, and OpenBot has no reason for the wait. A queued step normally starts by itself, so do not run it again now.";
+  if (wait.reason === "sign-in")
+    return `This step ${TASK_HOLD_REASON["sign-in"]}. Tell the user to sign in. The step starts by itself after that, so do not run it again.`;
+  const hold = wait.reason === "provider-restart" ? "agent-restarting" : wait.reason;
+  return `This step ${TASK_HOLD_REASON[hold]}. It starts by itself after that, so do not run it again. Tell the user that it waits and why.`;
+}
 
 export interface OpenThreadNote {
   taskId: string;
