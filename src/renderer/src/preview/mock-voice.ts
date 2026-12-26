@@ -4,7 +4,6 @@ import {
   DEFAULT_VOICE_SETTINGS,
   type DictationKeyProvider,
   ELEVENLABS_VOICE_MODEL_ID,
-  type GeminiLiveEvent,
   isLocalSpeechModelId,
   isLocalVoiceModelId,
   LOCAL_SPEECH_MODEL_IDS,
@@ -32,9 +31,7 @@ export interface MockVoiceOptions {
   voiceModelsReady?: readonly VoiceModelId[];
   voiceSettings?: VoiceSettings;
   speechModelReady?: boolean;
-  xaiKeySaved?: boolean;
   speechSettings?: SpeechSettings;
-  voiceServer?: VoiceServerSettings | null;
 }
 
 const MOCK_SERVER_MODELS: VoiceServerModels = {
@@ -97,13 +94,12 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
     localSpeechStatuses.get(modelId) ?? missingSpeech(modelId);
   const speechListeners = new Set<Listener<SpeechModelStatus>>();
   let speechTransfer: { modelId: LocalSpeechModelId; settle: (status: SpeechModelStatus) => void } | null = null;
-  let server: VoiceServerSettings | null = clone(options.voiceServer ?? null);
+  let server: VoiceServerSettings | null = null;
   const serverListeners = new Set<Listener<VoiceServerSettings | null>>();
   const liveListeners = new Set<Listener<VoiceLiveEvent>>();
   const liveAnswerers = new Map<string, RTCPeerConnection>();
-  const geminiListeners = new Set<Listener<GeminiLiveEvent>>();
   let geminiKeySaved = false;
-  let xaiKeySaved = options.xaiKeySaved ?? false;
+  let xaiKeySaved = false;
   const keySaved = (provider: SpeechKeyProvider) =>
     provider === "xai" ? xaiKeySaved : ready.has(ELEVENLABS_VOICE_MODEL_ID);
   const speechStatus = (): SpeechModelStatus => {
@@ -339,10 +335,7 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
     },
     askGeminiLive: async () => undefined,
     stopGeminiLive: async () => undefined,
-    onGeminiLiveEvent: (listener) => {
-      geminiListeners.add(listener);
-      return () => geminiListeners.delete(listener);
-    },
+    onGeminiLiveEvent: () => () => undefined,
   };
   return { voice };
 }
