@@ -65,6 +65,7 @@ import {
   routineThreadTurnEvent,
   routineThreadTurnToCurrent,
 } from "./routine-thread-turn-v1";
+import { type RunningTurnStepsEvent, runningTurnStepsEvent } from "./running-turn-steps-v1";
 import { type SidebarFoldersEvent, sidebarFoldersEvent } from "./sidebar-folders-v1";
 import { type SidebarPinsEvent, sidebarPinsEvent } from "./sidebar-pins-v1";
 import { type SkillsEvent, skillsEvent } from "./skills-events-v1";
@@ -99,6 +100,7 @@ export type OptionalTeamEvent =
   | AgentTasksEvent
   | AgentTaskConversationChangeEvent
   | AgentTaskStepEvent
+  | RunningTurnStepsEvent
   | AgentWaitsInvalidatedEvent
   | ChannelEvent
   | DashboardEvent
@@ -171,6 +173,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     browserUserControlEvent(value) ??
     (options?.routineCards ? routineCardTaskEvent(value) : agentTasksEvent(value)) ??
     agentTaskStepEvent(value) ??
+    runningTurnStepsEvent(value) ??
     agentWaitsInvalidatedEvent(value) ??
     channelEvent(value) ??
     dashboardEvent(value) ??
@@ -232,4 +235,28 @@ export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {
   return event.type === "quiet-turn-completed"
     ? { ...event, type: "turn-completed" as const, quiet: true as const }
     : event;
+}
+
+const SCALAR_EVENT_TYPES_WITHOUT_MESSAGE_EXTENSIONS: ReadonlySet<string> = new Set([
+  "conversation-delta",
+  "agent-task-conversation-delta",
+  "turn-progress",
+  "turn-started",
+  "team-presence",
+  "usage-changed",
+  "agent-input-resolved",
+  "browser-takeover-resolved",
+  "prompt-suggestion",
+  "conversation-invalidated",
+  "queue-invalidated",
+  "waits-invalidated",
+  "agent-thread-reads-changed",
+  "agent-access-changed",
+  "browser-changed",
+  "browser-control-changed",
+  "browser-user-control-changed",
+]);
+
+export function eventSkipsMessageExtensions(type: string): boolean {
+  return SCALAR_EVENT_TYPES_WITHOUT_MESSAGE_EXTENSIONS.has(type);
 }

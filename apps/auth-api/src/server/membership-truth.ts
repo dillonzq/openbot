@@ -3,7 +3,7 @@ import { Effect, Option, Schema } from "effect";
 import type { HostState } from "./host-state-object";
 import type { HostTruthMembersAnswer, HostTruthMembershipAnswer } from "./host-truth-object";
 import { primaryD1 } from "./observed-d1";
-import { locationTruthAnswerCache, type TruthAnswerCache } from "./truth-answer-cache";
+import { locationTruthAnswerCache } from "./truth-answer-cache";
 import { countTruthLater, type TruthCounterBindings } from "./truth-counters";
 
 type MembershipTruthMode = "compare" | "read";
@@ -17,7 +17,11 @@ interface MembershipTruthBindings extends TruthCounterBindings {
 type ActiveMembership = { readonly membership_id: string; readonly role: RemoteMemberRole };
 
 type MembershipTruthAnswer =
-  | { readonly state: "valid"; readonly membership: ActiveMembership | null }
+  | {
+      readonly state: "valid";
+      readonly membership: ActiveMembership | null;
+      readonly hostBookmark: string | null;
+    }
   | { readonly state: "unavailable" };
 
 type MembersAnswer =
@@ -39,7 +43,6 @@ export interface MembershipTruth {
 interface MembershipTruthOptions {
   readonly repair: (hostId: string, now: number) => Effect.Effect<void>;
   readonly schedule: ((work: Effect.Effect<void>) => void) | null;
-  readonly cache?: TruthAnswerCache;
 }
 
 type ObjectReply<Answer = HostTruthMembershipAnswer> = Answer | { readonly state: "slow" | "failed" };
@@ -88,15 +91,6 @@ const sharedCache = locationTruthAnswerCache();
 function membershipTruthMode(value: string | undefined): MembershipTruthMode | null {
   const mode = value?.trim();
   return mode === "compare" || mode === "read" ? mode : null;
-}
-
-function countLater(
-  bindings: TruthCounterBindings,
-  database: D1Database,
-  now: number,
-  kind: string,
-): Effect.Effect<void> {
-  return countTruthLater(bindings, database, "host", now, [kind]);
 }
 
 function objectCall<Answer>(call: () => Promise<Answer>): Effect.Effect<ObjectReply<Answer>> {
@@ -155,7 +149,6 @@ export function membershipTruth(
   const mode = membershipTruthMode(bindings.MEMBERSHIP_TRUTH_MODE);
   const namespace = bindings.HOST_STATE;
   if (!mode || !namespace) return null;
-  const cache = options.cache ?? sharedCache;
   const askObject = (hostId: string, userId: string) =>
     objectCall(async () => await namespace.get(namespace.idFromName(hostId)).readTruthMembership(userId));
   const askMembers = (hostId: string) =>
@@ -167,7 +160,8 @@ export function membershipTruth(
     options.schedule(work);
     return Effect.void;
   };
-  const count = (kind: string, now: number) => later(countLater(bindings, bindings.DB, now, `membership.${kind}`));
+  const count = (kind: string, now: number) =>
+    later(countTruthLater(bindings, bindings.DB, "host", now, [`membership.${kind}`]));
 
   const compare = (hostId: string, userId: string, expected: ActiveMembership | null, now: number) => {
     options.schedule?.(
@@ -197,18 +191,15 @@ export function membershipTruth(
         ? yield* options.repair(hostId, now).pipe(Effect.andThen(askObject(hostId, userId)))
         : first;
     if (reply.state === "valid" || reply.state === "deleted") {
-      const answer: MembershipTruthAnswer = {
-        state: "valid",
-        membership: reply.state === "valid" ? reply.membership : null,
-      };
-      yield* later(cache.put(key, JSON.stringify(answer), now));
+      const membership = reply.state === "valid" ? reply.membership : null;
+      yield* later(sharedCache.put(key, JSON.stringify({ state: "valid", membership }), now));
       yield* count("read.object", now);
-      return answer;
+      return { state: "valid", membership, hostBookmark: reply.state === "valid" ? reply.host_bookmark : null };
     }
-    const cached = fallback === "cache" ? yield* cache.get(key, now, MEMBERSHIP_ANSWER_MAX_AGE_MS) : null;
+    const cached = fallback === "cache" ? yield* sharedCache.get(key, now, MEMBERSHIP_ANSWER_MAX_AGE_MS) : null;
     const found = cached === null ? null : Option.getOrNull(decodeCached(cached));
     yield* count(found ? "read.cache" : "read.unavailable", now);
-    return found ?? UNAVAILABLE;
+    return found ? { ...found, hostBookmark: null } : UNAVAILABLE;
   });
 
   const members = Effect.fn("MembershipTruth.members")(function* (
