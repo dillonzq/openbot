@@ -429,7 +429,7 @@ export const messages = {
   "error.backend.mcpAppReconnect":
     "ChatGPT 上的 {name} 要求你重新登录。请在 ChatGPT 上重新连接 {name}，然后再次询问助手。",
   "error.backend.mcpAppNeedsAccess":
-    "助手没有所需的 ChatGPT 上 {name} 的访问权限。请在 ChatGPT 上连接 {name}，然后再次询问助手。",
+    "助手没有访问 ChatGPT 上 {name} 所需的权限。请在 ChatGPT 上连接 {name}，然后再次询问助手。",
   "error.backend.mcpAppAutoReview":
     "助手的访问权限为“先询问”或“完全访问”时，该 ChatGPT 应用无法运行。该应用需要 Codex 的自动审批审核，OpenBot 暂不支持。你可以在助手设置中把访问权限改为“仅限工作区”，然后再次询问助手。",
   "error.backend.mcpServerSignInPage":
