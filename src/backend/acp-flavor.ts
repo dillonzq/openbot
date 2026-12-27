@@ -30,6 +30,7 @@ import {
 import { type InventedPromptMatch, matchAntigravityPrompt } from "./invented-prompt";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
+import { type AcpOwnWork, VIBE_OWN_WORK } from "./vibe-background-work";
 
 interface AcpRetryAttempts {
   readonly attempt: number;
@@ -119,7 +120,6 @@ export interface AcpFlavor {
     item(kind: GeneratedMediaKind, call: ThreadItem, content: unknown): ThreadItem;
     permitted(request: { _meta?: unknown; title?: string | null }): GeneratedMediaKind | null;
   };
-  clientInfo?: { name: string; title: string; version: string };
   sessionNotFound?(error: RequestError, sessionId: string): boolean | null;
   authRequiredSignsOut?: boolean;
   sessionSignInRefusal?(argv: readonly string[], pid: number, since: number): "ended" | "unreachable" | null;
@@ -208,6 +208,7 @@ export interface AcpFlavor {
   subagentUsage?(argv: readonly string[], sessionId: string): readonly DynamicRecord[];
   effortCategories?: readonly string[];
   promptMediaBase64Bytes?: number;
+  refusesDamagedPictures?: true;
   modelHearsAudio?(modelId: string): boolean;
   sessionProcesses?: true;
   modelsLoadWithSession?: true;
@@ -256,6 +257,7 @@ export interface AcpFlavor {
   holdsTurnWhileAsking?: true;
   restartNoticeOnReload?: true;
   selfWakeTools?: RegExp;
+  ownWork?: AcpOwnWork;
   messagePerId?: true;
   resendsAnswer?: true;
   childSessionUpdates?: true;
@@ -277,6 +279,7 @@ export interface AcpFlavor {
   stallMovesToBackup?: true;
   openToolStallMs?: number;
   runsCommand?: (step: ThreadItem) => boolean;
+  awaitedCommandStallMs?: number;
   startsSubagent?: (update: SessionUpdate) => boolean;
   subagentTools?: readonly string[];
   mcpServersPerDirectory?: true;
@@ -356,7 +359,7 @@ interface AcpUserRequest {
 
 export const PARTIAL_LIST_RECHECK_MS = 5_000;
 
-export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
+export const ACP_WORK_HOLD_MAX_MS = 4 * 60 * 60_000;
 
 const logger = createOpenBotLogger("acp-client");
 
@@ -639,13 +642,8 @@ const hermesFlavorTurnFailure: NonNullable<AcpFlavor["turnFailure"]> = (
 ) => hermesTurnFailure(error, detail, redact, answer, label);
 
 function hermesGatewayLost(error: unknown): boolean {
-  return (
-    error instanceof RequestError &&
-    error.code === -32603 &&
-    isRecord(error.data) &&
-    typeof error.data.details === "string" &&
-    /^Gateway disconnected\b/u.test(error.data.details)
-  );
+  const detail = hermesInternalDetail(error);
+  return detail !== null && /^Gateway disconnected\b/u.test(detail);
 }
 
 function hermesOpenWaitEnded(error: unknown): boolean {
@@ -677,12 +675,7 @@ function hermesNotReadyAtStart(error: unknown): boolean {
 }
 
 function hermesRefusal(error: unknown): boolean {
-  return (
-    error instanceof RequestError &&
-    error.code === -32603 &&
-    isRecord(error.data) &&
-    error.data.details === "invalid_params"
-  );
+  return hermesInternalDetail(error) === "invalid_params";
 }
 
 function kimiStaleSession(error: unknown): boolean {
@@ -695,21 +688,11 @@ function kimiStaleSession(error: unknown): boolean {
 }
 
 function hermesSessionBusy(error: unknown): boolean {
-  return (
-    error instanceof RequestError &&
-    error.code === -32603 &&
-    isRecord(error.data) &&
-    error.data.details === "session_busy"
-  );
+  return hermesInternalDetail(error) === "session_busy";
 }
 
 function hermesRevisionConflict(error: unknown): boolean {
-  return (
-    error instanceof RequestError &&
-    error.code === -32603 &&
-    isRecord(error.data) &&
-    error.data.details === "revision_conflict"
-  );
+  return hermesInternalDetail(error) === "revision_conflict";
 }
 
 const hermesReportedFailure: NonNullable<AcpFlavor["failureFromReply"]> = (answer, response, redact) => {
@@ -800,11 +783,9 @@ const HERMES_SESSION_MCP_SINCE = "0.22.3";
 
 const HERMES_TURN_STALL_MS = 12 * 60_000;
 
-export const HERMES_ACP_FLAVOR: AcpFlavor = {
+const HERMES_SHARED_FLAVOR: AcpFlavor = {
   turnStallMs: HERMES_TURN_STALL_MS,
-  loadInsteadOfResume: { missing: (response) => response.modes == null },
   reopenKeepsPrompts: true,
-  sessionNotFound: hermesSessionNotFound,
   lostTurns: HERMES_LOST_TURNS,
   sessionDeleteCommand: HERMES_SESSION_DELETE,
   refusesUntilRestart: hermesRefusal,
@@ -817,7 +798,6 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   listedModelRefused: hermesModelUnresolved,
   modelRefusalMayEnd: hermesModelRefusalMayEnd,
   confirmsUnlistedModel: hermesHidesUntilAccountCheck,
-  setupRequired: hermesContextTooSmall,
   mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
   mcpToolCallLimitMs: HERMES_EDITOR_MCP_CALL_LIMIT_MS,
   sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
@@ -825,17 +805,24 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   openWaitEnded: hermesOpenWaitEnded,
   setsConfigOnlyOnChange: true,
   resendsAnswer: true,
-  subagentTools: ["delegate_task"],
-  turnFailure: hermesFlavorTurnFailure,
-  failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
-  failureFromReply: hermesReportedFailure,
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
   stallMovesToBackup: true,
   replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
+};
+
+export const HERMES_ACP_FLAVOR: AcpFlavor = {
+  ...HERMES_SHARED_FLAVOR,
+  loadInsteadOfResume: { missing: (response) => response.modes == null },
+  sessionNotFound: hermesSessionNotFound,
+  setupRequired: hermesContextTooSmall,
+  subagentTools: ["delegate_task"],
+  turnFailure: hermesFlavorTurnFailure,
+  failureCause: hermesFailureCause,
+  failureFromReply: hermesReportedFailure,
 };
 
 const CURSOR_CONNECTION_STALLED = String.raw`Connection stalled(?: repeatedly)?|HTTP/2 keepalive ping timed out after \d+ms`;
@@ -913,6 +900,8 @@ const KIMI_TASK_TURNS: AcpTaskTurns = {
   toolCallKey: (toolCallId) => toolCallId.replace(KIMI_CODE_TOOL_CALL_TURN, ""),
 };
 
+const KIMI_BACKGROUND_TURNS_SENT_SINCE = { tasks: "2.11.0", jobs: "2.11.0" };
+
 function kimiUnknownSession(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -951,6 +940,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   staleSession: kimiStaleSession,
   unsentBackgroundTurns: true,
   unsentTaskTurns: KIMI_TASK_TURNS,
+  backgroundTurnsSentSince: KIMI_BACKGROUND_TURNS_SENT_SINCE,
   messagePerId: true,
 };
 
@@ -983,6 +973,7 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   probeCloseDelayMs: 5_000,
   sessionProcesses: true,
   bridgeToolsWithoutCard: true,
+  ownWork: VIBE_OWN_WORK,
   retryNotice: vibeRetryNotice,
   turnStallMs: 13 * 60_000,
   openToolStallMs: 30 * 60_000,
@@ -1159,28 +1150,8 @@ function startsKiroSubagent(update: SessionUpdate): boolean {
 
 const CUSTOM_HERMES_FLAVOR: AcpFlavor = {
   ...CUSTOM_ACP_FLAVOR,
-  turnStallMs: HERMES_TURN_STALL_MS,
-  reopenKeepsPrompts: true,
+  ...HERMES_SHARED_FLAVOR,
   sessionNotFound: (error, sessionId) => hermesSessionNotFound(error) ?? ompSessionNotFound(error, sessionId),
-  lostTurns: HERMES_LOST_TURNS,
-  sessionDeleteCommand: HERMES_SESSION_DELETE,
-  refusesUntilRestart: hermesRefusal,
-  lostServerUntilRestart: hermesGatewayLost,
-  notReadyAtStart: hermesNotReadyAtStart,
-  sessionBusy: hermesSessionBusy,
-  restartsWhenStopStaysBusy: true,
-  configConflict: hermesRevisionConflict,
-  modelNotOffered: hermesUnlistedModelRefused,
-  listedModelRefused: hermesModelUnresolved,
-  modelRefusalMayEnd: hermesModelRefusalMayEnd,
-  confirmsUnlistedModel: hermesHidesUntilAccountCheck,
-  mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
-  mcpToolCallLimitMs: HERMES_EDITOR_MCP_CALL_LIMIT_MS,
-  sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
-  mcpListedBeforeOpenReply: true,
-  openWaitEnded: hermesOpenWaitEnded,
-  setsConfigOnlyOnChange: true,
-  resendsAnswer: true,
   turnFailure: (
     error,
     detail,
@@ -1196,15 +1167,8 @@ const CUSTOM_HERMES_FLAVOR: AcpFlavor = {
     answer,
   ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer, label), label),
   failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
-  failureReport: HERMES_FAILURE_SUMMARY,
   failureFromReply: (answer, response, redact) =>
     customReportedFailure(answer, response, redact) ?? hermesReportedFailure(answer, response, redact),
-  emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
-  stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
-  stallMovesToBackup: true,
-  replyReasoningBlock: HERMES_REPLY_REASONING_BLOCK,
-  catalogAsMcpTools: true,
-  quietAnswerMarker: true,
 };
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
@@ -1222,6 +1186,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     staleSession: kimiStaleSession,
     unsentBackgroundTurns: true,
     unsentTaskTurns: KIMI_TASK_TURNS,
+    backgroundTurnsSentSince: KIMI_BACKGROUND_TURNS_SENT_SINCE,
     messagePerId: true,
   },
   copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000, untrustedReadPaths: copilotReadPaths },

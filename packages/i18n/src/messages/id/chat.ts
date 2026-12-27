@@ -216,6 +216,10 @@ export const messages = {
   "chat.googleAppsStop.limitMember": "Minta pemilik atau admin menaikkan batas, atau tunggu hingga bulan depan.",
   "chat.googleAppsStop.credits":
     "Gmail, Google Kalender, dan Google Drive memerlukan kredit setelah {free} panggilan gratis per bulan habis.",
+  "chat.googleAppsStop.creditsNoCount":
+    "Gmail, Google Kalender, dan Google Drive memerlukan kredit setelah panggilan gratis per bulan habis.",
+  "chat.googleAppsStop.search": "Satu pencarian dihitung sebagai {search} panggilan.",
+  "chat.googleAppsStop.resets": "Jatah panggilan gratis baru dimulai pada {date}.",
   "chat.googleAppsStop.balance": "Server ini memiliki {amount}.",
   "chat.googleAppsStop.creditsMember": "Minta pemilik atau admin membeli kredit.",
   "chat.googleAppsStop.thanks": "Terima kasih!",
@@ -564,7 +568,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "Buka {name} di Marketplace",
   "chat.suggestion.dismissed": "Saran {name} ditutup.",
   "chat.suggestion.undo": "Urungkan",
-  "chat.suggestion.localOnly": "Hubungkan {name} di OpenBot pada komputer Anda sendiri.",
   "chat.suggestion.unavailable": "Server ini tidak dapat menghubungkan {name}.",
   "chat.suggestion.notAllowed": "Hanya pemilik server atau admin yang dapat menghubungkan {name}.",
   "chat.mcpSignIn.signIn": "Masuk",

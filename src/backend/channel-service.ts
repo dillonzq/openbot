@@ -181,7 +181,6 @@ const ROUTING_RECENT_MESSAGES = 5;
 const ROUTING_TEXT_CHARACTERS = 600;
 const ROUTING_REQUEST_BYTES = 20_000;
 const ROUTING_PROMPT_CHARACTERS = 120_000;
-const HANDOFF_TURN_LIMIT = 1_000;
 const QUEUE_START_NOTICE_MS = 60_000;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
 const OPEN_WORK_ROUTING =
@@ -208,7 +207,6 @@ const RoutingDecision = Schema.Union([
   SelectedOpenWork,
   NoAnswer,
   Schema.Struct({ agentId: Schema.NonEmptyString }),
-  Schema.Struct({ question: Schema.String }),
 ]);
 const decodeRoutingDecision = Schema.decodeUnknownResult(RoutingDecision, { onExcessProperty: "error" });
 
@@ -254,6 +252,12 @@ export function channelHandoffSenderAgentId(request: ChannelMessage): string | n
 export function channelHandoffSenderTaskId(request: ChannelMessage): string | null {
   return "senderTaskId" in request && isString(request.senderTaskId) && request.senderTaskId
     ? request.senderTaskId
+    : null;
+}
+
+export function channelHandoffSenderTurnId(request: ChannelMessage): string | null {
+  return "senderTurnId" in request && isString(request.senderTurnId) && request.senderTurnId
+    ? request.senderTurnId
     : null;
 }
 
@@ -307,12 +311,10 @@ export class ChannelService {
   readonly #pumps = new Map<string, Fiber.Fiber<void>>();
   readonly #commands = new Map<string, Deferred.Deferred<void>>();
   readonly #commandFibers = new Set<Fiber.Fiber<Channel | void, ChannelOperationError | MessageDeleteRefused>>();
-  readonly #interrupts = new Set<Fiber.Fiber<void>>();
   readonly #events = new Set<Fiber.Fiber<void>>();
   readonly #summaries = new Map<string, Fiber.Fiber<void>>();
   #stopped = false;
   readonly #wakeAgain = new Set<string>();
-  readonly #handoffTurns = new Map<string, string>();
   readonly #resourceQueue = new Set<string>();
   readonly #heldBehind = new Map<string, Set<string>>();
   readonly #waitingForAgents = new Set<string>();
@@ -402,29 +404,12 @@ export class ChannelService {
 
   readonly handoff = Effect.fn("ChannelService.handoff")(function* (
     this: ChannelService,
-    input: {
-      operationId: string;
-      channelId: string;
-      senderAgentId: string;
-      text: string;
-      recipientAgentIds: string[];
-      sourcePaths: string[];
-      senderTaskId?: string;
-      senderTurnId?: string;
-      historyScope?: ChannelHistoryScopeInput;
-    },
+    input: Omit<ChannelHandoffCommand, "type">,
   ) {
     const command: ChannelHandoffCommand = {
+      ...input,
       type: "handoff",
-      operationId: input.operationId,
-      channelId: input.channelId,
-      text: input.text,
       recipientAgentIds: [...new Set(input.recipientAgentIds)],
-      sourcePaths: input.sourcePaths,
-      senderAgentId: input.senderAgentId,
-      ...(input.senderTaskId ? { senderTaskId: input.senderTaskId } : {}),
-      ...(input.senderTurnId ? { senderTurnId: input.senderTurnId } : {}),
-      ...(input.historyScope ? { historyScope: input.historyScope } : {}),
     };
     const actor = this.agentActor(input.senderAgentId);
     return yield* this.#serialize(
@@ -432,18 +417,6 @@ export class ChannelService {
       Effect.suspend(() => this.apply(command, actor)),
     );
   });
-
-  handoffTurnId(requestMessageId: string): string | null {
-    return this.#handoffTurns.get(requestMessageId) ?? null;
-  }
-
-  #rememberHandoffTurn(requestMessageId: string, turnId: string): void {
-    this.#handoffTurns.set(requestMessageId, turnId);
-    for (const oldest of this.#handoffTurns.keys()) {
-      if (this.#handoffTurns.size <= HANDOFF_TURN_LIMIT) break;
-      this.#handoffTurns.delete(oldest);
-    }
-  }
 
   readonly postNote = Effect.fn("ChannelService.postNote")(function* (
     this: ChannelService,
@@ -1384,7 +1357,7 @@ export class ChannelService {
     if (command.type !== "stop") yield* this.#settleUnconfirmedStarts(channel.id, affected);
     yield* this.wake(channel.id);
     return result;
-  }).bind(this);
+  });
 
   #draftTasks(
     channelId: string,
@@ -1514,12 +1487,15 @@ export class ChannelService {
       const others = rest.map((agentId) => scoped(this.newTask(current.id, id, text, agentId)));
       const message = this.message(current.id, task.id, { kind: "member", ...actor }, text, id);
       if (committed) message.message.attachments = committed.attachments;
-      const request = command.senderTaskId ? { ...message, senderTaskId: command.senderTaskId } : message;
+      const request = {
+        ...message,
+        ...(command.senderTaskId ? { senderTaskId: command.senderTaskId } : {}),
+        ...(command.senderTurnId ? { senderTurnId: command.senderTurnId } : {}),
+      };
       return yield* channelSync(() =>
         this.store.update(current, { messages: [request], tasks: [task, ...others] }, operationId),
       );
     }).pipe(Effect.onExit((exit) => this.#finishTransfers(committed, Exit.isSuccess(exit))));
-    if (command.senderTurnId) this.#rememberHandoffTurn(id, command.senderTurnId);
     this.publish(channel.id);
     yield* this.wake(channel.id);
     return result;
@@ -1913,7 +1889,7 @@ export class ChannelService {
           )
             .filter(
               (item) =>
-                item.id !== task?.requestMessageId &&
+                item.id !== task.requestMessageId &&
                 (inScope === null || inScope(item)) &&
                 item.sequence > Math.max(summary.throughSequence, reset) &&
                 !isMemberThinking(item),
@@ -2024,20 +2000,14 @@ export class ChannelService {
           channel = channelResult(yield* Effect.result(channelSync(() => this.store.get(channelId))));
           let decision: typeof RoutingDecision.Type;
           let keys: string[] | null = null;
+          const leadTakes = (message: string, details: DynamicRecord = {}) => {
+            logger.warn(message, { channelId, provider: lead.provider, model: lead.model, ...details });
+            return { agentId: lead.id };
+          };
           if (timedOut) {
-            logger.warn("A routing turn did not answer in time, so the lead takes the request.", {
-              channelId,
-              provider: lead.provider,
-              model: lead.model,
-            });
-            decision = { agentId: lead.id };
+            decision = leadTakes("A routing turn did not answer in time, so the lead takes the request.");
           } else if (usedTool) {
-            logger.warn("A routing turn tried to use a tool, so the lead takes the request.", {
-              channelId,
-              provider: lead.provider,
-              model: lead.model,
-            });
-            decision = { agentId: lead.id };
+            decision = leadTakes("A routing turn tried to use a tool, so the lead takes the request.");
           } else if (leadCannotRoute) {
             logger.info("No member's model routed for a lead that cannot route, so the lead takes the request.", {
               channelId,
@@ -2047,12 +2017,7 @@ export class ChannelService {
             decision = { agentId: lead.id };
           } else if (unexplained && Result.isFailure(generated)) {
             this.hooks.routingFailed?.({ channelId, taskId: task.id, lead, error: generated.failure.cause });
-            logger.warn("A routing turn failed with no known cause, so the lead takes the request.", {
-              channelId,
-              provider: lead.provider,
-              model: lead.model,
-            });
-            decision = { agentId: lead.id };
+            decision = leadTakes("A routing turn failed with no known cause, so the lead takes the request.");
           } else {
             try {
               const answer = extractJsonObject(response);
@@ -2063,15 +2028,11 @@ export class ChannelService {
               decision = decoded.success;
             } catch (error) {
               if (!(error instanceof StructuredOutputError)) throw error;
-              logger.warn("A routing answer was unreadable, so the lead takes the request.", {
-                channelId,
-                provider: lead.provider,
-                model: lead.model,
+              decision = leadTakes("A routing answer was unreadable, so the lead takes the request.", {
                 reason: error.message,
                 characters: response.length,
                 fields: keys ? keys.slice(0, 8).map((key) => key.slice(0, 40)) : [],
               });
-              decision = { agentId: lead.id };
             }
           }
           const members = this.eligibleMembers(channel);
@@ -2129,11 +2090,9 @@ export class ChannelService {
             for (const { ownerAgentId } of continued)
               if (ownerAgentId)
                 channelResult(yield* Effect.result(channelSync(() => this.requireMember(channel, ownerAgentId))));
-            const source = task
-              ? channelResult(
-                  yield* Effect.result(channelSync(() => this.store.message(channelId, task.requestMessageId))),
-                )
-              : null;
+            const source = channelResult(
+              yield* Effect.result(channelSync(() => this.store.message(channelId, task.requestMessageId))),
+            );
             const channelTasks = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId))));
             const affected = [...continued, ...otherParts].flatMap((item) => descendants(channelTasks, item.id));
             const freshBudget = requestPerson(source) !== null;
@@ -2199,12 +2158,7 @@ export class ChannelService {
             if (first) decision = { agentIds: [first, ...others] };
           }
           if ("taskId" in decision || "taskIds" in decision) {
-            logger.warn("A routing answer named no open task with an owner, so the lead takes the request.", {
-              channelId,
-              provider: lead.provider,
-              model: lead.model,
-            });
-            decision = { agentId: lead.id };
+            decision = leadTakes("A routing answer named no open task with an owner, so the lead takes the request.");
           }
           const eligible = members.filter(usable);
           const tags = chatTagReferences(task.instruction);
@@ -2235,22 +2189,20 @@ export class ChannelService {
                 ? [lead.id]
                 : "idle" in decision
                   ? named
-                  : "question" in decision
-                    ? [lead.id]
-                    : "agentId" in decision
-                      ? [agentOf(decision.agentId)]
-                      : decision.agentIds.map(agentOf),
+                  : "agentId" in decision
+                    ? [agentOf(decision.agentId)]
+                    : decision.agentIds.map(agentOf),
             ),
           ];
           const chosen = picked.filter((agentId) => eligible.includes(agentId));
           if (!chosen.length && members.includes(lead.id)) {
-            logger.warn("A routing answer named no member who can take work, so the lead takes the request.", {
-              channelId,
-              provider: lead.provider,
-              model: lead.model,
-              named: picked.length,
-            });
-            chosen.push(lead.id);
+            const fallback = leadTakes(
+              "A routing answer named no member who can take work, so the lead takes the request.",
+              {
+                named: picked.length,
+              },
+            );
+            chosen.push(fallback.agentId);
           }
           const [owner, ...rest] = chosen;
           if (!owner) {
@@ -2425,8 +2377,8 @@ export class ChannelService {
             ),
           );
         if (this.#deletedChannels.has(channelId)) return;
-        const latest = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId)))).find(
-          (item) => item.id === task.id,
+        const latest = channelResult(
+          yield* Effect.result(channelSync(() => this.store.task(channelId, task.id) ?? undefined)),
         );
         if (
           !latest ||
@@ -2472,7 +2424,7 @@ export class ChannelService {
         yield* this.#releaseHeldAgents([assignment.agentId]);
       }
     }
-  }).bind(this);
+  });
 
   readonly #requestAttachmentPaths = Effect.fn("ChannelService.requestAttachmentPaths")(function* (
     this: ChannelService,
@@ -2620,6 +2572,13 @@ export class ChannelService {
 
   runsRoutine(deliveryId: string): boolean {
     return this.#routineRequestOf(deliveryId) !== null;
+  }
+
+  runsRoutineWithoutPerson(deliveryId: string): boolean {
+    const assignment = this.store.assignmentForDelivery(deliveryId);
+    const task = assignment && this.store.task(assignment.channelId, assignment.taskId);
+    if (!task || !this.runsRoutine(deliveryId)) return false;
+    return requestPerson(this.store.message(task.channelId, task.requestMessageId)) === null;
   }
 
   fromScheduledRun(deliveryId: string): boolean {
@@ -3006,7 +2965,7 @@ export class ChannelService {
   deliveryUncertain(deliveryId: string): void {
     const assignment = this.store.assignmentForDelivery(deliveryId);
     if (!assignment || !activeAssignment(assignment)) return;
-    const task = this.store.tasks(assignment.channelId).find((item) => item.id === assignment.taskId);
+    const task = this.store.task(assignment.channelId, assignment.taskId);
     if (task?.revision === assignment.taskRevision) {
       this.store.update(this.store.get(assignment.channelId), {
         tasks: [
@@ -3040,9 +2999,7 @@ export class ChannelService {
         const context = assignment.deliveryId
           ? this.mailbox.getDelivery(assignment.deliveryId)
           : this.mailbox.deliveryForKey(`channel-assignment:${assignment.id}`);
-        const task = (yield* channelSync(() => this.store.tasks(channelId))).find(
-          (item) => item.id === assignment.taskId,
-        );
+        const task = yield* channelSync(() => this.store.task(channelId, assignment.taskId) ?? undefined);
         if (context && !assignment.deliveryId) {
           assignment = { ...assignment, deliveryId: context.delivery.id };
           yield* channelSync(() => this.store.update(this.store.get(channelId), { assignments: [assignment] }));
@@ -3070,7 +3027,7 @@ export class ChannelService {
       this.publish(channelId);
     }
     yield* this.wake();
-  }).bind(this);
+  });
 
   readonly settleAgentDeliveries = Effect.fn("ChannelService.settleAgentDeliveries")(function* (
     this: ChannelService,
@@ -3088,15 +3045,11 @@ export class ChannelService {
           .map((assignment) => assignment.id);
         let settled = false;
         for (const assignmentId of assignmentIds) {
-          const assignment = (yield* channelSync(() => this.store.assignments(channelId))).find(
-            (item) => item.id === assignmentId,
-          );
+          const assignment = yield* channelSync(() => this.store.assignment(channelId, assignmentId));
           if (!assignment?.deliveryId || !activeAssignment(assignment)) continue;
           const context = this.mailbox.getDelivery(assignment.deliveryId);
           if (!context || ["queued", "starting", "running"].includes(context.delivery.status)) continue;
-          const task = (yield* channelSync(() => this.store.tasks(channelId))).find(
-            (item) => item.id === assignment.taskId,
-          );
+          const task = yield* channelSync(() => this.store.task(channelId, assignment.taskId) ?? undefined);
           yield* this.#settleUnrunAssignment(channelId, assignment, context, task);
           settled = true;
         }
@@ -3193,7 +3146,7 @@ export class ChannelService {
       channelFacts: history.channelFacts,
       channelMemories: history.channelMemories,
     });
-    const current = (yield* channelSync(() => this.store.tasks(channel.id))).find((item) => item.id === task.id);
+    const current = yield* channelSync(() => this.store.task(channel.id, task.id));
     if (
       !current ||
       current.revision !== assignment.taskRevision ||
@@ -3209,7 +3162,7 @@ export class ChannelService {
       }),
     );
     return { threadId: context.threadId, text: history.text };
-  }).bind(this);
+  });
 
   #deliveredContext(
     channelId: string,
@@ -3271,9 +3224,7 @@ export class ChannelService {
     return Effect.gen({ self: this }, function* () {
       const assignment = yield* channelSync(() => this.store.assignmentForDelivery(deliveryId));
       if (!assignment || !activeAssignment(assignment)) return;
-      const task = (yield* channelSync(() => this.store.tasks(assignment.channelId))).find(
-        (item) => item.id === assignment.taskId,
-      );
+      const task = yield* channelSync(() => this.store.task(assignment.channelId, assignment.taskId));
       if (!task) return;
       const repeated = assignment.state === "running" && assignment.turnId === turnId;
       const prepared = this.#preparedChanges.get(deliveryId);
@@ -3310,15 +3261,7 @@ export class ChannelService {
         task.revision !== assignment.taskRevision ||
         (yield* channelSync(() => this.store.get(assignment.channelId))).archived
       ) {
-        const fiber = yield* Effect.forkIn(
-          this.interruptTasks(assignment.channelId, [task]).pipe(
-            Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause))),
-          ),
-          this.#scope,
-          { startImmediately: false },
-        );
-        this.#interrupts.add(fiber);
-        fiber.addObserver(() => this.#interrupts.delete(fiber));
+        yield* this.#forkEvent(this.interruptTasks(assignment.channelId, [task]), false);
       }
     });
   }
@@ -3420,11 +3363,11 @@ export class ChannelService {
     Effect.runSync(this.#forkEvent(operation));
   }
 
-  #forkEvent(operation: Effect.Effect<void, ChannelOperationError>): Effect.Effect<void> {
+  #forkEvent(operation: Effect.Effect<void, ChannelOperationError>, startImmediately = true): Effect.Effect<void> {
     return Effect.forkIn(
       operation.pipe(Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause)))),
       this.#scope,
-      { startImmediately: true },
+      { startImmediately },
     ).pipe(
       Effect.tap((fiber) =>
         Effect.sync(() => {
@@ -3443,7 +3386,7 @@ export class ChannelService {
       .filter((item) => item.agentId === agentId && item.turnId !== null)
       .at(-1);
     if (assignment?.state !== "completed") return undefined;
-    const task = this.store.tasks(channelId).find((item) => item.id === assignment.taskId);
+    const task = this.store.task(channelId, assignment.taskId);
     return task?.state === "completed" && task.revision === assignment.taskRevision ? assignment : undefined;
   }
 
@@ -3737,8 +3680,7 @@ export class ChannelService {
               ? (deliveryError ?? "The agent could not complete this task.")
               : state === "interrupted"
                 ? sourceText("error.backend.channelTaskStopped")
-                : // The owner of a routine's request reported that the run failed (`routine_report_failure`).
-                  (deliveryError ?? task.error),
+                : (deliveryError ?? task.error),
         });
         if (nextState === "completed" && task.rootTaskId === task.id)
           updated.push(
@@ -4680,7 +4622,7 @@ export class ChannelService {
           : "The assigned member will return a result in this chat. End your turn while waiting for required results."
       } ${CHANNEL_LANGUAGE_RULE}`,
     };
-  }).bind(this);
+  });
 
   readonly #releaseQuestions = Effect.fn("ChannelService.releaseQuestions")(function* (
     this: ChannelService,
@@ -4816,14 +4758,8 @@ export class ChannelService {
       return false;
     }
     this.#summarizeAhead(channelId, { agent, budget });
-    if (
-      (yield* channelSync(() => this.store.tasks(channelId))).find((item) => item.id === task.id)?.revision !==
-      task.revision
-    )
-      return true;
-    const current = (yield* channelSync(() => this.store.assignments(channelId))).find(
-      (item) => item.id === assignment.id,
-    );
+    if ((yield* channelSync(() => this.store.task(channelId, task.id)))?.revision !== task.revision) return true;
+    const current = yield* channelSync(() => this.store.assignment(channelId, assignment.id));
     if (current?.state !== "running") return false;
     yield* channelSync(() =>
       this.store.update(this.store.get(channelId), { assignments: [{ ...current, pendingRevision: task.revision }] }),
@@ -4846,14 +4782,8 @@ export class ChannelService {
     const { deliveryId } = current;
     if (outcome === "accepted" && samePerson && deliveryId)
       yield* channelSync(() => this.#markFromChrome(deliveryId, current.agentId, task, request));
-    if (
-      (yield* channelSync(() => this.store.tasks(channelId))).find((item) => item.id === task.id)?.revision !==
-      task.revision
-    )
-      return true;
-    const latest = (yield* channelSync(() => this.store.assignments(channelId))).find(
-      (item) => item.id === assignment.id,
-    );
+    if ((yield* channelSync(() => this.store.task(channelId, task.id)))?.revision !== task.revision) return true;
+    const latest = yield* channelSync(() => this.store.assignment(channelId, assignment.id));
     if (!latest) {
       this.#steeringAssignments.delete(current.id);
       return false;
@@ -4865,9 +4795,7 @@ export class ChannelService {
           tasks: [{ ...task, state: "paused", error: sourceText("error.backend.channelSteerUnconfirmed") }],
         }),
       );
-      const ended = (yield* channelSync(() => this.store.assignments(channelId))).find(
-        (item) => item.id === assignment.id,
-      );
+      const ended = yield* channelSync(() => this.store.assignment(channelId, assignment.id));
       if (ended && activeAssignment(ended) && ended.pendingOutcome)
         yield* this.complete(channelId, turnId, ended.pendingOutcome);
       this.publish(channelId);
@@ -4944,14 +4872,8 @@ export class ChannelService {
           (yield* channelSync(() => this.store.context(channelId, assignment.agentId))).threadId,
         );
         if (terminal) {
-          yield* Effect.gen({ self: this }, function* () {
-            yield* Effect.raceFirst(interruption, terminal);
-          }).pipe(
-            Effect.ensuring(
-              Effect.sync(() => {
-                this.resolveAssignmentTerminal(assignment.id);
-              }),
-            ),
+          yield* Effect.raceFirst(interruption, terminal).pipe(
+            Effect.ensuring(Effect.sync(() => this.resolveAssignmentTerminal(assignment.id))),
           );
         } else {
           yield* interruption;
@@ -4968,7 +4890,7 @@ export class ChannelService {
         }
       }
     }
-  }).bind(this);
+  });
 
   private requireMember(channel: Channel, agentId: string): void {
     if (
@@ -4983,9 +4905,7 @@ export class ChannelService {
     assignmentId: string,
   ): Effect.Effect<void, ChannelOperationError> {
     return Effect.gen({ self: this }, function* () {
-      const assignment = (yield* channelSync(() => this.store.assignments(channelId))).find(
-        (item) => item.id === assignmentId,
-      );
+      const assignment = yield* channelSync(() => this.store.assignment(channelId, assignmentId));
       if (!assignment || !activeAssignment(assignment)) return;
       yield* Effect.callback<void>((resume) => {
         const resolve = () => resume(Effect.void);
@@ -5127,7 +5047,7 @@ export class ChannelService {
       const task = cancelled.get(taskId);
       if (!task || !activeAssignment(assignment) || deliveryId === null) continue;
       if (requestMessageId !== null && requestMessageId !== task.requestMessageId) continue;
-      if (deliveryId && this.mailbox.getDelivery(deliveryId)?.delivery.status !== "cancelled") {
+      if (this.mailbox.getDelivery(deliveryId)?.delivery.status !== "cancelled") {
         this.mailbox.cancelNow(agentId, deliveryId);
       }
       interrupted.push({ ...assignment, state: "interrupted" });
@@ -5196,14 +5116,9 @@ export class ChannelService {
     for (const { timer } of this.#startNoticeTimers.values()) clearTimeout(timer);
     this.#startNoticeTimers.clear();
     this.#heldStartTasks.clear();
-    yield* Fiber.awaitAll([
-      ...this.#events,
-      ...this.#pumps.values(),
-      ...this.#interrupts.values(),
-      ...this.#commandFibers.values(),
-    ]);
+    yield* Fiber.awaitAll([...this.#events, ...this.#pumps.values(), ...this.#commandFibers.values()]);
     yield* Scope.close(this.#scope, Exit.void);
-  }, Effect.uninterruptible).bind(this);
+  }, Effect.uninterruptible);
 }
 
 function routingRequest(text: string): string {

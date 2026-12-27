@@ -57,7 +57,6 @@ export const messages = {
   "mobile.emailAccounts.account.removeAlias": "移除 {address}",
   "mobile.emailAccounts.account.aliasInvalid": "請輸入電子郵件地址。",
   "mobile.emailAccounts.account.aliasTaken": "{address} 已在清單中。",
-  "mobile.emailAccounts.account.aliasLimit": "該電子郵件的別名數量已達上限。",
   "mobile.emailAccounts.account.catchAll": "從 {domain} 的任意地址傳送",
   "mobile.emailAccounts.account.aliasesFooter": "成員和助手可以從這些地址傳送郵件。",
   "mobile.emailAccounts.account.save": "儲存電子郵件",

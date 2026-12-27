@@ -607,7 +607,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "list_agents",
     description:
-      "List local agents: name, title, description (300 chars; read_agent: all), status, queuedMessages, queuedBecause, turnStartedAt, waitingFor (approval, answer, browser), waitingForAgents, lastActivityAt, openWaits. Changed files are not tracked.",
+      "List local agents: name, title, description (300 chars; read_agent: all), status, queuedMessages, queuedThreadMessages, queuedBecause, turnStartedAt, waitingFor (user), waitingForAgents, lastActivityAt, openWaits. No changed files are tracked.",
     shape: {},
   },
   {
@@ -814,7 +814,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: ROUTINE_NO_UPDATE_TOOL,
     description:
-      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update or task report with nothing new. Write no text before or with it; it sends no notification. A requested reminder, message or result is a report, unless the task's conditions say to send nothing. A Test run shows your answer.",
+      "Only when nothing is for the user: a scheduled, script or webhook routine run, a teammate's update, a task report, or an event for a wait you keep open. Write no text before or with it; it sends no notification. A requested reminder, message or result is a report, unless the task's conditions say to send nothing. A Test run shows your answer.",
     shape: { forNextAgent: z.string().optional() },
   },
   {

@@ -247,7 +247,8 @@ export function usageLimitCause(cause: CauseCode, message: string): CauseCode {
   return cause === "unknown" && isUsageLimitDiagnostic(message) ? "usage_limit" : cause;
 }
 
-export const GOOGLE_TIMED_QUOTA = /\b(?:individual|third-party) quota reached\b[\s\S]{0,200}?\bresets? in \d/iu;
+export const GOOGLE_TIMED_QUOTA =
+  /\b(?:individual|third-party) quota reached\b[\s\S]{0,200}?\bresets? in \d|\b\d+-hour (?:third-party )?usage limit reached\b|\bYou have exhausted your quota on this model\b/iu;
 
 const CLAUDE_SPEND_CAP_AT_PLAN_LIMIT =
   /\bhit your (?:[\w'’-]+ ){0,2}spend limit\b[^\n]{0,400}?· your (?:[\w-]+ ){0,3}limit resets\b/iu;
@@ -353,11 +354,15 @@ export function isImageUnreadableDiagnostic(message: string): boolean {
   return /\bUnable to process input image\b/iu.test(message);
 }
 
+export function isRefusedPromptPicture(message: string): boolean {
+  return /\bInvalid prompt: prompt\[\d+\]: image: /u.test(message);
+}
+
 export function isMediaUnreadableDiagnostic(message: string): boolean {
   return /\bUnable to process input: the file or media data is empty, corrupted, or malformed\b/iu.test(message);
 }
 
-export const GEMINI_INVALID_ARGUMENT = /\bRequest contains an invalid argument\b/iu;
+export const GEMINI_INVALID_ARGUMENT = /\bRequest contains an invalid argument\b|\bmissing a `?thought_signature\b/iu;
 
 export const GEMINI_UNREADABLE_HISTORY = /\bcontains invalid UTF-8\b|\bdoes not match to a display_name\b/u;
 

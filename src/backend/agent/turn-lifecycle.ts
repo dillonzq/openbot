@@ -15,6 +15,7 @@ import {
   type BrowserTab,
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
+  CONVERSATION_TRACE_TEXT_LIMIT,
   type ConversationMessage,
   type ConversationPlan,
   type ConversationSnapshot,
@@ -40,10 +41,14 @@ import {
   withDashboardPageLinkTitles,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { sourceText } from "@openbot/i18n/source";
+import {
+  RUNNING_TURN_STEP_LIMIT,
+  type RunningTurnStepsEvent,
+} from "@openbot/contracts/team-protocol/running-turn-steps-v1";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure, isCauseCode, isForbiddenReply } from "@openbot/telemetry";
-import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
+import { classifyUserError, USER_ERROR_MESSAGE_LIMIT, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Option, Result, Schedule, Schema, Scope } from "effect";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -78,6 +83,7 @@ import {
   isRecord,
   type ThreadItem,
 } from "../protocol";
+import { rememberNewestEntry } from "../remember-newest";
 import { shortMessageId, withShortItemId } from "../short-message-id";
 import { isCompactCommand } from "../slash-command";
 import { shortenDiagnostic } from "../stderr-diagnostics";
@@ -91,7 +97,7 @@ import type {
   CodexSubagentParent,
 } from "./attention-registry";
 import type { BrowserUploadTarget } from "./browser-uploads";
-import { modelAtCapacity, retryCause } from "./codex-error-cause";
+import { CAPACITY_CAUSE, modelAtCapacity, retryNoticeCause } from "./codex-error-cause";
 import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { type AcknowledgedRequest, HANDOFF_START, isPastedTextFile } from "./delivery-content";
@@ -213,6 +219,8 @@ import {
 import type { RoutineReport } from "./routine-report-retries";
 import { outcomeOfAction, outcomeOfTool, type RoutineRunOutcome, strongerOutcome } from "./routine-run-outcome";
 import { type SkillLoad, skillLoads, skillLoadTokens } from "./skill-loads";
+import { SoundFiles } from "./sound-files";
+import { StoppedPrograms } from "./stopped-programs";
 import {
   codexSubagentStatus,
   endCodexChild,
@@ -227,12 +235,12 @@ import {
 import { fileChangePaths, shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
 import {
   cancelledImageRequestFailure,
+  codexMcpCallResult,
   continuesInNewSession,
   isCodexCompactionError,
   isCodexContextOverflow,
   isCodexLiveSearchFallback,
   isCodexRefusedCompaction,
-  isCodexRefusedImage,
   isLostSessionRefusal,
   isNonActionableCodexWarning,
   isSearchTool,
@@ -242,6 +250,7 @@ import {
   openBotTool,
   refusedRequestFailure,
   refusedSessionFailure,
+  refusesSentPicture,
   refusesUnreadableFile,
   TEXT_BEFORE_WAKE_ITEM_TYPE,
   type ToolUsageSignal,
@@ -253,6 +262,7 @@ import {
   toolInputText,
   toolProgressText,
   toolResultText,
+  toolReturnedPicture,
   toolTraceDetail,
   toolUsage,
   toThreadItem,
@@ -274,9 +284,7 @@ import { codexSandboxMode } from "./workspace-sandbox";
 const logger = createOpenBotLogger("turn-lifecycle");
 const turnMetrics = createOpenBotLogger("provider-turn");
 const RETRY_NOTICE_ATTEMPTS = 3;
-const GAVE_UP_RETRY_LIMIT = 64;
 const UNLINKED_CODEX_CHILD_USAGE_LIMIT = 64;
-const CAPACITY_CAUSE: CauseCode = "provider_unavailable";
 const RETRY_COUNTS = /\b(\d+)\/(\d+)\s*$/u;
 function retryNotice(cause: CauseCode) {
   switch (cause) {
@@ -314,8 +322,8 @@ function retryStatus(cause: CauseCode, provider: string, retry: TurnRetryWait | 
 }
 
 const ENDED_TURN_LIMIT = 256;
-const TURN_END_FIRST_RETRY_MS = 2_000;
-const TURN_END_LONGEST_RETRY_MS = 60_000;
+export const TURN_END_FIRST_RETRY_MS = 2_000;
+export const TURN_END_LONGEST_RETRY_MS = 60_000;
 const LOOP_RESTART_WINDOW_MS = 60 * 60_000;
 const SELF_STARTED_ORIGIN_LIMIT = 4096;
 const REQUEST_SEARCH_TURN_LIMIT = 64;
@@ -330,13 +338,35 @@ const SESSION_FAILURE_LIMIT = 2;
 const HANDOFF_COMPACTION_LIMIT = 3;
 const HANDOFF_PROGRESS_TOOL_CALLS = 3;
 
-export type BlockedBackups = "at-limit" | "workspace-only" | "provider-paused";
+export type BlockedBackups = "at-limit" | "workspace-only" | "provider-paused" | "starting" | "sign-in" | "unavailable";
 
-export const BLOCKED_BACKUPS_TEXT = {
+const USAGE_LIMIT_BACKUPS_TEXT: Partial<
+  Record<
+    BlockedBackups,
+    | "error.agent.backupModelsAtLimit"
+    | "error.agent.backupModelsWorkspaceOnly"
+    | "error.agent.backupModelsProviderPaused"
+  >
+> = {
   "at-limit": "error.agent.backupModelsAtLimit",
   "workspace-only": "error.agent.backupModelsWorkspaceOnly",
   "provider-paused": "error.agent.backupModelsProviderPaused",
+};
+const BACKUP_NOTES = {
+  "at-limit": "error.agent.backupNoteAtLimit",
+  "workspace-only": "error.agent.backupNoteWorkspaceOnly",
+  "provider-paused": "error.agent.backupNoteProviderPaused",
+  starting: "error.agent.backupNoteStarting",
+  "sign-in": "error.agent.backupNoteSignIn",
+  unavailable: "error.agent.backupNoteUnavailable",
 } as const satisfies Record<BlockedBackups, string>;
+const SENTENCE_END = /[\p{Terminal_Punctuation}…]["'”’»)\]]*$/u;
+const OWN_ADVICE_KEYS: ReadonlySet<string> = new Set([
+  "error.provider.opencodeKeyExpired",
+  "error.provider.opencodeKeyRefused",
+  "error.provider.opencodeOutputLimitEndpoint",
+  "error.provider.opencodeOutputLimitEndpointNoLowerEffort",
+]);
 const QUIET_END_MS = 30_000;
 const QUIET_END_MAX_MS = 2 * 60_000;
 const QUIET_REPEAT_POLL_MS = 1_000;
@@ -494,6 +524,33 @@ interface ImageLimitChat {
   model: string | null;
 }
 
+export function usageLimitBackupsText(blocked: BlockedBackups, failure: string): string {
+  return usageLimitText(blocked) ?? withBackupNote(blocked, failure) ?? failure;
+}
+
+function usageLimitText(blocked: BlockedBackups): string | null {
+  const key = USAGE_LIMIT_BACKUPS_TEXT[blocked];
+  return key ? sourceText(key) : null;
+}
+
+function withBackupNote(blocked: BlockedBackups, maskedFailure: string): string | null {
+  if (matchingSourceKeys(maskedFailure).some((key) => OWN_ADVICE_KEYS.has(key))) return null;
+  const readable = userErrorMessage(maskedFailure, "");
+  if (!readable) return null;
+  const detail = asSentence(readable);
+  const note = sourceText(BACKUP_NOTES[blocked], { detail });
+  if (note.length <= USER_ERROR_MESSAGE_LIMIT) return note;
+  const shortNote = sourceText("error.agent.backupNoteShort", { detail });
+  return shortNote.length <= USER_ERROR_MESSAGE_LIMIT ? shortNote : null;
+}
+
+function asSentence(text: string): string {
+  if (SENTENCE_END.test(text)) return text;
+  const sentence = `${text}.`;
+  const keys = matchingSourceKeys(sentence);
+  return matchingSourceKeys(text).every((key) => keys.includes(key)) ? sentence : text;
+}
+
 function shownFailoverMessage(failover: HeldProviderError): string {
   return (
     failover.shownMessage ??
@@ -531,7 +588,7 @@ export interface AgentBrowserHost extends AttentionBrowserHost, BrowserUploadTar
 }
 
 export interface TurnHooks {
-  emitFailure?(failure: FailureSignal): void;
+  emitFailure(failure: FailureSignal): void;
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string, context?: FailureContext, link?: string): void;
   emitRuntimeSnapshot(): void;
@@ -562,10 +619,12 @@ export interface TurnHooks {
   workflowRunWorks(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   openWaitsInChat(agentId: string, taskId: string | null): readonly AgentWait[];
   waitServesRequests(agentId: string, deliveryIds: readonly string[]): boolean;
-  routineRunEndedQuiet?(agentId: string, turnId: string, nothingNew: boolean): void;
+  routineRunEndedQuiet(agentId: string, turnId: string, nothingNew: boolean): void;
   routineRunFailed?(turnId: string): void;
   startedRoutineRun(deliveryId: string): boolean;
   emitToolUsage(usage: ToolUsageSignal): void;
+  noteMcpCall(externalThreadId: string, server: string, failed: boolean): void;
+  forgetMcpCalls(externalThreadId: string): void;
   turnModel(agentId: string, turnId: string): string | null;
   followProviderModel(agentId: string, from: string, to: string): void;
   turnAccount(agentId: string, turnId: string): RunAccount | undefined;
@@ -574,7 +633,7 @@ export interface TurnHooks {
   runsOnBackup(agentId: string, model: string | null): boolean;
   automaticBackupReady(agentId: string): boolean;
   backupReadyAt(agentId: string): number | null;
-  blockedBackups(agentId: string): BlockedBackups | null;
+  blockedBackups(agentId: string, turnId: string | null): BlockedBackups | null;
   poolHasOtherAccount(agentId: string): boolean;
   poolMovesOffAccount(agentId: string): boolean;
   mayContinueOnBackup(agentId: string, turnId: string): boolean;
@@ -591,10 +650,11 @@ export interface TurnHooks {
   routineRunCancelled(deliveryId: string): boolean;
   taskForThread(threadId: string): string | null;
   inMessagingLane(agentId: string, threadId: string): boolean;
-  promptSuggestions?(): boolean;
+  promptSuggestions(): boolean;
   isRoutineThread(threadId: string): boolean;
   startedThread(agentId: string, taskId: string): boolean;
   taskOpen(taskId: string): boolean;
+  deliveryThreadId(deliveryId: string): string | null;
   dropClosedTeammateQuestion(deliveryId: string): boolean;
   taskBackgroundLost(taskId: string): void;
   taskReportsLostWork(taskId: string): boolean;
@@ -617,6 +677,7 @@ export interface TurnHooks {
   newChatRequested(agentId: string): boolean;
   hasOpenWait(agentId: string, deliveryIds: readonly string[]): boolean;
   nextTurnWaits(client: AgentClient, externalThreadId: string, turnId: string): boolean;
+  continuesWait(deliveryId: string): boolean;
   continuesClosedWait(deliveryId: string): boolean;
   closeRoutineSession(externalThreadId: string, archive?: boolean): Effect.Effect<void>;
   forgetRoutineSource(sessionId: string): void;
@@ -672,12 +733,7 @@ export function isStreamingDelta(method: string): boolean {
 }
 
 function keepBounded<V>(map: Map<string, V>, key: string, value: V): void {
-  map.delete(key);
-  map.set(key, value);
-  for (const oldest of map.keys()) {
-    if (map.size <= TURN_TIMING_LIMIT) break;
-    map.delete(oldest);
-  }
+  rememberNewestEntry(map, key, value, TURN_TIMING_LIMIT);
 }
 
 type FinishCheckOutcome = { kind: "gap"; gap: string } | { kind: "ends" | "noVerdict" | "waitsForUser" };
@@ -768,6 +824,7 @@ interface RunningTurn {
   narrationOpenTools: ReadonlySet<string>;
   narrationLaterTools: Set<string>;
   openTools: Map<string, OpenTool>;
+  waitLines: Map<string, string>;
   modelResponses: number;
   lastToolResponse: number;
   lastProgress: TurnProgressEvent | null;
@@ -838,6 +895,7 @@ export class TurnLifecycle {
   readonly #planContinuation: PlanContinuation;
   readonly #hooks: TurnHooks;
   readonly fileHistory = new ThreadFileHistory(() => this.#store.database);
+  readonly soundFiles = new SoundFiles();
   readonly #failedTurns = new Map<string, string>();
   readonly #limitFailures = new Map<string, LimitFailure>();
   readonly #followedModels = new Map<string, { from: string; to: string }>();
@@ -846,14 +904,17 @@ export class TurnLifecycle {
   readonly #traces = new TurnTraces();
   readonly #replyMask = new ReplyMask(() => this.#hooks.modelTextMask());
   readonly #promptSuggestions = new PromptSuggestions({
-    enabled: () => this.#hooks.promptSuggestions?.() ?? false,
+    enabled: () => this.#hooks.promptSuggestions(),
     emit: (event) => this.#hooks.emit(event),
     mask: (text) => this.#hooks.modelTextMask().mask(text),
   });
   #scope = Scope.makeUnsafe();
   readonly #turnAssociations = new Map<string, Deferred.Deferred<void, TurnOperationFailed>>();
   readonly #turnErrors = new Map<string, string>();
-  readonly #shownTurnErrors = new Map<string, { readonly message: string; readonly shown: string }>();
+  readonly #shownTurnErrors = new Map<
+    string,
+    { readonly message: string; readonly shown: string; readonly saysWhyNoBackup?: true }
+  >();
   readonly #turnCauses = new Map<string, CauseCode>();
   readonly #freshSessionTurns = new Set<string>();
   readonly #refusedRequestTurns = new Set<string>();
@@ -913,6 +974,7 @@ export class TurnLifecycle {
   readonly #skippedWelcomes = new Set<string>();
   readonly #openBotStops = new Map<string, OpenBotStop>();
   readonly #stopNotes = new Map<string, StopNote & { agentId: string }>();
+  readonly stoppedPrograms = new StoppedPrograms();
   readonly #quietRepeats = new Set<string>();
   readonly #reportedFailures = new Map<string, string>();
   readonly #questionedFailures = new Map<string, string>();
@@ -936,7 +998,10 @@ export class TurnLifecycle {
     this.#mailbox = options.mailbox;
     this.#mailboxSync = options.mailboxSync;
     this.#conversation = options.conversation;
-    this.#conversation.onThreadReleased((threadId) => this.#forgetCodexSession(threadId));
+    this.#conversation.onThreadReleased((threadId) => {
+      this.#forgetCodexSession(threadId);
+      this.#hooks.forgetMcpCalls(threadId);
+    });
     this.#providers = options.providers;
     this.#memories = options.memories;
     this.#instructions = options.instructions;
@@ -1038,6 +1103,7 @@ export class TurnLifecycle {
 
   forgetAgent(agentId: string): void {
     this.fileHistory.forgetAgent(agentId);
+    this.soundFiles.forgetAgent(agentId);
     this.#failedTurns.delete(agentId);
     this.#limitFailures.delete(agentId);
     for (const turnId of this.#subagentTurns.get(agentId) ?? []) this.#subagentThreads.delete(turnId);
@@ -1055,6 +1121,7 @@ export class TurnLifecycle {
     for (const [childId, parent] of this.#codexChildUsage)
       if (parent.agentId === agentId) this.#codexChildUsage.delete(childId);
     for (const [threadId, stop] of this.#stopNotes) if (stop.agentId === agentId) this.#stopNotes.delete(threadId);
+    this.stoppedPrograms.forget(agentId);
     for (const [deliveryId, stop] of this.#stoppedTaskDeliveries)
       if (stop.agentId === agentId) this.#stoppedTaskDeliveries.delete(deliveryId);
   }
@@ -1110,15 +1177,6 @@ export class TurnLifecycle {
 
   gaveUpRetries(turnId: string): number | undefined {
     return this.#gaveUpRetries.get(turnId);
-  }
-
-  #noteGaveUpRetries(turnId: string, attempts: number): void {
-    this.#gaveUpRetries.delete(turnId);
-    this.#gaveUpRetries.set(turnId, attempts);
-    for (const oldest of this.#gaveUpRetries.keys()) {
-      if (this.#gaveUpRetries.size <= GAVE_UP_RETRY_LIMIT) break;
-      this.#gaveUpRetries.delete(oldest);
-    }
   }
 
   stopNote(threadId: string): StopNote | undefined {
@@ -1178,6 +1236,15 @@ export class TurnLifecycle {
     });
   }
 
+  showWaitLine(agentId: string, threadId: string, turnId: string, callId: string, text: string): void {
+    this.#runningTurns.get(turnId)?.waitLines.set(callId, text);
+    this.#repeatWaitLine(agentId, threadId, turnId);
+  }
+
+  endWaitLine(turnId: string, callId: string): void {
+    this.#runningTurns.get(turnId)?.waitLines.delete(callId);
+  }
+
   turnStartedAt(turnId: string): number | null {
     return this.#runningTurns.get(turnId)?.startedAt ?? null;
   }
@@ -1188,7 +1255,36 @@ export class TurnLifecycle {
       ...step,
       ...(step.text === undefined ? {} : { text: redact(step.text) }),
       ...(step.command === undefined ? {} : { command: redact(step.command) }),
+      ...(step.error === undefined ? {} : { error: redact(step.error) }),
     }));
+  }
+
+  runningTurnSteps(): RunningTurnStepsEvent[] {
+    return [...this.#runningTurns].flatMap(([turnId, { agentId, threadId }]) => {
+      const steps = this.newestToolSteps(turnId, RUNNING_TURN_STEP_LIMIT).flatMap(({ id, text, startedAt, error }) =>
+        text?.trim()
+          ? [
+              {
+                callId: id,
+                detail: text.slice(0, INPUT_LIMITS.agentTaskProgress),
+                startedAt,
+                ...(error ? { error: error.slice(0, CONVERSATION_TRACE_TEXT_LIMIT) } : {}),
+              },
+            ]
+          : [],
+      );
+      return steps.length > 0
+        ? [
+            {
+              type: "running-turn-steps" as const,
+              agentId,
+              threadId: this.#conversation.publicThreadId(agentId, threadId),
+              turnId,
+              steps,
+            },
+          ]
+        : [];
+    });
   }
 
   turnSession(turnId: string): string | undefined {
@@ -1230,6 +1326,13 @@ export class TurnLifecycle {
     let earliest: number | null = null;
     for (const turn of this.#runningTurns.values()) earliest = Math.min(earliest ?? turn.startedAt, turn.startedAt);
     return earliest;
+  }
+
+  runningTurnStarts(): Map<string, number> {
+    const starts = new Map<string, number>();
+    for (const { agentId, startedAt } of this.#runningTurns.values())
+      starts.set(agentId, Math.min(starts.get(agentId) ?? startedAt, startedAt));
+    return starts;
   }
 
   lastEventAt(agentId: string): number | null {
@@ -1321,6 +1424,7 @@ export class TurnLifecycle {
     yield* Scope.close(this.#scope, Exit.void);
     this.#scope = Scope.makeUnsafe();
     this.fileHistory.clear();
+    this.soundFiles.clear();
     this.#failedTurns.clear();
     this.#limitFailures.clear();
     this.#followedModels.clear();
@@ -1371,6 +1475,7 @@ export class TurnLifecycle {
     this.#skippedWelcomes.clear();
     this.#openBotStops.clear();
     this.#stopNotes.clear();
+    this.stoppedPrograms.clear();
     this.#quietRepeats.clear();
     this.#reportedFailures.clear();
     this.#questionedFailures.clear();
@@ -1623,7 +1728,7 @@ export class TurnLifecycle {
     deliveries: readonly DeliveryContext[],
     answer: string | undefined,
   ): FinishCheckMode {
-    if (deliveries.length === 0 || this.#planContinuation.limit <= 0) return "no";
+    if (deliveries.length === 0) return "no";
     if (deliveries.every(({ delivery }) => this.#mailbox.isReminderDelivery(delivery.id))) return "no";
     if (deliveries.every(({ workflowRunReport }) => workflowRunReport !== undefined)) return "no";
     if (
@@ -1745,7 +1850,7 @@ export class TurnLifecycle {
         agentId,
         deliveries.map(({ delivery }) => delivery.id),
       ) &&
-      !this.#attention.hasAttentionFor(agentId)
+      !this.#attention.hasAttentionFor(agentId, taskId)
     );
   }
 
@@ -1797,7 +1902,8 @@ export class TurnLifecycle {
     const { messages } = this.#conversation.ensureSnapshot(agentId, null);
     const answer = latestTurnAnswer(messages, turnId);
     const acknowledged = this.#mailbox.hasReplyFrom(agentId, context.delivery.messageId);
-    if (!acknowledged && !(answer && acknowledgesOnly(answer))) return;
+    const handedOn = this.#mailbox.answersHandedOnRequest(deliveryId);
+    if (!handedOn && !acknowledged && !(answer && acknowledgesOnly(answer))) return;
     const note = noResultNote(
       messages,
       turnId,
@@ -1806,7 +1912,9 @@ export class TurnLifecycle {
       (text) => redactText(this.#hooks.redactMcp(text)),
       null,
     );
-    yield* this.#relayAgentResult(agentId, turnId, context, [context], acknowledged ? undefined : answer?.text, note);
+    if (handedOn) yield* this.#relayHandedOnResults(agentId, turnId, [context], messages, answer?.text, note);
+    else
+      yield* this.#relayAgentResult(agentId, turnId, context, [context], acknowledged ? undefined : answer?.text, note);
   });
 
   #onlyRepliesToWaitedRequest(agentId: string, deliveries: readonly DeliveryContext[]): boolean {
@@ -1965,6 +2073,7 @@ export class TurnLifecycle {
       message.turnId !== undefined && requestTurnIds.has(message.turnId) ? shownFileNames(message).map(redact) : [],
     );
     const turnModel = this.#hooks.turnModel(agentId, turnId);
+    const stoppedPrograms = this.stoppedPrograms.toldRecently(agentId);
     const openWaits = this.#hooks
       .openWaitsInChat(agentId, taskId)
       .map(({ note, requestText }) => ({ note: redact(note), request: redact(requestText) }));
@@ -1984,6 +2093,7 @@ export class TurnLifecycle {
           ...(outcome?.tool ? { tool: outcome.tool } : {}),
           ...(outcome?.input ? { input: redact(outcome.input) } : {}),
           ...(outcome?.result ? { result: redact(outcome.result) } : {}),
+          ...(outcome?.picture ? { picture: true } : {}),
           ...(folder ? { folder: redact(folder) } : {}),
         };
       }),
@@ -2003,6 +2113,7 @@ export class TurnLifecycle {
       ...(onlyStopsPlan ? { decidesOpenPlan: true } : {}),
       ...(onlyStopsPlan && openStep !== undefined ? { openStep: redact(openStep) } : {}),
       ...(turnModel ? { turnModel: redact(turnModel) } : {}),
+      ...(stoppedPrograms.length > 0 ? { stoppedPrograms } : {}),
       ...(firstRequest && zone
         ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, ...zone } }
         : {}),
@@ -2236,11 +2347,7 @@ export class TurnLifecycle {
       this.#compactionFailures.get(turnId)?.loop
     )
       return sourceText("error.agent.compactionLoopStopped", { provider });
-    this.#loopRestartTurns.add(turnId);
-    if (this.#loopRestartTurns.size > ENDED_TURN_LIMIT) {
-      const [oldest] = this.#loopRestartTurns;
-      if (oldest !== undefined) this.#loopRestartTurns.delete(oldest);
-    }
+    keepNewest(this.#loopRestartTurns, turnId);
     return sourceText("error.agent.compactionLoopFreshSession", { provider });
   }
 
@@ -2349,7 +2456,7 @@ export class TurnLifecycle {
       this.#hooks.emitError("agent_error", shown, agentId, failover.context, failover.link);
       return;
     }
-    this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
+    this.#hooks.emitFailure({ code: "agent_error", agentId, ...failover.context });
     if (taskId !== null) this.#hooks.taskFailed(taskId, shown);
   }
 
@@ -2396,7 +2503,7 @@ export class TurnLifecycle {
     running.promptBlock = this.#hooks.redactMcp(reason);
     this.#turnErrors.set(turnId, running.promptBlock);
     this.#turnCauses.set(turnId, "content_blocked");
-    this.#hooks.emitFailure?.({
+    this.#hooks.emitFailure({
       code: "agent_error",
       agentId,
       turnId,
@@ -2634,8 +2741,8 @@ export class TurnLifecycle {
     return (
       deliveries.length > 0 &&
       deliveries.every(
-        ({ delivery, resumeAfterUsageLimit }) =>
-          resumeAfterUsageLimit === undefined && this.#hooks.continuesClosedWait(delivery.id),
+        ({ delivery, resumeAfterUsageLimit, waitClosed }) =>
+          resumeAfterUsageLimit === undefined && !waitClosed && this.#hooks.continuesClosedWait(delivery.id),
       )
     );
   }
@@ -2702,7 +2809,7 @@ export class TurnLifecycle {
     );
     this.#turnCauses.set(turnId, "empty_answer");
     this.#unansweredChannelTurns.add(turnId);
-    this.#hooks.emitFailure?.({
+    this.#hooks.emitFailure({
       code: "agent_error",
       agentId,
       turnId,
@@ -2926,15 +3033,7 @@ export class TurnLifecycle {
       provider: agentProviderDescriptor(provider).displayName,
     }),
   ): string {
-    putLine(messages, {
-      id: `${turnId}:no-answer`,
-      author: "system",
-      source: "system",
-      status: "completed",
-      createdAt: new Date().toISOString(),
-      itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
-      text,
-    });
+    putLine(messages, systemNotice(`${turnId}:no-answer`, NO_ANSWER_NOTICE_ITEM_TYPE, text));
     return text;
   }
 
@@ -3258,10 +3357,12 @@ export class TurnLifecycle {
       }
       if (notification.method === "item/reasoning/summaryPartAdded" && !message.text) return;
     }
-    const text = this.#replyMask.append({ agentId, threadId, turnId }, itemId, message.text, delta);
-    const rewritten = !text.startsWith(message.text);
+    const {
+      text,
+      delta: shown,
+      rewritten,
+    } = this.#replyMask.appendDelta({ agentId, threadId, turnId }, itemId, message.text, delta);
     if (rewritten) this.#deltas.flush(`${threadId}:${turnId}:${itemId}`);
-    const shown = rewritten ? "" : text.slice(message.text.length);
     message.text = text;
     message.status = "streaming";
     if (
@@ -3535,6 +3636,7 @@ export class TurnLifecycle {
           narrationOpenTools: new Set(),
           narrationLaterTools: new Set(),
           openTools: new Map(),
+          waitLines: new Map(),
           modelResponses: 0,
           lastToolResponse: 0,
           lastProgress: null,
@@ -3613,8 +3715,12 @@ export class TurnLifecycle {
           reported.beforeWake === true && this.#showsTextBeforeWake(agentId, threadId, turnId)
             ? { ...reported, phase: TEXT_BEFORE_WAKE_ITEM_TYPE }
             : reported;
-        if (notification.method === "item/completed" && source.provider === "codex")
+        if (notification.method === "item/completed" && source.provider === "codex") {
           this.#noteToolView(source, threadId, turnId, item);
+          this.soundFiles.note(agentId, item);
+          const mcpCall = codexMcpCallResult(item);
+          if (mcpCall) this.#hooks.noteMcpCall(threadId, mcpCall.server, mcpCall.failed);
+        }
         const workspace = this.#store.get(agentId)?.workspacePath;
         if (notification.method === "item/completed" && item.status === "completed" && workspace) {
           const written = writesFiles(item) ? getArray(params, "filePaths").filter(isString) : [];
@@ -3851,7 +3957,7 @@ export class TurnLifecycle {
           else this.#safetyBlockedTurns.set(turnId, safetyBlock(source.provider, endError));
         }
         if (status === "failed" && !this.#turnErrors.has(turnId)) {
-          this.#hooks.emitFailure?.({
+          this.#hooks.emitFailure({
             code: "agent_error",
             agentId,
             turnId,
@@ -4063,10 +4169,13 @@ export class TurnLifecycle {
       case USAGE_LIMIT_METHOD: {
         const turnId = getString(params, "turnId");
         const resetsAt = isRecord(params) && typeof params.resetsAt === "number" ? params.resetsAt : null;
-        if (turnId && this.#runningTurns.has(turnId)) {
+        const running = turnId ? this.#runningTurns.get(turnId) : undefined;
+        if (turnId && running) {
           this.#limitedTurns.set(turnId, resetsAt);
           this.#backupWaitTurns.delete(turnId);
           if (isRecord(params) && params.creditsRefused === true) this.#creditsRefusedTurns.add(turnId);
+          const continues = getArray(params, "continues").filter(isString);
+          if (continues.length > 0) running.continues = continues;
         }
         return;
       }
@@ -4114,7 +4223,7 @@ export class TurnLifecycle {
             getString(params, "turnId"),
             source.provider,
             details ?? message,
-            modelAtCapacity(error, details) ? CAPACITY_CAUSE : retryCause(error, details ?? message),
+            retryNoticeCause(error, message),
             modelAtCapacity(error, details),
             message,
           );
@@ -4122,66 +4231,13 @@ export class TurnLifecycle {
         }
         const errorTurnId = getString(params, "turnId");
         const retryAfter = reportedRetryAfter(params);
-        if (
-          notification.method === "error" &&
-          causeCode === "empty_answer" &&
-          agentId &&
-          threadId &&
-          errorTurnId &&
-          this.#quietAfterNoUpdate(agentId, threadId, errorTurnId)
-        ) {
-          this.#quietEmptyAnswers.add(errorTurnId);
-          logger.info("A quiet turn ended with no answer after its no-update call.", {
-            agentId,
-            turnId: errorTurnId,
-            provider: source.provider,
-          });
-          return;
-        }
-        if (
-          notification.method === "error" &&
-          causeCode === "empty_answer" &&
-          agentId &&
-          errorTurnId &&
-          (this.#answeredTeammateTurn(agentId, errorTurnId) || this.#unaskedTeammateTurn(agentId, errorTurnId))
-        ) {
-          this.#quietEmptyAnswers.add(errorTurnId);
-          logger.info("A turn that answered its teammate requests ended with no text.", {
-            agentId,
-            turnId: errorTurnId,
-            provider: source.provider,
-          });
-          return;
-        }
-        if (
-          notification.method === "error" &&
-          causeCode === "empty_answer" &&
-          agentId &&
-          errorTurnId &&
-          this.#silentClosedWaitTurn(agentId, errorTurnId)
-        ) {
-          this.#quietEmptyAnswers.add(errorTurnId);
-          logger.info("A turn for a closed wait ended quietly.", {
-            agentId,
-            turnId: errorTurnId,
-            provider: source.provider,
-          });
-          return;
-        }
-        if (
-          notification.method === "error" &&
-          causeCode === "empty_answer" &&
-          agentId &&
-          errorTurnId &&
-          this.#silentTaskReportTurn(agentId, errorTurnId)
-        ) {
-          this.#quietEmptyAnswers.add(errorTurnId);
-          logger.info("A turn for a task report ended quietly.", {
-            agentId,
-            turnId: errorTurnId,
-            provider: source.provider,
-          });
-          return;
+        if (notification.method === "error" && causeCode === "empty_answer" && agentId && errorTurnId) {
+          const quietEnd = this.#quietEmptyEnd(agentId, threadId, errorTurnId);
+          if (quietEnd) {
+            this.#quietEmptyAnswers.add(errorTurnId);
+            logger.info(quietEnd, { agentId, turnId: errorTurnId, provider: source.provider });
+            return;
+          }
         }
         const compactionRefused =
           notification.method === "error" &&
@@ -4223,7 +4279,7 @@ export class TurnLifecycle {
         const providerShownMessage = getString(params, "shownMessage");
         if (notification.method === "error" && errorTurnId && this.#runningTurns.has(errorTurnId)) {
           if (isRecord(params) && typeof params.retryAttempts === "number" && params.retryAttempts > 0)
-            this.#noteGaveUpRetries(errorTurnId, Math.round(params.retryAttempts));
+            keepBounded(this.#gaveUpRetries, errorTurnId, Math.round(params.retryAttempts));
           this.#turnErrors.set(errorTurnId, shownMessage);
           if (providerShownMessage !== null)
             this.#shownTurnErrors.set(errorTurnId, { message: shownMessage, shown: providerShownMessage });
@@ -4377,6 +4433,17 @@ export class TurnLifecycle {
               reason: redactText(this.#hooks.redactMcp(shownMessage)),
             });
           }
+          const missed =
+            !held && runningLimit && threadId && failsOver(causeCode, params, message)
+              ? this.#missedBackup(agentId, threadId, errorTurnId, causeCode, providerShownMessage ?? shownMessage)
+              : null;
+          const shown = missed?.note ?? workspaceCredits ?? providerShownMessage ?? message;
+          if (runningLimit && missed?.note)
+            this.#shownTurnErrors.set(errorTurnId, {
+              message: shownMessage,
+              shown: missed.note,
+              saysWhyNoBackup: true,
+            });
           const taskId =
             !held && notification.method === "error" && agentId && threadId
               ? this.#taskForThread(agentId, threadId)
@@ -4389,17 +4456,11 @@ export class TurnLifecycle {
             errorTurnId !== null &&
             this.#runningTurns.has(errorTurnId)
           ) {
-            this.#hooks.emitError(
-              "agent_error",
-              workspaceCredits ?? providerShownMessage ?? message,
-              agentId,
-              context,
-              accountLink(params),
-            );
+            this.#hooks.emitError("agent_error", shown, agentId, context, accountLink(params));
             return;
           }
-          this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId !== undefined ? { agentId } : {}), ...context });
-          if (taskId !== null) this.#hooks.taskFailed(taskId, workspaceCredits ?? providerShownMessage ?? message);
+          this.#hooks.emitFailure({ code: "agent_error", ...(agentId !== undefined ? { agentId } : {}), ...context });
+          if (taskId !== null) this.#hooks.taskFailed(taskId, shown);
           return;
         }
         const context = {
@@ -4479,6 +4540,23 @@ export class TurnLifecycle {
         const failoverCause =
           failsOver(context.causeCode, params, message) ||
           (context.causeCode === "stalled" && isRecord(params) && params.silentWithoutWork === true);
+        const missedBackup =
+          runningFailure && failoverCause && threadId
+            ? this.#missedBackup(
+                agentId,
+                threadId,
+                errorTurnId,
+                context.causeCode,
+                providerShownMessage ?? shownMessage,
+              )
+            : null;
+        const backupNote =
+          missedBackup && !(context.causeCode === "usage_limit" && usageLimitText(missedBackup.blocked))
+            ? missedBackup.note
+            : null;
+        const notedMessage = backupNote ?? providerShownMessage;
+        if (runningFailure && backupNote !== null)
+          this.#shownTurnErrors.set(errorTurnId, { message: shownMessage, shown: backupNote, saysWhyNoBackup: true });
         if (
           notification.method === "error" &&
           agentId &&
@@ -4492,7 +4570,7 @@ export class TurnLifecycle {
         ) {
           this.#failoverTurns.set(errorTurnId, {
             message: workspaceCredits === null ? shownMessage : message,
-            ...(providerShownMessage === null ? {} : { shownMessage: providerShownMessage }),
+            ...(notedMessage === null ? {} : { shownMessage: notedMessage }),
             context,
             ...retryAfter,
             ...(link ? { link } : {}),
@@ -4521,14 +4599,14 @@ export class TurnLifecycle {
             provider: source.provider,
             message: this.#hooks.redactMcp(message),
           });
-          this.#hooks.emitFailure?.({ code: "agent_warning", ...(agentId ? { agentId } : {}), ...context });
+          this.#hooks.emitFailure({ code: "agent_warning", ...(agentId ? { agentId } : {}), ...context });
           return;
         }
         const taskId =
           notification.method === "error" && agentId && threadId ? this.#taskForThread(agentId, threadId) : null;
         const blockedBackups =
           notification.method === "error" && context.causeCode === "usage_limit" && agentId !== undefined
-            ? this.#hooks.blockedBackups(agentId)
+            ? this.#hooks.blockedBackups(agentId, errorTurnId)
             : null;
         if (blockedBackups)
           logger.warn("A usage limit stopped an agent, and no backup model can take over.", {
@@ -4538,16 +4616,31 @@ export class TurnLifecycle {
             reason: blockedBackups,
             message: this.#hooks.redactMcp(message),
           });
-        const shown = blockedBackups
-          ? sourceText(BLOCKED_BACKUPS_TEXT[blockedBackups])
-          : (providerShownMessage ?? shownMessage);
+        const shown = (blockedBackups && usageLimitText(blockedBackups)) ?? notedMessage ?? shownMessage;
         if (taskId !== null) {
-          this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
+          this.#hooks.emitFailure({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
           this.#hooks.taskFailed(taskId, shown);
         } else this.#hooks.emitError(`agent_${notification.method}`, shown, agentId, context, link);
       }
     }
   }).bind(this);
+
+  #missedBackup(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    causeCode: CauseCode,
+    failure: string,
+  ): { blocked: BlockedBackups; note: string | null } | null {
+    if (
+      causeCode === "authentication" ||
+      this.#limitedTurns.has(turnId) ||
+      this.#hooks.inMessagingLane(agentId, this.#conversation.publicThreadId(agentId, threadId))
+    )
+      return null;
+    const blocked = this.#hooks.blockedBackups(agentId, turnId);
+    return blocked && { blocked, note: withBackupNote(blocked, redactText(this.#hooks.redactMcp(failure))) };
+  }
 
   #turnAnswers(snapshot: ConversationSnapshot, turnId: string): ConversationMessage[] {
     const held = [...(this.#heldQuietAnswers.get(turnId)?.values() ?? [])].map(({ message }) => message);
@@ -4802,7 +4895,7 @@ export class TurnLifecycle {
     threadId: string,
     turnId: string,
     channelRun = false,
-  ): "quiet" | "shown" | "unanswered" | null {
+  ): "quiet" | "shown" | "unanswered" | "wait-closed" | null {
     if (this.#questionedFailures.has(turnId)) return "shown";
     if (channelRun) {
       this.#quietChannelTurns.add(turnId);
@@ -4811,6 +4904,7 @@ export class TurnLifecycle {
       return "quiet";
     }
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    if (deliveries.some(({ waitClosed }) => waitClosed)) return "wait-closed";
     const running = this.#runningTurns.get(turnId);
     if (
       this.#continuesQuietTurns(running?.continues, deliveries) ||
@@ -4842,6 +4936,18 @@ export class TurnLifecycle {
     return this.#quietRoutineTurn(agentId, threadId, deliveries, true, () => true) ? "unanswered" : "shown";
   }
 
+  wokenWaitClosed(agentId: string, turnId: string, wakeDeliveryId: string): "answer-due" | null {
+    const wokeTurn = this.#mailbox
+      .findDeliveriesByTurn(agentId, turnId)
+      .some(({ delivery }) => delivery.id === wakeDeliveryId);
+    if (!wokeTurn) return null;
+    this.#mailbox.noteClosedWait(wakeDeliveryId);
+    if (this.#quietStops.has(turnId) || !this.#noUpdateTurns.delete(turnId)) return null;
+    this.#answeredBeforeNoUpdate.delete(turnId);
+    this.#clearQuietEnd(turnId);
+    return "answer-due";
+  }
+
   #acceptNoUpdate(agentId: string, threadId: string, turnId: string): void {
     if (!this.#noUpdateTurns.has(turnId)) this.#noteAnswerBeforeNoUpdate(agentId, threadId, turnId);
     this.#noUpdateTurns.add(turnId);
@@ -4855,6 +4961,16 @@ export class TurnLifecycle {
       )
     )
       this.#answeredBeforeNoUpdate.add(turnId);
+  }
+
+  #quietEmptyEnd(agentId: string, threadId: string | null | undefined, turnId: string): string | null {
+    if (threadId && this.#quietAfterNoUpdate(agentId, threadId, turnId))
+      return "A quiet turn ended with no answer after its no-update call.";
+    if (this.#answeredTeammateTurn(agentId, turnId) || this.#unaskedTeammateTurn(agentId, turnId))
+      return "A turn that answered its teammate requests ended with no text.";
+    if (this.#silentClosedWaitTurn(agentId, turnId)) return "A turn for a closed wait ended quietly.";
+    if (this.#silentTaskReportTurn(agentId, turnId)) return "A turn for a task report ended quietly.";
+    return null;
   }
 
   #quietAfterNoUpdate(agentId: string, threadId: string, turnId: string): boolean {
@@ -5059,12 +5175,15 @@ export class TurnLifecycle {
     answered: (delivery: QueueDelivery) => boolean = () => false,
   ): boolean {
     const publicThreadId = threadId === null ? null : this.#conversation.publicThreadId(agentId, threadId);
+    const quietWake = ({ id }: QueueDelivery) => noUpdateCalled && this.#hooks.continuesWait(id);
     return (
       deliveries.length > 0 &&
       (!this.#conversation.isExecutionThread(publicThreadId) ||
-        (publicThreadId !== null && this.#hooks.isRoutineThread(publicThreadId))) &&
+        (publicThreadId !== null && this.#hooks.isRoutineThread(publicThreadId)) ||
+        deliveries.every(({ delivery }) => quietWake(delivery))) &&
       deliveries.every(
         ({ delivery }) =>
+          quietWake(delivery) ||
           (teammateRequest(delivery, this.#followsUpOwnAnswer) && answered(delivery)) ||
           this.#quietTeammateTurnDelivery(delivery) ||
           (delivery.sender.kind === "routine" && this.#hooks.quietRoutineDelivery(delivery.id)) ||
@@ -5119,10 +5238,7 @@ export class TurnLifecycle {
   }
 
   #routineRequest(delivery: QueueDelivery): string | undefined {
-    const requestId = answeredRequestId(delivery);
-    return requestId
-      ? this.#mailbox.routineDeliveryOfRequest(delivery.recipientAgentId, requestId)?.delivery.id
-      : undefined;
+    return answeredRequestId(delivery) ? this.#mailbox.routineDeliveryOfAnswer(delivery)?.delivery.id : undefined;
   }
 
   #routineReplySource(deliveries: readonly DeliveryContext[]): string | undefined {
@@ -5202,6 +5318,7 @@ export class TurnLifecycle {
       const reportedError = this.#turnErrors.get(turnId);
       const shownError = this.#shownTurnErrors.get(turnId);
       this.#shownTurnErrors.delete(turnId);
+      const saysWhyNoBackup = shownError?.saysWhyNoBackup === true && shownError.message === reportedError;
       this.#turnErrors.delete(turnId);
       const failureCause = this.#turnCauses.get(turnId);
       this.#turnCauses.delete(turnId);
@@ -5263,9 +5380,11 @@ export class TurnLifecycle {
           : null;
       const refusedFailure = knownRefusal ?? cancelledImageFailure ?? earlierImageFailure ?? generalRefusal;
       const refused = running !== undefined && refusedFailure !== null;
-      const refusedFiles = refusesUnreadableFile(running?.client.provider, refusedFailure)
-        ? (running?.readFiles ?? [])
-        : [];
+      const refusedPicture = running !== undefined && refusesSentPicture(running.client.provider, reportedError ?? "");
+      const refusedFiles =
+        !refusedPicture && refusesUnreadableFile(running?.client.provider, refusedFailure)
+          ? (running?.readFiles ?? [])
+          : [];
       if (status === "completed") this.#hooks.forgetRefusedFiles(agentId, threadId);
       const block = this.#safetyBlockedTurns.get(turnId);
       this.#safetyBlockedTurns.delete(turnId);
@@ -5368,7 +5487,7 @@ export class TurnLifecycle {
         (taskTurn || !this.#conversation.isExecutionThread(snapshot.threadId)) &&
         (deliveries.every(({ delivery }) => !this.#refusedRetries.has(delivery.id)) ||
           this.#mayRetryAlone(deliveries)) &&
-        !(isCodexRefusedImage(running.client.provider, reportedError ?? "") && failedTurnImages(deliveries).length > 0);
+        !(refusedPicture && failedTurnImages(deliveries).length > 0);
       if (runsAgainAfterRefusal && !(compactionRefused ? running.wroteOutput : running.produced)) {
         if ((contextFull || compactionRefused) && !taskTurn)
           this.#hooks.emitError(
@@ -5620,7 +5739,7 @@ export class TurnLifecycle {
       if (failover && (failedOver || runsAgainHere) && failedKey !== null) {
         if (failedOver && this.#showsRefusedCredential(agentId, threadId, failover))
           this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
-        else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
+        else this.#hooks.emitFailure({ code: "agent_error", agentId, ...failover.context });
         const runAgain = failedOver ? openDeliveries : deliveries;
         for (const { delivery } of runAgain) {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
@@ -5670,7 +5789,7 @@ export class TurnLifecycle {
       if (failover && channelRetry !== "scheduled" && cancelledImageFailure === null && earlierImageFailure === null)
         this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
-        this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
+        this.#hooks.emitFailure({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
       if (limited) {
@@ -5733,7 +5852,7 @@ export class TurnLifecycle {
             ? refusedContext
             : { causeCode: "content_blocked" as const, provider: block.provider, model, turnId };
         if (laneTaskId !== null && failure !== undefined) {
-          this.#hooks.emitFailure?.({ code: "agent_error", agentId, causeCode: classifyFailure(failure), ...context });
+          this.#hooks.emitFailure({ code: "agent_error", agentId, causeCode: classifyFailure(failure), ...context });
           this.#hooks.taskFailed(laneTaskId, failure);
         } else this.#hooks.emitError("agent_error", failure, agentId, context);
       }
@@ -5805,7 +5924,7 @@ export class TurnLifecycle {
       if (quiet && quietTurn) {
         keepNewest(this.#quietTurns, turnId);
         if (includesRoutine && heldAnswer === undefined)
-          this.#hooks.routineRunEndedQuiet?.(
+          this.#hooks.routineRunEndedQuiet(
             agentId,
             turnId,
             !this.#runDeliveredOrWaits(agentId, threadId, turnId, deliveries, snapshot.messages),
@@ -6132,6 +6251,16 @@ export class TurnLifecycle {
             )
               resulted.push(delivery);
           yield* this.#relayTaskResults(agentId, turnId, deliveries, resultText ?? noResult);
+          resulted.push(
+            ...(yield* this.#relayHandedOnResults(
+              agentId,
+              turnId,
+              deliveries,
+              snapshot.messages,
+              resultText,
+              noResult,
+            )),
+          );
         }
         if (resulted.length > 0)
           keepBounded(this.#lastResults, resultsKey, {
@@ -6158,8 +6287,17 @@ export class TurnLifecycle {
             (block
               ? !block.stopsConversation
               : failureCause === "content_blocked" || CONTENT_BLOCKED_REPLY.test(reportedError ?? ""));
-          for (const { delivery } of deliveries)
-            yield* this.#answerFailedRequest(agentId, delivery.id, temporary, evidence, stoppedByUser, blocked);
+          for (const { delivery } of deliveries) {
+            const { id } = delivery;
+            if (failureCause === "empty_answer" && this.#mailbox.answersHandedOnRequest(id)) {
+              const redact = (text: string) => redactText(this.#hooks.redactMcp(text));
+              const noResult = noResultNote(snapshot.messages, turnId, trace, subagents?.subagents, redact, null);
+              yield* this.#relayHandedOnResults(agentId, turnId, deliveries, snapshot.messages, undefined, noResult);
+              continue;
+            }
+            const note = this.#answerFailedRequest(agentId, id, temporary, evidence, stoppedByUser, blocked);
+            yield* this.relayHeldAnswers(id, note);
+          }
           yield* this.#relayTaskResults(
             agentId,
             turnId,
@@ -6221,14 +6359,11 @@ export class TurnLifecycle {
       if (instructionsChange) putLine(snapshot.messages, instructionsChangeMessage(turnId, instructionsChange));
       if (continuation) {
         if (continuation.kind !== "finishCheck")
-          putLine(snapshot.messages, {
-            id: `${turnId}:plan-continuation`,
-            author: "system",
-            source: "system",
-            status: "completed",
-            createdAt: new Date().toISOString(),
-            itemType: PLAN_CONTINUATION_ITEM_TYPE,
-            text:
+          putLine(
+            snapshot.messages,
+            systemNotice(
+              `${turnId}:plan-continuation`,
+              PLAN_CONTINUATION_ITEM_TYPE,
               continuation.kind === "compaction"
                 ? sourceText("status.agent.compactionContinues")
                 : continuation.kind === "providerExit"
@@ -6240,17 +6375,17 @@ export class TurnLifecycle {
                         limit: continuation.limit,
                       },
                     ),
-          });
+            ),
+          );
       } else if (planStopped || limitReached) {
-        putLine(snapshot.messages, {
-          id: `${turnId}${PLAN_STOPPED_ID_SUFFIX}`,
-          author: "system",
-          source: "system",
-          status: "completed",
-          createdAt: new Date().toISOString(),
-          itemType: PLAN_CONTINUATION_ITEM_TYPE,
-          text: sourceText(planStopped ? "status.agent.planStopped" : "status.agent.continuationLimitReached"),
-        });
+        putLine(
+          snapshot.messages,
+          systemNotice(
+            `${turnId}${PLAN_STOPPED_ID_SUFFIX}`,
+            PLAN_CONTINUATION_ITEM_TYPE,
+            sourceText(planStopped ? "status.agent.planStopped" : "status.agent.continuationLimitReached"),
+          ),
+        );
       } else if (routineStopReason !== null) {
         if (!snapshot.messages.some((message) => message.id === `${turnId}:stopped`))
           snapshot.messages.push({ ...turnStoppedNotice(turnId), text: routineStopReason });
@@ -6286,7 +6421,7 @@ export class TurnLifecycle {
       const failedProvider = provider ?? this.#store.get(agentId)?.provider;
       if (needsFailureNotice && !failedReminder && !signInExpired && failedProvider !== undefined) {
         const reason =
-          taskTurn && failureCause === "network"
+          taskTurn && failureCause === "network" && !saysWhyNoBackup
             ? sourceText("error.kind.network")
             : this.#hooks.redactMcp(
                 failover ? shownFailoverMessage(failover) : (compactionFailure?.message ?? failure ?? ""),
@@ -6294,15 +6429,10 @@ export class TurnLifecycle {
         putLine(snapshot.messages, turnFailureNotice(turnId, reason, failedProvider));
       }
       if (ownLane && outcome === "failed" && !this.#hooks.inMessagingLane(agentId, publicThreadId) && signInExpired)
-        putLine(snapshot.messages, {
-          id: `${turnId}:sign-in-failure`,
-          author: "system",
-          source: "system",
-          status: "completed",
-          createdAt: new Date().toISOString(),
-          itemType: `${SIGN_IN_FAILURE_ITEM_TYPE_PREFIX}${provider}`,
-          text: failure,
-        });
+        putLine(
+          snapshot.messages,
+          systemNotice(`${turnId}:sign-in-failure`, `${SIGN_IN_FAILURE_ITEM_TYPE_PREFIX}${provider}`, failure),
+        );
       this.#dropSkippedWelcomeReply(snapshot.messages, turnId);
       this.#skippedWelcomes.delete(turnId);
       let reportedTo: string | null = null;
@@ -6757,11 +6887,7 @@ export class TurnLifecycle {
   }
 
   #markEnded(turnId: string): void {
-    this.#endedTurns.add(turnId);
-    if (this.#endedTurns.size > ENDED_TURN_LIMIT) {
-      const [oldest] = this.#endedTurns;
-      if (oldest !== undefined) this.#endedTurns.delete(oldest);
-    }
+    keepNewest(this.#endedTurns, turnId);
   }
 
   readonly #dropSafetyBlockedTurn = Effect.fn("TurnLifecycle.dropSafetyBlockedTurn")(function* (
@@ -7032,8 +7158,11 @@ export class TurnLifecycle {
       .pipe(
         Effect.match({
           onFailure: (failure) => this.#hooks.emitError("failed_request_answer_failed", failure.cause, agentId),
-          onSuccess: (requesterId) => {
-            if (requesterId) this.#mailboxSync.emitQueue(requesterId);
+          onSuccess: (requesterIds) => {
+            for (const requesterId of requesterIds) {
+              this.#mailboxSync.emitQueue(requesterId);
+              this.#hooks.scheduleDrain(requesterId);
+            }
           },
         }),
       );
@@ -7140,6 +7269,50 @@ export class TurnLifecycle {
     }
   });
 
+  readonly relayHeldAnswers = Effect.fn("TurnLifecycle.relayHeldAnswers")(function* (
+    this: TurnLifecycle,
+    deliveryId: string,
+    note: Effect.Effect<void>,
+  ) {
+    const beforeNote = this.#mailbox.answersHandedOnRequest(deliveryId);
+    if (!beforeNote) yield* note;
+    for (const { agentId, requestId, requesterId, heldTurnIds } of this.#mailbox.heldResultsAfter(deliveryId)) {
+      const turnId = heldTurnIds.at(-1);
+      const request = this.#mailbox.deliveryForMessage(requestId, agentId);
+      if (!turnId || !request || !this.#store.has(requesterId)) continue;
+      const threadId = this.#hooks.deliveryThreadId(request.delivery.id) ?? this.#store.get(agentId)?.threadId ?? null;
+      const answers = writtenAnswers(this.#store.database.readConversation(agentId, threadId).messages, heldTurnIds);
+      if (answers.length > 0) yield* this.#sendResult(agentId, turnId, requestId, requesterId, answers.join("\n\n"));
+    }
+    if (beforeNote) yield* note;
+  });
+
+  readonly #relayHandedOnResults = Effect.fn("TurnLifecycle.relayHandedOnResults")(function* (
+    this: TurnLifecycle,
+    agentId: string,
+    turnId: string,
+    deliveries: readonly DeliveryContext[],
+    messages: readonly ConversationMessage[],
+    text: string | undefined,
+    noResult: string,
+  ) {
+    const messageIds = deliveries.map(({ delivery }) => delivery.messageId);
+    const relayed: DeliveryContext[] = [];
+    for (const { requestId, requesterId, heldTurnIds } of this.#mailbox.handedOnResults(agentId, messageIds)) {
+      if (!this.#store.has(requesterId) || this.#mailbox.wroteTo(agentId, turnId, requesterId)) continue;
+      const earlierTurnIds = heldTurnIds.filter((id) => id !== turnId);
+      const answers = writtenAnswers(messages, earlierTurnIds);
+      if (text && !addsNoResult(text)) answers.push(text);
+      const answered = this.#mailbox.hasReplyFrom(agentId, requestId);
+      const result =
+        answers.join("\n\n") || (answered ? nothingToAddNote(false, "other work for your request") : noResult);
+      yield* this.#sendResult(agentId, turnId, requestId, requesterId, result);
+      const request = this.#mailbox.deliveryForMessage(requestId, agentId);
+      if (request) relayed.push(request);
+    }
+    return relayed;
+  });
+
   readonly #sendResult = Effect.fn("TurnLifecycle.sendResult")(function* (
     this: TurnLifecycle,
     agentId: string,
@@ -7164,7 +7337,7 @@ export class TurnLifecycle {
         idempotencyKey: `${AUTO_RESULT_KEY_PREFIX}${turnId}:${messageId}`,
       })
       .pipe(toTurnOperationFailed);
-    const senderSnapshot = this.#conversation.snapshotToUpdate(agentId);
+    const senderSnapshot = this.#conversation.snapshot(agentId);
     if (senderSnapshot) {
       this.#mailboxSync.syncMailboxMessages(senderSnapshot);
       this.#conversation.emitConversation(senderSnapshot);
@@ -7289,7 +7462,8 @@ export class TurnLifecycle {
     if (isToolItem(item) && isNoUpdateToolCall(item)) this.#noteAnswerBeforeNoUpdate(agentId, threadId, turnId);
     this.#observeTraceStep(turnId, item, { completed, toolProgress, failure });
     if (toolClosed && !toolProgress && running && running.openTools.size > 0) {
-      if (!waitsForCommand) this.#repeatTurnProgress(running);
+      const waits = this.#repeatWaitLine(agentId, this.#conversation.publicThreadId(agentId, threadId), turnId);
+      if (!waitsForCommand && !waits) this.#repeatTurnProgress(running);
       return;
     }
     const progress = toolProgress ?? (toolClosed ? sourceText("status.agent.toolResultReviewing") : null);
@@ -7311,6 +7485,7 @@ export class TurnLifecycle {
         callId,
       );
       if (openRetry && !openRetry.wait) this.#emitTurnProgress(agentId, publicThreadId, turnId, openRetry.detail);
+      else if (toolClosed) this.#repeatWaitLine(agentId, publicThreadId, turnId);
       return;
     }
     if (completed && item.type !== "agentMessage" && isString(item.id)) {
@@ -7739,6 +7914,7 @@ export class TurnLifecycle {
     const parent = this.#codexChildren.get(childThreadId);
     if (!parent || !item) return;
     this.#lastEventAt.set(parent.agentId, Date.now());
+    this.soundFiles.note(parent.agentId, item);
     const snapshot = this.#conversation.ensureSnapshot(parent.agentId, parent.threadId);
     const current = snapshot.messages.find((candidate) => candidate.id === `${parent.turnId}:subagents`)?.subagents;
     const subagents = current && foldCodexChildItem(current, childThreadId, item);
@@ -7800,6 +7976,7 @@ export class TurnLifecycle {
                   )
                 : null,
               evidence: completed ? toolEvidence(item) : null,
+              picture: completed && toolReturnedPicture(item),
               folder: item.type === "commandExecution" && isString(item.cwd) ? item.cwd : null,
             }),
       });
@@ -7883,6 +8060,13 @@ export class TurnLifecycle {
     this.#hooks.emit(event);
   }
 
+  #repeatWaitLine(agentId: string, threadId: string, turnId: string): boolean {
+    const text = [...(this.#runningTurns.get(turnId)?.waitLines.values() ?? [])].at(-1);
+    if (!text) return false;
+    this.#emitTurnProgress(agentId, threadId, turnId, text, null, null, null, true);
+    return true;
+  }
+
   noteTurnProgress(event: TurnProgressEvent): void {
     const turn = this.#runningTurns.get(event.turnId);
     if (turn) turn.lastProgress = event;
@@ -7906,6 +8090,13 @@ function answeredRequestTurn(
     deliveries.every(({ delivery }) => teammateRequest(delivery, followsUpOwnAnswer)) &&
     writesNoAnswer(snapshot, turnId)
   );
+}
+
+function writtenAnswers(messages: readonly ConversationMessage[], turnIds: readonly string[]): string[] {
+  return turnIds.flatMap((turnId) => {
+    const text = latestTurnAnswer(messages, turnId)?.text;
+    return text && !addsNoResult(text) ? [text] : [];
+  });
 }
 
 function addsNoResult(text: string): boolean {
@@ -8015,10 +8206,10 @@ const NO_REPLY_NOTE = [
   "Evidence: none",
 ].join("\n");
 
-function nothingToAddNote(stillWorks: boolean): string {
+function nothingToAddNote(stillWorks: boolean, work = "a background job of this teammate"): string {
   return [
     "Status: nothing to add",
-    "Result: OpenBot note, not written by this teammate: a background job of this teammate ended, and the teammate added nothing to its earlier answer.",
+    `Result: OpenBot note, not written by this teammate: ${work} ended, and the teammate added nothing to its earlier answer.`,
     "Evidence: none",
     stillWorks
       ? "Unblock: Other background work of this teammate still runs. Do not send the same request again while it runs. Wait for it, or ask the teammate for its state."
@@ -8109,16 +8300,22 @@ function putLine(messages: ConversationMessage[], line: ConversationMessage): vo
   else messages[index] = line;
 }
 
-export function turnStoppedNotice(turnId: string): ConversationMessage {
+function systemNotice(id: string, itemType: string, text: string): ConversationMessage {
   return {
-    id: `${turnId}:stopped`,
-    turnId,
+    id,
     author: "system",
     source: "system",
     status: "completed",
     createdAt: new Date().toISOString(),
-    itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
-    text: sourceText("status.agent.turnStopped"),
+    itemType,
+    text,
+  };
+}
+
+export function turnStoppedNotice(turnId: string): ConversationMessage {
+  return {
+    ...systemNotice(`${turnId}:stopped`, NO_ANSWER_NOTICE_ITEM_TYPE, sourceText("status.agent.turnStopped")),
+    turnId,
   };
 }
 
@@ -8126,15 +8323,11 @@ function turnFailureNotice(turnId: string, failure: string, provider: AgentProvi
   const fallback = sourceText("error.provider.acpRefusedNoReason", {
     provider: agentProviderDescriptor(provider).displayName,
   });
-  return {
-    id: `${turnId}:turn-failure`,
-    author: "system",
-    source: "system",
-    status: "completed",
-    createdAt: new Date().toISOString(),
-    itemType: TURN_FAILURE_NOTICE_ITEM_TYPE,
-    text: redactText(userErrorMessage(failure, fallback)),
-  };
+  return systemNotice(
+    `${turnId}:turn-failure`,
+    TURN_FAILURE_NOTICE_ITEM_TYPE,
+    redactText(userErrorMessage(failure, fallback)),
+  );
 }
 
 function noteBeforeLastSteps(

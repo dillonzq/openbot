@@ -358,21 +358,12 @@ export function MessageBody(props: {
   const generatedImageShown = createMemo(() => {
     if (!props.message.imageGeneration) return false;
     const attachment = props.message.attachments?.[0];
-    return (
-      !attachment ||
-      Boolean(attachment.previewUrl) ||
-      imageGenerationStatus(props.message.streaming, props.message.status) !== "completed"
-    );
+    return !attachment || Boolean(attachment.previewUrl) || generationStep() !== "completed";
   });
   const generatedVideoShown = createMemo(() => {
     if (!props.message.videoGeneration) return false;
     const attachment = props.message.attachments?.[0];
-    if (
-      !attachment ||
-      attachment.previewUrl ||
-      imageGenerationStatus(props.message.streaming, props.message.status) !== "completed"
-    )
-      return true;
+    if (!attachment || attachment.previewUrl || generationStep() !== "completed") return true;
     const source = props.mediaSource;
     return Boolean(source && attachment.size <= source.mediaLimit);
   });
@@ -922,11 +913,11 @@ export function MessageActions(props: {
   message: AgentMessage;
   authorName?: string | undefined;
   reactions?: boolean;
-  pickerOpen: boolean;
-  expandedEmoji: boolean;
-  onTogglePicker: () => void;
-  onExpandEmoji: () => void;
-  onReact: (emoji: MessageReaction | null) => void;
+  pickerOpen?: boolean;
+  expandedEmoji?: boolean;
+  onTogglePicker?: () => void;
+  onExpandEmoji?: () => void;
+  onReact?: (emoji: MessageReaction | null) => void;
   onReply?: (() => void) | undefined;
   onCopy?: (() => void) | undefined;
   copied?: boolean | undefined;
@@ -938,6 +929,21 @@ export function MessageActions(props: {
   const { t } = useText();
   const [menuOpen, setMenuOpen] = createSignal(false);
   const authorName = () => props.authorName ?? t("chat.message.agentFallback");
+  const ReactionOptions = (options: { emojis: readonly MessageReaction[] }) => (
+    <DropdownMenu.RadioGroup class="reaction-picker-options" value={props.message.reaction ?? ""}>
+      <For each={options.emojis}>
+        {(emoji) => (
+          <DropdownMenu.RadioItem
+            value={emoji}
+            aria-label={t("chat.actions.react", { emoji })}
+            onSelect={() => props.onReact?.(props.message.reaction === emoji ? null : emoji)}
+          >
+            {emoji}
+          </DropdownMenu.RadioItem>
+        )}
+      </For>
+    </DropdownMenu.RadioGroup>
+  );
   return (
     <div
       class={["message-actions", { "message-actions-open": props.pickerOpen || menuOpen() }]}
@@ -976,8 +982,8 @@ export function MessageActions(props: {
       <Show when={props.reactions !== false}>
         <div class="message-action-popover-anchor">
           <DropdownMenu.Root
-            open={props.pickerOpen}
-            onOpenChange={props.onTogglePicker}
+            open={props.pickerOpen ?? false}
+            onOpenChange={() => props.onTogglePicker?.()}
             placement="bottom-start"
             gutter={6}
             modal={false}
@@ -993,43 +999,19 @@ export function MessageActions(props: {
                 aria-hidden={props.pickerOpen ? undefined : "true"}
               >
                 <div class="reaction-picker-row">
-                  <DropdownMenu.RadioGroup class="reaction-picker-options" value={props.message.reaction ?? ""}>
-                    <For each={MESSAGE_REACTIONS}>
-                      {(emoji) => (
-                        <DropdownMenu.RadioItem
-                          value={emoji}
-                          aria-label={t("chat.actions.react", { emoji })}
-                          onSelect={() => props.onReact(props.message.reaction === emoji ? null : emoji)}
-                        >
-                          {emoji}
-                        </DropdownMenu.RadioItem>
-                      )}
-                    </For>
-                  </DropdownMenu.RadioGroup>
+                  <ReactionOptions emojis={MESSAGE_REACTIONS} />
                   <DropdownMenu.Item
                     class="reaction-more-button"
                     aria-label={t("chat.actions.moreEmoji")}
                     closeOnSelect={false}
-                    onSelect={props.onExpandEmoji}
+                    onSelect={() => props.onExpandEmoji?.()}
                   >
                     <PlusIcon />
                   </DropdownMenu.Item>
                 </div>
                 <Show when={props.expandedEmoji}>
                   <div class="reaction-picker-row reaction-picker-more">
-                    <DropdownMenu.RadioGroup class="reaction-picker-options" value={props.message.reaction ?? ""}>
-                      <For each={MORE_MESSAGE_REACTIONS}>
-                        {(emoji) => (
-                          <DropdownMenu.RadioItem
-                            value={emoji}
-                            aria-label={t("chat.actions.react", { emoji })}
-                            onSelect={() => props.onReact(props.message.reaction === emoji ? null : emoji)}
-                          >
-                            {emoji}
-                          </DropdownMenu.RadioItem>
-                        )}
-                      </For>
-                    </DropdownMenu.RadioGroup>
+                    <ReactionOptions emojis={MORE_MESSAGE_REACTIONS} />
                   </div>
                 </Show>
               </DropdownMenu.Content>
@@ -1152,7 +1134,7 @@ export function MessageFailedSteps(props: { steps: MessageStepsMenu | undefined 
 export interface MessageMenuItemsProps {
   message: AgentMessage;
   reactions?: boolean;
-  onReact: (emoji: MessageReaction | null) => void;
+  onReact?: (emoji: MessageReaction | null) => void;
   onReply?: (() => void) | undefined;
   onCopy: () => void;
   readAloud?: { reading: boolean; onToggle: () => void } | undefined;
@@ -1168,7 +1150,7 @@ export interface MessageMenuItemsProps {
 
 export function MessageMenuItems(props: MessageMenuItemsProps) {
   const { t } = useText();
-  const react = (emoji: MessageReaction) => props.onReact(props.message.reaction === emoji ? null : emoji);
+  const react = (emoji: MessageReaction) => props.onReact?.(props.message.reaction === emoji ? null : emoji);
   const sendToChannel = () => (props.sendToChannel?.channels.length ? props.sendToChannel : undefined);
   return (
     <>

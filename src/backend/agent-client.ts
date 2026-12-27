@@ -5,6 +5,7 @@ import type {
   AgentSessionSettingValue,
   McpServerConfig,
 } from "@openbot/contracts/ipc";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import { hasZeroRealtimeLimit } from "./agent/realtime-limit";
@@ -38,9 +39,15 @@ export interface AppliedCompaction {
   readonly contextTokens: number;
 }
 
+export type CompactionPreparation =
+  | { readonly status: "ready" }
+  | { readonly status: "later"; readonly reason: string | null }
+  | { readonly status: "unsupported" | "failed"; readonly reason: string };
+
 export interface CommandWaitResult {
   readonly sessionId: string;
   readonly result?: { readonly itemId: string; readonly output: string; readonly exitCode: number | null };
+  readonly stillRunning?: boolean;
 }
 
 export type CommandWaitTarget = { readonly newCommands: number } | { readonly sessionIds: readonly string[] };
@@ -59,6 +66,7 @@ export interface ProviderTurn {
 
 export interface QuietBackgroundRelease {
   tellAgent?: boolean;
+  stopped?: (threadId: string, work: readonly string[]) => void;
 }
 
 export interface ModelResponseSignal {
@@ -83,6 +91,7 @@ export interface AgentClient {
   readonly turnContext?: boolean;
   readonly userInputNote?: boolean;
   readonly modelAddressVariable?: string;
+  commandProxyVariables?(codexConfig: DynamicRecord | null): Readonly<Record<string, string>>;
   readonly running: boolean;
   readonly withoutModelsReason?: string | null;
   readonly readHistory?: ReadProviderHistory;
@@ -114,7 +123,7 @@ export interface AgentClient {
   prepareCompaction?(
     externalThreadId: string,
     limitTokens: number,
-  ): Effect.Effect<boolean | null, ProviderClientOperationError>;
+  ): Effect.Effect<CompactionPreparation, ProviderClientOperationError>;
   discardPreparedCompaction?(externalThreadId: string): Effect.Effect<void>;
   applyPreparedCompaction?(
     externalThreadId: string,
@@ -155,6 +164,7 @@ export interface AgentClient {
   threadProjectId?(externalThreadId: string): Effect.Effect<string | null, ProviderClientOperationError>;
   carriedSessionId?(externalThreadId: string): Effect.Effect<string | null, ProviderClientOperationError>;
   releaseIdleThreads?(): Effect.Effect<void, ProviderClientOperationError>;
+  releaseExtraIdleThreads?(): Effect.Effect<void, ProviderClientOperationError>;
   reloadMcpServers?(): Effect.Effect<void>;
   threadMcpTools?(externalThreadId: string, serverKey: string): Effect.Effect<ThreadMcpTools>;
   releaseFolderProcesses?(folder: string): Effect.Effect<boolean | null>;

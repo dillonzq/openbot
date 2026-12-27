@@ -192,6 +192,10 @@ export const messages = {
     "Bir sahip veya yöneticiden sınırı artırmasını isteyin ya da gelecek ayı bekleyin.",
   "chat.googleAppsStop.credits":
     "Gmail, Google Calendar ve Google Drive her ay {free} ücretsiz çağrıdan sonra kredi gerektirir.",
+  "chat.googleAppsStop.creditsNoCount":
+    "Gmail, Google Calendar ve Google Drive her ay ücretsiz çağrılardan sonra kredi gerektirir.",
+  "chat.googleAppsStop.search": "Bir arama {search} çağrı sayılır.",
+  "chat.googleAppsStop.resets": "Yeni ücretsiz çağrılar {date} tarihinde başlar.",
   "chat.googleAppsStop.balance": "Bu sunucuda {amount} var.",
   "chat.googleAppsStop.creditsMember": "Bir sahip veya yöneticiden kredi satın almasını isteyin.",
   "chat.googleAppsStop.thanks": "Teşekkürler!",
@@ -567,7 +571,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "{name} uygulamasını Pazaryerinde aç",
   "chat.suggestion.dismissed": "{name} önerisi kapatıldı.",
   "chat.suggestion.undo": "Geri al",
-  "chat.suggestion.localOnly": "{name} bağlantısını kendi bilgisayarınızdaki OpenBot'ta kurun.",
   "chat.suggestion.unavailable": "Bu sunucu {name} uygulamasını bağlayamaz.",
   "chat.suggestion.notAllowed": "{name} uygulamasını yalnızca sunucu sahibi veya bir yönetici bağlayabilir.",
   "chat.mcpSignIn.notNeeded": "{name} artık oturum açmadan çalışıyor.",

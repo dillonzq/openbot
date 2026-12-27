@@ -1,6 +1,7 @@
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { withBrowserSetupHint } from "./cua-driver-browser-setup";
+import type { LinuxDesktopShell } from "./linux-desktop-entry";
 
 const CLICK_TOOL = "click";
 const RUN_STEPS_TOOL = "run_steps";
@@ -20,6 +21,12 @@ const CLICK_SENT_REFUSAL = /foreground_unavailable: exact target HWND [^\n]* was
 
 const CLICK_SENT_LEAD =
   "The click was sent. The driver could not confirm the result, because another window came to the front. That window is often the menu, dropdown or dialog that the click opened. It is a separate window, so get_window_state of the target does not show it and looks unchanged. Call get_desktop_state now and continue from what the screen shows. Do not send the click again before that. A typing call that ends this way sent only its click, and no text.";
+
+const RUN_SCRIPT_TOOL = "run_script";
+const MENU_STOPPED_REPORT = "input interrupted: target opened a menu";
+
+const MENU_STOPPED_LEAD =
+  "The app opened a menu, and then the driver refused the next input in this call. The calls before that took effect, so do not run this script or step list again. Call get_window_state for the same window now. If it does not show the menu, call get_desktop_state to see if the menu is still open. If it is open, choose the item in a separate call with the same pid and window_id, not in run_script or run_steps. If it is closed, or the click has no effect, call invoke_menu with the full path to the item. For each later menu, open it and choose its item in separate calls too.";
 
 const ACTIVATED_WINDOW_CODE = "bring_to_front_exact_window_verified";
 
@@ -67,11 +74,25 @@ const UNCONFIRMED_TYPING_FACTS =
 const VISIBLE_WINDOW_STEPS =
   "If its is_on_screen is true, do not bring it to the front: call get_window_state without since. If it is false, call bring_to_front with the same pid and window_id, then get_window_state without since. The field of a visible window can be slow: if the text is not there, call get_window_state one more time, after the result of the first call. Type only what two new reads of the visible window, both made after this answer, show as missing. A read from before you typed does not count. Do not type again if the window is not in the list, if it does not become visible, or if you may not bring it to the front: tell the user that the text can be there already, and that the window must be visible to check it.";
 
+const NO_WINDOW_FOR_PID = /No windows found for pid \d+\. Provide window_id\./u;
+const UNLISTED_APP_LEAD =
+  "A running app that is missing from the full window list cannot be reached with another Computer Use tool, also not with a screenshot or bring_to_front. It stays missing until the user closes it fully and opens it again, and only the user can do that. An empty answer does not prove that the app is closed or has no window. On this desktop, an app that was open before Computer Use started can be missing from the list. Chrome does this, and other browsers and apps built on Chromium can do it too. It does not help to make the window visible, to open a new window, to change a setting in the app or to try again. First call list_windows once with no app and no pid, because the app can have another name there. If the app is not in that list but it runs, ask the user in plain words to save their work, close the app fully, and open it again while OpenBot stays open. In Chrome, that is the menu with the three dots, then Exit: it is not sufficient to close the window. Do not close, stop or restart the app yourself, and do not open a second copy. When the user says that it is open again, look for the window by app name, because the pid is new. If the app was opened again and is still missing, do not ask for another restart: tell the user that you cannot find its window and do not know why.";
+
+const PASSWORD_HELPER_REFUSAL =
+  /security or consent prompt \((?:org\.kde\.)?polkit-kde-authentication-agent-1\), so nothing was sent/u;
+const PASSWORD_HELPER_LEAD =
+  "The driver sent nothing for this action. In run_steps, the steps before it did run. KDE's password helper (polkit-kde-authentication-agent-1) stopped the action, not the window that you addressed. This helper always runs, and the driver can count it as an open prompt also when no prompt is open. The driver then refuses clicks and typing in every app. Call list_windows now, after this refusal and before you answer, and read the entry of the helper. Do this after each refusal, also if you did it before in this chat: a prompt can open or close at any time, so an earlier list or size does not count. If its width and height are above 0, a password or permission prompt is open: leave it to the user, tell them that it waits for them, and wait. If they are 0, the driver found no prompt window, and its refusal is most likely a mistake. That is not proof, so do not say that a prompt is open, and do not promise that none is. Tell the user in plain words that KDE's password helper blocks your clicks and typing on this computer, and that you see no open password prompt. Ask them to look at the screen: if a prompt is there, it is for them to answer. If not, ask them to do this one step by hand. Do not send this input again or in another way unless the user says that they answered a prompt, and do not stop the helper or change a setting of the driver. When the user asks you to try again or asks about this later, call list_windows again before you answer, also when you send no input.";
+
 const REPEATED_TEXT_MIN_CHARS = 256;
 const BINARY_TEXT_MIN_CHARS = 1_024;
 const BASE64_TEXT = /^[A-Za-z0-9+/]+={0,2}$/u;
 
-export function rewriteCallAnswer(parsed: DynamicRecord, tool?: string, atPoint = false): string | null {
+export function rewriteCallAnswer(
+  parsed: DynamicRecord,
+  tool?: string,
+  atPoint = false,
+  waylandShell: LinuxDesktopShell | null = null,
+): string | null {
   if (parsed.ok === false) return refusalWithMessage(parsed);
   if (parsed.ok !== true) return null;
   const changed =
@@ -81,7 +102,10 @@ export function rewriteCallAnswer(parsed: DynamicRecord, tool?: string, atPoint 
     withUnsentClickLead(parsed.result, tool, atPoint) ??
     withUnconfirmedTyping(parsed.result) ??
     withClickSentLead(parsed.result) ??
-    withCoveredWindowLead(parsed.result);
+    withMenuStoppedLead(parsed.result, tool) ??
+    withCoveredWindowLead(parsed.result) ??
+    (waylandShell === "gnome" ? withUnlistedAppLead(parsed.result, tool) : null) ??
+    (waylandShell === "kde" ? withPasswordHelperLead(parsed.result) : null);
   const copied = withStructuredText(changed ?? parsed.result) ?? changed;
   const result = withErrorReason(copied ?? parsed.result) ?? copied;
   return result ? JSON.stringify({ ...parsed, result }) : null;
@@ -170,6 +194,28 @@ export function parseAnswerLine(line: string): DynamicRecord | null {
 
 function withClickSentLead(result: unknown): DynamicRecord | null {
   return withDriverText(result, (text) => (CLICK_SENT_REFUSAL.test(text) ? afterLead(CLICK_SENT_LEAD, text) : null));
+}
+
+function withMenuStoppedLead(result: unknown, tool: string | undefined): DynamicRecord | null {
+  if (!isDynamicRecord(result) || !Array.isArray(result.content)) return null;
+  const structured = result.structuredContent;
+  if (!isDynamicRecord(structured) || !stoppedAtMenu(structured, tool)) return null;
+  if (result.isError === true) return withDriverText(result, (text) => afterLead(MENU_STOPPED_LEAD, text));
+  return withSuccessLead({ ...result, structuredContent: structured }, result.content, MENU_STOPPED_LEAD);
+}
+
+function stoppedAtMenu({ steps, calls }: DynamicRecord, tool: string | undefined): boolean {
+  if (tool === RUN_STEPS_TOOL) return hasMenuStop(steps, "message");
+  return tool === RUN_SCRIPT_TOOL && hasMenuStop(calls, "detail");
+}
+
+function hasMenuStop(reports: unknown, field: "message" | "detail"): boolean {
+  if (!Array.isArray(reports)) return false;
+  return reports.some((report) => {
+    if (!isDynamicRecord(report) || report.ok !== false) return false;
+    const said = report[field];
+    return typeof said === "string" && said.includes(MENU_STOPPED_REPORT);
+  });
 }
 
 function withDisabledControlLead(result: unknown, tool: string | undefined): DynamicRecord | null {
@@ -316,14 +362,48 @@ function withCoveredWindowLead(result: unknown): DynamicRecord | null {
   if (!isDynamicRecord(structured) || structured.code !== ACTIVATED_WINDOW_CODE) return null;
   const effect = structured.exact_window_effect;
   if (!isDynamicRecord(effect) || effect.unobstructed !== false) return null;
-  const [driverText] = textItems(result.content);
-  if (driverText === undefined) return null;
-  const content = result.content.map((item) =>
-    isDynamicRecord(item) && item.text === driverText
-      ? { ...item, text: `${COVERED_WINDOW_LEAD}\nDriver message: ${driverText}` }
-      : item,
+  return withSuccessLead({ ...result, structuredContent: structured }, result.content, COVERED_WINDOW_LEAD);
+}
+
+function withUnlistedAppLead(result: unknown, tool: string | undefined): DynamicRecord | null {
+  if (tool !== LIST_WINDOWS_TOOL)
+    return withDriverText(result, (text) => (NO_WINDOW_FOR_PID.test(text) ? afterLead(UNLISTED_APP_LEAD, text) : null));
+  if (!isDynamicRecord(result) || result.isError === true || !Array.isArray(result.content)) return null;
+  const structured = result.structuredContent;
+  if (!isDynamicRecord(structured) || !Array.isArray(structured.windows) || structured.windows.length > 0) return null;
+  return withSuccessLead({ ...result, structuredContent: structured }, result.content, UNLISTED_APP_LEAD);
+}
+
+function withPasswordHelperLead(result: unknown): DynamicRecord | null {
+  const led = withDriverText(result, (text) =>
+    PASSWORD_HELPER_REFUSAL.test(text) ? afterLead(PASSWORD_HELPER_LEAD, text) : null,
   );
-  return { ...result, content, structuredContent: { message: COVERED_WINDOW_LEAD, ...structured } };
+  if (!led || !isDynamicRecord(led.structuredContent)) return led;
+  const { steps, ...structured } = led.structuredContent;
+  const reported = Array.isArray(steps) ? { steps: steps.map(withPasswordHelperHint) } : {};
+  return { ...led, structuredContent: { ...withPasswordHelperHint(structured), ...reported } };
+}
+
+function withPasswordHelperHint<T>(value: T): T | DynamicRecord {
+  if (!isDynamicRecord(value) || typeof value.hint !== "string") return value;
+  const said = isDynamicRecord(value.refusal) ? value.refusal.message : value.message;
+  return typeof said === "string" && PASSWORD_HELPER_REFUSAL.test(said) ? { ...value, hint: MESSAGE_HINT } : value;
+}
+
+function withSuccessLead(
+  result: DynamicRecord & { structuredContent: DynamicRecord },
+  content: readonly unknown[],
+  lead: string,
+): DynamicRecord | null {
+  const [driverText] = textItems(content);
+  if (driverText === undefined) return null;
+  return {
+    ...result,
+    content: content.map((item) =>
+      isDynamicRecord(item) && item.text === driverText ? { ...item, text: afterLead(lead, driverText) } : item,
+    ),
+    structuredContent: { message: lead, ...result.structuredContent },
+  };
 }
 
 function withErrorReason(result: unknown): DynamicRecord | null {

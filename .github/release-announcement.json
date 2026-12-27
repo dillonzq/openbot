@@ -1,10 +1,10 @@
 {
-  "version": "0.96.5",
+  "version": "0.96.8",
   "highlights": [
-    "Update your joined server to 0.96.5 to use the new server features and fixes.",
-    "Connect an app on another computer or in the cloud to any server that is signed in to OpenBot, with MCP access.",
-    "Providers no longer stay at \"Checking\" after an update because of a large Gemini folder.",
-    "An agent can no longer change or delete every row of a shared table by mistake.",
-    "The built-in browser keeps you signed in to Discord and similar websites."
+    "Update your joined server to 0.96.8 to use the server fixes.",
+    "OpenBot no longer stops when an agent closes a browser tab that crashed.",
+    "A Gemini agent moves to its backup model when a usage limit comes after a background command.",
+    "\"Delete history\" also deletes the copy of the chat that OpenCode, Claude Code or Pi keeps.",
+    "Long agent replies use less CPU while they arrive."
   ]
 }

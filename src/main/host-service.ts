@@ -34,7 +34,6 @@ import type {
   RemoteControlPolicy,
   RemoteControlPolicySettings,
   RemoteDesktopDisplay,
-  RemoteDesktopIceServer,
   RemoteDesktopSetupAction,
   SendDirectMessageInput,
   SetTeamTypingInput,
@@ -59,11 +58,13 @@ import {
   type WorkflowGraph,
 } from "@openbot/contracts/ipc";
 import type { AndroidLiveUpdateRelayPush, LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import type { IceServer } from "@openbot/contracts/signal-protocol/messages";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { HostRestartState } from "@openbot/contracts/team-protocol/host-update-v1";
 import type { WorkflowSpotEvent, WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
+import { toTeamInvite } from "@openbot/team-client/remote-directory";
 import {
   Cause,
   Context,
@@ -107,12 +108,8 @@ import {
 import type { RemoteControlPolicyStore } from "./remote-control-policy-store";
 import type { RemoteDesktopRuntimePaths } from "./remote-desktop-runtime-artifact";
 import { appendRemoteDiagnosticLog } from "./remote-diagnostics";
-import {
-  LOCAL_TEST_MEMBER_ID,
-  RemoteScreenGateway,
-  type RemoteScreenGatewayCreateRuntime,
-  remoteControlDeclined,
-} from "./remote-screen-gateway";
+import { LOCAL_TEST_MEMBER_ID, RemoteScreenGateway, remoteControlDeclined } from "./remote-screen-gateway";
+import type { DevelopmentRemoteServerConnection } from "./remote-server-manager";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
 import { memberAuditChanges, memberAuditName, type ServerAuditStore } from "./server-audit-store";
 import { OWNER_PIN_KEY, type SidebarPinStore, sidebarPinKeyForPerson } from "./sidebar-pin-store";
@@ -253,18 +250,16 @@ interface HostServiceOptions {
   remoteDesktopRuntimePaths?: RemoteDesktopRuntimePaths | null;
   systemVersion?: string;
   remoteDesktopStateDirectory?: string;
-  createRemoteDesktopRuntime?: RemoteScreenGatewayCreateRuntime;
   getRemoteDesktopRuntimeCredentials?: () => Effect.Effect<{ username: string; password: string }, RemoteWorkflowError>;
   getRemoteDesktopDisplays?: () => RemoteDesktopDisplay[];
   getRemoteDesktopDisplayScreenOrigin?: (displayId: string) => { x: number; y: number } | undefined;
   remoteDesktopScreenLocked?: () => boolean;
   wakeRemoteDesktopScreen?: () => void;
-  getRemoteDesktopIceServers?: () => Effect.Effect<RemoteDesktopIceServer[], RemoteWorkflowError>;
+  getRemoteDesktopIceServers?: () => Effect.Effect<IceServer[], RemoteWorkflowError>;
   writeRemoteDesktopClipboard?: (text: string) => void;
   remoteControlPolicy?: RemoteControlPolicyStore;
   askRemoteControl?: (memberName: string) => Effect.Effect<boolean, RemoteWorkflowError>;
   platform?: "darwin" | "win32" | "linux";
-  unattended?: boolean;
   teamWebRtcBridge?: TeamWebRtcBridge;
   peerMemberChanged?: (peerId: string, membershipId: string | null) => void;
   privateNetwork?: () => boolean;
@@ -403,11 +398,11 @@ export class HostService extends EventEmitter<HostEvents> {
       ...options,
       localDevelopmentHost: options.localDevelopmentHost ?? false,
     };
-    this.#status = initialHostStatus(options.store.getIdentity(), options.unattended ?? false);
+    this.#status = initialHostStatus(options.store.getIdentity());
     const logDirectory = options.logDirectory;
     this.#remoteScreen = new RemoteScreenGateway({
       platform: options.platform ?? normalizeRemoteDesktopPlatform(process.platform),
-      unattended: options.unattended ?? false,
+      unattended: false,
       systemVersion: options.systemVersion,
       runtimePaths: options.remoteDesktopRuntimePaths ?? null,
       runtimeStateDirectory: options.remoteDesktopStateDirectory ?? ".openbot-remote-desktop",
@@ -422,7 +417,6 @@ export class HostService extends EventEmitter<HostEvents> {
       getIceServers:
         options.getRemoteDesktopIceServers ??
         (() => Effect.fail(new RemoteWorkflowError({ cause: new Error(sourceText("error.host.iceServersMissing")) }))),
-      ...(options.createRemoteDesktopRuntime ? { createRuntime: options.createRemoteDesktopRuntime } : {}),
       ...(options.writeRemoteDesktopClipboard ? { writeClipboard: options.writeRemoteDesktopClipboard } : {}),
       ...(logDirectory
         ? {
@@ -898,7 +892,7 @@ export class HostService extends EventEmitter<HostEvents> {
     if (!this.#options.store.configured) return;
     this.#runtimeGeneration += 1;
     this.#options.store.unbindActiveHost();
-    this.#status = initialHostStatus(null, this.#options.unattended ?? false);
+    this.#status = initialHostStatus(null);
     this.emit("changed", this.getStatus());
   }
 
@@ -951,7 +945,7 @@ export class HostService extends EventEmitter<HostEvents> {
       });
     } else {
       this.#loggedStartFailure = null;
-      this.#status = initialHostStatus(identity, this.#options.unattended ?? false);
+      this.#status = initialHostStatus(identity);
       this.emit("changed", this.getStatus());
     }
     if (identity) {
@@ -980,7 +974,7 @@ export class HostService extends EventEmitter<HostEvents> {
       const identity = yield* this.#options.store.configureWithAccount(input.serverName, account, input.logo);
       if (this.#signedInAccountId() !== account.id) {
         this.#options.store.unbindActiveHost();
-        this.#status = initialHostStatus(null, this.#options.unattended ?? false);
+        this.#status = initialHostStatus(null);
         this.emit("changed", this.getStatus());
         return yield* new RemoteWorkflowError({
           cause: new Error(sourceText("error.team.accountChangedDuringCreate")),
@@ -1514,20 +1508,9 @@ export class HostService extends EventEmitter<HostEvents> {
   }
 
   readonly createDevelopmentConnection = Effect.fn("HostService.createDevelopmentConnection")(
-    function* (this: HostService): Effect.fn.Return<
-      {
-        serverId: string;
-        serverName: string;
-        apiUrl: string;
-        fingerprint: string;
-        publicKey: string;
-        username: string;
-        sessionToken: string;
-        role: TeamRole;
-      },
-      RemoteWorkflowError,
-      HostApiRuntime
-    > {
+    function* (
+      this: HostService,
+    ): Effect.fn.Return<DevelopmentRemoteServerConnection & { role: TeamRole }, RemoteWorkflowError, HostApiRuntime> {
       const identity = this.#options.store.getIdentity();
       const apiUrl = this.#localApiUrl();
       if (!identity || !apiUrl)
@@ -1764,17 +1747,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
         const invites = yield* list(hostId);
         if (!this.#isActiveHost(hostId)) return this.#options.store.listInvites();
-        return invites
-          .filter((invite) => invite.revokedAt === null)
-          .map((invite) => ({
-            id: invite.inviteId,
-            role: invite.role,
-            email: invite.email,
-            expiresAt: new Date(invite.expiresAt).toISOString(),
-            usedAt: invite.usedAt === null ? null : new Date(invite.usedAt).toISOString(),
-            permanent: invite.permanent,
-            useCount: invite.useCount,
-          }));
+        return invites.filter((invite) => invite.revokedAt === null).map(toTeamInvite);
       }
       return this.#options.store.listInvites();
     },
@@ -2229,17 +2202,16 @@ export class HostService extends EventEmitter<HostEvents> {
           useCount: invite.useCount,
         };
         if (input.email) {
-          const email = input.email;
-          const attempt4 = yield* Effect.gen({ self: this }, function* () {
-            yield* this.#options.sendTeamInviteEmail({
-              email,
+          const sent = yield* this.#options
+            .sendTeamInviteEmail({
+              email: input.email,
               serverName: identity.serverName,
               inviteUrl,
               role: input.role,
-            });
-          }).pipe(Effect.result);
-          if (Result.isFailure(attempt4)) {
-            const error = attempt4.failure.cause;
+            })
+            .pipe(Effect.result);
+          if (Result.isFailure(sent)) {
+            const error = sent.failure.cause;
             if (this.#isActiveHost(identity.serverId))
               yield* optionalRevokeRemoteInvite?.(invite.inviteId) ?? Effect.succeed(undefined);
             return yield* new RemoteWorkflowError({ cause: error });
@@ -2276,17 +2248,16 @@ export class HostService extends EventEmitter<HostEvents> {
         useCount: invite.useCount,
       };
       if (invite.email) {
-        const email = invite.email;
-        const attempt3 = yield* Effect.gen({ self: this }, function* () {
-          yield* this.#options.sendTeamInviteEmail({
-            email,
+        const sent = yield* this.#options
+          .sendTeamInviteEmail({
+            email: invite.email,
             serverName: identity.serverName,
             inviteUrl: result.inviteUrl,
             role: input.role,
-          });
-        }).pipe(Effect.result);
-        if (Result.isFailure(attempt3)) {
-          const error = attempt3.failure.cause;
+          })
+          .pipe(Effect.result);
+        if (Result.isFailure(sent)) {
+          const error = sent.failure.cause;
           yield* this.#options.store.revokeInvite(invite.id);
           return yield* new RemoteWorkflowError({ cause: error });
         }
@@ -2564,7 +2535,7 @@ export class HostService extends EventEmitter<HostEvents> {
   }
 }
 
-function initialHostStatus(identity: TeamIdentity | null, unattended: boolean): HostStatus {
+function initialHostStatus(identity: TeamIdentity | null): HostStatus {
   return {
     phase: identity ? "idle" : "unconfigured",
     configured: Boolean(identity),
@@ -2578,7 +2549,7 @@ function initialHostStatus(identity: TeamIdentity | null, unattended: boolean): 
     remoteDesktopReady: false,
     remoteDesktopScreenRecordingDenied: false,
     remoteDesktopNeedsX11Session: false,
-    remoteDesktopUnattended: unattended,
+    remoteDesktopUnattended: false,
     remoteDesktopActiveSessions: 0,
     remoteDesktopMaxSessions: 4,
     message: null,

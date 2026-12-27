@@ -7,6 +7,8 @@ export const messages = {
     "Para ditar uma mensagem, permita que o OpenBot use o microfone e o reconhecimento de fala em Ajustes.",
   "mobile.chat.dictation.stopped": "O ditado parou",
   "mobile.chat.dictation.tryAgain": "Tente de novo.",
+  "mobile.chat.dictation.microphoneUnavailable":
+    "Não foi possível iniciar o microfone. Uma ligação ou outro app pode estar usando o microfone. Encerre e tente de novo.",
   "mobile.chat.dictation.unavailable": "O ditado não está disponível",
   "mobile.chat.dictation.languageUnsupported": "O reconhecimento de fala não oferece suporte ao seu idioma.",
   "mobile.chat.dictation.serviceUnavailable":
@@ -462,6 +464,8 @@ export const messages = {
   "mobile.chat.imageGallery.shareNeedsUpdate":
     "Para compartilhar várias imagens, é necessário ter a versão mais recente do app.",
   "mobile.chat.fileGallery.count": { one: "{count} arquivo", other: "{count} arquivos" },
+  "mobile.chat.fileGallery.seeAll": { one: "Ver {count} arquivo", other: "Ver todos os {count} arquivos" },
+  "mobile.chat.fileGallery.position": "{current} de {total}",
   "mobile.chat.fileGallery.options": "Opções de arquivos",
   "mobile.chat.fileGallery.downloadAll": "Baixar tudo",
   "mobile.chat.fileGallery.download": "Baixar {name}",
@@ -555,7 +559,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Abrir chat com {name}",
   "mobile.chat.upload.cancelling": "Cancelando o envio…",
   "mobile.chat.upload.cancel": "Cancelar upload · {completed} de {total}",
-  "mobile.chat.upload.cancelled": "Envio de anexos cancelado.",
   "mobile.chat.upload.uploaded": "Concluído",
   "mobile.chat.upload.uploadingLabel": "Fazendo upload",
   "mobile.chat.outbox.sendsWhenOnline": "Será enviada quando o servidor estiver online",
@@ -639,6 +642,7 @@ export const messages = {
   "mobile.chat.thinking.seconds": "{seconds} s",
   "mobile.chat.thinking.minutes": "{minutes} min {seconds} s",
   "mobile.chat.thinking.statusLive": "Ao vivo · {steps} · {duration}",
+  "mobile.chat.thinking.statusLiveNoSteps": "Ao vivo · {duration}",
   "mobile.chat.thinking.openHint": "Mostra cada pensamento deste turno",
   "mobile.chat.thinking.empty": "Nenhum pensamento para mostrar neste turno.",
   "mobile.chat.thinking.notStarted": "A resposta não começou.",

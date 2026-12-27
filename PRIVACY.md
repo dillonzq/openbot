@@ -954,6 +954,9 @@ server is deleted, its record stays so that the service never loses track of a s
 stores the ID and receive time of each boat webhook delivery for 7 days. The account service does
 not receive the server's conversations, files or commands, and its boat key cannot read them.
 
+A hosted server sends its OpenBot version to Signal when it connects. Signal keeps it in memory only while
+the server is connected, so that the operators can see how many servers use each version.
+
 The account service gives each sandbox a name in boat, so that an operator can find a server in the
 boat dashboard: `openbot-`, the plan, your account email with each other character as `-`, and the
 first 8 characters of the server ID, such as `openbot-starter-ada-example-com-1a2b3c4d`. boat keeps
@@ -1570,9 +1573,11 @@ go to Settings > Proactivity > Sources and select Edit next to the server. On a 
 Settings > Proactivity > Proactivity data.
 A Proactivity alert has no source text or draft.
 Other members do not get your list. A person with access to the server's database can read its data.
-OpenBot removes completed and dismissed items after 30 days. It can remove them earlier when the list
-is full. When you clear the list, the server keeps the cleared items for one day so that you can
-restore them. Pinned open items stay until you unpin or close them or remove their source. Other open
+OpenBot removes completed and dismissed items after 30 days. It removes the oldest ones earlier when it
+has more than 160 of them. When the list is full, a new item moves the oldest open items that have no
+date, or that are more than a day past their date, to History, where you can reopen them. History shows
+the items that fit, and older ones show after you close other items. When you clear the list, the server
+keeps the cleared items for one day so that you can restore them. Pinned open items stay until you unpin or close them or remove their source. Other open
 items expire 30 days after the latest change, deadline or snooze time. When you hide an agent or
 lose access to it, the server keeps that agent's items out of your list until the agent is
 available again. They still expire on their dates, and deletion of the agent removes them. Delete
@@ -1581,15 +1586,17 @@ It leaves your chats and personal account settings in place.
 
 Saved agent memories, their inclusion settings, and their full-text search index stay in the local
 SQLite database. Essential memories enter the agent's provider instructions within a fixed size
-limit. Other saved memories reach the provider only when the agent retrieves them with a memory
-tool. Search runs locally and does not use an external search or embedding service. Memory content
-is not included in analytics; provider output uses the application's secret redaction. After every
-20 turns of an agent's chat or side thread, after 15 minutes with no new turn, when the user clears
-the chat, and when the user closes a side thread, OpenBot sends the agent's profile, its essential
-memories, the saved memories that relate most to the conversation, and the new part of the
-conversation, with secrets redacted, to the agent's own provider, on the agent's model or on the
-provider's lower-priced default model, which proposes memory changes. Nothing else receives them.
-Server settings > General > Memory review sets the number of turns (10, 20 or 40) for the agents of
+limit. Other saved memories reach the provider when the agent retrieves them with a memory tool, and
+when you ask a side question: it sends the essential memories and the newest others, up to 48 KiB,
+with secrets redacted, to the agent's own provider. Search runs locally and does not use an external
+search or embedding service. Memory content is not included in analytics; provider output uses the
+application's secret redaction. After every 20 turns of an agent's chat or side thread, after 15
+minutes with no new turn, when the user clears the chat, and when the user closes a side thread,
+OpenBot sends the agent's profile, its essential memories, the saved memories that relate most to
+the conversation, and the new part of the conversation, with secrets redacted, to the agent's own
+provider, on the agent's model or on the provider's lower-priced default model, which proposes
+memory changes. Nothing else receives them. Server settings > General > Memory review sets the
+number of turns (10, 20 or 40) for the agents of
 the server, or turns these reviews off; off, no review sends anything. An owner or admin of a joined
 server can change it.
 
@@ -1656,6 +1663,9 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   It deletes only the sessions that it recorded for that agent. Codex chats stay archived in Codex,
   and a session that a provider cannot delete at that time stays. When you delete the agent from an
   older app that is connected to a server, the server keeps this history, as that app says.
+- "Delete history" of an agent chat or a channel deletes the same provider history, only for that chat
+  or for the members' sessions in that channel. Side threads and tasks keep theirs. From an older app
+  that is connected to a server, the server keeps this history.
 - The MCP sign-ins are kept in `~/Library/Application Support/OpenBot`, encrypted by the operating
   system's secret storage in the same way as provider API keys. One record per server address holds
   the client registration and the access and refresh tokens. Removing the server in settings, or
@@ -2135,9 +2145,9 @@ Network traffic can also occur when:
   of the computer, because only Signal holds the app's client secret. Signal passes the grant, the
   PKCE verifier or the refresh token to Google, and returns Google's answer with the new tokens to the
   computer. It does not store or log them. With each of these requests the computer also sends, for
-  the daily OpenBot limit of that Google app, a hash of the app and the account (not the email address),
+  the daily OpenBot limit of that Google app, a hash of the app and the sign-in (not the email address),
   the day and the number of calls on that day. Signal keeps the highest number for each computer and
-  account in memory until the end of the day, Pacific time. For Gmail, Google Calendar and Google
+  sign-in in memory until the end of the day, Pacific time. For Gmail, Google Calendar and Google
   Drive, the computer also sends the month, the number of calls of the server in that month and a
   receipt that the account service signed with the credits that the server paid this month. Signal
   uses them only to answer that request and does not keep them. The tokens stay on the computer, and the emails, files and

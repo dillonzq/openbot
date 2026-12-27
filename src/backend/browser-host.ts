@@ -27,7 +27,7 @@ import type {
   BrowserViewTarget,
   BrowserVisibilityInput,
 } from "@openbot/contracts/ipc";
-import { isNumber, isString } from "@openbot/contracts/runtime-values";
+import { decodeURIComponentSafely, isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { BrowserSignInStorage } from "@openbot/contracts/team-protocol/browser-sign-in-storage-v1";
 import {
   type BrowserSignInCookie,
@@ -103,13 +103,7 @@ import {
   toPublicTab,
 } from "./browser-host-tab";
 import { BrowserHintRequests, sessionBrowserUserAgent } from "./browser-identity";
-import {
-  alwaysLocationKey,
-  BrowserLocationRequests,
-  EVERY_LOCATION_OWNER,
-  locationOrigin,
-  locationOwner,
-} from "./browser-location";
+import { alwaysLocationKey, BrowserLocationRequests, EVERY_LOCATION_OWNER, locationOwner } from "./browser-location";
 import {
   closeAfterPageLeaves,
   describeBrowserTarget,
@@ -468,12 +462,6 @@ interface AppliedProxy {
   relay: BrowserProxyRelay | null;
 }
 
-interface BrowserConsoleMessageDetails {
-  level: "info" | "warning" | "error" | "debug";
-  message: string;
-  sourceId: string;
-}
-
 const logger = createOpenBotLogger("browser-host");
 const BROWSER_WEB_PREFERENCES = {
   sandbox: true,
@@ -487,9 +475,6 @@ const BROWSER_WEB_PREFERENCES = {
   backgroundThrottling: false,
   focusOnNavigation: false,
 };
-
-const USES_BACKGROUND_WINDOW =
-  process.platform === "darwin" || process.platform === "win32" || process.platform === "linux";
 
 const SHOWS_VIEWS_IN_BACKGROUND = process.platform === "linux";
 const SECURE_SUBMIT_ALERT_LIMIT = 3;
@@ -668,16 +653,8 @@ function urlValueIs(url: string, secret: string): boolean {
   return [
     ...parsed.searchParams.values(),
     ...new URLSearchParams(parsed.hash.slice(1)).values(),
-    ...parsed.pathname.split("/").map(safeDecode),
+    ...parsed.pathname.split("/").map(decodeURIComponentSafely),
   ].includes(secret);
-}
-
-function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
 }
 
 function keptSecretIn(tab: BrowserHostTab, url: string): boolean {
@@ -700,7 +677,6 @@ export interface BrowserUserBrowsing {
 }
 
 export type BrowserUserControlHolder = { kind: "local" } | { kind: "member"; memberId: string; sessionId: string };
-export type { BrowserTeachStep };
 
 const TEACH_MAX_STEPS = 200;
 const TEACH_MAX_DURATION_MS = 10 * 60 * 1000;
@@ -744,7 +720,6 @@ export interface BrowserAgentChat {
 }
 
 export class BrowserHost {
-  static readonly CONTROL_IDLE_GRACE_MS = BrowserControlSessions.IDLE_GRACE_MS;
   readonly #window: BrowserWindow | null;
   readonly #session: Session;
   readonly #tabSessions = new Map<string, Session>();
@@ -897,16 +872,14 @@ export class BrowserHost {
   ) {
     this.#window = window;
     if (window) {
-      if (USES_BACKGROUND_WINDOW) {
-        const syncBackgroundWindow = () => {
-          if (this.#syncBackgroundWindow()) this.#syncAttachedView();
-        };
-        window.on("hide", syncBackgroundWindow);
-        window.on("show", syncBackgroundWindow);
-        window.on("minimize", syncBackgroundWindow);
-        window.on("restore", syncBackgroundWindow);
-        window.once("closed", () => this.#closeBackgroundWindow());
-      }
+      const syncBackgroundWindow = () => {
+        if (this.#syncBackgroundWindow()) this.#syncAttachedView();
+      };
+      window.on("hide", syncBackgroundWindow);
+      window.on("show", syncBackgroundWindow);
+      window.on("minimize", syncBackgroundWindow);
+      window.on("restore", syncBackgroundWindow);
+      window.once("closed", () => this.#closeBackgroundWindow());
       const wakeSeenTabs = () => this.#wakeSeenTabs();
       window.on("show", wakeSeenTabs);
       window.on("restore", wakeSeenTabs);
@@ -2079,7 +2052,7 @@ export class BrowserHost {
     const tab = contents ? [...this.#tabs.values()].find((candidate) => candidate.contents === contents) : undefined;
     const owner = tab ? locationOwner(tab) : null;
     if (!tab || !owner || tab.secret || tab.privateSession || tab.closing) return null;
-    const origin = locationOrigin(tab.contents.getURL());
+    const origin = webPageOrigin(tab.contents.getURL());
     return origin ? { tab, owner, origin } : null;
   }
 
@@ -2169,11 +2142,12 @@ export class BrowserHost {
             host: logUrlHost(tab.requestedUrl),
             pendingOperations: tab.pendingOperations,
           });
+          tab.pageClosing = true;
           yield* closeAfterPageLeaves(tab.contents);
           drained = yield* queueDrains(CLOSED_PAGE_DRAIN_MS);
         }
         yield* Effect.all(childDrains, { concurrency: "unbounded", discard: true });
-        const discarded = yield* Effect.exit(this.#recorder.discard(tabId, "tab-closed"));
+        const discarded = yield* Effect.exit(this.#recorder.discard(tabId));
         yield* tab.engine.destroy();
         if (drained) yield* Scope.close(tab.scope, Exit.void);
         else yield* Effect.forkDetach(Scope.close(tab.scope, Exit.void), { startImmediately: true });
@@ -2214,15 +2188,11 @@ export class BrowserHost {
     this.#syncAttachedView();
     tab.diagnostics.clearDiagnostics();
     this.#emitChanged();
-    yield* Effect.gen({ self: this }, function* () {
-      yield* this.#discardRecordingForPerson(tabId);
-    }).pipe(
-      Effect.catch((operationFailure) =>
-        Effect.gen({ self: this }, function* () {
-          const error = operationFailure.cause;
+    yield* this.#discardRecordingForPerson(tabId).pipe(
+      Effect.tapError(() =>
+        Effect.sync(() => {
           tab.diagnostics.clearDiagnostics();
           this.#takeoverTabIds.delete(tabId);
-          return yield* browserFailure(error);
         }),
       ),
     );
@@ -2256,10 +2226,9 @@ export class BrowserHost {
     tab.diagnostics.clearDiagnostics();
     this.#emitChanged();
     yield* this.#discardRecordingForPerson(tabId).pipe(
-      Effect.catch((operationFailure) =>
-        Effect.gen({ self: this }, function* () {
+      Effect.tapError(() =>
+        Effect.sync(() => {
           if (this.#userControlTabIds.get(tabId) === holder) this.#endUserControl(tabId);
-          return yield* browserFailure(operationFailure.cause);
         }),
       ),
     );
@@ -2386,10 +2355,6 @@ export class BrowserHost {
     });
   }
 
-  #heldByUser(tabId: string): boolean {
-    return this.#userControlTabIds.has(tabId);
-  }
-
   #endPressHold(tab: BrowserHostTab): void {
     tab.personPressedAt = undefined;
     if (this.#pressHolds.has(tab.id)) this.releaseUserControl(tab.id);
@@ -2466,8 +2431,6 @@ export class BrowserHost {
     params: DynamicToolCallParams,
   ): Effect.fn.Return<PreparedBrowserSecret, BrowserOperationError> {
     const call = yield* browserSync(() => parseBrowserToolCall("submit_secret", params.arguments));
-    if (call.tool !== "submit_secret")
-      return yield* browserFailure(new Error("Invalid secure authentication request."));
     const args = call.args;
     const asked = this.#tabs.get(args.tabId);
     if (asked && this.#canUseToolTab(params, asked)) this.#endPressHold(asked);
@@ -3128,13 +3091,11 @@ export class BrowserHost {
             Effect.gen({ self: this }, function* () {
               switch (action.type) {
                 case "click":
-                  if (!target) return yield* browserFailure(new Error("Legacy click requires a target."));
-                  yield* tab.engine.click(target, {}, deadline);
+                  yield* tab.engine.click({ kind: "ref", ref: action.ref, revision }, {}, deadline);
                   return;
                 case "type":
-                  if (!target) return yield* browserFailure(new Error("Legacy type requires a target."));
                   yield* tab.engine.type(
-                    target,
+                    { kind: "ref", ref: action.ref, revision },
                     action.text,
                     { mode: "replace", submit: action.submit === true },
                     deadline,
@@ -3490,12 +3451,10 @@ export class BrowserHost {
       if (invalidated) yield* stopOnce();
       return stopOnce;
     }).pipe(
-      Effect.catch((operationFailure) =>
-        Effect.gen({ self: this }, function* () {
-          const error = operationFailure.cause;
+      Effect.tapError(() =>
+        Effect.sync(() => {
           tab.viewInvalidations.delete(invalidate);
           stopEvents();
-          return yield* browserFailure(error);
         }),
       ),
     );
@@ -3994,7 +3953,7 @@ export class BrowserHost {
       return { result: yield* Effect.raceFirst(run, this.#pageCrashFailure(calledTabId)) };
     })
       .pipe(
-        Effect.provideService(BrowserToolHold, (tabId: string) => this.#heldByUser(tabId)),
+        Effect.provideService(BrowserToolHold, (tabId: string) => this.#userControlTabIds.has(tabId)),
         Effect.provideService(BrowserToolQueueWait, TOOL_QUEUE_WAIT_MS),
         Effect.provideService(BrowserDialogTurn, { threadId: params.threadId, turnId: params.turnId }),
         Effect.provideService(BrowserSiteMemories, this.#siteRecall(params)),
@@ -4044,7 +4003,7 @@ export class BrowserHost {
     const notes = this.#downloadNotes.filter(
       (note) =>
         (note.threadId === null || note.threadId === params.threadId) &&
-        !this.#heldByUser(note.tab.id) &&
+        !this.#userControlTabIds.has(note.tab.id) &&
         this.#canUseToolTab(params, note.tab),
     );
     if (notes.length === 0) return result;
@@ -4333,13 +4292,7 @@ export class BrowserHost {
       timeoutMessage: string,
     ) => Effect.Effect<A, BrowserOperationError>,
   ) {
-    const condition = {
-      ...(args.target === undefined ? {} : { target: args.target }),
-      ...(args.text === undefined ? {} : { text: args.text }),
-      ...(args.url === undefined ? {} : { url: args.url }),
-      ...(args.state === undefined ? {} : { state: args.state }),
-    };
-    if (!condition.target && !condition.text && !condition.url && !condition.state)
+    if (!args.target && !args.text && !args.url && !args.state)
       return yield* browserFailure(new Error("wait_for requires a condition."));
     const timeoutMs = browserToolTimeout(args.timeoutMs);
     return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
@@ -4349,7 +4302,7 @@ export class BrowserHost {
         const waitTimeout = yield* browserSync(() => remainingTime(deadline, timeoutMessage));
         yield* boundEngineOperation(
           tab,
-          tab.engine.waitFor(condition, waitTimeout),
+          tab.engine.waitFor(args, waitTimeout),
           waitTimeout,
           timeoutMessage,
           keepQueueBlocked,
@@ -4499,7 +4452,7 @@ export class BrowserHost {
         keepQueueBlocked,
       ),
     ).pipe(
-      Effect.provideService(BrowserToolHold, (heldTabId: string) => this.#heldByUser(heldTabId)),
+      Effect.provideService(BrowserToolHold, (heldTabId: string) => this.#userControlTabIds.has(heldTabId)),
       Effect.provideService(BrowserToolQueueWait, TOOL_QUEUE_WAIT_MS),
     );
   }).bind(this);
@@ -5366,18 +5319,16 @@ export class BrowserHost {
         this.#syncViewBackground(tab).pipe(Effect.ignore, Effect.forkIn(tab.scope, { startImmediately: true })),
       );
     });
-    contents.on("console-message", (...eventArgs) => {
+    contents.on("console-message", (event) => {
       if (this.#takeoverTabIds.has(tab.id) || this.#userControlTabIds.has(tab.id) || tab.secret || tab.secretDocument)
         return;
-      const details = readConsoleMessage(eventArgs);
-      if (!details) return;
-      const promptNote = pagePromptNote(details.message);
-      const level = promptNote === null ? details.level : "error";
+      const promptNote = pagePromptNote(event.message);
+      const level = promptNote === null ? event.level : "error";
       tab.diagnostics.add({
         kind: "console",
         level,
-        message: promptNote ?? details.message,
-        ...diagnosticUrlField(details.sourceId),
+        message: promptNote ?? event.message,
+        ...diagnosticUrlField(event.sourceId),
       });
       if (level === "error") this.#emitPageChange();
     });
@@ -5451,7 +5402,7 @@ export class BrowserHost {
       if (contents.isFocused()) restoreFocusAfterCommit();
     });
     contents.on("did-navigate", (_event, url) => {
-      if (this.#locations.navigated(tab.id, locationOrigin(url)) && this.#sharedLocations.delete(tab.id))
+      if (this.#locations.navigated(tab.id, webPageOrigin(url)) && this.#sharedLocations.delete(tab.id))
         void runCauseEffect(tab.engine.setLocation(null)).catch(() => {});
       tab.documents += 1;
       this.#releaseScriptedDocument(tab);
@@ -5985,13 +5936,7 @@ export class BrowserHost {
 
   #syncBackgroundWindow(): boolean {
     const window = this.#window;
-    if (
-      !window ||
-      !USES_BACKGROUND_WINDOW ||
-      window.isDestroyed() ||
-      this.#destroying ||
-      (process.platform === "darwin" && app.isHidden())
-    )
+    if (!window || window.isDestroyed() || this.#destroying || (process.platform === "darwin" && app.isHidden()))
       return false;
     const background = !window.isVisible() || window.isMinimized();
     if (background === this.#mainViewsInBackground) return false;
@@ -6149,7 +6094,7 @@ export class BrowserHost {
       throw new Error("Browser inspection is protected during authentication. Use takeover.");
     if (this.#takeoverTabIds.has(tabId)) throw new Error(`Browser tab is under user takeover: ${tabId}`);
     this.#holdForPersonAtCursor(tab, params);
-    if (this.#heldByUser(tabId)) throw new BrowserUserControlHeld(tabId);
+    if (this.#userControlTabIds.has(tabId)) throw new BrowserUserControlHeld(tabId);
     tab.lastToolChat = { threadId: params.threadId, at: Date.now() };
     this.#noteToolTurn(tab, params);
     const { engine } = tab;
@@ -6640,27 +6585,6 @@ function diagnosticUrlField(value: string): { url?: string } {
 function pagePromptNote(message: string): string | null {
   if (message === PAGE_PROMPT_REFUSED_MARKER) return PAGE_PROMPT_CANCELED;
   return message.includes(ELECTRON_PROMPT_ERROR) ? PAGE_PROMPT_FAILED : null;
-}
-
-function readConsoleMessage(args: unknown[]): BrowserConsoleMessageDetails | null {
-  const modern = args[1];
-  if (
-    isRecord(modern) &&
-    (modern.level === "info" || modern.level === "warning" || modern.level === "error" || modern.level === "debug") &&
-    isString(modern.message) &&
-    isString(modern.sourceId)
-  ) {
-    return { level: modern.level, message: modern.message, sourceId: modern.sourceId };
-  }
-  const level = args[1];
-  const message = args[2];
-  const sourceId = args[4];
-  if (!isNumber(level) || !isString(message)) return null;
-  return {
-    level: level >= 3 ? "error" : level === 2 ? "warning" : level === 0 ? "debug" : "info",
-    message,
-    sourceId: isString(sourceId) ? sourceId : "",
-  };
 }
 
 function boundedCaptureDataUrl(image: NativeImage, format: CaptureFormat): string {

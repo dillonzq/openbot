@@ -21,7 +21,7 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { normalizedSearchText, snippetAround } from "../../components/global-search-text";
+import { needleParts, normalizedSearchText, snippetAround } from "../../components/global-search-text";
 import { plainTextDirectionOverride } from "../../content-direction";
 import type {
   ComposerAgent,
@@ -92,7 +92,7 @@ import {
   syncSkillTokens,
   truncateComposerValue,
 } from "./composer-tokens";
-import { matchParts, trackEnteringPickerRows, trackPickerScrollFades } from "./mention-picker-motion";
+import { trackEnteringPickerRows, trackPickerScrollFades } from "./mention-picker-motion";
 import { bindParagraphSelection } from "./paragraph-selection";
 import { type SendShortcut, submitsOnEnter } from "./send-shortcut";
 
@@ -523,12 +523,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       compositionRevision: compositionRevision(),
       agentId: props.agentId,
       value: props.value,
-      agents: props.agents,
-      skills: props.skills ?? [],
-      mcpServers: props.mcpServers ?? [],
-      attachments: props.attachments ?? [],
-      references: references(),
-      text: tokenText(),
+      ...tagSources(),
       focusRequest: props.focusRequest ?? 0,
       skillPickerRequest: props.skillPickerRequest ?? 0,
       quoteRequest: props.quoteRequest,
@@ -642,12 +637,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
     () => ({
       shown: dictating(),
       value: props.value,
-      agents: props.agents,
-      skills: props.skills ?? [],
-      mcpServers: props.mcpServers ?? [],
-      attachments: props.attachments ?? [],
-      references: references(),
-      text: tokenText(),
+      ...tagSources(),
     }),
     ({ shown, value, ...sources }) => {
       if (!shown || !dictationDraft) return;
@@ -691,7 +681,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
       const selection = readEditorSelection(editor);
       if (!selection) return;
       const range = rangeFromTextOffsets(editor, selection.focus, selection.focus);
-      if (!range) return;
       const text = editorText(editor);
       const trailingLine =
         selection.focus === text.length && text.endsWith("\n") && editor.lastChild instanceof HTMLBRElement
@@ -826,7 +815,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const context = mention();
     if (!editor || !context) return;
     const range = rangeFromTextOffsets(editor, context.start, context.end);
-    if (!range) return;
     range.deleteContents();
     if (option.type === "app") {
       setMention(null);
@@ -867,7 +855,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const value = editorText(editor);
     const offset = savedCaret !== null && savedCaret <= value.length ? savedCaret : value.length;
     const range = rangeFromTextOffsets(editor, offset, offset);
-    if (!range) return;
     moveRangeOutOfText(range);
     const trailingSpace = document.createTextNode(" ");
     range.insertNode(trailingSpace);
@@ -950,7 +937,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       moveActiveOption(-1, options.length);
       return true;
     }
-    if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+    if (event.key === "Enter" || event.key === "Tab") {
       event.preventDefault();
       const option = options[activeOption()];
       if (option) insertOption(option);
@@ -1116,7 +1103,6 @@ export function ComposerEditor(props: ComposerEditorProps) {
     if (!value.endsWith("\n") || !selection || selection.anchor !== value.length || selection.focus !== value.length)
       return false;
     const range = rangeFromTextOffsets(editor, value.length - 1, value.length);
-    if (!range) return false;
     const nativeSelection = window.getSelection();
     nativeSelection?.removeAllRanges();
     nativeSelection?.addRange(range);
@@ -1516,7 +1502,7 @@ function threadMessagePreview(body: string): string {
 
 function MatchedText(props: { text: string; query: string }) {
   return (
-    <For each={matchParts(props.text, props.query)}>
+    <For each={needleParts(props.text, props.query.trim().toLocaleLowerCase())}>
       {(part) => (part.match ? <mark class="mention-picker-match">{part.text}</mark> : part.text)}
     </For>
   );

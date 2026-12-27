@@ -185,6 +185,10 @@ export const messages = {
   "chat.googleAppsStop.limitMember": "소유자나 관리자에게 한도를 올려 달라고 요청하거나 다음 달까지 기다리세요.",
   "chat.googleAppsStop.credits":
     "Gmail, Google Calendar, Google Drive는 매월 무료 호출 {free}회 이후에 크레딧이 필요합니다.",
+  "chat.googleAppsStop.creditsNoCount":
+    "Gmail, Google Calendar, Google Drive는 매월 무료 호출 이후에 크레딧이 필요합니다.",
+  "chat.googleAppsStop.search": "검색은 {search}회로 계산합니다.",
+  "chat.googleAppsStop.resets": "새 무료 호출은 {date}에 시작됩니다.",
   "chat.googleAppsStop.balance": "이 서버에는 {amount}이(가) 있습니다.",
   "chat.googleAppsStop.creditsMember": "소유자나 관리자에게 크레딧 구매를 요청하세요.",
   "chat.googleAppsStop.thanks": "감사합니다!",
@@ -539,7 +543,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "마켓플레이스에서 {name} 열기",
   "chat.suggestion.dismissed": "{name} 추천을 닫았어요.",
   "chat.suggestion.undo": "실행 취소",
-  "chat.suggestion.localOnly": "내 컴퓨터의 OpenBot에서 {name}을(를) 연결해 주세요.",
   "chat.suggestion.unavailable": "이 서버에서는 {name}을(를) 연결할 수 없어요.",
   "chat.suggestion.notAllowed": "서버 소유자나 관리자만 {name}을(를) 연결할 수 있습니다.",
   "chat.mcpSignIn.signIn": "로그인",

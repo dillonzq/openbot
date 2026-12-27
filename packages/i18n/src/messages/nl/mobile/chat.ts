@@ -7,6 +7,8 @@ export const messages = {
     "Sta OpenBot in Instellingen toe de microfoon en spraakherkenning te gebruiken om een bericht te dicteren.",
   "mobile.chat.dictation.stopped": "Dicteren gestopt",
   "mobile.chat.dictation.tryAgain": "Probeer opnieuw.",
+  "mobile.chat.dictation.microphoneUnavailable":
+    "De microfoon kon niet starten. Mogelijk gebruikt een gesprek of een andere app de microfoon. Beëindig dat en probeer opnieuw.",
   "mobile.chat.dictation.unavailable": "Dicteren is niet beschikbaar",
   "mobile.chat.dictation.languageUnsupported": "Spraakherkenning ondersteunt je taal niet.",
   "mobile.chat.dictation.serviceUnavailable": "Spraakherkenning staat uit of is niet beschikbaar op dit apparaat.",
@@ -426,6 +428,8 @@ export const messages = {
   "mobile.chat.imageGallery.shareNeedsUpdate":
     "Voor het delen van meerdere afbeeldingen is de nieuwste versie van de app nodig.",
   "mobile.chat.fileGallery.count": { one: "{count} bestand", other: "{count} bestanden" },
+  "mobile.chat.fileGallery.seeAll": { one: "Bekijk {count} bestand", other: "Bekijk alle {count} bestanden" },
+  "mobile.chat.fileGallery.position": "{current} van {total}",
   "mobile.chat.fileGallery.options": "Bestandsopties",
   "mobile.chat.fileGallery.downloadAll": "Alles downloaden",
   "mobile.chat.fileGallery.download": "{name} downloaden",
@@ -520,7 +524,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Open chat met {name}",
   "mobile.chat.upload.cancelling": "Annuleren…",
   "mobile.chat.upload.cancel": "Annuleer upload · {completed} van {total}",
-  "mobile.chat.upload.cancelled": "Upload van bijlage geannuleerd.",
   "mobile.chat.upload.uploaded": "Geüpload",
   "mobile.chat.upload.uploadingLabel": "Uploaden",
   "mobile.chat.outbox.sendsWhenOnline": "Wordt verstuurd als de server online is",
@@ -604,6 +607,7 @@ export const messages = {
   "mobile.chat.thinking.seconds": "{seconds} s",
   "mobile.chat.thinking.minutes": "{minutes} min {seconds} s",
   "mobile.chat.thinking.statusLive": "Live · {steps} · {duration}",
+  "mobile.chat.thinking.statusLiveNoSteps": "Live · {duration}",
   "mobile.chat.thinking.openHint": "Toont elke gedachte van deze beurt",
   "mobile.chat.thinking.empty": "Geen gedachten voor deze beurt.",
   "mobile.chat.thinking.notStarted": "Het antwoord is niet begonnen.",
