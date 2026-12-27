@@ -58,7 +58,7 @@ export const messages = {
   "mobile.server.incomingMcp.noAgentsMatch": "没有匹配的助手。",
   "mobile.server.incomingMcp.next": "下一步",
   "mobile.server.incomingMcp.permissions": "权限",
-  "mobile.server.incomingMcp.moreOptions": "更多选项",
+  "mobile.server.incomingMcp.moreOptions": "频道、自动化任务等",
   "mobile.server.incomingMcp.fewerOptions": "收起选项",
   "mobile.server.incomingMcp.resources": "资源",
   "mobile.server.incomingMcp.resourceIds": "资源 ID",

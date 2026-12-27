@@ -61,7 +61,7 @@ export const messages = {
   "server.mcp.selectAll": "全选",
   "server.mcp.agentLimit": "最多可为该密钥选择 {limit} 个助手。",
   "server.mcp.permissions": "权限",
-  "server.mcp.more": "更多选项",
+  "server.mcp.more": "频道、自动化任务等",
   "server.mcp.less": "收起选项",
   "server.mcp.resources": "资源 ID，用英文逗号分隔",
   "server.mcp.redirect": "OAuth 重定向 URI（可选）",
