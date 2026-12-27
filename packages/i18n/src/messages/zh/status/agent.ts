@@ -7,6 +7,11 @@ export const messages = {
   "status.agent.followUpsMeetingReason": "与会者：{people}",
   "status.agent.mcpAppSignInPage":
     "ChatGPT 上的 {name} 要求你重新登录。[在 ChatGPT 上重新连接]({url})，然后选择“继续操作”。",
+  "status.agent.mcpAppPermissionsPage":
+    "ChatGPT 上的 {name} 需要更多权限才能处理该请求。[在 ChatGPT 上重新连接]({url})，然后选择“继续操作”。",
+  "status.agent.mcpAppConnectPage": "{name} 尚未在 ChatGPT 上连接。[在 ChatGPT 上连接]({url})，然后选择“继续操作”。",
+  "status.agent.mcpAppStillRefused":
+    "上次尝试后，ChatGPT 仍然拒绝 {name}。{detail}如果你已经这样做过，请选择“不登录”。",
   "status.agent.mcpSignInPage": "{name} 要求你在 `{address}` 上登录。[登录]({url})，然后选择“继续操作”。",
   "status.agent.mcpSignInPageDoneDetail": "助手会再次尝试该请求。",
   "status.agent.mcpSignInPageDecline": "不登录",

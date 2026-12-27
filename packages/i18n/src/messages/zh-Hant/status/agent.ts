@@ -8,6 +8,11 @@ export const messages = {
   "status.agent.followUpsMeetingReason": "與會者：{people}",
   "status.agent.mcpAppSignInPage":
     "ChatGPT 上的 {name} 要求你重新登入。[在 ChatGPT 上重新連線]({url})，然後選擇「繼續操作」。",
+  "status.agent.mcpAppPermissionsPage":
+    "ChatGPT 上的 {name} 需要更多權限才能處理該請求。[在 ChatGPT 上重新連線]({url})，然後選擇「繼續操作」。",
+  "status.agent.mcpAppConnectPage": "{name} 尚未在 ChatGPT 上連線。[在 ChatGPT 上連線]({url})，然後選擇「繼續操作」。",
+  "status.agent.mcpAppStillRefused":
+    "上次嘗試後，ChatGPT 仍然拒絕 {name}。{detail}如果你已經這樣做過，請選擇「不登入」。",
   "status.agent.mcpSignInPage": "{name} 要求你在 `{address}` 上登入。[登入]({url})，然後選擇「繼續操作」。",
   "status.agent.mcpSignInPageDoneDetail": "助手會再次嘗試該請求。",
   "status.agent.mcpSignInPageDecline": "不登入",
