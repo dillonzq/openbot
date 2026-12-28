@@ -514,10 +514,16 @@ so a replica can answer. An invite acceptance, a role change, a removal and a ho
 object in the same request. Thus the list shows each change that the object knows, and each write of
 the reader.
 
-The read stays on the `HOST_DB` primary when there is no such bookmark:
+An object whose truth comes from the main D1 (`truth_source` is `main`) has no such bookmark. Each
+membership change after the switch to `write` mode gives the object a `HOST_DB` truth, so this host
+has no change since the switch, and each replica has its members. The read then starts at the client
+bookmark, or at the nearest instance when there is none. On 2026-12-27, about 70% of the list reads
+were for hosts with no change since the switch on 2026-12-20. For a few seconds after a new switch, a
+replica can be behind the switch.
+
+The read stays on the `HOST_DB` primary in these cases:
 
 - The role answer comes from the 60 s cache, because the object did not answer.
-- The truth of the object comes from the main D1.
 - An older version of the object Worker answers.
 
 When the main D1 is the host truth (a rollback), the read ignores the bookmark, because it is a
@@ -528,6 +534,10 @@ replica has the change. The role check of each action does not use this list.
 
 The reason is load: from 0.96.0 the desktop host reads this list each 5 minutes while a member is
 connected. On 2026-12-26 this was 2,401 of the 4,231 `HOST_DB` primary queries each minute.
+
+Most servers have only their owner. When the last read shows no other active member, the desktop host
+reads the list at most once an hour. A new member is still read when they connect, and the owner's own
+profile reaches the host through the account events.
 
 ## Bookmarks for each database
 
