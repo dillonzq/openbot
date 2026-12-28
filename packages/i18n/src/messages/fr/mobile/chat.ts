@@ -167,6 +167,7 @@ export const messages = {
   "mobile.chat.question.replyInChatActive": "Tapez votre réponse dans le champ de message, puis envoyez-la.",
   "mobile.chat.question.replyInChatHint": "Écrivez votre propre réponse dans le champ de message.",
   "mobile.chat.question.secretBelow": "Saisissez-la ci-dessous, dans le champ privé.",
+  "mobile.chat.question.apiKeyBelow": "Saisissez la clé dans le champ privé en bas de l’écran.",
   "mobile.chat.question.skip": "Ignorer",
   "mobile.chat.question.privatePlaceholder": "Saisissez une réponse privée",
   "mobile.chat.question.answerPlaceholder": "Saisissez votre réponse",
@@ -577,6 +578,8 @@ export const messages = {
   "mobile.chat.outbox.waitingForFailed": "En attente du message non envoyé",
   "mobile.chat.outbox.retryHeld": "Réessayer le message non envoyé",
   "mobile.chat.outbox.failed": "Non envoyé",
+  "mobile.chat.outbox.expired": "Ce message a attendu plus de 24 heures. L’envoyer maintenant ?",
+  "mobile.chat.outbox.sendNow": "Envoyer",
   "mobile.chat.outbox.cancelSend": "Ne pas envoyer",
   "mobile.chat.outbox.menuHint": "Affiche les options de ce message.",
   "mobile.chat.outbox.unconfirmed":
@@ -646,6 +649,12 @@ export const messages = {
     one: "{provider} n’a rien envoyé depuis {count} minute.",
     other: "{provider} n’a rien envoyé depuis {count} minutes.",
   },
+  "mobile.chat.noAnswerTitle": "Pas encore de réponse",
+  "mobile.chat.noAnswerRetry":
+    "{provider} n’a rien envoyé depuis quelques minutes. Réessayer arrête ce tour et renvoie votre message.",
+  "mobile.chat.noAnswerWorked":
+    "{provider} n’a rien envoyé depuis quelques minutes. Impossible de réessayer, car l’agent a peut-être déjà fait une partie du travail. Attendez ou arrêtez-le.",
+  "mobile.chat.noAnswerStop": "Arrêter",
   "mobile.chat.thinking.titleLive": "Réflexion",
   "mobile.chat.thinking.titleDone": "Réflexion de {duration}",
   "mobile.chat.thinking.summary": "Réflexion de {duration} · {steps}",

@@ -25,6 +25,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpSettingsTimedOut": "{provider} did not answer in time. Try again in a moment.",
   "error.provider.acpPlanUsedUp":
     "{provider} says that your plan is used up. Choose another model, or upgrade your {provider} plan.",
+  "error.provider.acpPaymentNeeded":
+    "{provider} asks for a payment method to continue. Check the usage and payment settings of your {provider} account, or choose another model.",
   "error.provider.acpMcpNotLoaded":
     "{provider} did not load OpenBot's tools, so this agent cannot use them or reach its teammates. A {provider} team policy can block local MCP servers. Ask your team admin to allow them, then try again.",
   "error.provider.acpToolsNotLoaded":
@@ -340,6 +342,8 @@ export const messages = defineMessages("error.provider", {
     "The model provider's plan accepts only {limit} tokens per minute. This message needs {requested} tokens, because it also contains the agent's instructions and tools. Waiting or a shorter message does not help. Choose another model, or a larger plan in the provider account.",
   "error.provider.opencodeFreeLimit":
     "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  "error.provider.opencodeFreeLimitWithGo":
+    "The free OpenCode models reached their usage limit. All free models share this limit. Your workspace has OpenCode Go. To continue, choose an OpenCode Go model or a model from another provider.",
   "error.provider.opencodeFreeLimitResetMinutes": {
     one: "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} minute. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
     other:

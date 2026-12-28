@@ -23,10 +23,12 @@ import { classifyUserError, qoderSessionWriteError } from "@openbot/user-errors"
 import { Cause, Deferred, Effect, Exit, Result, Schema } from "effect";
 import {
   type AgentProvider,
+  fixedContextCompaction,
   MuseSessionInUseError,
   ProviderExitedBeforeStartError,
   ProviderModelLimitedError,
   ProviderModelNotOfferedError,
+  ProviderSavedSessionOpenTimedOutError,
   ProviderSessionBusyError,
   ProviderSessionOpenTimedOutError,
   ProviderSettingsConflictError,
@@ -50,7 +52,7 @@ import {
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
-import { isCompactCommand, isSlashCommand } from "../slash-command";
+import { isBareCompactCommand, isCompactCommand, isSlashCommand } from "../slash-command";
 import type { StoredStateFailure } from "../stored-state-effects";
 import { WindowsBlockedStartError } from "../windows-file-block";
 import { TimeoutError } from "../with-timeout";
@@ -306,6 +308,7 @@ export class DrainScheduler {
   readonly #requeuedAtLimit = new Set<string>();
   readonly #settingsHolds = new Map<string, number>();
   readonly #providerTurnHolds = new Set<string>();
+  readonly #refusedSignIns = new Map<string, { agentId: string; provider: AgentProvider }>();
   readonly #taskTurnPasses = new Map<string, Set<string>>();
   readonly #busyRetries = new Map<string, SessionRetry>();
   readonly #stoppedTurnRechecks = new Map<string, object>();
@@ -580,7 +583,7 @@ export class DrainScheduler {
     }
     if (
       agent &&
-      this.#providers.signInRequired(agent.provider) &&
+      this.#signInMissing(agent, this.#mailbox.nextQueued(agentId, taskId)?.delivery) &&
       this.#waitsForSignIn(this.#mailbox.nextQueued(agentId, taskId)?.delivery) &&
       (ownRun !== null || !this.#leavesMoveUp(agentId, agent.model, undefined))
     )
@@ -679,12 +682,62 @@ export class DrainScheduler {
   waitsForMissingSignIn(agentId: string): boolean {
     const agent = this.#store.get(agentId);
     if (!agent) return false;
-    const provider = agent.provider;
-    if (!this.#providers.signInRequired(provider) || this.#providers.signInRecheckPending(provider)) return false;
+    if (this.#providers.signInRecheckPending(agent.provider)) return false;
     return [null, ...this.#mailbox.queuedTaskIds(agentId)].some((taskId) => {
       const next = this.#mailbox.nextQueued(agentId, taskId);
-      return next !== null && this.#waitsForSignIn(next.delivery) && this.#ownRun({ agentId, taskId }) === null;
+      return (
+        next !== null &&
+        this.#signInMissing(agent, next.delivery) &&
+        this.#waitsForSignIn(next.delivery) &&
+        this.#ownRun({ agentId, taskId }) === null
+      );
     });
+  }
+
+  hasWorkForSignIn(agentId: string, provider: AgentProvider): boolean {
+    const taskIds = new Set([null, ...this.#tasks.openTaskIds(agentId), ...this.#mailbox.queuedTaskIds(agentId)]);
+    return [...taskIds].some(
+      (taskId) =>
+        this.#laneProvider({ agentId, taskId }) === provider &&
+        (this.#mailbox.laneActive(agentId, taskId) ||
+          this.#mailbox
+            .laneQueuedIds(agentId, taskId, true)
+            .some((id) => this.#waitsForSignIn(this.#mailbox.getDelivery(id)?.delivery))),
+    );
+  }
+
+  ownSignInRefused(agent: AgentSummary): boolean {
+    return runAccountOf(agent).accountId === null && this.#providers.ownCredentialRefused(agent.provider);
+  }
+
+  holdForSignIn(agentId: string, provider: AgentProvider, deliveryIds: readonly string[]): void {
+    for (const id of [...this.#refusedSignIns.keys()])
+      if (this.#mailbox.getDelivery(id)?.delivery.status !== "queued") this.#refusedSignIns.delete(id);
+    for (const id of deliveryIds) this.#refusedSignIns.set(id, { agentId, provider });
+  }
+
+  trySignInAgain(agentId: string): void {
+    for (const [id, held] of this.#refusedSignIns) if (held.agentId === agentId) this.#refusedSignIns.delete(id);
+  }
+
+  releaseEndedSignInRefusals(): void {
+    const released = new Set<string>();
+    for (const [id, { agentId, provider }] of this.#refusedSignIns) {
+      if (this.#providers.ownCredentialRefused(provider) || this.#providers.signInRequired(provider)) continue;
+      this.#refusedSignIns.delete(id);
+      released.add(agentId);
+    }
+    this.scheduleDrains([...released]);
+  }
+
+  #signInMissing(agent: AgentSummary, delivery: DeliveryContext["delivery"] | undefined): boolean {
+    const provider = agent.provider;
+    if (this.#providers.signInRequired(provider)) return true;
+    return (
+      delivery !== undefined &&
+      this.#refusedSignIns.get(delivery.id)?.provider === provider &&
+      this.ownSignInRefused(agent)
+    );
   }
 
   ownChatHold(agentId: string): string | null {
@@ -1134,7 +1187,8 @@ export class DrainScheduler {
             ? this.#store.database.activeProviderSession(publicThreadId, agent.provider)
             : null;
         if (session) this.#compaction.expectInput(session.externalSessionId, context.delivery.text.length);
-        if (session && (yield* this.#compaction.reserveAtLimit(agentId, session.externalSessionId))) {
+        const typedCompact = agent !== undefined && this.compactsTypedCommand(agent, context.delivery.id);
+        if (session && !typedCompact && (yield* this.#compaction.reserveAtLimit(agentId, session.externalSessionId))) {
           yield* this.#compaction.request(agentId, session.externalSessionId);
           return;
         }
@@ -1191,6 +1245,46 @@ export class DrainScheduler {
       ),
   );
 
+  #startsNewSessionToCompact(agent: AgentSummary): boolean {
+    return (this.#providers.lastCompactionMode(agent) ?? fixedContextCompaction(agent.provider)) === "handoff";
+  }
+
+  #commandStartsAlone(lane: Lane): ((text: string) => boolean) | undefined {
+    const agent = this.#runAgent(lane);
+    if (agent?.provider === "claude") return isSlashCommand;
+    return agent && lane.taskId === null && this.#startsNewSessionToCompact(agent) ? isBareCompactCommand : undefined;
+  }
+
+  compactsTypedCommand(agent: AgentSummary, deliveryId: string): boolean {
+    return this.#startsNewSessionToCompact(agent) && this.#mailbox.isMainChatCompactCommand(deliveryId);
+  }
+
+  readonly #compactForCommand = Effect.fn("DrainScheduler.compactForCommand")(function* (
+    this: DrainScheduler,
+    agent: AgentSummary,
+    deliveryId: string,
+  ) {
+    const snapshot = this.#conversation.ensureSnapshot(agent.id, agent.threadId);
+    if (snapshot.activeTurnId) {
+      yield* this.#mailbox.restoreQueued(deliveryId).pipe(toDeliveryStartFailed);
+      this.#mailboxSync.emitQueue(agent.id);
+      return;
+    }
+    yield* this.#mailbox.markTerminal(deliveryId, "completed").pipe(toDeliveryStartFailed);
+    this.#mailboxSync.syncDeliveryMessage(snapshot, deliveryId);
+    this.#mailboxSync.emitQueue(agent.id);
+    this.#conversation.emitConversation(snapshot);
+    const session = agent.threadId ? this.#store.database.activeProviderSession(agent.threadId, agent.provider) : null;
+    if (session && this.#compaction.reserve(agent.id, session.externalSessionId, true))
+      yield* this.#compaction.request(agent.id, session.externalSessionId);
+    else
+      this.#hooks.emitError(
+        "context_compaction_failed",
+        new Error(sourceText("error.agent.compactContextUnavailable")),
+        agent.id,
+      );
+  });
+
   readonly startDelivery = Effect.fn("DrainScheduler.startDelivery")(function* (
     this: DrainScheduler,
     context: DeliveryContext,
@@ -1217,7 +1311,7 @@ export class DrainScheduler {
           ? []
           : this.#mailbox.userMessagesToStartWith(
               delivery.id,
-              this.#runAgent({ agentId: delivery.recipientAgentId, taskId: laneId })?.provider === "claude",
+              this.#commandStartsAlone({ agentId: delivery.recipientAgentId, taskId: laneId }),
             );
     const retried =
       planNote !== undefined || reminder || channelDelivery || ownSession || messagingDelivery
@@ -1310,6 +1404,7 @@ export class DrainScheduler {
         ),
         toDeliveryStartFailed,
       );
+      if (this.compactsTypedCommand(agent, delivery.id)) return yield* this.#compactForCommand(agent, delivery.id);
       const deliveryStart: DeliveryStart = {
         pickedAt,
         providerStartMs: client === runningClient ? null : Date.now() - providerStartedAt,
@@ -1804,6 +1899,13 @@ export class DrainScheduler {
         model: agent.model,
         run: runAccountOf(agent),
       });
+      const chosen = this.#runAgent(lane);
+      if (
+        client.changeModelForNextTurn &&
+        chosen?.provider === agent.provider &&
+        (chosen.model !== agent.model || chosen.reasoningEffort !== agent.reasoningEffort)
+      )
+        yield* client.changeModelForNextTurn(threadId, chosen.model, chosen.reasoningEffort).pipe(Effect.forkDetach);
       const turnStartedAt = new Date().toISOString();
       for (const item of batch)
         yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id, turnStartedAt).pipe(toDeliveryStartFailed);
@@ -2005,6 +2107,7 @@ export class DrainScheduler {
           }
           const sessionStartTimedOut = isRequestTimeout(error, "thread/start");
           const sessionOpenTimedOut = sessionStartTimedOut || error instanceof ProviderSessionOpenTimedOutError;
+          const savedSessionOpenTimedOut = error instanceof ProviderSavedSessionOpenTimedOutError;
           const windowsBlock = error instanceof WindowsBlockedStartError ? error : null;
           const blockLog = windowsBlock ? { cause: this.#hooks.redactMcp(windowsBlock.startError.message) } : {};
           const sessionSetupFailed =
@@ -2014,6 +2117,7 @@ export class DrainScheduler {
           if (
             (providerStartFailed ||
               sessionOpenTimedOut ||
+              (savedSessionOpenTimedOut && !leavesMoveUp) ||
               sessionSetupFailed ||
               (windowsBlock && !leavesMoveUp) ||
               (signInUnreachable && !leavesMoveUp)) &&
@@ -2029,7 +2133,11 @@ export class DrainScheduler {
                 yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
               this.#mailboxSync.emitQueue(delivery.recipientAgentId);
               logger.warn(
-                sessionOpenTimedOut || sessionSetupFailed || signInUnreachable || windowsBlock
+                sessionOpenTimedOut ||
+                  savedSessionOpenTimedOut ||
+                  sessionSetupFailed ||
+                  signInUnreachable ||
+                  windowsBlock
                   ? "A routine run waits for its provider to open a session."
                   : "A routine run waits for its provider to start.",
                 {
@@ -2179,6 +2287,7 @@ export class DrainScheduler {
           const startReason = this.#startReason(recipient, error);
           const plainReason = startReason ?? this.#plainStartFailure(delivery.recipientAgentId, detail);
           const shownReason = providerStartFailed && delivery.sender.kind === "routine" ? plainReason : reason;
+          this.#routines.noteFailureCause(delivery.id, classifyFailure(error));
           yield* this.#mailbox.markTerminal(delivery.id, "failed", shownReason).pipe(toDeliveryStartFailed);
           for (const { delivery: companion } of batch) {
             if (companion.id !== delivery.id)

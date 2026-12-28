@@ -34,6 +34,9 @@ export const messages = {
   "mobile.emailCompose.send": "发送",
   "mobile.emailCompose.envelopeTo": "收件人：{name}",
   "mobile.emailCompose.envelopeNoSubject": "无主题",
+  "mobile.emailCompose.senderReplaced": "已从 {address} 发送",
+  "mobile.emailCompose.senderReplacedHint":
+    "Gmail 没有使用 {alias}。请在 Gmail 的“设置 > 账号 > 用这个地址发送邮件”中检查它是否已添加并通过验证。",
   "mobile.emailCompose.failed": "无法发送邮件。",
   "mobile.emailCompose.saving": "正在保存…",
   "mobile.emailCompose.saved": "草稿已保存",

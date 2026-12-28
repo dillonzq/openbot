@@ -56,7 +56,7 @@ import {
 import { hasTypedAnswerSource, WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
 import { nodeTimezone, runtimeFields, stepNameOf } from "./workflow-graph";
 import type { WorkflowRunStarter } from "./workflow-run-starter";
-import { isOpenRun } from "./workflow-run-store";
+import { isOpenRun, retriedStepIds } from "./workflow-run-store";
 import { WorkflowStoreError } from "./workflow-store";
 import type { WorkflowsHandle } from "./workflows";
 
@@ -70,6 +70,7 @@ export type WorkflowTools = Pick<
   | "remove"
   | "saveGraph"
   | "startRun"
+  | "requestRuns"
   | "agentRunWorks"
   | "runStep"
   | "runs"
@@ -844,15 +845,6 @@ type StepNodes = ReadonlyMap<string, StepNode>;
 
 const nodeMap = (graph: WorkflowGraph): StepNodes => new Map(graph.nodes.map((node) => [node.id, node]));
 
-function retriedStepIds(steps: readonly WorkflowStep[]): ReadonlySet<string> {
-  const ended = new Set(
-    steps.flatMap((step) =>
-      step.status === "failed" || step.status === "stopped" ? [`${step.nodeId}:${step.attempt}`] : [],
-    ),
-  );
-  return new Set(steps.filter((step) => ended.has(`${step.nodeId}:${step.attempt - 1}`)).map((step) => step.id));
-}
-
 function stepOutput(step: WorkflowStep, node: StepNode | undefined) {
   if (step.output) return { output: cut(step.output) };
   return step.status === "done" && node?.kind === "agent" ? { output: "", noOutput: true } : {};
@@ -897,7 +889,7 @@ function compactRun(detail: WorkflowRunDetail, stepNodes: StepNodes, saved: Save
 }
 
 const RUN_REPORT_FOLLOWS =
-  "OpenBot starts a new turn for you when this run ends. Do not poll it. Do the rest of the request, tell the user that the workflow runs, and end your turn.";
+  "OpenBot starts a new turn for you when this run ends. Do not poll it. Do what does not need its result, tell the user that the workflow runs, and end your turn. Do the steps that need its result in the new turn.";
 
 export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   tool: string,
@@ -910,6 +902,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   confirmDelete: (title: string) => Effect.Effect<boolean, ToolOperationFailed>,
   member: WorkflowMemberAccess | null = null,
   starter?: WorkflowRunStarter,
+  reportedRunIds?: readonly string[],
 ) {
   if (!WORKFLOW_TOOL_NAMES.has(tool)) return null;
   if (!workflows) return yield* new ToolOperationFailed({ cause: new Error("Workflows are unavailable.") });
@@ -1066,6 +1059,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         },
         input.input,
         starter,
+        reportedRunIds,
       );
       return openBotToolResult({
         runId: detail.run.id,

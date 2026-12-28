@@ -28,6 +28,8 @@ export const messages = {
   "error.provider.acpSettingsTimedOut": "{provider} nie odpowiedział na czas. Spróbuj ponownie za chwilę.",
   "error.provider.acpPlanUsedUp":
     "{provider} zgłasza, że limit Twojego planu się wyczerpał. Wybierz inny model lub przejdź na wyższy plan {provider}.",
+  "error.provider.acpPaymentNeeded":
+    "{provider} prosi o metodę płatności, aby kontynuować. Sprawdź użycie i ustawienia płatności na swoim koncie {provider} albo wybierz inny model.",
   "error.provider.acpMcpNotLoaded":
     "{provider} nie załadował narzędzi OpenBot, więc ten agent nie może ich używać ani kontaktować się z członkami zespołu. Zasady zespołu {provider} mogą blokować lokalne serwery MCP. Poproś administratora zespołu o ich dopuszczenie, a potem spróbuj ponownie.",
   "error.provider.acpToolsNotLoaded":
@@ -346,6 +348,8 @@ export const messages = {
     "Plan dostawcy modelu przyjmuje tylko {limit} tokenów na minutę. Ta wiadomość potrzebuje {requested} tokenów, bo zawiera też instrukcje i narzędzia agenta. Czekanie ani krótsza wiadomość tego nie naprawi. Wybierz inny model albo większy plan na koncie dostawcy.",
   "error.provider.opencodeFreeLimit":
     "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit. Aby kontynuować, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
+  "error.provider.opencodeFreeLimitWithGo":
+    "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit. Twoja przestrzeń robocza ma OpenCode Go. Aby kontynuować, wybierz model OpenCode Go albo model innego dostawcy.",
   "error.provider.opencodeFreeLimitResetMinutes": {
     one: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} minutę. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",
     few: "Darmowe modele OpenCode osiągnęły limit użycia. Wszystkie darmowe modele mają wspólny limit, który nie jest powiązany z żadnym kontem. Limit zresetuje się za około {count} minuty. Aby kontynuować teraz, wklej klucz OpenCode Go w ustawieniach OpenCode albo wybierz model innego dostawcy.",

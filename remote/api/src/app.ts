@@ -867,13 +867,12 @@ export function createRemoteApiApp(
       },
       async message(ws, message) {
         const socket = socketAdapter(ws, config.trustProxy);
-        const textMessage = z.string().safeParse(message);
-        const input = textMessage.success
-          ? textMessage.data
-          : message instanceof Uint8Array
-            ? message
-            : JSON.stringify(message);
+        const input =
+          typeof message === "string" ? message : message instanceof Uint8Array ? message : JSON.stringify(message);
         await runtime.runPromise(signal.receive(socket, input));
+      },
+      pong(ws) {
+        signal.heard(pongSocketId(ws.data));
       },
       async close(ws) {
         await runtime.runPromise(signal.disconnect(socketAdapter(ws, config.trustProxy)));
@@ -890,6 +889,7 @@ interface ElysiaSocketLike {
   data?: { request?: Request };
   remoteAddress?: string;
   send(data: string): unknown;
+  ping(): unknown;
   readonly raw: object;
   close(code?: number, reason?: string): void;
 }
@@ -901,9 +901,17 @@ function socketAdapter(ws: ElysiaSocketLike, trustProxy: boolean): SignalSocket 
     send: (message) => {
       ws.send(message);
     },
+    ping: () => {
+      ws.ping();
+    },
     bufferedBytes: () => bufferedBytes(ws.raw),
     close: (code, reason) => ws.close(code, reason.slice(0, 123)),
   };
+}
+
+function pongSocketId(data: { request: Request; id?: string }): string {
+  if (!data.id) throw new Error("The WebSocket has no id.");
+  return data.id;
 }
 
 function bufferedBytes(socket: object): number {

@@ -30,6 +30,8 @@ export const messages = {
   "error.provider.acpSettingsTimedOut": "{provider} hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
   "error.provider.acpPlanUsedUp":
     "{provider} meldet, dass dein Tarif aufgebraucht ist. Wähle ein anderes Modell oder wechsle zu einem höheren {provider}-Tarif.",
+  "error.provider.acpPaymentNeeded":
+    "{provider} verlangt eine Zahlungsmethode, um fortzufahren. Prüfe die Nutzung und die Zahlungseinstellungen deines {provider}-Kontos oder wähle ein anderes Modell.",
   "error.provider.acpMcpNotLoaded":
     "{provider} hat die OpenBot-Tools nicht geladen, daher kann dieser Agent sie nicht nutzen und seine Teammitglieder nicht erreichen. Eine Team-Richtlinie von {provider} kann lokale MCP-Server blockieren. Bitte deinen Team-Admin, sie zu erlauben, und versuche es dann erneut.",
   "error.provider.acpToolsNotLoaded":
@@ -362,6 +364,8 @@ export const messages = {
     "Der Tarif des Modellanbieters erlaubt nur {limit} Tokens pro Minute. Diese Nachricht braucht {requested} Tokens, weil sie auch die Anweisungen und Werkzeuge des Agenten enthält. Warten oder eine kürzere Nachricht hilft nicht. Wähle ein anderes Modell oder einen größeren Tarif im Anbieterkonto.",
   "error.provider.opencodeFreeLimit":
     "Die kostenlosen OpenCode-Modelle haben ihr Nutzungslimit erreicht. Alle kostenlosen Modelle teilen sich dieses Limit. Um weiterzumachen, füge einen OpenCode-Go-Schlüssel in den OpenCode-Einstellungen ein oder wähle ein Modell eines anderen Anbieters.",
+  "error.provider.opencodeFreeLimitWithGo":
+    "Die kostenlosen OpenCode-Modelle haben ihr Nutzungslimit erreicht. Alle kostenlosen Modelle teilen sich dieses Limit. Dein Workspace hat OpenCode Go. Um weiterzumachen, wähle ein OpenCode-Go-Modell oder ein Modell eines anderen Anbieters.",
   "error.provider.opencodeFreeLimitResetMinutes": {
     one: "Die kostenlosen OpenCode-Modelle haben ihr gemeinsames Nutzungslimit erreicht. Es ist an kein Konto gebunden und wird in etwa {count} Minute zurückgesetzt. Um jetzt weiterzumachen, füge einen OpenCode-Go-Schlüssel in den OpenCode-Einstellungen ein oder wähle ein Modell eines anderen Anbieters.",
     other:

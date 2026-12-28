@@ -29,6 +29,8 @@ export const messages = {
   "error.provider.acpSettingsTimedOut": "{provider} reageerde niet op tijd. Probeer het zo opnieuw.",
   "error.provider.acpPlanUsedUp":
     "{provider} meldt dat je abonnement op is. Kies een ander model of upgrade je {provider}-abonnement.",
+  "error.provider.acpPaymentNeeded":
+    "{provider} vraagt om een betaalmethode om door te gaan. Controleer het gebruik en de betaalinstellingen van je {provider}-account, of kies een ander model.",
   "error.provider.acpMcpNotLoaded":
     "{provider} heeft de tools van OpenBot niet geladen, dus deze agent kan ze niet gebruiken en zijn teamgenoten niet bereiken. Een teambeleid van {provider} kan lokale MCP-servers blokkeren. Vraag je teambeheerder om ze toe te staan en probeer het opnieuw.",
   "error.provider.acpToolsNotLoaded":
@@ -351,6 +353,8 @@ export const messages = {
     "Het abonnement van de modelaanbieder accepteert maar {limit} tokens per minuut. Dit bericht heeft {requested} tokens nodig, omdat het ook de instructies en tools van de agent bevat. Wachten of een korter bericht lost dit niet op. Kies een ander model, of een groter abonnement in het account van de aanbieder.",
   "error.provider.opencodeFreeLimit":
     "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om door te gaan, of kies een model van een andere aanbieder.",
+  "error.provider.opencodeFreeLimitWithGo":
+    "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet. Je werkruimte heeft OpenCode Go. Kies een OpenCode Go-model of een model van een andere aanbieder om door te gaan.",
   "error.provider.opencodeFreeLimitResetMinutes": {
     one: "De gratis OpenCode-modellen hebben hun gedeelde gebruikslimiet bereikt. Die is niet aan een account gekoppeld en wordt over ongeveer {count} minuut gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
     other:

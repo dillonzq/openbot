@@ -230,6 +230,7 @@ export const messages = {
   "mobile.chat.question.replyInChatActive": "Напишите ответ в поле сообщения и отправьте его.",
   "mobile.chat.question.replyInChatHint": "Свой ответ можно написать в поле сообщения.",
   "mobile.chat.question.secretBelow": "Введите его ниже, в личном поле.",
+  "mobile.chat.question.apiKeyBelow": "Введите ключ в личное поле внизу экрана.",
   "mobile.chat.question.skip": "Пропустить",
   "mobile.chat.question.privatePlaceholder": "Введите приватный ответ",
   "mobile.chat.question.answerPlaceholder": "Напишите ответ",
@@ -682,6 +683,8 @@ export const messages = {
   "mobile.chat.outbox.waitingForFailed": "Ожидает неотправленное сообщение",
   "mobile.chat.outbox.retryHeld": "Повторить отправку неотправленного сообщения",
   "mobile.chat.outbox.failed": "Не отправлено",
+  "mobile.chat.outbox.expired": "Это сообщение ждало больше 24 часов. Отправить сейчас?",
+  "mobile.chat.outbox.sendNow": "Отправить",
   "mobile.chat.outbox.cancelSend": "Не отправлять",
   "mobile.chat.outbox.menuHint": "Показывает действия для этого сообщения.",
   "mobile.chat.outbox.unconfirmed":
@@ -752,6 +755,12 @@ export const messages = {
     many: "Время без обновлений от {provider}: {count} минут.",
     other: "Время без обновлений от {provider}: {count} минуты.",
   },
+  "mobile.chat.noAnswerTitle": "Ответа пока нет",
+  "mobile.chat.noAnswerRetry":
+    "{provider} ничего не присылает уже несколько минут. Повтор остановит этот ход и отправит ваше сообщение ещё раз.",
+  "mobile.chat.noAnswerWorked":
+    "{provider} ничего не присылает уже несколько минут. Повтор невозможен: агент мог уже выполнить часть работы. Подождите или остановите его.",
+  "mobile.chat.noAnswerStop": "Остановить",
   "mobile.chat.thinking.titleLive": "Думает",
   "mobile.chat.thinking.titleDone": "Размышления: {duration}",
   "mobile.chat.thinking.summary": "Размышления: {duration} · {steps}",

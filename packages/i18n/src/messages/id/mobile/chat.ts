@@ -193,6 +193,7 @@ export const messages = {
   "mobile.chat.question.replyInChatActive": "Ketik jawaban Anda di kolom pesan, lalu kirim.",
   "mobile.chat.question.replyInChatHint": "Tulis jawaban Anda sendiri di kolom pesan.",
   "mobile.chat.question.secretBelow": "Ketik di kolom pribadi di bawah.",
+  "mobile.chat.question.apiKeyBelow": "Ketik kunci di kolom pribadi di bagian bawah layar.",
   "mobile.chat.question.skip": "Lewati",
   "mobile.chat.question.privatePlaceholder": "Masukkan jawaban pribadi",
   "mobile.chat.question.answerPlaceholder": "Ketik jawaban Anda",
@@ -586,6 +587,8 @@ export const messages = {
   "mobile.chat.outbox.waitingForFailed": "Menunggu pesan yang tidak terkirim",
   "mobile.chat.outbox.retryHeld": "Coba kirim ulang pesan yang tidak terkirim",
   "mobile.chat.outbox.failed": "Tidak terkirim",
+  "mobile.chat.outbox.expired": "Pesan ini sudah menunggu lebih dari 24 jam. Kirim sekarang?",
+  "mobile.chat.outbox.sendNow": "Kirim sekarang",
   "mobile.chat.outbox.cancelSend": "Jangan kirim",
   "mobile.chat.outbox.menuHint": "Menampilkan opsi untuk pesan ini.",
   "mobile.chat.outbox.unconfirmed":
@@ -651,6 +654,12 @@ export const messages = {
   "mobile.chat.activity.starting": "Memulai {provider}…",
   "mobile.chat.activity.waitingForProvider": "Menunggu {provider}…",
   "mobile.chat.providerSilent": { other: "{provider} belum mengirim pembaruan selama {count} menit." },
+  "mobile.chat.noAnswerTitle": "Belum ada jawaban",
+  "mobile.chat.noAnswerRetry":
+    "{provider} tidak mengirim apa pun selama beberapa menit. Coba lagi akan menghentikan giliran ini dan mengirim ulang pesan Anda.",
+  "mobile.chat.noAnswerWorked":
+    "{provider} tidak mengirim apa pun selama beberapa menit. Tidak dapat mencoba lagi karena agen mungkin sudah mengerjakan sebagian tugas. Tunggu, atau hentikan.",
+  "mobile.chat.noAnswerStop": "Hentikan",
   "mobile.chat.thinking.titleLive": "Berpikir",
   "mobile.chat.thinking.titleDone": "Berpikir selama {duration}",
   "mobile.chat.thinking.summary": "Berpikir selama {duration} · {steps}",

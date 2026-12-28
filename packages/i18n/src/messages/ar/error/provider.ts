@@ -23,6 +23,8 @@ export const messages = {
   "error.provider.acpStopUnfinished": "لم يُنهِ {provider} دورًا متوقفًا، لذا أنهى OpenBot عمليته.",
   "error.provider.acpSettingsTimedOut": "لم يستجب {provider} في الوقت المحدد. حاول مرة أخرى بعد قليل.",
   "error.provider.acpPlanUsedUp": "يقول {provider} إن خطتك استُنفدت. اختر نموذجًا آخر، أو قم بترقية خطة {provider}.",
+  "error.provider.acpPaymentNeeded":
+    "يطلب {provider} طريقة دفع للمتابعة. تحقق من الاستخدام وإعدادات الدفع في حسابك على {provider}، أو اختر نموذجًا آخر.",
   "error.provider.acpMcpNotLoaded":
     "لم يحمّل {provider} أدوات OpenBot، لذا لا يمكن لهذا الوكيل استخدامها أو الوصول إلى زملائه. قد تحظر سياسة فريق {provider} خوادم MCP المحلية. اطلب من مسؤول فريقك السماح بها، ثم أعد المحاولة.",
   "error.provider.acpToolsNotLoaded":
@@ -329,6 +331,8 @@ export const messages = {
     "تقبل خطة مزوّد النموذج {limit} رمزًا فقط في الدقيقة. تحتاج هذه الرسالة إلى {requested} رمزًا لأنها تتضمن أيضًا تعليمات الوكيل وأدواته. الانتظار أو رسالة أقصر لا يحل هذه المشكلة. اختر نموذجًا آخر، أو خطة أكبر في حساب المزوّد.",
   "error.provider.opencodeFreeLimit":
     "بلغت نماذج OpenCode المجانية حد الاستخدام. تشترك جميع النماذج المجانية في هذا الحد. للمتابعة، الصق مفتاح OpenCode Go في إعدادات OpenCode، أو اختر نموذجًا من مزوّد آخر.",
+  "error.provider.opencodeFreeLimitWithGo":
+    "بلغت نماذج OpenCode المجانية حد الاستخدام. تشترك جميع النماذج المجانية في هذا الحد. تتضمن مساحة عملك OpenCode Go. للمتابعة، اختر نموذج OpenCode Go أو نموذجًا من مزوّد آخر.",
   "error.provider.opencodeFreeLimitResetMinutes": {
     zero: "بلغت نماذج OpenCode المجانية حد الاستخدام. تشترك جميع النماذج المجانية في هذا الحد، وهو غير مرتبط بأي حساب. يُعاد ضبطه بعد نحو {count} دقيقة. للمتابعة الآن، الصق مفتاح OpenCode Go في إعدادات OpenCode، أو اختر نموذجًا من مزوّد آخر.",
     one: "بلغت نماذج OpenCode المجانية حد الاستخدام. تشترك جميع النماذج المجانية في هذا الحد، وهو غير مرتبط بأي حساب. يُعاد ضبطه بعد نحو دقيقة واحدة. للمتابعة الآن، الصق مفتاح OpenCode Go في إعدادات OpenCode، أو اختر نموذجًا من مزوّد آخر.",

@@ -47,6 +47,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import { USER_ERROR_MESSAGE_LIMIT } from "@openbot/user-errors";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
+import { UsageReadFailed } from "./agent/account-usage";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
 import { CREDIT_MEDIA_TOOL_NAMES } from "./agent/credit-media-tools";
 import { BASH_STEER_NOTE, isTurnContextBlock } from "./agent/developer-instructions";
@@ -115,6 +116,7 @@ import {
   type QuietBackgroundRelease,
   RequestTimeoutError,
   reportsMissingClaudeSession,
+  type UnfinishedBackgroundWork,
 } from "./agent-client";
 import { OPENBOT_BROWSER_NAMESPACE } from "./browser-tools";
 import { CHANNEL_TOOL_DEFINITIONS } from "./channel-tools";
@@ -153,6 +155,7 @@ import {
   readClaudeStoredSignIn,
 } from "./claude-stored-sign-in";
 import { claudeTeammateSendHook, type OpenBotAgentNames } from "./claude-teammate-send";
+import { openClaudeUsageLog } from "./claude-usage-log";
 import {
   CLAUDE_WORKSPACE_MANAGED_SETTINGS,
   claudeExcludedWriteMessage,
@@ -233,6 +236,7 @@ import type { ReadProviderHistory } from "./provider-history";
 import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } from "./provider-process-group";
 import { isCompactCommand, slashCommandName } from "./slash-command";
 import { startInOwnTurn } from "./start-gate";
+import { TURN_SILENCE_NOTICE_MS, type TurnSilence, turnSilenceSince } from "./turn-silence";
 
 const execFileAsync = promisify(execFile);
 const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -617,6 +621,9 @@ interface ThreadRuntime {
   nextTurnId: string | null;
   unreadSteers: Map<string, { deliveryId: string; turnId: string; startedAfterTurn?: true }>;
   steers: Semaphore.Semaphore;
+  modelChanges: Semaphore.Semaphore;
+  nextModel: { model: string; effort: string } | null;
+  modelUnconfirmed: boolean;
   streamMessage: { id: string | null; sendsUpdates: boolean; thinkingBlocks: Map<number, string> };
   mcpConfigFile: string | null;
   settingsFile: string | null;
@@ -710,6 +717,7 @@ const CLAUDE_MCP_LAST_RECONNECT_DELAY_MS = 4_000;
 
 const CLAUDE_COMPACT_COMMAND = "/compact";
 const CLAUDE_COMMAND_LIST_TIMEOUT_MS = 5_000;
+const CLAUDE_MODEL_CHANGE_TIMEOUT_MS = 10_000;
 
 const CLAUDE_COPY_COMPACTION_TIMEOUT = "20 minutes";
 
@@ -784,6 +792,7 @@ interface LostBackgroundWork {
 }
 
 const LOST_TASK_LABEL_LENGTH = 160;
+const STOPPED_WORK_LINES = 20;
 
 function finalReplyText({ text, joinedReply }: Pick<ActiveTurn, "text" | "joinedReply">): string {
   return joinedReply !== null && isQuietLine(text.slice(joinedReply.length)) ? joinedReply : text;
@@ -832,9 +841,10 @@ function lostBackgroundWork(runtime: ThreadRuntime): LostBackgroundWork | null {
   return { tasks, origins };
 }
 
-function lostBackgroundTaskLine(task: ClaudeBackgroundTask): string {
+function lostBackgroundTaskLine(task: ClaudeBackgroundTask, resumable = true): string {
   const label = task.description || task.id;
-  if (task.type === "local_agent") return `- Subagent "${label}": resume it with SendMessage to '${task.id}'.`;
+  if (task.type === "local_agent")
+    return `- Subagent "${label}"${resumable ? `: resume it with SendMessage to '${task.id}'.` : "."}`;
   if (task.type === "local_bash") return `- Background command "${label}" (task ${task.id}).`;
   return `- Background task "${label}" (task ${task.id}).`;
 }
@@ -847,6 +857,8 @@ const BACKGROUND_STOP_CAUSES = {
     "OpenBot closed your Claude Code process while this chat was idle, because the MCP servers or tools that you can use changed. A tool that this work used is possibly not available now: do not try to get around that.",
   clientStopped: "OpenBot stopped or restarted Claude Code while this chat was idle.",
   connectionLost: "OpenBot closed your Claude Code process, because it lost its connection to Claude.",
+  accountLeftOut:
+    "The user left the Claude account of this chat out of the account pool, so OpenBot closed your Claude Code process and this chat continues on another account.",
 } as const;
 
 type BackgroundStopCause = keyof typeof BACKGROUND_STOP_CAUSES;
@@ -878,10 +890,33 @@ function rememberBackgroundStop(
 }
 
 function lostBackgroundWorkNote(tasks: readonly ClaudeBackgroundTask[], cause: BackgroundStopCause = "exit"): string {
+  return stoppedWorkNote(
+    tasks.map((task) => lostBackgroundTaskLine(task)),
+    cause,
+  );
+}
+
+function unfinishedBackgroundWork(runtime: ThreadRuntime): UnfinishedBackgroundWork[] {
+  const lines = new Map<string | null, string[]>();
+  const add = (origin: string | null, line: string) => lines.set(origin, [...(lines.get(origin) ?? []), line]);
+  for (const { origin, text } of runtime.endedTaskReports) add(origin, `- ${text}`);
+  const endedOrigin = runtime.endedTaskTurns.find(isString) ?? null;
+  const ended = runtime.unreportedTasks.length > runtime.endedTaskReports.length ? runtime.unreportedTasks : [];
+  for (const task of [...runtime.backgroundRoster, ...ended]) {
+    if (runtime.userStoppedTasks.has(task.id)) continue;
+    const owner = runtime.taskTurns.get(task.id) ?? endedOrigin;
+    add(owner === SUBAGENT_OWNED_TASK ? null : owner, lostBackgroundTaskLine(task, false));
+  }
+  return [...lines].map(([origin, work]) => ({ origin, note: stoppedWorkNote(work, "accountLeftOut") }));
+}
+
+function stoppedWorkNote(lines: readonly string[], cause: BackgroundStopCause): string {
+  const more = lines.length - STOPPED_WORK_LINES;
   return [
     `<${LOST_BACKGROUND_WORK_TAG}>`,
     `OpenBot note, not a message from the user. ${BACKGROUND_STOP_CAUSES[cause]} This background work stopped, or it ended but its result did not reach you, and it does not report back on its own:`,
-    ...tasks.map(lostBackgroundTaskLine),
+    ...lines.slice(0, STOPPED_WORK_LINES),
+    ...(more > 0 ? [`- and ${more} more`] : []),
     "Tell the user in one short line what stopped. Then resume or restart only the work that the user's request still needs, and wait for its result. A step possibly finished before the stop: check its result before you do it again. This note does not approve a risky action.",
     USER_LANGUAGE_LINE,
     `</${LOST_BACKGROUND_WORK_TAG}>`,
@@ -1537,8 +1572,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
   });
 
+  unfinishedBackgroundWork(threadId: string): UnfinishedBackgroundWork[] {
+    const runtime = this.#threads.get(threadId);
+    return runtime ? unfinishedBackgroundWork(runtime) : [];
+  }
+
   canReleaseProcess(): boolean {
     return !this.runsBackgroundWork();
+  }
+
+  turnSilence(threadId: string, turnId: string): TurnSilence | null {
+    const runtime = this.#threads.get(threadId);
+    const turn = runtime?.activeTurn;
+    if (!runtime || !turn || turn.id !== turnId || turn.stopRequested || turn.stalled) return null;
+    if (turn.personRequests > 0 || this.#waitsForPerson(threadId, turnId)) return null;
+    if (turn.toolCalls.size > 0 || turn.hostToolCalls.size > 0 || turn.hostRequests > 0) return null;
+    if (runtime.compacting) return null;
+    return turnSilenceSince(turn.lastActivityAt, TURN_SILENCE_NOTICE_MS);
   }
 
   runsBackgroundWork(): boolean {
@@ -2288,11 +2338,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<AccountRateLimitsReadResult, ProviderClientOperationError, Scope.Scope> {
     const stderr = new ClaudeStderrTail(this.#sdkLaunch.throughWrapper);
     const options = yield* this.#probeOptionsEffect(stderr);
+    const log = yield* openClaudeUsageLog(this.#stateDirectory);
     const input = new AsyncMessageQueue();
     const claudeQuery = yield* providerSync(() =>
       this.#createQuery({
         prompt: input,
-        options,
+        options: log ? { ...options, debugFile: log.file } : options,
       }),
     );
     return yield* Effect.gen({ self: this }, function* () {
@@ -2307,7 +2358,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         }),
       );
       if (isDynamicRecord(usage) && usage.rate_limits_available === true && !isDynamicRecord(usage.rate_limits))
-        return yield* providerFailure(new Error("Claude could not read the plan usage."));
+        return yield* providerFailure(
+          new UsageReadFailed("Claude could not read the plan usage.", null, log ? yield* log.cause : null),
+        );
       const rateLimits = yield* providerSync(() => claudeRateLimits(usage, model));
       const signedInEmail = yield* providerCall(() => claudeQuery.initializationResult?.()).pipe(
         Effect.map(claudeSignedInEmail),
@@ -3019,6 +3072,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       nextTurnId: null,
       unreadSteers: new Map(),
       steers: Semaphore.makeUnsafe(1),
+      modelChanges: Semaphore.makeUnsafe(1),
+      nextModel: null,
+      modelUnconfirmed: false,
       streamMessage: { id: null, sendsUpdates: false, thinkingBlocks: new Map<number, string>() },
       mcpConfigFile,
       settingsFile,
@@ -3390,6 +3446,94 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
   });
 
+  readonly #applyModel = Effect.fn("ClaudeAgentClient.applyModel")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    requestedModel: string | null,
+    requestedEffort: string | null,
+  ): Effect.fn.Return<void, ProviderClientOperationError> {
+    const knownRestricted = Boolean(requestedModel && this.#restrictedModels.get(runtime)?.has(requestedModel));
+    if (requestedModel && knownRestricted && runtime.config.model)
+      this.#emitModelFollowed(runtime, requestedModel, runtime.config.model);
+    const modelChanged = Boolean(
+      requestedModel && (requestedModel !== runtime.config.model || runtime.modelUnconfirmed) && !knownRestricted,
+    );
+    if (requestedModel && modelChanged) {
+      const restricted = yield* providerCall(() =>
+        runtime.query.setModel(this.#sdkModel(requestedModel, runtime.modelSdkValues)),
+      ).pipe(
+        Effect.as(false),
+        Effect.catch((failure) => {
+          if (runtime.config.model && organizationRestrictsModel(failure.cause)) return Effect.succeed(true);
+          const refusal = limitRefusal(failure.cause);
+          return Effect.fail(refusal === null ? failure : providerFailure(new ProviderModelLimitedError(refusal)));
+        }),
+      );
+      if (restricted && runtime.config.model) {
+        queryLogger.warn("Claude refused a model that the organization restricts. The thread keeps its model.");
+        this.#reportRestrictedModel(runtime, requestedModel, runtime.config.model);
+      } else runtime.config.model = requestedModel;
+      runtime.modelUnconfirmed = false;
+    }
+    const selectedEffort = requestedEffort ?? runtime.config.effort;
+    const appliedEffort = this.#resolveEffort(runtime.config.model, selectedEffort);
+    if (!appliedEffort) {
+      if (runtime.appliedEffort !== undefined)
+        yield* providerCall(() => runtime.query.applyFlagSettings({ effortLevel: null }));
+      runtime.appliedEffort = undefined;
+    } else if (modelChanged || appliedEffort !== runtime.appliedEffort) {
+      yield* providerCall(() => runtime.query.applyFlagSettings({ effortLevel: appliedEffort }));
+      runtime.appliedEffort = appliedEffort;
+    }
+    if (requestedEffort) runtime.config.effort = requestedEffort;
+  });
+
+  changeModelForNextTurn(threadId: string, model: string, effort: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const runtime = this.#threads.get(threadId);
+      if (!runtime) return Effect.void;
+      runtime.nextModel = { model, effort };
+      return claudeThreadBusy(runtime) ? this.#applyNextModel(runtime) : Effect.void;
+    });
+  }
+
+  #applyNextModel(runtime: ThreadRuntime): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const next = runtime.nextModel;
+      if (!next || runtime.activeTurn) return Effect.void;
+      runtime.nextModel = null;
+      return this.#applyModel(runtime, next.model, next.effort).pipe(
+        Effect.tap(() => Effect.sync(() => this.#reportModelOfRunningTurn(runtime))),
+        Effect.timeoutOrElse({
+          duration: CLAUDE_MODEL_CHANGE_TIMEOUT_MS,
+          orElse: () =>
+            Effect.sync(() => {
+              runtime.modelUnconfirmed = true;
+              queryLogger.warn("Claude did not confirm a model change in time. The next message sends it again.", {
+                threadId: runtime.id,
+              });
+            }),
+        }),
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            queryLogger.warn("Claude did not take a model change. The next message sends it again.", {
+              threadId: runtime.id,
+              error: failure.cause,
+            }),
+          ),
+        ),
+      );
+    }).pipe(runtime.modelChanges.withPermit);
+  }
+
+  #reportModelOfRunningTurn(runtime: ThreadRuntime): void {
+    if (!runtime.activeTurn || !runtime.config.model) return;
+    this.emit("notification", {
+      method: "model/rerouted",
+      params: { threadId: runtime.id, turnId: runtime.activeTurn.id, toModel: runtime.config.model },
+    });
+  }
+
   readonly #openTurn = Effect.fn("ClaudeAgentClient.openTurn")(function* (
     this: ClaudeAgentClient,
     threadId: string,
@@ -3407,39 +3551,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const writeAreas = readWriteAreas(params);
     if (writeAreas) runtime.config.writeAreas = writeAreas;
 
-    const requestedModel = getString(params, "model");
-    const knownRestricted = Boolean(requestedModel && this.#restrictedModels.get(runtime)?.has(requestedModel));
-    if (requestedModel && knownRestricted && runtime.config.model)
-      this.#emitModelFollowed(runtime, requestedModel, runtime.config.model);
-    const modelChanged = Boolean(requestedModel && requestedModel !== runtime.config.model && !knownRestricted);
-    if (requestedModel && modelChanged) {
-      const restricted = yield* providerCall(() =>
-        runtime.query.setModel(this.#sdkModel(requestedModel, runtime.modelSdkValues)),
-      ).pipe(
-        Effect.as(false),
-        Effect.catch((failure) => {
-          if (runtime.config.model && organizationRestrictsModel(failure.cause)) return Effect.succeed(true);
-          const refusal = limitRefusal(failure.cause);
-          return Effect.fail(refusal === null ? failure : providerFailure(new ProviderModelLimitedError(refusal)));
-        }),
-      );
-      if (restricted && runtime.config.model) {
-        queryLogger.warn("Claude refused a model that the organization restricts. The thread keeps its model.");
-        this.#reportRestrictedModel(runtime, requestedModel, runtime.config.model);
-      } else runtime.config.model = requestedModel;
-    }
-    const requestedEffort = getString(params, "effort");
-    const selectedEffort = requestedEffort ?? runtime.config.effort;
-    const appliedEffort = this.#resolveEffort(runtime.config.model, selectedEffort);
-    if (!appliedEffort) {
-      if (runtime.appliedEffort !== undefined)
-        yield* providerCall(() => runtime.query.applyFlagSettings({ effortLevel: null }));
-      runtime.appliedEffort = undefined;
-    } else if (modelChanged || appliedEffort !== runtime.appliedEffort) {
-      yield* providerCall(() => runtime.query.applyFlagSettings({ effortLevel: appliedEffort }));
-      runtime.appliedEffort = appliedEffort;
-    }
-    if (requestedEffort) runtime.config.effort = requestedEffort;
+    yield* runtime.modelChanges.withPermit(
+      Effect.suspend(() => {
+        runtime.nextModel = null;
+        return this.#applyModel(runtime, getString(params, "model"), getString(params, "effort"));
+      }),
+    );
     yield* this.#applyFastMode(runtime, params);
     yield* this.#applyPromptSuggestions(runtime, params);
     yield* this.#applyCompactWindow(runtime);
@@ -3975,6 +4092,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       params: {
         threadId: runtime.id,
         turn: { id: turnId, status: "inProgress" },
+        ...(runtime.config.model ? { model: runtime.config.model } : {}),
+        ...(runtime.config.effort ? { effort: runtime.config.effort } : {}),
         ...(unprompted ? { unprompted } : {}),
         ...(continues.length > 0 ? { continues } : {}),
         ...(taskReports.length > 0 ? { taskReports } : {}),
@@ -5441,6 +5560,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     });
     runtime.activeTurn = null;
     runtime.lastCompletedTurnId = status === "completed" ? turn.id : null;
+    if (runtime.nextModel && !processEnds && claudeThreadBusy(runtime))
+      yield* Effect.forkIn(this.#applyNextModel(runtime), this.#scope);
     if (credentialReplaced && runtime.config.persistSession && !processEnds) {
       this.#keepLostWork(runtime, true);
       queryLogger.info("Closed a Claude query whose replaced API key was refused.", {

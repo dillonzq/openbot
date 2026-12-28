@@ -65,6 +65,7 @@ import type { WorkflowSpotEvent, WorkflowSpotInput } from "@openbot/contracts/te
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { toTeamInvite } from "@openbot/team-client/remote-directory";
+import type { RequestReminder } from "@openbot/team-client/request-reminders";
 import {
   Cause,
   Context,
@@ -133,6 +134,7 @@ const logger = createOpenBotLogger("host-service");
 const REMOTE_CONTROL_QUESTION_MS = 30_000;
 const CONNECTED_MEMBER_DIRECTORY_GAP_MS = 60_000;
 const CONNECTED_DIRECTORY_RECHECK_MS = 5 * 60_000;
+const OWNER_ONLY_DIRECTORY_GAP_MS = 60 * 60_000;
 
 interface HostEvents {
   changed: [status: HostStatus];
@@ -306,6 +308,7 @@ interface HostServiceOptions {
   ) => Effect.Effect<"sent" | "gone", RemoteWorkflowError>;
   pushNotificationStore?: PushNotificationStore;
   hostComputerInUse?: (event: AgentEvent | null, awayAfterMs: number) => boolean;
+  requestReminderSent?: (reminder: RequestReminder) => void;
   signInWaits?: ConstructorParameters<typeof PushNotificationService>[0]["signInWaits"];
   workflowNotices?: WorkflowNoticeSource;
   taskReports?: TaskReportSource;
@@ -388,6 +391,7 @@ export class HostService extends EventEmitter<HostEvents> {
   #legacyCredentialRemoved = false;
   #adoptedReaderKey: string | null = null;
   #directoryReadAt = 0;
+  #ownerIsOnlyMember = false;
   #directoryRecheck: Fiber.Fiber<never> | null = null;
   readonly #appSenders = new WeakSet<ConversationMessageSender>();
   readonly #remoteControlStreams = new Map<string, string>();
@@ -540,6 +544,7 @@ export class HostService extends EventEmitter<HostEvents> {
               memberId === options.store.getOwnerMemberId() &&
               (options.hostComputerInUse?.(event, awayAfterMs) ?? false),
             memberRules: (memberId) => options.notificationRules?.savedRules(this.#notificationKey(memberId)) ?? null,
+            ...(options.requestReminderSent && { requestReminderSent: options.requestReminderSent }),
             memberLevels: (memberId) => {
               const key = this.#notificationKey(memberId);
               return {
@@ -965,13 +970,16 @@ export class HostService extends EventEmitter<HostEvents> {
       this: HostService,
       input: ConfigureHostInput,
       background = false,
+      enabledOnLaunch = false,
     ): Effect.fn.Return<HostStatus, RemoteWorkflowError> {
       if (this.#options.defaultServerDeleted)
         return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.localServerNotFound")) });
       const optionalRegisterRemoteHost = this.#options.registerRemoteHost;
       const optionalUpdateRemoteHostLogo = this.#options.updateRemoteHostLogo;
       const account = yield* remoteDecode(() => this.#options.getSignedInUser());
-      const identity = yield* this.#options.store.configureWithAccount(input.serverName, account, input.logo);
+      const identity = yield* this.#options.store.configureWithAccount(input.serverName, account, input.logo, {
+        enabledOnLaunch,
+      });
       if (this.#signedInAccountId() !== account.id) {
         this.#options.store.unbindActiveHost();
         this.#status = initialHostStatus(null);
@@ -988,7 +996,7 @@ export class HostService extends EventEmitter<HostEvents> {
         serverName: identity.serverName,
         logoUrl: identity.logoVersion ? serverLogoUrl(identity.logoVersion) : null,
         appearance: identity.appearance,
-        enabledOnLaunch: false,
+        enabledOnLaunch: identity.enabledOnLaunch,
         message: null,
       });
       this.#api.refreshPresence();
@@ -1260,6 +1268,17 @@ export class HostService extends EventEmitter<HostEvents> {
     if (!register) return;
     yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
     yield* this.#registerRemoteHost(register, yield* remoteDecode(() => this.#requiredOwnerMemberId()), true);
+  }).bind(this);
+
+  anyHostSaved(): boolean {
+    return this.#options.store.anyHostSaved;
+  }
+
+  readonly publishFirstTime = Effect.fn("HostService.publishFirstTime")(function* (this: HostService) {
+    if (this.#options.defaultServerDeleted || this.anyHostSaved()) return this.getStatus();
+    if (this.#boundAccountId !== this.#signedInAccountId()) return this.getStatus();
+    yield* this.configure({ serverName: "OpenBot" }, false, true);
+    return yield* this.start(true);
   }).bind(this);
 
   readonly refreshRegistration = Effect.fn("HostService.refreshRegistration")(function* (this: HostService) {
@@ -1598,6 +1617,10 @@ export class HostService extends EventEmitter<HostEvents> {
 
   getPresence(): TeamPresenceSnapshot {
     return this.#api.getPresence();
+  }
+
+  activeVoiceCallCount(): number {
+    return this.#api.activeVoiceCallCount();
   }
 
   connectedClientCount(): number {
@@ -2025,6 +2048,7 @@ export class HostService extends EventEmitter<HostEvents> {
       keepOwner: this.#options.passwordOwner === true,
     });
     this.#directoryReadAt = Date.now();
+    this.#ownerIsOnlyMember = members.every((member) => member.role === "owner" || member.status !== "active");
     yield* this.#auditMembers(hostId, before, by);
     for (const sessionId of closed) yield* this.#closeLocalSession(sessionId);
     if (closed.length > 0 || membersChanged(before, this.#options.store.listStoredMembers())) {
@@ -2083,7 +2107,7 @@ export class HostService extends EventEmitter<HostEvents> {
   }
 
   #directoryReadWithin(ms: number): boolean {
-    return Date.now() - this.#directoryReadAt < ms;
+    return Date.now() - this.#directoryReadAt < (this.#ownerIsOnlyMember ? OWNER_ONLY_DIRECTORY_GAP_MS : ms);
   }
 
   readonly #refreshAccountDirectory = Effect.fn("HostService.refreshAccountDirectory")(function* (
@@ -2098,6 +2122,7 @@ export class HostService extends EventEmitter<HostEvents> {
         Effect.gen({ self: this }, function* () {
           if (fresh()) return;
           this.#directoryReadAt = Date.now();
+          this.#ownerIsOnlyMember = false;
           const members = yield* listRemoteMembers(hostId);
           if (!this.#isActiveHost(hostId)) return;
           yield* this.#syncRemoteDirectory(hostId, members);
@@ -2357,6 +2382,7 @@ export class HostService extends EventEmitter<HostEvents> {
   readonly #stopRuntime = Effect.fn("HostService.stopRuntime")(function* (this: HostService) {
     this.#webRtcOnline = false;
     this.#directoryReadAt = 0;
+    this.#ownerIsOnlyMember = false;
     const pendingPushes = yield* Effect.forkChild(
       Effect.all([this.#liveActivityPush?.dispose() ?? Effect.void, this.#pushNotifications?.dispose() ?? Effect.void]),
     );
@@ -2451,6 +2477,10 @@ export class HostService extends EventEmitter<HostEvents> {
 
   listChannels(): ChannelSummary[] {
     return this.#options.channels?.store.list(this.channelActor().id, true) ?? [];
+  }
+
+  remindPhones(reminder: RequestReminder): void {
+    this.#pushNotifications?.remind(reminder);
   }
 
   channelForThread(threadId: string): { id: string; name: string; sideThreadId?: string } | null {

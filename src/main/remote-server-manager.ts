@@ -184,6 +184,7 @@ import type { HostedServerDesktopService } from "./hosted-server-service";
 import type { PreferenceFileFailure } from "./preference-file";
 import {
   decodeAgentNotificationLevelsFromHost,
+  decodeAgentSummaries,
   decodeAgentSummary,
   decodeDraftAttachment,
   decodeDuplicateAgentResultFromHost,
@@ -360,6 +361,7 @@ const INSTANCE_TRANSFER_PART_IDLE_MS = 90_000;
 const HOST_RESTART_RETRY_MS = 30 * 60_000;
 const REMOTE_PICTURES_DIRECTORY = "remote-pictures";
 const REMOTE_AGENTS_SYNC_WAIT_MS = 15_000;
+const AGENT_LOOKS_WAIT_MS = 1_000;
 function savedComputerName(name: string): string | undefined {
   try {
     return clientComputerName(name);
@@ -379,6 +381,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #platform: Layer.Layer<RemoteRequest>;
   #stopped = false;
   readonly #operations = new Set<Deferred.Deferred<void>>();
+  readonly #agentLooks = new Map<string, Deferred.Deferred<void>>();
   #stopping: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   readonly #store: RemoteServerStore;
   readonly #connections: RemoteServerConnections;
@@ -412,6 +415,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   #localMemberLimit: Pick<ServerSummary, "memberLimit" | "licenseRaisesMemberLimit"> = {};
   #keyChangedAt = new Map<string, number>();
   #accountHidden: ReadonlyMap<string, boolean> = new Map();
+  #accountListed = false;
   #thisComputerServers: ReadonlySet<string> = new Set();
   #chatWindowServerIds: ReadonlySet<string> = new Set();
   #registeredThisComputerServers: ReadonlySet<string> = new Set();
@@ -989,6 +993,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       });
   }
 
+  accountServerIds(): string[] | null {
+    return this.#accountListed ? this.#store.servers.map((server) => server.id) : null;
+  }
+
   cachedNotificationLevels(serverId: string): AgentNotificationLevelsSnapshot {
     if (serverId === LOCAL_SERVER_ID) return this.#localLevels?.snapshot() ?? EMPTY_AGENT_NOTIFICATION_LEVELS;
     return this.#syncedLevels.get(serverId) ?? EMPTY_AGENT_NOTIFICATION_LEVELS;
@@ -1119,8 +1127,41 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return new RemoteWorkflowError({ cause: new Error(sourceText("error.team.notificationRulesUnsupported")) });
   }
 
-  withAgentColors(serverId: string, agents: ClientAgentSummary[]): ClientAgentSummary[] {
+  readonly listAgents = Effect.fn("RemoteManager.listAgents")(function* (this: RemoteServerManager, serverId: string) {
+    const looks = this.#readAgentLooks(serverId);
+    const agents = yield* this.sync.settledOrRequest(
+      serverId,
+      "workspace",
+      "agents",
+      () => this.sync.agents.values(serverId),
+      () => this.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries),
+    );
+    this.#refresh.startRoster(serverId, agents);
+    yield* Deferred.await(looks).pipe(Effect.timeoutOption(AGENT_LOOKS_WAIT_MS));
     return this.#refresh.withAgentColors(serverId, agents);
+  }).bind(this);
+
+  #readAgentLooks(serverId: string): Deferred.Deferred<void> {
+    const running = this.#agentLooks.get(serverId);
+    if (running) return running;
+    const done = Deferred.makeUnsafe<void>();
+    this.#agentLooks.set(serverId, done);
+    this.#background(
+      Effect.all(
+        [this.readAgentColors(serverId), this.readChatColors(serverId), this.readAgentVoices(serverId)].map((read) =>
+          read.pipe(Effect.catch(() => Effect.void)),
+        ),
+        { concurrency: "unbounded", discard: true },
+      ).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#agentLooks.delete(serverId);
+            Deferred.doneUnsafe(done, Effect.void);
+          }),
+        ),
+      ),
+    );
+    return done;
   }
 
   agentWithColor(serverId: string, agent: ClientAgentSummary): ClientAgentSummary {
@@ -3257,8 +3298,9 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     function* (this: RemoteServerManager): Effect.fn.Return<void, RemoteWorkflowError, RemoteRequest> {
       const transport = this.#webrtcTransport;
 
-      if (this.#accountHidden.size > 0) {
+      if (this.#accountHidden.size > 0 || this.#accountListed) {
         this.#accountHidden = new Map();
+        this.#accountListed = false;
         this.#emitChanged();
       }
       this.#attachments.clear();
@@ -3337,6 +3379,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     }
     for (const serverId of staleTransportHostIds) this.#clearServerConnectionState(serverId);
     yield* this.#store.replaceServers(servers);
+    if (!this.#accountListed) {
+      this.#accountListed = true;
+      this.#emitChanged();
+    }
   });
 
   #handleWebRtcEvent(serverId: string, event: AgentEvent | TeamRealtimeEvent | AgentTaskConversationChangeEvent): void {

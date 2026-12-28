@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { CLIENT_COMPUTER_LIMITS } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { Effect } from "effect";
 import { CuaDriverActionTap } from "../src/main/cua-driver-action-tap";
 import { CuaDriverFailure } from "../src/main/cua-driver-effects";
@@ -120,7 +121,7 @@ function failedElementClick(tool: string, failure: string): DynamicRecord {
 const KDE_HELPER = "polkit-kde-authentication-agent-1";
 const PROMPT_HINT = "tell the user what it asks and wait.";
 const HELPER_ADVICE =
-  "Call list_windows now, after this refusal and before you answer, and read the entry of the helper. Do this after each refusal";
+  "Call list_windows now, after this refusal and before you answer, and read the entry of every password helper, not only of the one that the driver names. Do this after each refusal";
 const HELPER_LATER_ADVICE = "asks about this later, call list_windows again before you answer";
 
 function promptRefusal(tool: string, owner: string): DynamicRecord {
@@ -240,6 +241,89 @@ function incompleteTyping(tool: string, delivered: number, namesWindow: boolean)
 const FINDER_TIMEOUT =
   "Launch failed: Timed out waiting for Finder folder handoff on the AppKit main queue: timed out waiting on channel";
 const FINDER = { bundle_id: "com.apple.finder" };
+
+const LAUNCH_TIMEOUT =
+  'Launch of "C:\\\\Apps\\\\Dynamo.exe" timed out after 15s — the target likely has no registered handler and a blocking shell dialog appeared on the session desktop; aborted to keep the daemon responsive.';
+const HELPER_TIMEOUT =
+  "the standard-user launch helper did not finish within 12s; a blocking shell dialog likely appeared on the session desktop";
+const ADMIN_LAUNCH_TIMEOUT = `Failed to launch: ${HELPER_TIMEOUT}`;
+const ADMIN_NAME_TIMEOUT = `App "Dynamo" was not found in shell:AppsFolder or by Windows PATH/association lookup: ${HELPER_TIMEOUT}`;
+const LAUNCH_REFUSED = "Failed to launch: The system cannot find the file specified. (0x80070002)";
+const LAUNCH_ADVICE = "Do not launch it again before you call list_windows";
+const SCRIPT_LAUNCH_ADVICE = "do not run the whole script again";
+const FINISH_CHECK_RESULT_CHARS = 240;
+
+function failedLaunch(tool: unknown, reason: string, caught: boolean): DynamicRecord {
+  if (tool !== "run_script") return { content: [text(reason)], isError: true };
+  const calls = [{ call: 1, op: "launch_app", line: 1, ok: false, ms: 15_030, detail: reason }];
+  const log = `calls:\n  1. line 1 launch_app ERROR (15030 ms): ${reason}`;
+  if (caught)
+    return {
+      content: [text(`run_script: ok in 15035 ms, 1 driver call(s)\nreturn value: null\n${log}`)],
+      structuredContent: { ok: true, value: null, driver_calls: 1, calls },
+    };
+  const error = { kind: "exception", message: `launch_app failed: ${reason}`, call: 1, op: "launch_app" };
+  return {
+    content: [text(`run_script: ERROR (exception) at line 1, call 1 (launch_app): ${error.message}\n${log}`)],
+    structuredContent: { code: "tool_invocation_failed", ok: false, driver_calls: 1, calls, error },
+    isError: true,
+  };
+}
+
+async function checkUnfinishedLaunches(client: LineClient): Promise<DynamicRecord[]> {
+  const cases: Array<[string, string, DynamicRecord, boolean]> = [
+    ["a launch with no answer in time can be open already", "launch_app", { failed_launch: LAUNCH_TIMEOUT }, true],
+    ["a script launch with no answer in time says it too", "run_script", { failed_launch: LAUNCH_TIMEOUT }, true],
+    ["a script that caught it says it too", "run_script", { failed_launch: LAUNCH_TIMEOUT, caught: true }, true],
+    ["an administrator launch can be open already too", "launch_app", { failed_launch: ADMIN_LAUNCH_TIMEOUT }, true],
+    ["an administrator launch by name says it too", "launch_app", { failed_launch: ADMIN_NAME_TIMEOUT }, true],
+    ["an administrator script launch says it too", "run_script", { failed_launch: ADMIN_LAUNCH_TIMEOUT }, true],
+    ["a refused launch keeps the driver answer", "launch_app", { failed_launch: LAUNCH_REFUSED }, false],
+    ["a refused script launch keeps the driver answer", "run_script", { failed_launch: LAUNCH_REFUSED }, false],
+  ];
+  const results: DynamicRecord[] = [];
+  for (const [name, tool, args, advised] of cases) {
+    const answer = read(await client.call(tool, args));
+    const [first = ""] = answer.texts;
+    const start = first.slice(0, FINISH_CHECK_RESULT_CHARS);
+    assert.equal(answer.isError, args.caught !== true, `${name}: result kind`);
+    assert.equal(start.includes(LAUNCH_ADVICE), advised, `${name}: advice comes first`);
+    assert.equal(first.includes(SCRIPT_LAUNCH_ADVICE), advised && tool === "run_script", `${name}: script advice`);
+    assert.ok(first.includes(String(args.failed_launch)), `${name}: keeps the driver text`);
+    assert.equal(String(answer.structured.message).includes(LAUNCH_ADVICE), advised, `${name}: structured message`);
+    if (tool === "launch_app") {
+      const code = advised ? "effect_unconfirmed" : "tool_invocation_failed";
+      assert.equal(answer.structured.code, code, `${name}: code`);
+      assert.ok(
+        answer.texts.join("\n").length < CLIENT_COMPUTER_LIMITS.error,
+        `${name}: fits a shared computer answer`,
+      );
+    }
+    results.push({ name, text: first });
+  }
+  return results;
+}
+
+const STUDIO = "C:\\Apps\\studio.exe";
+const LISTED_STUDIO = { name: "Dynamo Studio", kind: "desktop", bundle_id: STUDIO, launch_path: STUDIO };
+
+async function checkRepeatedLaunches(client: LineClient, launches: DynamicRecord[]): Promise<DynamicRecord[]> {
+  const cases: Array<[string, string, number]> = [
+    ["a changed launch with no answer in time is not sent again", LAUNCH_TIMEOUT, 1],
+    ["a changed administrator launch with no answer in time is not sent again", ADMIN_LAUNCH_TIMEOUT, 1],
+    ["a changed launch that started nothing is sent as asked", LAUNCH_REFUSED, 2],
+  ];
+  const results: DynamicRecord[] = [];
+  for (const [name, reason, sent] of cases) {
+    launches.length = 0;
+    const answer = read(await client.call("launch_app", { name: "dynamo.exe", failed_launch: reason }));
+    assert.equal(launches[0]?.path, "dynamo.exe", `${name}: the tap changed the target`);
+    assert.equal(launches.length, sent, `${name}: launches`);
+    assert.equal(answer.isError, true, `${name}: stays an error`);
+    results.push({ name, launches: launches.length });
+  }
+  return results;
+}
 
 function launchResult(args: DynamicRecord): DynamicRecord {
   const opensFolder = Array.isArray(args.urls) && args.urls.length > 0;
@@ -437,7 +521,62 @@ function windowSearch(tool: unknown, args: DynamicRecord): DynamicRecord {
   return { content: [text(`Found ${windows.length} windows:`)], structuredContent: { windows } };
 }
 
+const DRIVER_BIND_HINT = "Several browser pages match this window, so none was chosen.";
+const CLOSE_ADVICE = "give the window a distinct title or frame, or close the extra windows, then bind again";
+const READ_ONLY_MESSAGE = "this binding is heuristic (title-only) — mutations require an exact binding";
+const READ_ONLY_REST = "If the task only reads, continue with it and move nothing.";
+const MOVE_WINDOW = "move it with set_window_frame to a place fully on the main display";
+
+function browserBinding(answer: string): DynamicRecord {
+  if (answer === "exact" || answer === "heuristic")
+    return {
+      content: [text(`bound target bt-1 (${answer}) with 1 tab(s)`)],
+      structuredContent: { status: "ok", binding_quality: answer, mutation_allowed: answer === "exact", tabs: [] },
+    };
+  const readOnly = answer === "read-only";
+  const code = readOnly ? "browser_wrong_target_refused" : "browser_binding_ambiguous";
+  const message = readOnly ? READ_ONLY_MESSAGE : `several windows hold a tab with its title; ${CLOSE_ADVICE}`;
+  const refusal = readOnly ? { code, message } : { code, message, detail: { candidate_count: 2, cause: answer } };
+  return {
+    content: [text(`refused (${code}): ${message}\nNext: ${DRIVER_BIND_HINT}`)],
+    structuredContent: { status: "refused", hint: DRIVER_BIND_HINT, refusal, next_call: { tool: "get_browser_state" } },
+  };
+}
+
+async function checkBrowserBindings(windows: LineClient, other: LineClient): Promise<DynamicRecord[]> {
+  const cases: Array<[string, LineClient, string, boolean]> = [
+    [
+      "a browser window with no matching position on Windows moves to the main display",
+      windows,
+      "titles_ambiguous",
+      true,
+    ],
+    ["a refused action on a read-only connection on Windows says it too", windows, "read-only", true],
+    ["a read-only connection on Windows says it too", windows, "heuristic", true],
+    ["a full connection on Windows stays the same", windows, "exact", false],
+    ["browser windows at the same position keep the driver hint", windows, "windows_share_frame", false],
+    ["another system keeps the driver hint", other, "titles_ambiguous", false],
+    ["a read-only connection on another system stays the same", other, "heuristic", false],
+  ];
+  const results: DynamicRecord[] = [];
+  for (const [name, client, binding, advised] of cases) {
+    const answer = read(await client.call("get_browser_state", { ...APP_WINDOW, binding }));
+    const [first = ""] = answer.texts;
+    const refused = isDynamicRecord(answer.structured.refusal);
+    assert.equal(answer.isError, false, `${name}: result kind`);
+    assert.equal(first.includes(MOVE_WINDOW), advised, `${name}: advice`);
+    assert.equal(String(answer.structured.hint).includes(MOVE_WINDOW), advised, `${name}: structured hint`);
+    assert.equal(first.includes(READ_ONLY_REST), advised && !refused, `${name}: reading needs no move`);
+    assert.equal(first.includes(DRIVER_BIND_HINT), refused && !advised, `${name}: driver hint`);
+    if (advised) assert.ok(!JSON.stringify(answer).includes(CLOSE_ADVICE), `${name}: closes no window`);
+    assert.equal("next_call" in answer.structured, refused && !advised, `${name}: driver call`);
+    results.push({ name, text: first });
+  }
+  return results;
+}
+
 function driverResult(tool: unknown, args: DynamicRecord): DynamicRecord {
+  if (typeof args.binding === "string") return browserBinding(args.binding);
   if (args.window_search === true) return windowSearch(tool, args);
   if (args.linux_windows === "untitled")
     return { content: [text("1 window")], structuredContent: { windows: [{ ...SAVE_WINDOW, title: "" }] } };
@@ -446,6 +585,8 @@ function driverResult(tool: unknown, args: DynamicRecord): DynamicRecord {
   if (typeof args.linux_tree === "string") return appWindowRead(tool, args);
   if (typeof tool === "string" && typeof args.typed === "number")
     return incompleteTyping(tool, args.typed, args.unnamed !== true);
+  if (tool === "list_apps") return { content: [text("1 app")], structuredContent: { apps: [LISTED_STUDIO] } };
+  if (typeof args.failed_launch === "string") return failedLaunch(tool, args.failed_launch, args.caught === true);
   if (tool === "launch_app") return launchResult(args);
   if (typeof tool === "string" && typeof args.disabled === "string") return disabledRefusal(tool, args.disabled);
   if (typeof tool === "string" && typeof args.prompt_owner === "string") return promptRefusal(tool, args.prompt_owner);
@@ -699,6 +840,8 @@ async function checkPasswordHelper(kde: LineClient, other: LineClient): Promise<
     ["a click that the KDE password helper stops says how to check it", kde, "click", KDE_HELPER, true],
     ["typing that the KDE password helper stops says it too", kde, "type_text", `org.kde.${KDE_HELPER}`, true],
     ["a step that the KDE password helper stops says it too", kde, "run_steps", KDE_HELPER, true],
+    ["a click that the KDE wallet service stops says how to check it", kde, "click", "ksecretd", true],
+    ["a step that the older KDE wallet service stops says it too", kde, "run_steps", "kwalletd6", true],
     ["another password window on KDE keeps the driver answer", kde, "click", "pinentry-qt", false],
     ["another desktop keeps the driver answer", other, "click", KDE_HELPER, false],
   ];
@@ -1084,6 +1227,7 @@ async function main(): Promise<void> {
   let locked = false;
   let lockAtAnswer = false;
   const batches: DynamicRecord[] = [];
+  const launches: DynamicRecord[] = [];
   let heldRead: ((answer: () => void) => void) | null = null;
   const holdRead = () => {
     let release: () => void = () => undefined;
@@ -1103,6 +1247,7 @@ async function main(): Promise<void> {
       locked = lockAtAnswer;
       const args = isDynamicRecord(request.args) ? request.args : {};
       if (request.name === "run_steps") batches.push(args);
+      if (request.name === "launch_app") launches.push(args);
       const answer = () => {
         socket.write(`${JSON.stringify({ ok: true, result: driverResult(request.name, args) })}\n`);
       };
@@ -1150,6 +1295,7 @@ async function main(): Promise<void> {
     clients.push(gnomeClient, kdeClient, windowsClient, linuxClient);
     results.push(...(await checkUnlistedApps(gnomeClient, linuxClient)));
     results.push(...(await checkPasswordHelper(kdeClient, linuxClient)));
+    results.push(...(await checkBrowserBindings(windowsClient, linuxClient)));
     results.push(...(await checkRecoveryReads(windowsClient, linuxClient, batches)));
     results.push(...(await checkWindowControls(linuxClient, windowsClient)));
     await Effect.runPromise(macTap.listen({ upstream: address("driver"), tap: address("mac-tap") }));
@@ -1173,6 +1319,8 @@ async function main(): Promise<void> {
     results.push(...(await checkDisabledControls(plainClient)));
     results.push(...(await checkUnsentClicks(plainClient)));
     results.push(...(await checkMenuStops(plainClient)));
+    results.push(...(await checkUnfinishedLaunches(windowsClient)));
+    results.push(...(await checkRepeatedLaunches(windowsClient, launches)));
     results.push(...(await checkRefusedWaylandInput(plainClient)));
     results.push(...(await checkIncompleteTyping(plainClient)));
 

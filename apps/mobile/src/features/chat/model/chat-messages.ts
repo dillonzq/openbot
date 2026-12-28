@@ -31,6 +31,7 @@ import type {
   ImageGenerationInfo,
   QueueDelivery,
   RoutineConversationEventAction,
+  RoutinePausedNotice,
   RoutineRunStatus,
   SkillConversationEvent,
   SkillSuggestionEvent,
@@ -65,6 +66,7 @@ import {
   replacedConversationPlans,
   routineCardMessageId,
   routineConversationEvent,
+  routinePausedNotice,
   routineRunConversationEvent,
   SETTING_LINK_ITEM_TYPE_PREFIX,
   settingLinkEvent,
@@ -94,6 +96,7 @@ import {
 import { MOBILE_PLUGINS } from "../../marketplace/model/plugin-catalog.generated";
 import { isMobileConnectorId } from "../../servers/model/connectors";
 import type { MobileConversationMessage } from "../../workspace/model/conversation-store";
+import { NO_CHANGED_INDEX, oneChangedIndex } from "./one-changed-index";
 import { thinkingRowId } from "./turn-thinking";
 
 export type RoutineMarkerEvent = RoutineConversationEventAction | RoutineRunStatus;
@@ -112,7 +115,10 @@ export type ChatNoticeKind =
   | "instructions-change"
   | "feedback-request"
   | "feedback-sent"
-  | "feedback-withdrawn";
+  | "feedback-withdrawn"
+  | "routine-paused";
+
+export type RoutineFixTarget = Pick<RoutinePausedNotice, "action" | "routineId">;
 
 interface RoutineQuietAnswer {
   id: string;
@@ -180,6 +186,7 @@ export type ChatMessage =
       url?: string;
       problem?: true;
       provider?: AgentProviderId;
+      routine?: RoutineFixTarget;
     }
   | {
       id: string;
@@ -729,7 +736,13 @@ function projectSiteEvent(
   }));
 }
 
-type NoticeKind = { notice: ChatNoticeKind; url?: string; problem?: true; provider?: AgentProviderId };
+type NoticeKind = {
+  notice: ChatNoticeKind;
+  url?: string;
+  problem?: true;
+  provider?: AgentProviderId;
+  routine?: RoutineFixTarget;
+};
 
 const RECOVERED_MODEL_SWITCHES: ReadonlySet<string> = new Set(["usage-limit-ended", "provider-error-ended"]);
 
@@ -745,6 +758,14 @@ function noticeKind(message: ConversationMessage): NoticeKind | null {
   if (isPlanContinuationMarker(message)) return { notice: "plan-continuation" };
   const signInProvider = signInFailureProvider(message);
   if (signInProvider) return { notice: "sign-in-failure", problem: true, provider: signInProvider };
+  const paused = routinePausedNotice(message);
+  if (paused)
+    return {
+      notice: "routine-paused",
+      problem: true,
+      ...(paused.provider ? { provider: paused.provider } : {}),
+      routine: { action: paused.action, routineId: paused.routineId },
+    };
   if (message.author === "system" && message.itemType === AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE)
     return { notice: "instructions-change" };
   if (feedbackRequest(message)) return { notice: "feedback-request" };
@@ -773,6 +794,7 @@ function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | n
     ...(kind.url ? { url: kind.url } : {}),
     ...(kind.problem ? { problem: true as const } : {}),
     ...(kind.provider ? { provider: kind.provider } : {}),
+    ...(kind.routine ? { routine: kind.routine } : {}),
   }));
 }
 
@@ -1204,18 +1226,7 @@ function rememberProjection(entry: ProjectionEntry) {
   recentProjections.length = Math.min(recentProjections.length, RECENT_PROJECTIONS);
 }
 
-export const NO_CHANGED_INDEX = -1;
-
-export function oneChangedIndex<T>(before: readonly T[], after: readonly T[]): number | null {
-  if (before.length !== after.length) return null;
-  let changed = NO_CHANGED_INDEX;
-  for (let index = 0; index < after.length; index += 1) {
-    if (before[index] === after[index]) continue;
-    if (changed !== NO_CHANGED_INDEX) return null;
-    changed = index;
-  }
-  return changed;
-}
+export { NO_CHANGED_INDEX, oneChangedIndex };
 
 function standaloneBubble(message: ConversationMessage): boolean {
   return (
@@ -1309,13 +1320,75 @@ function notesForWaitingCard<Note extends { id: string; text: string; createdAt?
   return afterAnswer.slice(-1);
 }
 
+const EMPTY_PROGRESS_IDS: ReadonlySet<string> = new Set();
+
+interface ProgressUpdateCacheEntry {
+  messages: readonly ConversationMessage[];
+  progressUpdates: ProgressUpdates;
+  commentaryTurns: ReadonlySet<string>;
+  ids: ReadonlySet<string>;
+}
+
+const RECENT_PROGRESS_UPDATES = 4;
+const recentProgressUpdates: ProgressUpdateCacheEntry[] = [];
+
+function rememberProgressUpdates(entry: ProgressUpdateCacheEntry): void {
+  const known = recentProgressUpdates.findIndex(
+    (item) => item.messages === entry.messages && item.progressUpdates === entry.progressUpdates,
+  );
+  if (known >= 0) recentProgressUpdates.splice(known, 1);
+  recentProgressUpdates.unshift(entry);
+  recentProgressUpdates.length = Math.min(recentProgressUpdates.length, RECENT_PROGRESS_UPDATES);
+}
+
+function sameIdSet(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
+  if (left.size !== right.size) return false;
+  for (const id of right) if (!left.has(id)) return false;
+  return true;
+}
+
 export function progressUpdateIds(
   messages: readonly ConversationMessage[],
   progressUpdates: ProgressUpdates | undefined,
   channelAuthor?: (message: ConversationMessage) => string | undefined,
 ): ReadonlySet<string> {
+  if (!progressUpdates) return EMPTY_PROGRESS_IDS;
+  let previousIds: ReadonlySet<string> | undefined;
+  if (!channelAuthor) {
+    for (const entry of recentProgressUpdates) {
+      if (entry.progressUpdates !== progressUpdates) continue;
+      const index = oneChangedIndex(entry.messages, messages);
+      if (index === null) continue;
+      if (index === NO_CHANGED_INDEX) return entry.ids;
+      previousIds = entry.ids;
+      const before = entry.messages[index];
+      const after = messages[index];
+      if (
+        before &&
+        after &&
+        sameBubbleContext(before, after) &&
+        (!after.turnId || !entry.commentaryTurns.has(after.turnId))
+      ) {
+        rememberProgressUpdates({ ...entry, messages });
+        return entry.ids;
+      }
+      break;
+    }
+  }
+  const commentaryTurns = new Set<string>();
+  let hasCommentary = false;
+  for (const message of messages) {
+    if (message.author === "assistant" && message.itemType === "commentary" && !message.routine) {
+      hasCommentary = true;
+      if (message.turnId) commentaryTurns.add(message.turnId);
+    }
+  }
+  if (!hasCommentary) {
+    if (!channelAuthor)
+      rememberProgressUpdates({ messages, progressUpdates, commentaryTurns, ids: EMPTY_PROGRESS_IDS });
+    return EMPTY_PROGRESS_IDS;
+  }
   const ids = new Set<string>();
-  if (!progressUpdates) return ids;
   const ordered = channelAuthor ? messages : sortedConversationMessages(messages);
   const answered = answerTimes(ordered);
   const shownNotes = turnShownNotes(ordered);
@@ -1338,7 +1411,10 @@ export function progressUpdateIds(
       )
     )
       ids.add(message.id);
-  return ids;
+  const kept: ReadonlySet<string> =
+    ids.size === 0 ? EMPTY_PROGRESS_IDS : previousIds && sameIdSet(previousIds, ids) ? previousIds : ids;
+  if (!channelAuthor) rememberProgressUpdates({ messages, progressUpdates, commentaryTurns, ids: kept });
+  return kept;
 }
 
 export function withQuestionContext(rows: ChatMessage[], activeTurnId: string | null | undefined): ChatMessage[] {

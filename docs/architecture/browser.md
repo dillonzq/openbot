@@ -153,6 +153,13 @@ a text wait look in nested frames only when the page and its direct frames have 
 reads of a nested frame stops after 1 second, so a frozen ad cannot hold the page. A wait for a quiet
 page ignores nested frames.
 
+A frame on another origin of the same site, such as `idmsa.apple.com` in `appstoreconnect.apple.com`,
+stays in the process of the page and gets no session. A node of such a frame does not resolve in the
+automation world of the page. `resolveInOwnFrame` then tries the worlds of the other frames of the
+session (#42604), and the scan for documents that hold uploaded files reads those worlds too. CSS and
+visible text targets do not look in such a frame. `bun run test:browser --scenario=typing-focus` and
+`--scenario=file-input-pages` cover it.
+
 Targeted typing checks that the target still holds focus before the End key, the text, and the
 Enter key. A page focus or input handler that moves focus stops it with an error that says if the
 text is already in the field. The check also reads each frame element that holds the target,
@@ -1300,6 +1307,12 @@ response. The secret travels through a dedicated typed IPC endpoint or the optio
 Frozen protocol projections continue to show ordinary takeover to older clients. Current codecs
 carry validated metadata beside those projections. There is no database schema change.
 
+When an entry stops, the page goes to the user. If the user then selects "I'm done", the result keeps
+the reason why the entry stopped, and also says that the user finished the step and if the tab moved to
+another page. The host compares the tab address, without its query, from the start of the takeover and
+from "I'm done", before it loads a protected page again (`takeoverMoved`). So a reload does not count as
+a move. The address does not go to the agent, and a move does not prove that the site accepted the step.
+
 A password can also go to the Vault of the server that runs the agent. The local app sends
 `saveToVault` over IPC. A remote client sends the same submit on `browser-secret-vault-v1`; the
 released route keeps its fields. A host with `vault-member-save-v1` takes the save from any member;
@@ -1327,7 +1340,10 @@ The browser host owns the protection state and serializes entry behind existing 
 resolves fields before consent and checks the document and origin again before entry. After it enters a
 password, the field must hold the exact value, or the same number of one mask character (`*`, `•` or
 `●`), because some pages keep the real value in another field. A value of
-another length fails. The host
+another length fails. With `submission=click`, the host waits for the page to turn the button on: up to
+7 seconds after a password, because a robot check can keep the button off for some seconds after each
+change of a field, and 2 seconds after a code, because a page can send a code by itself, refuse it and
+turn the button on again. The host
 ends a running recording and keeps the part before the entry for `recording_stop` (`stoppedReason:
 "secret-entry"`), suppresses page diagnostics, blocks inspection and capture, rejects remote input,
 and invalidates existing live-view streams. Capture protection remains after same-document navigation

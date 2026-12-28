@@ -201,6 +201,14 @@ which only electron-updater 7 has. The patch also accepts a drive that refuses `
 drive that belongs to another user: `mv` accepted it, and the fix of electron-builder does not. When you
 upgrade electron-updater, keep this patch until the new version has both. Then delete it.
 
+The same patch makes a partial update download accept only the part that it asked for: status 206, and a
+`Content-Range` that agrees when the server sends one. Some company web gateways ignore the request for
+a part and send the full file with status 200. electron-updater 6.8 then downloads the full installer one
+time for each changed part, which was 118 times and 32.5 GB from 0.96.6 to 0.96.7. With the patch, it
+stops at the first such answer and downloads the full installer one time. The fix of
+[electron-builder#10343](https://github.com/electron-userland/electron-builder/pull/10343) is only in
+electron-updater 7: 6.8.12 does not have it. Keep this part until the new version has it.
+
 When the earlier uninstaller fails during an update that OpenBot started, the installer starts the
 earlier copy again (`openBotStartRestoredApp` in `build/installer.nsh`). It reads the folder from
 the `InstallLocation` registry value: the template declares `$installationDir` after
@@ -465,8 +473,9 @@ the user installs nothing.
 bun run pin:cua-driver 0.34.0
 ```
 
-The script downloads all four `-binary` release assets, hashes each shipped file, and refuses a
-release that renamed an asset or dropped a file. It prints the block for review instead of rewriting
+The script downloads the release asset of each target, hashes each shipped file, and refuses a
+release that renamed an asset or dropped a file. For macOS this is the asset with `CuaDriver.app`; for
+the other systems it is the `-binary` asset. It prints the block for review instead of rewriting
 the lock, so paste it over the `cuaDriver` entry. Use the versioned `cua-driver-rs-v*` tags; the
 `nightly-cua-driver-rs-v*` tags are rebuilt daily and are not a pin.
 
@@ -483,7 +492,8 @@ On macOS the driver arrives signed by Cua AI with the hardened runtime, a secure
 Automation entitlement. `mac.signIgnore` keeps that signature: re-signing it under OpenBot's
 inherited entitlements would drop the entitlement and break the driver's Automation route.
 Notarization accepts a nested binary signed by another Developer ID team, and
-`verify-macos-package.ts` fails if the Cua AI authority or the hardened runtime flag is ever lost.
+`verify-macos-package.ts` fails if the Cua AI authority or the hardened runtime flag is ever lost. It
+also fails if the signature of `CuaDriver.app` is not valid or its `LSUIElement` flag is gone.
 
 ## Pin the Bun tool runtime
 
@@ -839,8 +849,9 @@ download automatically while **Automatically download updates** is on, which is 
 persisted per user in `openbot-update-preference-v1.json`; with the setting off, a download starts
 only on a user action. The update notice in the sidebar and Settings > Updates show the current
 state and let the user download an available version, then restart into it. The restart action appears as
-soon as the download completes, and no platform installs without that
-explicit action, because `autoInstallOnAppQuit` stays off so shutdown preparation always runs. Every
+soon as the download completes. The desktop app also installs the version by itself when the person is
+away (see [Automatic installs](#automatic-installs)). `autoInstallOnAppQuit` stays off, so shutdown
+preparation always runs. Every
 stage the user waits on is bounded by a timeout and recorded in `logs/update/update.log`, so a failed
 check, download, or restart reports an actionable error and can be retried in place.
 
@@ -885,6 +896,42 @@ a voice model is present, or if the application contains a second native Claude 
 If a release is bad, pause its rollout and publish a newer patch version (see
 [Staged rollout](#staged-rollout)). Do not replace an already published version with different
 binaries.
+
+## Automatic installs
+
+The desktop app installs a downloaded release by itself. This is the default since 2026-12-24
+(decided by the developer). A saved choice wins: an app with a saved `autoInstall: false` stays off
+and gets one offer to turn it on. A file that cannot be read also stays off. With automatic downloads
+off, the default is off too. Self-installed servers and containers keep the default off, and hosted
+servers always install when idle. A Host Manager tenant never installs by itself.
+
+A database upgrade is irreversible and no backup exists, so OpenBot prefers not to install. It has no
+maximum wait on a desktop. `src/main/unattended-update-policy.ts` and `RequestedUpdate` install only
+when all of this is true:
+
+- Nobody uses the computer: no input for 10 minutes, and no wake from sleep in the last 10 minutes.
+- No work is lost: no unsaved draft or settings edit, no recording or voice call, no open terminal,
+  browser view, remote desktop session or second window, no download or file transfer, no agent work,
+  no open question, no connected client in use, and no routine due in 15 minutes. A routine that is due
+  soon delays the install for a maximum of 30 minutes after the last other reason of the computer ends,
+  because a routine can run each 3 minutes. OpenBot holds the routines during the restart and runs them after it.
+- The computer has external power, and has 2 GiB of free disk space plus two times the database size.
+- The install shows no prompt. The application folder must be writable, a Windows install must be in the
+  programs folder of the user, and a Linux install must be an AppImage. A macOS copy in App
+  Translocation is refused.
+- The feed still offers the version. OpenBot reads the feed again immediately before the install. It does
+  not install a paused or withdrawn release, a release outside the stage of this install, or a release
+  that is less than 12 hours old. When a newer release is out, it downloads that one.
+
+A [required update](#minimum-app-version) skips only the random delay, the stage and the 12 hours.
+
+The app starts again in its earlier state: a hidden window stays hidden and a minimized window stays
+minimized, without focus. `openbot-automatic-update-v1.json` in the user data folder holds the state of
+the window and the version of the last attempt. OpenBot never installs that version automatically again
+after a failure, a crash or **Cancel**. The user can still install it from the update notice.
+
+`UpdateStatus.automaticRefusal` holds the reason of a refusal, and `update_action` sends it as a fixed
+code. `app_updated` has a `trigger` that shows if a person or OpenBot started the install.
 
 ## Staged rollout
 
@@ -953,7 +1000,9 @@ asks for the check. A pause does not stop these:
 
 - An install that already downloaded the release keeps it ready. It installs the release at its
   next restart: by the user, by an idle restart that the user asked for, or by an update that the
-  admin of a joined server asked for.
+  admin of a joined server asked for. An [automatic install](#automatic-installs) reads the feed again
+  and does not install a paused release. On macOS, one gap stays: after OpenBot gives the release to
+  the macOS installer, the next quit installs it.
 - New downloads from the website, Nix, the Docker image, and hosted and self-installed servers.
   These do not read `stagingPercentage` (see [Servers and Docker](#servers-and-docker)).
 - The Discord announcement. It says that the release is out when the release is published.
@@ -1024,8 +1073,9 @@ How the apps use it:
 - A packaged desktop app or server asks 15 seconds after start and every 6 hours
   (`src/main/required-update.ts`). Below the minimum, the desktop app shows **Update required** in
   place of the workspace. The update downloads and installs when the agents are idle
-  (`RequestedUpdate`: agent turns, routines, browser control and transfers), or at once with the
-  button. A server does the same without the screen. A tenant whose Host Manager manages updates, a
+  (`RequestedUpdate`: agent turns, routines, browser control and transfers) and the person is away
+  (see [Automatic installs](#automatic-installs)), or at once with the button. A server does the same
+  without the screen, and does not wait for a person. A tenant whose Host Manager manages updates, a
   development build and a local server child do not ask.
 - A signed-in phone below the minimum shows **Update required** with the store link.
 - A failed check never blocks. A failed request (offline, timeout, error status) keeps the last
@@ -1098,7 +1148,7 @@ release that a newer one replaced in less than 6 hours is not in the comparison.
 | --- | --- | --- |
 | Update installs with no new start | A broken installer or updater, or a start that fails before analytics | 10 points |
 | First starts that did not finish | The window opens but the workspace does not load | 2 points |
-| Computers with a failed turn | Agents do not work. Limits, sign-in, network and provider outages do not count | 0.3 points |
+| Computers with a failed turn | Agents do not work. Limits, sign-in, network and provider outages do not count. Routine turns do not count, because releases before host generation 34 did not send all of them | 0.3 points |
 | Computers with a crash | The main process stops | 0.3 points |
 | Computers with a window crash | An OpenBot window stops (`system_window_gone`) | 0.3 points |
 

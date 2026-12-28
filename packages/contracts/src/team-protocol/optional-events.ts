@@ -60,6 +60,7 @@ import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
 import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
 import { routineCardTaskEvent, withRoutineCardThreadEvent } from "./routine-cards-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
+import { type RoutinePausedEvent, routinePausedEvent } from "./routine-paused-event-v1";
 import {
   type RoutineThreadTurnCompletedEvent,
   routineThreadTurnEvent,
@@ -118,6 +119,7 @@ export type OptionalTeamEvent =
   | MessagePinsEvent
   | ModelSwitchErrorEvent
   | UsageLimitReachedEvent
+  | RoutinePausedEvent
   | PromptSuggestionEvent
   | OpenBotCreditsEvent
   | ProviderAccountsEvent
@@ -191,6 +193,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     messagePinsEvent(value) ??
     modelSwitchErrorEvent(value) ??
     usageLimitReachedEvent(value) ??
+    routinePausedEvent(value) ??
     promptSuggestionEvent(value) ??
     openBotCreditsEvent(value) ??
     providerAccountsEvent(value) ??
@@ -235,4 +238,53 @@ export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {
   return event.type === "quiet-turn-completed"
     ? { ...event, type: "turn-completed" as const, quiet: true as const }
     : event;
+}
+
+const SCALAR_EVENT_TYPES_WITHOUT_MESSAGE_EXTENSIONS: ReadonlySet<string> = new Set([
+  "conversation-delta",
+  "agent-task-conversation-delta",
+  "turn-progress",
+  "turn-started",
+  "turn-completed",
+  "quiet-turn-completed",
+  "user-answer-turn-completed",
+  "routine-thread-turn-completed",
+  "running-turn-steps",
+  "agent-task-step",
+  "team-presence",
+  "team-typing",
+  "team-direct-typing",
+  "status",
+  "agents-changed",
+  "usage-changed",
+  "agent-input-resolved",
+  "browser-takeover-resolved",
+  "prompt-suggestion",
+  "conversation-invalidated",
+  "queue-invalidated",
+  "waits-invalidated",
+  "channels-changed",
+  "channel-memories-changed",
+  "channel-routines-changed",
+  "memories-changed",
+  "routines-changed",
+  "skills-changed",
+  "routine-flows-changed",
+  "workflows-changed",
+  "agent-colors-changed",
+  "agent-voices-changed",
+  "chat-colors-changed",
+  "hidden-agents-changed",
+  "sidebar-layout-changed",
+  "sidebar-folders-changed",
+  "sidebar-pins-changed",
+  "agent-thread-reads-changed",
+  "agent-access-changed",
+  "browser-changed",
+  "browser-control-changed",
+  "browser-user-control-changed",
+]);
+
+export function eventSkipsMessageExtensions(type: string): boolean {
+  return SCALAR_EVENT_TYPES_WITHOUT_MESSAGE_EXTENSIONS.has(type);
 }

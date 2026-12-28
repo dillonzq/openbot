@@ -7,6 +7,7 @@ import { keptPlacedChatPages, type PlacedChatPages, withChatPageTitles } from "@
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import {
   type AgentModelChoice,
+  type AgentRuntimeSilentTurn,
   type AttachmentSummary,
   agentProviderName,
   type BrowserTakeoverRequest,
@@ -60,6 +61,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ChatActivityGroup } from "@/features/chat/components/chat-activity-group";
 import { ChatActivityRow, type ChatActivitySpec } from "@/features/chat/components/chat-activity-row";
 import { ChatAppSuggestion, ChatMcpSignIn } from "@/features/chat/components/chat-app-suggestion";
@@ -139,6 +141,7 @@ import {
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
 import { stopReadAloud } from "@/features/voice/model/message-reading";
+import { useSilentTurn } from "@/features/workspace/components/use-agent-activity";
 import { useConnectionAppearance } from "@/features/workspace/components/use-connection-appearance";
 import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
@@ -382,6 +385,7 @@ interface ChatMessageListProps {
   online: boolean;
   appActive: boolean;
   activeTurnId: string | null;
+  outsideMainChat?: boolean;
   turnSummaries?: ReadonlyMap<string, TurnStepsSummary>;
   onOpenTurn?: (turnId: string) => void;
   onOpenNextTurn?: (agentId: string | undefined) => void;
@@ -1701,6 +1705,47 @@ function sameRowAgents(kept: readonly MobileAgent[], next: readonly MobileAgent[
   );
 }
 
+interface ActivityEntry {
+  spec: ChatActivitySpec;
+  pressKey: string | null;
+  handler: unknown;
+}
+
+function sameActivityAgent(left: ChatActivitySpec["agent"], right: ChatActivitySpec["agent"]): boolean {
+  return (
+    left === right ||
+    (left !== undefined &&
+      right !== undefined &&
+      left.id === right.id &&
+      left.serverId === right.serverId &&
+      left.avatarHue === right.avatarHue &&
+      left.avatarSeed === right.avatarSeed &&
+      left.avatarColor === right.avatarColor)
+  );
+}
+
+function sameActivityEntries(kept: readonly ActivityEntry[], next: readonly ActivityEntry[]): boolean {
+  return (
+    kept.length === next.length &&
+    next.every((entry, index) => {
+      const before = kept[index];
+      return (
+        before !== undefined &&
+        before.pressKey === entry.pressKey &&
+        before.handler === entry.handler &&
+        before.spec.key === entry.spec.key &&
+        before.spec.label === entry.spec.label &&
+        before.spec.accessibilityLabel === entry.spec.accessibilityLabel &&
+        before.spec.mood === entry.spec.mood &&
+        before.spec.online === entry.spec.online &&
+        before.spec.animateAvatar === entry.spec.animateAvatar &&
+        before.spec.shimmer === entry.spec.shimmer &&
+        sameActivityAgent(before.spec.agent, entry.spec.agent)
+      );
+    })
+  );
+}
+
 const ListHeaderContext = createContext<ReactNode>(null);
 const ListFooterContext = createContext<ReactNode>(null);
 
@@ -2058,6 +2103,94 @@ function ProviderSilenceNotice({ provider, minutes }: { provider: string; minute
   );
 }
 
+function SilentTurnNotice({
+  provider,
+  turn,
+  serverId,
+  canSend,
+}: {
+  provider: string;
+  turn: AgentRuntimeSilentTurn;
+  serverId: string;
+  canSend: boolean;
+}) {
+  const { t, errorMessage } = useText();
+  const canRetry = useMobileWorkspaceSelector((workspace) => workspace.canRetryTurn(serverId)) && turn.retry;
+  const retryTurn = useMobileWorkspaceSelector((workspace) => workspace.retryTurn);
+  const interruptTurn = useMobileWorkspaceSelector((workspace) => workspace.interruptTurn);
+  const [running, setRunning] = useState<"retry" | "stop" | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const start = (action: "retry" | "stop") => {
+    if (running) return;
+    void haptics.selection();
+    setRunning(action);
+    setFailure(null);
+    const request =
+      action === "retry"
+        ? retryTurn(serverId, { agentId: turn.agentId, turnId: turn.turnId })
+        : interruptTurn(turn.agentId, turn.turnId, serverId);
+    request
+      .catch((error: unknown) => {
+        void haptics.notification("error");
+        setFailure(
+          errorMessage(
+            error,
+            t(action === "retry" ? "mobile.chat.failure.retryFailed" : "mobile.chat.composer.stopFailed"),
+          ),
+        );
+      })
+      .finally(() => setRunning(null));
+  };
+  if (!canSend)
+    return (
+      <View className="items-end gap-1.5 pb-3">
+        <ChatAgentNotice icon={Clock} tone="muted" text={t("mobile.chat.noAnswerTitle")} />
+      </View>
+    );
+  const detail = canRetry
+    ? t("mobile.chat.noAnswerRetry", { provider })
+    : t("mobile.chat.noAnswerWorked", { provider });
+  return (
+    <View className="items-end gap-1.5 pb-3">
+      <ChatAgentNotice icon={Clock} tone="muted" text={`${t("mobile.chat.noAnswerTitle")}. ${detail}`} />
+      <View className="flex-row items-center gap-2">
+        {canRetry ? (
+          <Button
+            size="sm"
+            variant="tertiary"
+            className="rounded-full"
+            isDisabled={running !== null}
+            onPress={() => start("retry")}
+          >
+            {running === "retry" ? <Spinner size="sm" /> : null}
+            <Button.Label className="font-sans font-semibold">{t("common.retry")}</Button.Label>
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          variant="tertiary"
+          className="rounded-full"
+          isDisabled={running !== null}
+          onPress={() => start("stop")}
+        >
+          {running === "stop" ? <Spinner size="sm" /> : null}
+          <Button.Label className="font-sans font-semibold">{t("mobile.chat.noAnswerStop")}</Button.Label>
+        </Button>
+      </View>
+      {failure ? (
+        <Typography.Paragraph
+          type="body-xs"
+          accessibilityRole="alert"
+          numberOfLines={4}
+          className="px-1 text-danger-text"
+        >
+          {failure}
+        </Typography.Paragraph>
+      ) : null}
+    </View>
+  );
+}
+
 function NoAnswerNotice({ text }: { text: string }) {
   const { sourceText } = useText();
   return <ChatAgentNotice icon={MessageCircleX} tone="muted" text={sourceText(text)} />;
@@ -2139,6 +2272,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onLoadOlder,
   muted,
   showStarter,
+  outsideMainChat = false,
   topInset,
   onRetryHistory,
   onLoadPrompt,
@@ -2171,7 +2305,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   pullGesture,
   setTouchedPress,
 }: ChatMessageListProps) {
-  const { t, format, sourceText } = useText();
+  const { t, format, sourceText, errorMessage } = useText();
+  const updateAgentRoutine = useMobileWorkspaceSelector((workspace) => workspace.updateAgentRoutine);
   const isFocused = useIsFocused();
   const timeOffset = useSharedValue(0);
   const timeWidth = useMessageTimeWidth();
@@ -2686,16 +2821,46 @@ export const ChatMessageList = memo(function ChatMessageList({
       ? (provider: AgentProviderId) =>
           router.push({ pathname: "/server-settings/provider", params: { serverId: target.serverId, provider } })
       : null;
-    if (target.kind !== "agent") return { openSkills: null, openInstructions: null, openProvider };
+    if (target.kind !== "agent")
+      return { openSkills: null, openInstructions: null, openProvider, openRoutine: null, resumeRoutine: null };
     const params = { agentId: target.id, serverId: target.serverId };
+    const openRoutine = routineChat?.openRoutine ?? null;
     return {
       openSkills: () => router.push({ pathname: "/agent-info/[agentId]/skills", params }),
       openInstructions: canManageInstructions
         ? () => router.push({ pathname: "/agent-info/[agentId]/instructions", params })
         : null,
       openProvider,
+      openRoutine,
+      resumeRoutine:
+        openRoutine &&
+        ((routineId) => {
+          updateAgentRoutine({ agentId: target.id, routineId, active: true }, target.serverId)
+            .then(() => {
+              void haptics.notification("success");
+              openRoutine(routineId);
+            })
+            .catch((cause: unknown) =>
+              showFailureAlert(
+                cause,
+                "routine",
+                t("mobile.agent.record.changeFailedTitle"),
+                errorMessage(cause, t("mobile.agent.record.saveFailed")),
+              ),
+            );
+        }),
     };
-  }, [target.kind, target.id, target.serverId, canManageInstructions, canManageProviders]);
+  }, [
+    target.kind,
+    target.id,
+    target.serverId,
+    canManageInstructions,
+    canManageProviders,
+    routineChat,
+    updateAgentRoutine,
+    t,
+    errorMessage,
+  ]);
   const routineRowType = useCallback(
     (message: VisibleMessage) => rowType(message, routineGroupsState),
     [routineGroupsState],
@@ -2815,7 +2980,11 @@ export const ChatMessageList = memo(function ChatMessageList({
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const silenceProvider = target.kind === "agent" ? agentsById.get(target.id)?.provider : undefined;
   const silenceTurnId = activity?.turnId ?? activeTurnId;
+  const mainChatSilentTurn = useSilentTurn(target.serverId, silenceTurnId);
+  const hostSilentTurn = outsideMainChat ? undefined : mainChatSilentTurn;
+  const silentTurn = online && silenceProvider !== undefined ? hostSilentTurn : null;
   const watchesProvider =
+    hostSilentTurn === undefined &&
     silenceProvider !== undefined &&
     silenceTurnId !== null &&
     online &&
@@ -2832,8 +3001,8 @@ export const ChatMessageList = memo(function ChatMessageList({
       : null,
   );
   const silentProviderName =
-    providerSilentMinutes !== null && silenceProvider ? agentProviderName(silenceProvider) : null;
-  const activitySpec = (activity?: MobileAgentActivity): ChatActivitySpec | null => {
+    (providerSilentMinutes !== null || silentTurn) && silenceProvider ? agentProviderName(silenceProvider) : null;
+  const activityEntry = (activity?: MobileAgentActivity): ActivityEntry | null => {
     const latestThinking = messages.findLast(
       (message) => message.kind === "thinking" && message.turnId === (activity?.turnId ?? activeTurnId),
     );
@@ -2884,13 +3053,12 @@ export const ChatMessageList = memo(function ChatMessageList({
                       ? t("mobile.chat.activity.responding")
                       : t("mobile.chat.activity.thinking");
     const activityAgent = activity?.agentId
-      ? agentsById.get(activity.agentId)
+      ? rowAgentsById.get(activity.agentId)
       : target.kind === "agent"
         ? target
         : undefined;
     const turnId = activity?.turnId ?? activeTurnId;
     const replyExpected = activity ? activity.phase !== "waiting" : awaitingTurn && !sending;
-    const openNextTurn = onOpenNextTurn && (() => onOpenNextTurn(activity?.agentId));
     if (
       !(
         activity ||
@@ -2902,28 +3070,47 @@ export const ChatMessageList = memo(function ChatMessageList({
       )
     )
       return null;
+    const pressTarget = turnId
+      ? onOpenTurn
+        ? { key: `turn:${turnId}`, handler: onOpenTurn, onPress: () => onOpenTurn(turnId) }
+        : null
+      : replyExpected && onOpenNextTurn
+        ? {
+            key: activity?.agentId === undefined ? "next:none" : `next:id:${activity.agentId}`,
+            handler: onOpenNextTurn,
+            onPress: () => onOpenNextTurn(activity?.agentId),
+          }
+        : null;
     return {
-      key: activity?.agentId ?? activityAgent?.id ?? target.id,
-      label: activityLabel,
-      accessibilityLabel: `${activityAgent?.name ?? target.name}: ${activityLabel}`,
-      agent: activityAgent,
-      mood: animateActivity ? agentActivityMood(activity) : "idle",
-      online,
-      animateAvatar: animateActivity,
-      onPress: turnId ? onOpenTurn && (() => onOpenTurn(turnId)) : replyExpected ? openNextTurn : undefined,
-      shimmer:
-        animateActivity &&
-        motion.historyVisible &&
-        motion.responseVisible &&
-        !reducedMotion &&
-        activity?.phase !== "waiting" &&
-        !silentLabel,
+      pressKey: pressTarget?.key ?? null,
+      handler: pressTarget?.handler ?? null,
+      spec: {
+        key: activity?.agentId ?? activityAgent?.id ?? target.id,
+        label: activityLabel,
+        accessibilityLabel: `${activityAgent?.name ?? target.name}: ${activityLabel}`,
+        agent: activityAgent,
+        mood: animateActivity ? agentActivityMood(activity) : "idle",
+        online,
+        animateAvatar: animateActivity,
+        onPress: pressTarget?.onPress,
+        shimmer:
+          animateActivity &&
+          motion.historyVisible &&
+          motion.responseVisible &&
+          !reducedMotion &&
+          activity?.phase !== "waiting" &&
+          !silentLabel,
+      },
     };
   };
   const openTaggedTab = useTaggedTabOpener(target.serverId);
   const openDashboardPage = useDashboardPageOpener(target.serverId);
+  const activityEntries = useKeptValue(
+    (activities?.length ? activities : [activity]).flatMap((entry) => activityEntry(entry) ?? []),
+    sameActivityEntries,
+  );
   const { rows: activityRows, concealed: activityConcealed } = useActivityPresence(
-    (activities?.length ? activities : [activity]).flatMap((entry) => activitySpec(entry) ?? []),
+    activityEntries,
     motion.sendSettling,
   );
   const activitySpace = useHeldActivitySpace(activityRows.length > 0, tailRow?.id ?? null);
@@ -3099,92 +3286,136 @@ export const ChatMessageList = memo(function ChatMessageList({
   const [olderSpaceIn, setOlderSpaceIn] = useState<string | null>(null);
   if (expectsOlder && olderSpaceIn !== conversationKey) setOlderSpaceIn(conversationKey);
   const keepsOlderSpace = hasRows && (expectsOlder || olderSpaceIn === conversationKey);
-  const listHeader = (
-    <>
-      {keepsOlderSpace ? (
-        <View className="h-13 items-center justify-center">
-          {olderLoading ? (
-            <View
-              accessible
-              accessibilityLabel={t("mobile.chat.history.loadingOlder")}
-              accessibilityState={{ busy: true }}
-            >
-              <Spinner size="sm" color={themeMuted} />
-            </View>
-          ) : olderError ? (
-            <View className="self-stretch px-4">
-              <RetryLine
-                message={t("mobile.chat.history.olderLoadFailed")}
-                onRetry={onLoadOlder}
-                retrying={!canLoadOlder}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {historyState === "connecting" || historyState === "loading" ? (
-        <View
-          className="h-13 items-center justify-center"
-          accessible
-          accessibilityLabel={
-            historyState === "connecting" ? t("mobile.chat.history.connecting") : t("mobile.chat.history.loading")
-          }
-          accessibilityState={{ busy: true }}
-        >
-          <Spinner size="sm" color={themeMuted} />
-        </View>
-      ) : historyState === "error" ? (
-        <LoadFailedView title={t("mobile.chat.history.loadFailed")} onRetry={onRetryHistory} />
-      ) : null}
-    </>
+  const listHeader = useMemo(
+    () => (
+      <>
+        {keepsOlderSpace ? (
+          <View className="h-13 items-center justify-center">
+            {olderLoading ? (
+              <View
+                accessible
+                accessibilityLabel={t("mobile.chat.history.loadingOlder")}
+                accessibilityState={{ busy: true }}
+              >
+                <Spinner size="sm" color={themeMuted} />
+              </View>
+            ) : olderError ? (
+              <View className="self-stretch px-4">
+                <RetryLine
+                  message={t("mobile.chat.history.olderLoadFailed")}
+                  onRetry={onLoadOlder}
+                  retrying={!canLoadOlder}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {historyState === "connecting" || historyState === "loading" ? (
+          <View
+            className="h-13 items-center justify-center"
+            accessible
+            accessibilityLabel={
+              historyState === "connecting" ? t("mobile.chat.history.connecting") : t("mobile.chat.history.loading")
+            }
+            accessibilityState={{ busy: true }}
+          >
+            <Spinner size="sm" color={themeMuted} />
+          </View>
+        ) : historyState === "error" ? (
+          <LoadFailedView title={t("mobile.chat.history.loadFailed")} onRetry={onRetryHistory} />
+        ) : null}
+      </>
+    ),
+    [keepsOlderSpace, olderLoading, olderError, themeMuted, onLoadOlder, canLoadOlder, historyState, onRetryHistory, t],
   );
-  const listFooter = (
-    <>
-      <Animated.View
-        style={[motion.responseStyle, activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null]}
-        onLayout={activitySpace.onLayout}
-      >
-        <View style={activityConcealed ? CONCEALED : undefined}>
-          {activityRows.map((spec) => (
-            <ChatActivityRow
-              key={spec.key}
-              spec={spec}
-              foreground={foreground ?? themeForeground}
-              muted={muted ?? themeMuted}
-              setTouchedPress={setTouchedPress}
-            />
-          ))}
-        </View>
-      </Animated.View>
-      {silentProviderName && providerSilentMinutes !== null ? (
-        <ProviderSilenceNotice provider={silentProviderName} minutes={providerSilentMinutes} />
-      ) : null}
-      {activityAccessory}
-      {onRespondApproval && approvals.length ? (
-        <View className="gap-3 pb-3">
-          {approvals.map((approval) => (
-            <ChatApprovalCard
-              key={String(approval.requestId)}
-              approval={approval}
-              agentName={agentsById.get(approval.agentId)?.name ?? target.name}
-              showAgentName={target.kind === "channel"}
-              serverName={serverName}
-              canAnswer={canSend}
-              respond={(decision, scope) => onRespondApproval(approval, decision, scope)}
-              allowsForRequest={allowsApprovalForRequest}
-              readsWhole={readsWholeApprovals && onLoadWholeApproval !== undefined}
-              loadWhole={() => onLoadWholeApproval?.(approval) ?? Promise.resolve()}
-            />
-          ))}
-        </View>
-      ) : null}
-      {showStarter ? (
-        <View className="gap-1 px-1 py-4">
-          <Typography.Heading type="h4">{t("mobile.chat.starter.title")}</Typography.Heading>
-          <Typography.Paragraph className="text-text-secondary">{t("mobile.chat.starter.body")}</Typography.Paragraph>
-        </View>
-      ) : null}
-    </>
+  const listFooter = useMemo(
+    () => (
+      <>
+        <Animated.View
+          style={[responseStyle, activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null]}
+          onLayout={activitySpace.onLayout}
+        >
+          <View style={activityConcealed ? CONCEALED : undefined}>
+            {activityRows.map(({ spec }) => (
+              <ChatActivityRow
+                key={spec.key}
+                spec={spec}
+                foreground={foreground ?? themeForeground}
+                muted={muted ?? themeMuted}
+                setTouchedPress={setTouchedPress}
+              />
+            ))}
+          </View>
+        </Animated.View>
+        {silentTurn && silenceProvider ? (
+          <SilentTurnNotice
+            key={silentTurn.turnId}
+            provider={agentProviderName(silenceProvider)}
+            turn={silentTurn}
+            serverId={target.serverId}
+            canSend={canSend}
+          />
+        ) : null}
+        {silentProviderName && providerSilentMinutes !== null ? (
+          <ProviderSilenceNotice provider={silentProviderName} minutes={providerSilentMinutes} />
+        ) : null}
+        {activityAccessory}
+        {onRespondApproval && approvals.length ? (
+          <View className="gap-3 pb-3">
+            {approvals.map((approval) => (
+              <ChatApprovalCard
+                key={String(approval.requestId)}
+                approval={approval}
+                agentName={rowAgentsById.get(approval.agentId)?.name ?? target.name}
+                showAgentName={target.kind === "channel"}
+                serverName={serverName}
+                canAnswer={canSend}
+                respond={(decision, scope) => onRespondApproval(approval, decision, scope)}
+                allowsForRequest={allowsApprovalForRequest}
+                readsWhole={readsWholeApprovals && onLoadWholeApproval !== undefined}
+                loadWhole={() => onLoadWholeApproval?.(approval) ?? Promise.resolve()}
+              />
+            ))}
+          </View>
+        ) : null}
+        {showStarter ? (
+          <View className="gap-1 px-1 py-4">
+            <Typography.Heading type="h4">{t("mobile.chat.starter.title")}</Typography.Heading>
+            <Typography.Paragraph className="text-text-secondary">{t("mobile.chat.starter.body")}</Typography.Paragraph>
+          </View>
+        ) : null}
+      </>
+    ),
+    [
+      responseStyle,
+      activitySpace.minHeight,
+      activitySpace.onLayout,
+      activityConcealed,
+      activityRows,
+      foreground,
+      themeForeground,
+      muted,
+      themeMuted,
+      setTouchedPress,
+      silentTurn,
+      silenceProvider,
+      target.serverId,
+      silentProviderName,
+      providerSilentMinutes,
+      activityAccessory,
+      onRespondApproval,
+      approvals,
+      rowAgentsById,
+      target.name,
+      target.kind,
+      serverName,
+      canSend,
+      allowsApprovalForRequest,
+      readsWholeApprovals,
+      onLoadWholeApproval,
+      showStarter,
+      t,
+    ],
   );
 
   const pullStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -(pullShift?.get() ?? 0) }] }));

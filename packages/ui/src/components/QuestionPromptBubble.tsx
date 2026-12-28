@@ -49,6 +49,11 @@ export interface QuestionPromptComposerAnswer {
   step: () => { current: number; total: number };
 }
 
+export interface SentQuestionAnswers {
+  answers: Record<string, string[]>;
+  accepted: () => Promise<boolean>;
+}
+
 export interface QuestionPromptBubbleProps {
   questions: AgentPromptQuestion[];
   answerLimit?: number;
@@ -68,6 +73,7 @@ export interface QuestionPromptBubbleProps {
   elementRef?: (element: HTMLDivElement | undefined) => void;
   sendShortcut?: SendShortcut | undefined;
   onSubmit: (answers: Record<string, string[]>) => Promise<boolean>;
+  sent?: SentQuestionAnswers | undefined;
   resetOnSubmit?: boolean;
   quietSubmit?: boolean;
   onResolutionPresented?: () => void;
@@ -93,6 +99,18 @@ function queueStageFit(measure: () => (() => void) | undefined): void {
 
 function acceptsComposerAnswer(question: AgentPromptQuestion): boolean {
   return !question.isSecret && question.id !== MCP_ELICITATION_DECISION_QUESTION_ID;
+}
+
+function enteredAnswers(questions: readonly AgentPromptQuestion[], answers: Record<string, string[]>) {
+  const picks: Record<string, string[]> = {};
+  const drafts: Record<string, string> = {};
+  for (const question of questions) {
+    const labels = new Set(question.options?.map((option) => option.label));
+    const values = answers[question.id] ?? [];
+    picks[question.id] = values.filter((value) => labels.has(value));
+    drafts[question.id] = values.find((value) => !labels.has(value)) ?? "";
+  }
+  return { picks, drafts };
 }
 
 const hasOptions = (question: AgentPromptQuestion) => (question.options?.length ?? 0) > 0;
@@ -144,14 +162,18 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   const isBlockQuestion = (text: string) => !props.plainText && text.trim().includes("\n");
   const allowsText = (question: AgentPromptQuestion) => !hasOptions(question) || props.allowCustomAnswer !== false;
   const answerLimit = () => Math.min(props.answerLimit ?? INPUT_LIMITS.promptAnswerText, INPUT_LIMITS.promptAnswerText);
+  const sent = untrack(() => props.sent);
+  const entered = sent && untrack(() => enteredAnswers(props.questions, sent.answers));
   const [state, setState] = createStore<PromptState>({
-    step: untrack(() => (props.resolution ? props.questions.length : 0)),
-    picks: untrack(() =>
-      Object.fromEntries(Object.entries(props.initialPicks ?? {}).map(([id, values]) => [id, [...values]])),
+    step: untrack(() => (props.resolution ? props.questions.length : sent ? props.questions.length - 1 : 0)),
+    picks: untrack(
+      () =>
+        entered?.picks ??
+        Object.fromEntries(Object.entries(props.initialPicks ?? {}).map(([id, values]) => [id, [...values]])),
     ),
-    drafts: untrack(() => ({ ...props.drafts })),
+    drafts: untrack(() => ({ ...props.drafts, ...entered?.drafts })),
     holding: false,
-    submitting: false,
+    submitting: sent !== undefined,
     advancing: false,
     announced: "",
     sent: null,
@@ -301,9 +323,13 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       draft.holding = false;
       draft.submitting = true;
     });
+    await finishSubmit(result, () => props.onSubmit(result));
+  }
+
+  async function finishSubmit(result: Record<string, string[]>, accepted: () => Promise<boolean>): Promise<void> {
     let completed = false;
     try {
-      completed = await props.onSubmit(result);
+      completed = await accepted();
     } catch {
       completed = false;
     }
@@ -408,6 +434,10 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     goOn(page, [...picked, value]);
     return true;
   }
+
+  onSettled(() => {
+    if (sent) void finishSubmit(sent.answers, sent.accepted);
+  });
 
   onSettled(() =>
     props.registerComposerAnswer?.({

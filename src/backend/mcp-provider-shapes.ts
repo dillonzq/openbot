@@ -71,6 +71,7 @@ type McpDropReason =
   | "failed_in_provider"
   | "unsupported_schema"
   | "unsupported_tool_name"
+  | "tools_left_out"
   | "schema_check_pending";
 
 export interface McpServerDrop {
@@ -82,9 +83,15 @@ export interface McpServerDrop {
 
 export type McpDropReporter = (provider: AgentProviderId, drops: readonly McpServerDrop[]) => void;
 
+export interface McpToolFilter {
+  server: string;
+  accepts: (name: string, inputSchema: unknown) => boolean;
+}
+
 export interface McpHandoff<T> {
   servers: T;
   dropped: McpServerDrop[];
+  filters?: McpToolFilter[];
 }
 
 const WORKING_DIRECTORY_UNSUPPORTED = "This provider cannot start a server in a working directory.";
@@ -731,7 +738,7 @@ export function mcpFingerprintValues(configs: readonly McpServerConfig[]): strin
       [
         config.name,
         config.transport,
-        config.command,
+        fingerprintCommand(config),
         config.args.join("\u0000"),
         config.envPassthrough.join("\u0000"),
         config.env.map((pair) => pair.key).join("\u0000"),
@@ -742,6 +749,11 @@ export function mcpFingerprintValues(configs: readonly McpServerConfig[]): strin
       ].join("\u0001"),
     )
     .sort();
+}
+
+function fingerprintCommand(config: McpServerConfig): string {
+  if (config.id !== COMPUTER_USE_MCP_SERVER_ID) return config.command;
+  return config.command.replace("/CuaDriver.app/Contents/MacOS/", "/");
 }
 
 function secretDigest(config: McpServerConfig): string {

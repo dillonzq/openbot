@@ -192,6 +192,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.question.replyInChatActive": "Type your answer in the message field, then send it.",
   "mobile.chat.question.replyInChatHint": "Write your own answer in the message field.",
   "mobile.chat.question.secretBelow": "Type it in the private field below.",
+  "mobile.chat.question.apiKeyBelow": "Type the key in the private field at the bottom of the screen.",
   "mobile.chat.question.skip": "Skip",
   "mobile.chat.question.privatePlaceholder": "Enter a private answer",
   "mobile.chat.question.answerPlaceholder": "Type your answer",
@@ -587,6 +588,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.outbox.waitingForFailed": "Waits for the message that was not sent",
   "mobile.chat.outbox.retryHeld": "Retry the message that was not sent",
   "mobile.chat.outbox.failed": "Not sent",
+  "mobile.chat.outbox.expired": "This message waited for more than 24 hours. Send it now?",
+  "mobile.chat.outbox.sendNow": "Send now",
   "mobile.chat.outbox.cancelSend": "Don't send",
   "mobile.chat.outbox.menuHint": "Shows the options for this message.",
   "mobile.chat.outbox.unconfirmed":
@@ -654,6 +657,12 @@ export const messages = defineMessages("mobile.chat", {
     one: "{provider} has sent no update for {count} minute.",
     other: "{provider} has sent no update for {count} minutes.",
   },
+  "mobile.chat.noAnswerTitle": "No answer yet",
+  "mobile.chat.noAnswerRetry":
+    "{provider} sent nothing for some minutes. Retry stops this turn and sends your message again.",
+  "mobile.chat.noAnswerWorked":
+    "{provider} sent nothing for some minutes. Retry is not possible because the agent may have already done some work. Wait, or stop it.",
+  "mobile.chat.noAnswerStop": "Stop",
   "mobile.chat.thinking.titleLive": "Thinking",
   "mobile.chat.thinking.titleDone": "Thought for {duration}",
   "mobile.chat.thinking.summary": "Thought for {duration} · {steps}",
