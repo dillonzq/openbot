@@ -17,3 +17,5 @@
   have the same name.
 - In Simplified and Traditional Chinese, the text about the language that you speak now names the
   Automatic option as the language menu shows it.
+- In Simplified and Traditional Chinese, the messages that send you to "Publish this server" or to a
+  Retry button now use the names that OpenBot shows on the screen.

@@ -86,7 +86,7 @@ export const messages = {
   "server.connection.unreachableHint": "请确认它的电脑已开机并打开了 OpenBot。如果都没问题，请换一个网络试试。",
   "server.connection.blocked": "{name} 需要你处理",
   "server.connection.nextRetry": "{seconds} 秒后再次尝试。",
-  "server.connection.wakeHint": "使用此工作区，或点击“重试”来启动服务器。",
+  "server.connection.wakeHint": "使用此工作区，或点击“再试一次”来启动服务器。",
   "server.connection.planHint": "打开账号设置，查看服务器套餐。",
   "server.connection.loadingHint": "加载期间，你可以选择其他服务器。",
   "server.connection.cachedHint": "已加载的内容和草稿会保留。重新连接后，服务器操作会继续。",
@@ -102,7 +102,7 @@ export const messages = {
   "server.connection.offlineMemberStep": "如果一直离线，请联系它的所有者启动它。",
   "server.connection.lastOnline": "上次在线：{time}",
   "server.connection.computerOffline":
-    "{name} 已离线。请确认它的电脑已开机并打开了 OpenBot，且已在服务器设置 > 成员中打开发布该服务器。",
+    "{name} 已离线。请确认它的电脑已开机并打开了 OpenBot，且已在“服务器设置 > 成员管理”中打开“发布此服务器”。",
   "server.connection.conversationFailed": "无法加载对话。请重试。",
   "server.connection.panelsFailed": "部分工作区面板无法加载。请重试。",
   "server.connection.retry": "再试一次",
