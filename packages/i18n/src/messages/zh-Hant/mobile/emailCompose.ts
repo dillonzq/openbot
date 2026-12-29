@@ -105,5 +105,6 @@ export const messages = {
   "mobile.emailCompose.loadFailed": "無法載入這封郵件。",
   "mobile.emailCompose.unavailable": "連線到該伺服器後才能寫郵件。",
   "mobile.emailCompose.noAccount": "在該伺服器上連線電子郵件帳戶後才能寫郵件。",
-  "mobile.emailCompose.notEditable": "這份草稿帶有附件或內容過長，無法在手機上修改。",
+  "mobile.emailCompose.notEditable":
+    "這份草稿帶有格式或附件，或者內容過長，無法在手機上修改。請在撰寫它的郵件應用中修改。",
 } as const satisfies PartialTranslation<typeof source>;

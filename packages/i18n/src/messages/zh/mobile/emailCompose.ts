@@ -104,5 +104,6 @@ export const messages = {
   "mobile.emailCompose.loadFailed": "无法加载这封邮件。",
   "mobile.emailCompose.unavailable": "连接到该服务器后才能写邮件。",
   "mobile.emailCompose.noAccount": "在该服务器上连接邮箱账户后才能写邮件。",
-  "mobile.emailCompose.notEditable": "这份草稿带有附件或内容过长，无法在手机上修改。",
+  "mobile.emailCompose.notEditable":
+    "这份草稿带有格式或附件，或者内容过长，无法在手机上修改。请在撰写它的邮件应用中修改。",
 } as const satisfies PartialTranslation<typeof source>;
