@@ -12,6 +12,8 @@ export const messages = {
     "已关联的服务器上的助手可以使用对方服务器的所有 MCP 工具。不需要密钥、邀请或公网地址。两台服务器都必须安装该更新。",
   "mobile.server.incomingMcp.linkServer": "关联服务器",
   "mobile.server.incomingMcp.linked": "已关联",
+  "mobile.server.incomingMcp.unchecked":
+    "已在 {saved} 上关联。目前无法检查 {name}。如果该行之后显示“未关联”，请重新关联这两台服务器。",
   "mobile.server.incomingMcp.partial": "未在 {name} 上关联",
   "mobile.server.incomingMcp.linkAgain": "重新关联",
   "mobile.server.incomingMcp.asleep": "休眠中",

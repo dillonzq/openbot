@@ -13,6 +13,8 @@ export const messages = {
   "server.links.pair": "{first} 和 {second}",
   "server.links.linking": "关联中…",
   "server.links.linked": "已关联。双方服务器上的助手都可以使用对方的所有 MCP 工具。",
+  "server.links.unchecked":
+    "已在 {saved} 上关联。目前无法检查 {name}。如果该行之后显示“未关联”，请重新关联这两台服务器。",
   "server.links.isAsleep": "{name} 正在休眠",
   "server.links.notLinked": "未关联",
   "server.links.switchPair": "关联 {first} 和 {second}",

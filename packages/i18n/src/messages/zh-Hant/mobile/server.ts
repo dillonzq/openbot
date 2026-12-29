@@ -13,6 +13,8 @@ export const messages = {
     "已關聯的伺服器上的助手可以使用對方伺服器的所有 MCP 工具。不需要金鑰、邀請或公網地址。兩台伺服器都必須安裝該更新。",
   "mobile.server.incomingMcp.linkServer": "關聯伺服器",
   "mobile.server.incomingMcp.linked": "已關聯",
+  "mobile.server.incomingMcp.unchecked":
+    "已在 {saved} 上關聯。目前無法檢查 {name}。如果該行之後顯示「未關聯」，請重新關聯這兩台伺服器。",
   "mobile.server.incomingMcp.partial": "未在 {name} 上關聯",
   "mobile.server.incomingMcp.linkAgain": "重新關聯",
   "mobile.server.incomingMcp.asleep": "休眠中",

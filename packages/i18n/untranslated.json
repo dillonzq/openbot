@@ -25,8 +25,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "app.gameStudio.exportedWeb": [
     "ar",
@@ -43,8 +42,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "app.gameStudio.exportingWeb": [
     "ar",
@@ -61,8 +59,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "app.rail.creditsAgentsSaveFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "app.rail.customAgentUsage": ["ko"],
@@ -5655,8 +5652,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.unlink": [
     "ar",
@@ -6712,7 +6708,7 @@
     "ru",
     "tr"
   ],
-  "mobile.watch.android.signIn": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "mobile.watch.android.signIn": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "mobile.watch.android.takeover.onPhone": [
     "ar",
     "de",
@@ -6958,7 +6954,7 @@
   "server.links.switchServer": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "server.links.thisServer": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "server.links.title": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
-  "server.links.unchecked": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
+  "server.links.unchecked": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "server.links.unlinkAll": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "server.mcp.access": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "server.mcp.activity": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],

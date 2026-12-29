@@ -64,6 +64,7 @@ export const messages = {
   "mobile.watch.android.question.next": "下一步",
   "mobile.watch.android.takeover.onPhone": "助手需要你在它的浏览器中操作。请在手机上打开。",
   "mobile.watch.android.done.onPhone": "请查看手机",
+  "mobile.watch.android.signIn": "请在手机上打开 OpenBot 并登录。让手机留在手表附近。",
   "mobile.watch.android.offline.title": "无法连接手机",
   "mobile.watch.android.offline.detail": "请让手机留在身边，并开启蓝牙或 Wi-Fi。",
   "mobile.watch.android.offline.unlock": "手机已重新启动。请解锁一次，手表才能连接它。",
