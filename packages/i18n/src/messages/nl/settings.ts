@@ -44,6 +44,11 @@ export const messages = {
   "settings.chatLineSpacing.compact": "Compact",
   "settings.chatLineSpacing.regular": "Normaal",
   "settings.chatLineSpacing.relaxed": "Ruim",
+  "settings.chatWidth.title": "Chatbreedte",
+  "settings.chatWidth.description": "Hoeveel ruimte berichten in een breed venster gebruiken.",
+  "settings.chatWidth.narrow": "Smal",
+  "settings.chatWidth.default": "Standaard",
+  "settings.chatWidth.full": "Volledig",
   "settings.motion.title": "Beweging",
   "settings.backgroundBlur.title": "Achtergrondvervaging",
   "settings.backgroundBlur.description":
@@ -130,6 +135,13 @@ export const messages = {
   "settings.keepAwake.title": "Houd deze computer wakker",
   "settings.keepAwake.description":
     "Routines starten op tijd zolang de computer op netstroom is aangesloten. Het scherm kan nog steeds uitgaan.",
+  "settings.keepAwakeOffer.title": "Deze computer wakker houden als hij aan de stroom hangt?",
+  "settings.keepAwakeOffer.body":
+    "Je telefoon en leden kunnen je agents alleen bereiken als deze computer wakker is. Het scherm kan nog steeds uitgaan. Op de accu of met de klep dicht kan de computer nog steeds in slaap gaan.",
+  "settings.keepAwakeOffer.accept": "Wakker houden",
+  "settings.keepAwakeOffer.decline": "Nee, bedankt",
+  "settings.keepAwakeOffer.accepted":
+    "Deze computer blijft wakker als hij aan de stroom hangt. Je kunt dit wijzigen in Instellingen > Gedrag van de app.",
   "settings.keepAwakeOnBattery.title": "Ook op batterij",
   "settings.keepAwakeOnBattery.description":
     "Houd de computer ook op batterijstroom wakker. De batterij loopt dan sneller leeg.",
@@ -414,6 +426,9 @@ export const messages = {
     "Toon het OpenBot-logo en een begroeting wanneer er geen status actief is. Op een scherm met een notch beweeg je de aanwijzer naar de notch om ze te zien.",
   "settings.notch.displays.title": "Toon op extra schermen",
   "settings.notch.displays.description": "Toon het Dynamic Island op aangesloten externe schermen.",
+  "settings.notch.position.title": "Positie",
+  "settings.notch.position.description": "Sleep het eiland naar elke plek op het scherm.",
+  "settings.notch.position.reset": "Herstellen",
   "settings.notch.haptics.title": "Haptische feedback",
   "settings.notch.haptics.description":
     "Gebruik het Force Touch-trackpad om interacties met het Dynamic Island te bevestigen.",
@@ -421,7 +436,8 @@ export const messages = {
   "settings.notch.servers.description": "Kies de servers die items in het eiland tonen.",
   "settings.notch.servers.later": "Toon servers die je later toevoegt",
   "settings.notch.size.title": "Grootte",
-  "settings.notch.size.description": "Op een scherm met een notch is het eiland nooit kleiner dan de notch.",
+  "settings.notch.size.description":
+    "Op een scherm met een notch is het eiland nooit kleiner dan de notch. Bij de kleinste breedte blijft het in de notch en toont het de status pas als je het opent.",
   "settings.notch.size.reset": "Standaard herstellen",
   "settings.notch.size.width": "Breedte",
   "settings.notch.size.height": "Hoogte",
@@ -462,6 +478,8 @@ export const messages = {
   "settings.agentDock.autoHide.title": "Verbergen als het niet wordt gebruikt",
   "settings.agentDock.autoHide.description":
     "Het dock schuift in de rand. Beweeg de aanwijzer naar de rand om het te tonen.",
+  "settings.agentDock.autoHide.descriptionOverWindow":
+    "Het dock schuift in de rand. Beweeg de aanwijzer naar de rand om het te tonen. Met de huidige keuze bij ‘Scherm’ verbergt het dock zich zolang het OpenBot-venster vooraan staat, ook als dit uit staat.",
   "settings.agentDock.edgeStrip.title": "Een strook aan de rand tonen",
   "settings.agentDock.edgeStrip.description":
     "Een smalle strook blijft waar het dock verdwijnt. Beweeg de aanwijzer ernaartoe om het dock te tonen. Een kleurgolf gaat door de strook als een agent je iets vraagt.",
@@ -788,7 +806,7 @@ export const messages = {
   "settings.updates.actionFailed": "Kan OpenBot niet bijwerken.",
   "settings.updates.autoInstall.title": "Installeer updates automatisch",
   "settings.updates.autoInstall.description":
-    "OpenBot start opnieuw met een gedownloade update wanneer de agents inactief zijn. Leden van je servers worden kort losgekoppeld.",
+    "OpenBot start opnieuw met een gedownloade update wanneer je niet achter de computer zit en de agents inactief zijn. OpenBot wacht zolang er niet-opgeslagen tekst is en vraagt nooit om een wachtwoord. Leden van je servers worden kort losgekoppeld.",
   "settings.updates.idleRestart.title": "OpenBot opnieuw starten",
   "settings.updates.idleRestart.relaunchDescription":
     "OpenBot start opnieuw op als geen enkele agent aan het werk is. Routines blijven tot dan draaien.",
@@ -900,11 +918,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "De taal die je spreekt. Dit model kent alleen deze talen en herkent de taal niet zelf.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet herkent zelf de gesproken taal. Schrijft het de verkeerde taal, kies dan hier je taal. Engels gebruikt Parakeet Unified EN ({englishSize}). Andere talen gebruiken Whisper large-v3 turbo ({size}), dat de tekst pas na het stoppen toont.",
+    "Parakeet herkent zelf de gesproken taal. Schrijft het de verkeerde taal, kies dan hier je taal. Engels gebruikt Parakeet Unified EN ({englishSize}). Chinees en Kantonees gebruiken Qwen3-ASR ({chineseSize}), dat zelf de taal herkent. Andere talen gebruiken Whisper large-v3 turbo ({size}). Beide tonen de tekst pas na het stoppen.",
   "settings.voice.language.englishOnly":
     "Bark herkent alleen Engels. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.language.parakeetEnglish":
-    "Parakeet Unified herkent alleen Engels. Automatisch gebruikt Parakeet TDT ({automaticSize}). Andere talen gebruiken Whisper large-v3 turbo ({size}), dat de tekst pas na het stoppen toont.",
+    "Parakeet Unified herkent alleen Engels. Automatisch gebruikt Parakeet TDT ({automaticSize}). Chinees en Kantonees gebruiken Qwen3-ASR ({chineseSize}), dat zelf de taal herkent. Andere talen gebruiken Whisper large-v3 turbo ({size}). Beide tonen de tekst pas na het stoppen.",
   "settings.voice.language.automatic": "Automatisch",
   "settings.voice.pause.title": "Pauze voor verzenden",
   "settings.voice.pause.description":
@@ -1058,6 +1076,8 @@ export const messages = {
   "settings.voice.model.noneKnowsWell": "Nog geen model hier kent deze talen goed: {languages}.",
   "settings.voice.model.gradeHelp":
     "De cijfers zijn de schatting van OpenBot van hoe goed een model elk van je talen kent, van A (best) tot C. Met 3 of meer talen toont de rij het zwakste cijfer. Een streepje betekent dat het model de taal niet ondersteunt.",
+  "settings.voice.model.tinyasr.description":
+    "Het snelst. Kleine download per taal, voor 65 talen. Herkent de gesproken taal zelf, of je kunt er een kiezen.",
   "settings.voice.model.parakeetUltra.description":
     "Minder fouten dan Parakeet TDT, in dezelfde 25 Europese talen. Herkent zelf de gesproken taal.",
   "settings.voice.model.qwen.description":
@@ -1072,10 +1092,13 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open herkent alleen Thai. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.languages.title": "Voorkeurstalen",
+  "settings.voice.languages.tinyasrDescription":
+    "Kies de talen die je spreekt. TinyASR installeert Engels en een klein pakket voor elke taal hier en herkent ze automatisch.",
   "settings.voice.languages.description":
     "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld. Codex live spraak verwacht ook deze talen.",
   "settings.voice.languages.edit": "Voorkeurstalen bewerken",
-  "settings.voice.languages.dialogDescription": "OpenBot stelt de spraakmodellen voor die deze talen het best kennen.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot stelt de spraakmodellen voor die deze talen het best kennen. Codex live spraak verwacht ook deze talen.",
   "settings.voice.languages.search": "Talen zoeken",
   "settings.voice.languages.chosen": "Jouw talen",
   "settings.voice.languages.all": "Alle talen",
@@ -1191,6 +1214,12 @@ export const messages = {
     "Hun kanalen, routineflows, workflows en de map Shared worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
   "settings.transfer.copy.notCopiedNoFiles":
     "Hun kanalen, routineflows en workflows worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
+  "settings.transfer.copy.notCopiedWithHistory":
+    "Hun kanalen, routineflows, workflows en de map Shared worden ook gekopieerd. API-sleutels, aanmeldingen en connectors worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
+  "settings.transfer.copy.notCopiedNoFilesWithHistory":
+    "Hun kanalen, routineflows en workflows worden ook gekopieerd. API-sleutels, aanmeldingen en connectors worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
+  "settings.transfer.copy.historyDescription":
+    "De chats, zijthreads en kanaalberichten, met hun bestanden. Kanaalberichten van niet-geselecteerde agents worden niet gekopieerd. Het kopiëren kan langer duren.",
   "settings.transfer.copy.submit": { one: "Kopieer {count} agent", other: "Kopieer {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Dubbele agents kopiëren?",
   "settings.transfer.copy.duplicatesDescription":

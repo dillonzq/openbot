@@ -33,6 +33,7 @@ import { createDragScrollStep } from "../../components/createDragScroll";
 import { createMenuSearch } from "../../components/createMenuSearch";
 import { createScrollFades } from "../../components/createScrollFades";
 import type { ComposerAgent } from "../../data";
+import { documentFocused } from "../../document-focus";
 import {
   createMotion,
   GooFilter,
@@ -79,6 +80,7 @@ import {
   dockHeight,
   dockPath,
   HANDLE_STROKE,
+  LIQUID_BLEED,
   LIQUID_HEIGHT,
   LIQUID_WIDTH,
   MAX_STRETCH,
@@ -203,6 +205,7 @@ export interface AgentDockProps {
   availableChannels: readonly AgentDockChannel[];
   chat: (seat: AgentDockSeatRef) => AgentDockChatModel;
   onOpenChange?: ((seat: AgentDockSeatRef | null) => void) | undefined;
+  onUnsavedDraftChange?: ((unsaved: boolean) => void) | undefined;
   onAdd: (seat: AgentDockSeatRef) => void;
   onRemove: (seat: AgentDockSeatRef) => void;
   onSend: (seat: AgentDockSeatRef, text: string, attachmentDraftIds: string[]) => Promise<AgentDockSendResult>;
@@ -388,7 +391,8 @@ export function AgentDock(props: AgentDockProps) {
   const [dragging, setDragging] = createSignal(false);
   const [pointerOn, setPointerOn] = createSignal(false);
   const windowMotion = useAmbientMotion();
-  const ambientMotion = () => windowMotion() && (pointerOn() || dragging() || state.open !== null);
+  const ambientMotion = () =>
+    windowMotion() && (pointerOn() || dragging() || (state.open !== null && documentFocused()));
   const seatMotion = new Map<string, { y: Spring; scale: Spring; revealTimer?: number }>();
 
   function seatSprings(id: string, y = PANEL_HEIGHT / 2) {
@@ -519,9 +523,8 @@ export function AgentDock(props: AgentDockProps) {
   function render() {
     const height = dockH.value;
     const pull = stretch.value;
-    const body = dockPath(height, pull);
-    dockBody.setAttribute("d", body);
-    dockEdge.setAttribute("d", body);
+    dockBody.setAttribute("d", dockPath(height, pull, LIQUID_BLEED));
+    dockEdge.setAttribute("d", dockPath(height, pull));
     const { top: bandTop, bottom: bandBottom } = dockBand(height, pull);
     const cut = LIQUID_PAD + DOCK_LEFT - 2;
     liquid.style.clipPath = `polygon(0 0, ${cut}px 0, ${cut}px ${bandTop}px, 100% ${bandTop}px, 100% ${bandBottom}px, ${cut}px ${bandBottom}px, ${cut}px 100%, 0 100%)`;
@@ -1110,6 +1113,24 @@ export function AgentDock(props: AgentDockProps) {
     },
     (request) => {
       if (request) untrack(() => openChat(agentDockSeatKey(request)));
+    },
+  );
+
+  const reachableKeys = createMemo(
+    () =>
+      new Set([
+        ...props.seats.map((seat) => agentDockSeatKey(seatRef(seat))),
+        ...props.available.map((agent) => agentDockSeatKey({ kind: "agent", id: agent.id })),
+        ...props.availableChannels.map((channel) => agentDockSeatKey({ kind: "channel", id: channel.id })),
+      ]),
+  );
+  const hasUnsavedDraft = createMemo(() =>
+    Object.entries(state.drafts).some(([id, text]) => text.trim() !== "" && reachableKeys().has(id)),
+  );
+  createEffect(
+    () => ({ unsaved: hasUnsavedDraft(), report: untrack(() => props.onUnsavedDraftChange) }),
+    ({ unsaved, report }) => {
+      report?.(unsaved);
     },
   );
 

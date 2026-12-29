@@ -2,7 +2,12 @@ import { customWidgetEvent } from "@openbot/contracts/custom-widgets";
 import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import { googleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import { serverInstallEvent } from "@openbot/contracts/hosted-servers";
-import type { ConversationMessage, ConversationSearchPage, QueueDeliveryStatus } from "@openbot/contracts/ipc";
+import type {
+  ConversationMessage,
+  ConversationSearchPage,
+  QueueDeliveryStatus,
+  RoutineRunStatus,
+} from "@openbot/contracts/ipc";
 import {
   AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE,
   AGENT_WELCOME_ITEM_TYPE,
@@ -26,6 +31,7 @@ import {
   replacedConversationPlans,
   routineCardMessageId,
   routineConversationEvent,
+  routinePausedNotice,
   routineRunConversationEvent,
   settingLinkEvent,
   signInFailureProvider,
@@ -194,6 +200,78 @@ export function planTitle(plan: AgentMessagePlan, replaced: boolean): string {
   return t("chat.taskList.title");
 }
 
+export function isHiddenConversationMessage(message: ConversationMessage): boolean {
+  if ((message.delivery?.status === "queued" || message.delivery?.status === "cancelled") && !message.routine) {
+    return true;
+  }
+  if (message.itemType === AGENT_WELCOME_ITEM_TYPE || message.itemType === CHANNEL_RESUME_ITEM_TYPE) return true;
+  return isNextStepContinuationNotice(message);
+}
+
+export function isCommentaryConversationMessage(message: ConversationMessage): boolean {
+  return message.author === "assistant" && message.itemType === "commentary";
+}
+
+export function toThinkingAgentMessage(
+  key: string,
+  messages: readonly ConversationMessage[],
+  commentaryRow?: (message: ConversationMessage, index: number) => AgentMessage,
+): AgentMessage {
+  const first = messages[0];
+  if (!first) {
+    return {
+      id: `thinking:${key}`,
+      author: "agent",
+      body: "",
+      time: "",
+      createdAt: "",
+      streaming: false,
+      itemType: "commentary",
+      kind: "thinking",
+      items: [],
+      itemIds: [],
+      itemCreatedAt: [],
+      itemStreaming: [],
+    };
+  }
+  const items: string[] = [];
+  const itemIds: string[] = [];
+  const itemCreatedAt: string[] = [];
+  const itemStreaming: boolean[] = [];
+  let streaming = false;
+  let trace = first.trace;
+  let firstTime: string | undefined;
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index];
+    if (!message) continue;
+    const commentary = commentaryRow?.(message, index);
+    if (index === 0) firstTime = commentary?.time;
+    items.push(commentary?.body ?? cleanAgentMessageText(message.text));
+    itemIds.push(message.id);
+    itemCreatedAt.push(message.createdAt);
+    const itemIsStreaming = message.status === "streaming";
+    itemStreaming.push(itemIsStreaming);
+    streaming = streaming || itemIsStreaming;
+    if (message.trace) trace = message.trace;
+  }
+  return {
+    id: `thinking:${key}`,
+    ...(first.turnId === undefined ? {} : { turnId: first.turnId }),
+    author: "agent",
+    body: "",
+    time: firstTime ?? formatMessageTime(first.createdAt),
+    createdAt: first.createdAt,
+    streaming,
+    itemType: "commentary",
+    kind: "thinking",
+    items,
+    itemIds,
+    itemCreatedAt,
+    itemStreaming,
+    ...(trace === undefined ? {} : { trace }),
+  };
+}
+
 export function toAgentMessages(
   messages: readonly ConversationMessage[],
   ownerAgentId?: string,
@@ -204,12 +282,8 @@ export function toAgentMessages(
   const result: AgentMessage[] = [];
   const thinkingByTurn = new Map<string, AgentMessage>();
   for (const [index, message] of messages.entries()) {
-    if ((message.delivery?.status === "queued" || message.delivery?.status === "cancelled") && !message.routine) {
-      continue;
-    }
-    if (message.itemType === AGENT_WELCOME_ITEM_TYPE || message.itemType === CHANNEL_RESUME_ITEM_TYPE) continue;
-    if (isNextStepContinuationNotice(message)) continue;
-    if (message.author !== "assistant" || message.itemType !== "commentary") {
+    if (isHiddenConversationMessage(message)) continue;
+    if (!isCommentaryConversationMessage(message)) {
       result.push(convert(message, index));
       continue;
     }
@@ -228,22 +302,7 @@ export function toAgentMessages(
       continue;
     }
 
-    const thinking: AgentMessage = {
-      id: `thinking:${key}`,
-      ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
-      author: "agent",
-      body: "",
-      time: commentary?.time ?? formatMessageTime(message.createdAt),
-      createdAt: message.createdAt,
-      streaming: message.status === "streaming",
-      itemType: "commentary",
-      kind: "thinking",
-      items: [text],
-      itemIds: [message.id],
-      itemCreatedAt: [message.createdAt],
-      itemStreaming: [message.status === "streaming"],
-      ...(message.trace === undefined ? {} : { trace: message.trace }),
-    };
+    const thinking = toThinkingAgentMessage(key, [message], commentary ? () => commentary : undefined);
     thinkingByTurn.set(key, thinking);
     result.push(thinking);
   }
@@ -272,6 +331,8 @@ export function agentProfilesEqual(left: AgentProfile, right: AgentProfile): boo
     left.allowAutomation === right.allowAutomation &&
     left.allowNewChat === right.allowNewChat &&
     left.quickAcknowledgement === right.quickAcknowledgement &&
+    left.autoContinue === right.autoContinue &&
+    left.compactChatsAt === right.compactChatsAt &&
     left.memory === right.memory &&
     left.fastMode === right.fastMode &&
     left.ultrafast === right.ultrafast &&
@@ -451,6 +512,9 @@ function chatActionMarker(
     };
   if (isNoAnswerNotice(message) || isTurnFailureNotice(message))
     return { kind: "no-answer", text: message.text, timestamp: message.createdAt };
+  const pausedRoutine = routinePausedNotice(message);
+  if (pausedRoutine)
+    return { kind: "routine-paused", ...pausedRoutine, text: message.text, timestamp: message.createdAt };
   const signInProvider = signInFailureProvider(message);
   if (signInProvider)
     return { kind: "sign-in-failure", provider: signInProvider, text: message.text, timestamp: message.createdAt };
@@ -524,7 +588,7 @@ function chatActionMarker(
       routineId: message.routine.routineId,
       runId: message.routine.runId,
       routineName: message.routine.name,
-      status: "queued",
+      status: routineDeliveryStatus(message.delivery?.status),
       timestamp: message.createdAt,
     };
   }
@@ -561,6 +625,12 @@ function aggregateDeliveryStatus(statuses: QueueDeliveryStatus[]): AgentDelivery
     return "partial";
   }
   return "in-progress";
+}
+
+function routineDeliveryStatus(status: QueueDeliveryStatus | undefined): RoutineRunStatus {
+  if (status === "starting" || status === "running") return "running";
+  if (status === "completed") return "succeeded";
+  return status ?? "queued";
 }
 
 function deliveryStatus(status: QueueDeliveryStatus | undefined): Exclude<AgentDeliveryMarkerStatus, "partial"> {

@@ -22,6 +22,7 @@ import type { HostAppearanceEvent } from "@openbot/contracts/team-protocol/host-
 import type { HostRestartEvent } from "@openbot/contracts/team-protocol/host-update-v1";
 import type { LiveVoiceEvent } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { MachineAlertEvent } from "@openbot/contracts/team-protocol/machine-resources-v1";
+import { mergeMoreAttachments } from "@openbot/contracts/team-protocol/message-attachments-v1";
 import { addNearPayments, TEAM_NEAR_PAYMENT_CAPABILITY } from "@openbot/contracts/team-protocol/near-payment-v1";
 import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
 import {
@@ -36,6 +37,7 @@ import {
   addPromptQuestionDetails,
   TEAM_PROMPT_DETAIL_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-detail-v1";
+import { addPromptTeammateMarks } from "@openbot/contracts/team-protocol/prompt-teammate-asked-v1";
 import { supportsQueueWelcome, withQueueEventWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import { addReplySteps, TEAM_REPLY_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import { addSkillSuggestionNames, SKILL_LEARNING_CAPABILITY } from "@openbot/contracts/team-protocol/skill-learning-v1";
@@ -747,7 +749,9 @@ export class RemoteEventStream {
               addUiBlockArchiveThreads(event, value);
             if (this.#advertises(serverId, TEAM_REPLY_STEPS_CAPABILITY)) addReplySteps(event, value);
             if (this.#advertises(serverId, TEAM_NEAR_PAYMENT_CAPABILITY)) addNearPayments(event, value);
+            addPromptTeammateMarks(event, value);
             addVoiceRecordings(event, value);
+            mergeMoreAttachments(event, value);
             addAttachmentDimensions(event, value);
             if (event.type === "team-identity") {
               this.#onServerIdentity(serverId, { serverName: event.serverName, logoVersion: event.logoVersion });
@@ -769,7 +773,7 @@ export class RemoteEventStream {
               this.#onLiveVoice(serverId, event);
             } else if (event.type === "gemini-live-voice") {
               this.#onGeminiLive(serverId, event);
-            } else if (event.type === "client-browser-command") {
+            } else if (event.type === "client-browser-command" || event.type === "spoken-reply") {
             } else if (event.type === "client-computer-command") {
               this.#onClientComputerCommand(serverId, event);
             } else {

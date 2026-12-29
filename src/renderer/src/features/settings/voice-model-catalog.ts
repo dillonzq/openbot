@@ -9,6 +9,7 @@ import {
   LOCAL_SPEECH_MODELS,
   type LocalVoiceModelId,
   modelLanguage,
+  multilingualVoiceModelId,
   PARAKEET_TDT_LANGUAGES,
   type SelectionSpeechModelId,
   SPEECH_LANGUAGES,
@@ -16,6 +17,7 @@ import {
   SPEECH_VOICES,
   type SpeechKeyProvider,
   type SpeechModelId,
+  TINYASR_LANGUAGES,
   VOICE_KEY_PROVIDER_NAMES,
   VOICE_MODELS,
   type VoiceKeyProvider,
@@ -201,9 +203,20 @@ interface ListenTraits {
 }
 
 const LISTEN_TRAITS: Record<VoiceModelId, ListenTraits> = {
+  tinyasr: {
+    description: "settings.voice.model.tinyasr.description",
+    badge: "recommended",
+    isNew: true,
+    speed: 4,
+    grade: tiers([
+      ["A", ["en", "ru", "uk", "es", "it", "pt", "pl", "ar", "ko", "vi", "id", "tr"]],
+      ["A−", ["de", "fr", "nl", "sv", "no", "da", "cs", "sk", "ja", "zh", "yue", "th", "hi", "ur", "fa", "ms", "ro"]],
+      ["B+", TINYASR_LANGUAGES],
+    ]),
+  },
   "parakeet-ultra": {
     description: "settings.voice.model.parakeetUltra.description",
-    badge: "recommended",
+    badge: null,
     isNew: true,
     speed: 3,
     grade: tiers([
@@ -535,7 +548,7 @@ export const FIXED_LANGUAGE: Partial<
 
 export function parakeetLanguageModel(language: VoiceLanguage): LocalVoiceModelId {
   if (language === AUTOMATIC_VOICE_LANGUAGE) return "parakeet-tdt-0.6b-v3";
-  return language === "en" ? "parakeet-unified-en-0.6b" : "whisper-turbo";
+  return language === "en" ? "parakeet-unified-en-0.6b" : multilingualVoiceModelId([language]);
 }
 
 export function shownVoiceLanguage({ modelId, language }: VoiceSettings, serverDictates: boolean): VoiceLanguage {

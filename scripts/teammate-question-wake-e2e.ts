@@ -229,10 +229,16 @@ function createService() {
 type PromptEvent = Extract<AgentEvent, { type: "prompt" }>;
 const prompts: PromptEvent[] = [];
 const resolved = new Set<string | number>();
+const endedTaskTurns: Extract<AgentEvent, { type: "turn-completed" }>[] = [];
 let agents = createService();
+const snapshotMarks = new Map<string | number, boolean>();
 const watch = () =>
   agents.on("event", (event) => {
+    if (event.type === "runtime-snapshot")
+      for (const prompt of event.snapshot.pendingPrompts)
+        snapshotMarks.set(prompt.requestId, prompt.teammateAsked === true);
     if (event.type === "prompt") prompts.push(event);
+    if (event.type === "thread-turn-completed") endedTaskTurns.push(event.turn);
     if (event.type === "agent-input-resolved") resolved.add(event.requestId);
   });
 watch();
@@ -296,7 +302,10 @@ async function scenario(name: string, run: (check: Check) => Promise<void>) {
   }
 }
 
-const question = (step: string, extra: { isSecret?: true; options?: undefined } = {}) => ({
+const question = (
+  step: string,
+  extra: { isSecret?: true | "true"; multiSelect?: "true"; options?: undefined } = {},
+) => ({
   tool: "ask_user",
   args: {
     questions: [
@@ -396,16 +405,73 @@ try {
       const startedAt = activity()?.turnStartedAt ?? 0;
       check("The turn start is the time of this turn", startedAt >= before && startedAt <= Date.now(), `${startedAt}`);
       release("l-hold");
-      await promptOf(agent.id);
+      const own = await promptOf(agent.id);
+      check("A question in a person's turn has no teammate mark", own.teammateAsked === undefined);
       checkActivity("An agent that asks a question still holds its turn", true, 0);
       check("The next turn has a later start", (activity()?.turnStartedAt ?? 0) > startedAt);
       const { prompts: open } = agents.getLocalAttention(agent.id);
       check("The open question waits for the person", open.length === 1 && open.every((prompt) => !prompt.detached));
+      const times = agents.openRequestTimes().filter(({ id }) => id.startsWith(`prompt:${agent.id}:`));
+      check(
+        "The list of open requests can answer a plain question",
+        times.length === 1 && times.every(({ chatOnly }) => !chatOnly),
+        JSON.stringify(times),
+      );
       await closeCards(agent.id);
       await stepResult("l-ask");
       await idle(agent.id);
       checkActivity("The agent is idle after the answer", false, 0);
       check("An idle agent has no turn start", activity()?.turnStartedAt === null);
+    }),
+
+    scenario("question flags sent as text", async (check) => {
+      const [chooser, secret] = [await create("Chooser"), await create("Secret")];
+      plan["f-multi"] = question("f-none", { multiSelect: "true" });
+      plan["f-secret"] = question("f-none", { isSecret: "true", options: undefined });
+      savePlan();
+      await send(chooser.id, "STEP:f-multi");
+      await send(secret.id, "STEP:f-secret");
+      const multi = await promptOf(chooser.id);
+      check("The card takes more than one answer", multi.questions[0]?.multiSelect === true);
+      await runCauseEffect(agents.respondToPrompt({ requestId: multi.requestId, answers: { color: ["Blue", "Red"] } }));
+      const { text } = await stepResult("f-multi");
+      check("The agent gets each answer", text.includes("Blue") && text.includes("Red"), text);
+      check("The answer field is private", (await promptOf(secret.id)).questions[0]?.isSecret === true);
+      await closeCards(secret.id);
+      await Promise.all([idle(chooser.id), idle(secret.id)]);
+    }),
+
+    scenario("closed task", async (check) => {
+      const startedTask = z.object({ taskId: z.string() });
+      const closeRunningTask = async (name: string, close: (agentId: string, taskId: string) => Promise<unknown>) => {
+        const agent = await create(name);
+        const key = name.toLowerCase();
+        plan[`${key}-start`] = { tool: "start_task", args: { title: "Paint", brief: `Paint. STEP:${key}-work` } };
+        plan[`${key}-work`] = { hold: true, text: "Done." };
+        savePlan();
+        await send(agent.id, `STEP:${key}-start`);
+        const { taskId } = startedTask.parse(JSON.parse((await stepResult(`${key}-start`)).text));
+        await waitFor("the turn of the task", () => stepInput(`${key}-work`));
+        await close(agent.id, taskId);
+        return waitFor("the task turn to stop", () =>
+          endedTaskTurns.find((event) => event.agentId === agent.id && event.status === "interrupted"),
+        );
+      };
+      const byAgent = await closeRunningTask("Closer1", async (agentId, taskId) => {
+        plan["closer1-close"] = { tool: "close_task", args: { taskId } };
+        savePlan();
+        await send(agentId, "STEP:closer1-close");
+        await stepResult("closer1-close");
+      });
+      check("A task that its agent closed is not a stop by the user", !byAgent.endReason, byAgent.endReason ?? "");
+      const byPerson = await closeRunningTask("Closer2", (agentId, taskId) =>
+        runCauseEffect(agents.closeTask({ agentId, taskId })),
+      );
+      check(
+        "A task that the user closed is a stop by the user",
+        byPerson.endReason === "user_stop",
+        `${byPerson.endReason}`,
+      );
     }),
 
     scenario("requester answers", async (check) => {
@@ -419,6 +485,7 @@ try {
       const prompt = await promptOf(worker.id);
       const wake = await waitFor("the wake", () => stepInput("a-answer"), WAIT_MS).catch(() => null);
       check("The question wakes the requester", wake !== null);
+      check("The question says that the requester can answer it", prompt.teammateAsked === true);
       const result = await stepResult("a-ask", wake ? 20_000 : 100).catch(() => null);
       check("The teammate continues with no person", result?.text.includes("Blue") === true, result?.text);
       check(
@@ -797,15 +864,22 @@ try {
     savePlan();
     await send(lead.id, "STEP:l-lead");
     await send(lead.id, "STEP:l-busy");
-    await promptOf(worker.id);
+    const prompt = await promptOf(worker.id);
     await waitFor("the lead's own turn", () => stepInput("l-busy"));
     const queued = await waitFor(
       "the queued wake",
       () => fromAgent(lead.id, worker.id).find((delivery) => delivery.status === "queued"),
       WAIT_MS,
     ).catch(() => null);
+    const markedBefore = agents
+      .getRuntimeSnapshot()
+      .pendingPrompts.some(({ requestId, teammateAsked }) => requestId === prompt.requestId && teammateAsked);
     endAnswerLimits();
     await stepResult("l-ask");
+    check(
+      "The mark ends with the answer limit, in the event that clients get",
+      markedBefore && prompt.teammateAsked === true && snapshotMarks.get(prompt.requestId) === false,
+    );
     await idle(worker.id);
     release("l-busy");
     await idle(lead.id);

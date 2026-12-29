@@ -44,6 +44,11 @@ export const messages = {
   "settings.chatLineSpacing.compact": "Плотный",
   "settings.chatLineSpacing.regular": "Обычный",
   "settings.chatLineSpacing.relaxed": "Свободный",
+  "settings.chatWidth.title": "Ширина чата",
+  "settings.chatWidth.description": "Сколько места сообщения занимают в широком окне.",
+  "settings.chatWidth.narrow": "Узкая",
+  "settings.chatWidth.default": "По умолчанию",
+  "settings.chatWidth.full": "Полная",
   "settings.motion.title": "Движение",
   "settings.backgroundBlur.title": "Размытие фона",
   "settings.backgroundBlur.description": "Размытие за меню и диалогами. На компьютере без GPU сначала выключено.",
@@ -127,6 +132,13 @@ export const messages = {
   "settings.keepAwake.title": "Не переводить компьютер в сон",
   "settings.keepAwake.description":
     "Регулярные задачи запускаются вовремя, пока компьютер подключён к сети. Экран всё равно может выключаться.",
+  "settings.keepAwakeOffer.title": "Не переводить компьютер в сон, пока он подключён к питанию?",
+  "settings.keepAwakeOffer.body":
+    "Ваш телефон и участники могут связаться с агентами, только пока этот компьютер не спит. Экран по-прежнему может выключаться. При работе от батареи или с закрытой крышкой компьютер может уснуть.",
+  "settings.keepAwakeOffer.accept": "Не усыплять",
+  "settings.keepAwakeOffer.decline": "Нет, спасибо",
+  "settings.keepAwakeOffer.accepted":
+    "Этот компьютер не будет засыпать, пока он подключён к питанию. Это можно изменить в разделе «Настройки» > «Работа приложения».",
   "settings.keepAwakeOnBattery.title": "И от батареи",
   "settings.keepAwakeOnBattery.description":
     "Не давать компьютеру засыпать и при работе от батареи. Батарея разряжается быстрее.",
@@ -441,13 +453,17 @@ export const messages = {
     "Когда нет активного статуса, показывать логотип OpenBot и приветствие. На экране с вырезом подведите указатель к вырезу, чтобы увидеть их.",
   "settings.notch.displays.title": "Показывать на других экранах",
   "settings.notch.displays.description": "Показывать Dynamic Island на подключённых внешних экранах.",
+  "settings.notch.position.title": "Положение",
+  "settings.notch.position.description": "Перетащите остров в любое место на экране.",
+  "settings.notch.position.reset": "Сбросить",
   "settings.notch.haptics.title": "Вибрация",
   "settings.notch.haptics.description": "Трекпад Force Touch подтверждает действия с Dynamic Island.",
   "settings.notch.servers.title": "Серверы",
   "settings.notch.servers.description": "Выберите серверы, элементы которых показывает панель.",
   "settings.notch.servers.later": "Показывать серверы, добавленные позже",
   "settings.notch.size.title": "Размеры",
-  "settings.notch.size.description": "На экране с вырезом остров никогда не бывает меньше выреза.",
+  "settings.notch.size.description":
+    "На экране с вырезом остров никогда не бывает меньше выреза. При минимальной ширине он остается внутри выреза и показывает статус, только когда вы его открываете.",
   "settings.notch.size.reset": "Сбросить размер",
   "settings.notch.size.width": "Ширина",
   "settings.notch.size.height": "Высота",
@@ -486,6 +502,8 @@ export const messages = {
     "Перетащите, чтобы изменить размер дока поверх других приложений. В главном окне док следует размеру интерфейса.",
   "settings.agentDock.autoHide.title": "Скрывать, когда не используется",
   "settings.agentDock.autoHide.description": "Док уходит за край. Подведите указатель к краю, чтобы показать его.",
+  "settings.agentDock.autoHide.descriptionOverWindow":
+    "Док уходит за край. Подведите указатель к краю, чтобы показать его. При текущем выборе в поле «Дисплей» док скрывается, пока окно OpenBot на переднем плане, даже если этот параметр выключен.",
   "settings.agentDock.edgeStrip.title": "Показывать полоску у края",
   "settings.agentDock.edgeStrip.description":
     "Там, где прячется док, остаётся тонкая полоска. Подведите к ней указатель, чтобы показать док. Когда агент о чём-то спрашивает, по полоске проходит цветная волна.",
@@ -831,7 +849,7 @@ export const messages = {
   "settings.updates.actionFailed": "OpenBot обновить не удалось.",
   "settings.updates.autoInstall.title": "Автоматическая установка обновлений",
   "settings.updates.autoInstall.description":
-    "OpenBot перезапускается в скачанное обновление, когда агенты простаивают. Участники ваших серверов ненадолго отключаются.",
+    "OpenBot перезапускается в скачанное обновление, когда вас нет за компьютером, а агенты простаивают. Он ждёт, пока есть несохранённый текст, и никогда не запрашивает пароль. Участники ваших серверов ненадолго отключаются.",
   "settings.updates.idleRestart.title": "Перезапуск OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
     "OpenBot перезапустится, когда ни один агент не работает. До этого регулярные задачи продолжают выполняться.",
@@ -960,11 +978,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "Язык, на котором вы говорите. Эта модель знает только эти языки и не определяет язык сама.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet сам определяет язык речи. Если он пишет не на том языке, выберите здесь свой. Для английского используется Parakeet Unified EN ({englishSize}). Для других языков — Whisper large-v3 turbo ({size}), который показывает текст только после остановки.",
+    "Parakeet сам определяет язык речи. Если он пишет не на том языке, выберите здесь свой. Для английского используется Parakeet Unified EN ({englishSize}). Для китайского и кантонского — Qwen3-ASR ({chineseSize}), который сам определяет язык. Для других языков — Whisper large-v3 turbo ({size}). Обе модели показывают текст только после остановки.",
   "settings.voice.language.englishOnly":
     "Bark распознаёт только английский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.language.parakeetEnglish":
-    "Parakeet Unified распознаёт только английский. При автоматическом выборе используется Parakeet TDT ({automaticSize}). Для других языков — Whisper large-v3 turbo ({size}), который показывает текст только после остановки.",
+    "Parakeet Unified распознаёт только английский. При автоматическом выборе используется Parakeet TDT ({automaticSize}). Для китайского и кантонского — Qwen3-ASR ({chineseSize}), который сам определяет язык. Для других языков — Whisper large-v3 turbo ({size}). Обе модели показывают текст только после остановки.",
   "settings.voice.language.automatic": "Автоматически",
   "settings.voice.pause.title": "Пауза перед отправкой",
   "settings.voice.pause.description":
@@ -1118,6 +1136,8 @@ export const messages = {
   "settings.voice.model.noneKnowsWell": "Здесь пока нет модели, которая хорошо знает эти языки: {languages}.",
   "settings.voice.model.gradeHelp":
     "Оценки — это прогноз OpenBot, насколько хорошо модель знает каждый из ваших языков, от A (лучше всего) до C. При 3 и более языках в строке показана самая низкая оценка. Прочерк означает, что модель не поддерживает язык.",
+  "settings.voice.model.tinyasr.description":
+    "Самый быстрый. Небольшая загрузка на язык, 65 языков. Определяет язык речи сам, или вы можете выбрать его вручную.",
   "settings.voice.model.parakeetUltra.description":
     "Меньше ошибок, чем у Parakeet TDT, на тех же 25 европейских языках. Сама определяет язык речи.",
   "settings.voice.model.qwen.description":
@@ -1132,11 +1152,13 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open распознаёт только тайский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.languages.title": "Предпочтительные языки",
+  "settings.voice.languages.tinyasrDescription":
+    "Выберите языки, на которых вы говорите. TinyASR устанавливает английский и небольшой пакет для каждого выбранного языка и определяет их автоматически.",
   "settings.voice.languages.description":
     "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые. Живой голос Codex тоже ожидает услышать эти языки.",
   "settings.voice.languages.edit": "Изменить предпочтительные языки",
   "settings.voice.languages.dialogDescription":
-    "OpenBot предлагает речевые модели, которые лучше всего знают эти языки.",
+    "OpenBot предлагает речевые модели, которые лучше всего знают эти языки. Живой голос Codex тоже ожидает услышать эти языки.",
   "settings.voice.languages.search": "Поиск языков",
   "settings.voice.languages.chosen": "Ваши языки",
   "settings.voice.languages.all": "Все языки",
@@ -1265,6 +1287,12 @@ export const messages = {
     "Их каналы, схемы регулярных задач, рабочие процессы и общая папка тоже копируются. Ключи API, входы в аккаунты, коннекторы и история чатов не копируются. Настройте их заново на другом сервере.",
   "settings.transfer.copy.notCopiedNoFiles":
     "Их каналы, схемы регулярных задач и рабочие процессы тоже копируются. Ключи API, входы в аккаунты, коннекторы и история чатов не копируются. Настройте их заново на другом сервере.",
+  "settings.transfer.copy.notCopiedWithHistory":
+    "Их каналы, схемы регулярных задач, рабочие процессы и общая папка тоже копируются. Ключи API, входы в аккаунты и коннекторы не копируются. Настройте их заново на другом сервере.",
+  "settings.transfer.copy.notCopiedNoFilesWithHistory":
+    "Их каналы, схемы регулярных задач и рабочие процессы тоже копируются. Ключи API, входы в аккаунты и коннекторы не копируются. Настройте их заново на другом сервере.",
+  "settings.transfer.copy.historyDescription":
+    "Чаты, боковые ветки и сообщения каналов с их файлами. Сообщения каналов от невыбранных агентов не копируются. Копирование может занять больше времени.",
   "settings.transfer.copy.submit": {
     one: "Копировать {count} агента",
     few: "Копировать {count} агентов",

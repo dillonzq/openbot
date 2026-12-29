@@ -44,6 +44,11 @@ export const messages = {
   "settings.chatLineSpacing.compact": "Kompakt",
   "settings.chatLineSpacing.regular": "Normal",
   "settings.chatLineSpacing.relaxed": "Weit",
+  "settings.chatWidth.title": "Chatbreite",
+  "settings.chatWidth.description": "Wie viel Platz Nachrichten in einem breiten Fenster nutzen.",
+  "settings.chatWidth.narrow": "Schmal",
+  "settings.chatWidth.default": "Standard",
+  "settings.chatWidth.full": "Voll",
   "settings.motion.title": "Bewegung",
   "settings.backgroundBlur.title": "Hintergrundunschärfe",
   "settings.backgroundBlur.description":
@@ -130,6 +135,13 @@ export const messages = {
   "settings.keepAwake.title": "Computer wach halten",
   "settings.keepAwake.description":
     "Routinen laufen pünktlich, solange der Computer am Strom hängt. Der Bildschirm kann sich trotzdem ausschalten.",
+  "settings.keepAwakeOffer.title": "Computer wach halten, solange er am Strom ist?",
+  "settings.keepAwakeOffer.body":
+    "Dein Smartphone und Mitglieder erreichen deine Agenten nur, solange dieser Computer wach ist. Der Bildschirm kann sich weiterhin ausschalten. Im Akkubetrieb oder mit geschlossenem Deckel kann der Computer trotzdem in den Ruhezustand gehen.",
+  "settings.keepAwakeOffer.accept": "Wach halten",
+  "settings.keepAwakeOffer.decline": "Nein, danke",
+  "settings.keepAwakeOffer.accepted":
+    "Dieser Computer bleibt wach, solange er am Strom ist. Du kannst das unter Einstellungen > App-Verhalten ändern.",
   "settings.keepAwakeOnBattery.title": "Auch im Akkubetrieb",
   "settings.keepAwakeOnBattery.description":
     "Den Computer auch im Akkubetrieb wach halten. Der Akku entlädt sich schneller.",
@@ -417,13 +429,17 @@ export const messages = {
     "OpenBot-Logo und Begrüßung anzeigen, wenn kein Status aktiv ist. Auf einem Display mit Aussparung beweg den Zeiger auf die Aussparung, um beides zu sehen.",
   "settings.notch.displays.title": "Auf weiteren Displays anzeigen",
   "settings.notch.displays.description": "Dynamic Island auf angeschlossenen externen Displays anzeigen.",
+  "settings.notch.position.title": "Position",
+  "settings.notch.position.description": "Ziehe die Insel an eine beliebige Stelle auf dem Bildschirm.",
+  "settings.notch.position.reset": "Zurücksetzen",
   "settings.notch.haptics.title": "Haptisches Feedback",
   "settings.notch.haptics.description": "Interaktionen mit Dynamic Island über das Force Touch Trackpad bestätigen.",
   "settings.notch.servers.title": "Server",
   "settings.notch.servers.description": "Server auswählen, deren Einträge die Insel anzeigt.",
   "settings.notch.servers.later": "Später hinzugefügte Server anzeigen",
   "settings.notch.size.title": "Größe",
-  "settings.notch.size.description": "Auf einem Display mit Aussparung ist die Insel nie kleiner als die Aussparung.",
+  "settings.notch.size.description":
+    "Auf einem Display mit Aussparung ist die Insel nie kleiner als die Aussparung. Bei der kleinsten Breite bleibt sie in der Aussparung und zeigt den Status erst, wenn du sie öffnest.",
   "settings.notch.size.reset": "Auf Standard zurücksetzen",
   "settings.notch.size.width": "Breite",
   "settings.notch.size.height": "Höhe",
@@ -464,6 +480,8 @@ export const messages = {
   "settings.agentDock.autoHide.title": "Ausblenden, wenn nicht benutzt",
   "settings.agentDock.autoHide.description":
     "Das Dock gleitet in den Rand. Beweg den Zeiger an den Rand, um es zu zeigen.",
+  "settings.agentDock.autoHide.descriptionOverWindow":
+    "Das Dock gleitet in den Rand. Beweg den Zeiger an den Rand, um es zu zeigen. Mit der aktuellen Auswahl bei „Display“ blendet sich das Dock aus, solange das OpenBot-Fenster vorn ist, auch wenn dies ausgeschaltet ist.",
   "settings.agentDock.edgeStrip.title": "Streifen am Rand zeigen",
   "settings.agentDock.edgeStrip.description":
     "Ein schmaler Streifen bleibt dort, wo das Dock verschwindet. Beweg den Zeiger in seine Nähe, um das Dock zu zeigen. Wenn ein Agent dich etwas fragt, läuft eine Farbwelle über den Streifen.",
@@ -795,7 +813,7 @@ export const messages = {
   "settings.updates.actionFailed": "OpenBot konnte nicht aktualisiert werden.",
   "settings.updates.autoInstall.title": "Updates automatisch installieren",
   "settings.updates.autoInstall.description":
-    "OpenBot startet mit einem heruntergeladenen Update neu, wenn die Agenten inaktiv sind. Die Verbindungen der Servermitglieder werden kurz getrennt.",
+    "OpenBot startet mit einem heruntergeladenen Update neu, wenn du nicht am Computer bist und die Agenten inaktiv sind. OpenBot wartet, solange Text nicht gespeichert ist, und fragt nie nach einem Passwort. Die Verbindungen der Servermitglieder werden kurz getrennt.",
   "settings.updates.idleRestart.title": "OpenBot neu starten",
   "settings.updates.idleRestart.relaunchDescription":
     "OpenBot startet neu, sobald kein Agent arbeitet. Routinen laufen bis dahin weiter.",
@@ -920,11 +938,11 @@ export const messages = {
   "settings.voice.language.modelLanguages":
     "Die Sprache, die du sprichst. Dieses Modell kennt nur diese Sprachen und erkennt die Sprache nicht selbst.",
   "settings.voice.language.parakeetChoose":
-    "Parakeet erkennt die gesprochene Sprache selbst. Wenn es die falsche Sprache schreibt, wähle hier deine Sprache. Englisch verwendet Parakeet Unified EN ({englishSize}). Andere Sprachen verwenden Whisper large-v3 turbo ({size}), das den Text erst nach dem Stoppen zeigt.",
+    "Parakeet erkennt die gesprochene Sprache selbst. Wenn es die falsche Sprache schreibt, wähle hier deine Sprache. Englisch verwendet Parakeet Unified EN ({englishSize}). Chinesisch und Kantonesisch verwenden Qwen3-ASR ({chineseSize}), das die Sprache selbst erkennt. Andere Sprachen verwenden Whisper large-v3 turbo ({size}). Beide zeigen den Text erst nach dem Stoppen.",
   "settings.voice.language.englishOnly":
     "Bark erkennt nur Englisch. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.language.parakeetEnglish":
-    "Parakeet Unified erkennt nur Englisch. „Automatisch“ verwendet Parakeet TDT ({automaticSize}). Andere Sprachen verwenden Whisper large-v3 turbo ({size}), das den Text erst nach dem Stoppen zeigt.",
+    "Parakeet Unified erkennt nur Englisch. „Automatisch“ verwendet Parakeet TDT ({automaticSize}). Chinesisch und Kantonesisch verwenden Qwen3-ASR ({chineseSize}), das die Sprache selbst erkennt. Andere Sprachen verwenden Whisper large-v3 turbo ({size}). Beide zeigen den Text erst nach dem Stoppen.",
   "settings.voice.language.automatic": "Automatisch",
   "settings.voice.pause.title": "Pause vor dem Senden",
   "settings.voice.pause.description":
@@ -1079,6 +1097,8 @@ export const messages = {
   "settings.voice.model.noneKnowsWell": "Noch kein Modell hier kann diese Sprachen gut: {languages}.",
   "settings.voice.model.gradeHelp":
     "Die Noten sind OpenBots Einschätzung, wie gut ein Modell jede deiner Sprachen kann, von A (am besten) bis C. Bei 3 oder mehr Sprachen zeigt die Zeile die schwächste Note. Ein Strich bedeutet, dass das Modell die Sprache nicht unterstützt.",
+  "settings.voice.model.tinyasr.description":
+    "Am schnellsten. Kleiner Download pro Sprache, für 65 Sprachen. Erkennt die gesprochene Sprache selbst oder du legst eine fest.",
   "settings.voice.model.parakeetUltra.description":
     "Weniger Fehler als Parakeet TDT, in denselben 25 europäischen Sprachen. Erkennt die gesprochene Sprache selbst.",
   "settings.voice.model.qwen.description":
@@ -1094,11 +1114,13 @@ export const messages = {
   "settings.voice.language.lomasubThaiOnly":
     "Lomasub-open erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.languages.title": "Bevorzugte Sprachen",
+  "settings.voice.languages.tinyasrDescription":
+    "Wähle die Sprachen, die du sprichst. TinyASR installiert Englisch und ein kleines Paket für jede Sprache hier und erkennt sie automatisch.",
   "settings.voice.languages.description":
     "Modelle, die diese Sprachen gut können, stehen oben als Vorschlag. Auch die Codex-Live-Sprache rechnet mit diesen Sprachen.",
   "settings.voice.languages.edit": "Bevorzugte Sprachen bearbeiten",
   "settings.voice.languages.dialogDescription":
-    "OpenBot schlägt die Sprachmodelle vor, die diese Sprachen am besten können.",
+    "OpenBot schlägt die Sprachmodelle vor, die diese Sprachen am besten können. Auch die Codex-Live-Sprache rechnet mit diesen Sprachen.",
   "settings.voice.languages.search": "Sprachen suchen",
   "settings.voice.languages.chosen": "Deine Sprachen",
   "settings.voice.languages.all": "Alle Sprachen",
@@ -1221,6 +1243,12 @@ export const messages = {
     "Ihre Kanäle, Routinenabläufe, Workflows und der gemeinsame Ordner werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
   "settings.transfer.copy.notCopiedNoFiles":
     "Ihre Kanäle, Routinenabläufe und Workflows werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
+  "settings.transfer.copy.notCopiedWithHistory":
+    "Ihre Kanäle, Routinenabläufe, Workflows und der gemeinsame Ordner werden ebenfalls kopiert. API-Schlüssel, Anmeldungen und Connectors werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
+  "settings.transfer.copy.notCopiedNoFilesWithHistory":
+    "Ihre Kanäle, Routinenabläufe und Workflows werden ebenfalls kopiert. API-Schlüssel, Anmeldungen und Connectors werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
+  "settings.transfer.copy.historyDescription":
+    "Die Chats, Nebenthreads und Kanalnachrichten mit ihren Dateien. Kanalnachrichten von nicht ausgewählten Agenten werden nicht kopiert. Das Kopieren kann länger dauern.",
   "settings.transfer.copy.submit": { one: "{count} Agenten kopieren", other: "{count} Agenten kopieren" },
   "settings.transfer.copy.duplicatesTitle": "Doppelte Agenten kopieren?",
   "settings.transfer.copy.duplicatesDescription":

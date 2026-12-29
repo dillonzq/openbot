@@ -10,6 +10,12 @@ import {
   SPEECH_MODEL_ID,
 } from "@openbot/contracts/ipc";
 import { KOKORO_MODEL_DIRECTORY, SUPERTONIC_MODEL_DIRECTORY } from "@openbot/contracts/speech-models";
+import {
+  TINYASR_LID_FILE,
+  TINYASR_PARA_FILE,
+  tinyAsrLibraryName,
+  tinyAsrPackForLanguage,
+} from "@openbot/contracts/tinyasr-models";
 import { encodeVoiceServerWav } from "@openbot/contracts/voice-server";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
@@ -39,11 +45,16 @@ import type {
 } from "../src/main/voice-transcription-protocol";
 import { MODEL_ENGINES, VoiceTranscriptionService } from "../src/main/voice-transcription-service";
 import { argument } from "./script-arguments";
-import { PCM_FROM_JSON, spokenPcm, VOICE_MODEL_DIRECTORIES, VOICE_RESOURCES_ROOT } from "./voice-model-support";
+import {
+  bundleVoiceTranscriptionHost,
+  PCM_FROM_JSON,
+  spokenPcm,
+  VOICE_MODEL_DIRECTORIES,
+  VOICE_RESOURCES_ROOT,
+} from "./voice-model-support";
 
 const RUNTIME = join(VOICE_RESOURCES_ROOT, "runtime");
 const OUTPUT = resolve(".openbot-build/voice-host-bench");
-const TRANSCRIPTION_HOST = resolve("src/main/voice-transcription-host.ts");
 const SPEECH_HOST = resolve("src/main/voice-speech-host.ts");
 const ELECTRON = resolve("node_modules/electron/dist/Electron.app/Contents/MacOS/Electron");
 const SPEECH_MODEL_DIRECTORIES: Record<LocalSpeechModelId, string> = {
@@ -132,6 +143,7 @@ function startHost<
 }
 
 async function benchTranscription(
+  transcriptionHost: string,
   modelId: LocalVoiceModelId,
   sessionConfig: VoiceSessionConfig,
   numThreads: number,
@@ -139,18 +151,29 @@ async function benchTranscription(
   clips: ReadonlyMap<string, Uint8Array>,
 ) {
   const host = startHost<TranscriptionWireRequest, VoiceTranscriptionResponse>(
-    TRANSCRIPTION_HOST,
+    transcriptionHost,
     ["--import", PCM_FROM_JSON],
     transcriptionResponse,
   );
   let id = 0;
+  const englishPack = tinyAsrPackForLanguage("en");
+  const tinyAsrFields =
+    modelId === "tinyasr"
+      ? {
+          tinyAsrLibraryPath: join(RUNTIME, tinyAsrLibraryName(process.platform)),
+          tinyAsrCandidates: englishPack ? [{ code: "en", packFile: englishPack.unpackedName }] : [],
+          tinyAsrLidFile: TINYASR_LID_FILE.unpackedName,
+          tinyAsrParaFile: TINYASR_PARA_FILE.unpackedName,
+        }
+      : {};
   const transcribe = (pcm: Uint8Array) => {
     const request: VoiceTranscriptionRequest = {
       id: id++,
       addonPath: join(RUNTIME, VOICE_RUNTIME_ADDON),
+      ...tinyAsrFields,
       modelDirectory: VOICE_MODEL_DIRECTORIES[modelId],
       engine: MODEL_ENGINES[modelId],
-      language: MODEL_ENGINES[modelId] === "cohere-transcribe" ? "en" : "",
+      language: MODEL_ENGINES[modelId] === "cohere-transcribe" || modelId === "tinyasr" ? "en" : "",
       leadingSilenceSamples: 0,
       numThreads,
       sessionConfig,
@@ -276,7 +299,13 @@ function noSpeechKeys(temporary: string) {
   };
 }
 
-async function checkIdleStop(modelId: LocalVoiceModelId, temporary: string, clip: Uint8Array, speech: boolean) {
+async function checkIdleStop(
+  transcriptionHost: string,
+  modelId: LocalVoiceModelId,
+  temporary: string,
+  clip: Uint8Array,
+  speech: boolean,
+) {
   const exits: { transcription?: Promise<void>; speech?: Promise<void> } = {};
   const transcriptionService = new VoiceTranscriptionService({
     resourcesRoot: VOICE_RESOURCES_ROOT,
@@ -284,7 +313,7 @@ async function checkIdleStop(modelId: LocalVoiceModelId, temporary: string, clip
     preferences: new VoicePreferenceStore(join(temporary, "voice-preference.json")),
     apiKeys: noDictationKeys(temporary),
     spawnHost: (): VoiceTranscriptionHostProcess => {
-      const child = fork(TRANSCRIPTION_HOST, [], {
+      const child = fork(transcriptionHost, [], {
         execPath: ELECTRON,
         execArgv: ["--import", PCM_FROM_JSON],
         env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
@@ -370,6 +399,7 @@ async function main(): Promise<void> {
 
   await mkdir(OUTPUT, { recursive: true });
   const temporary = await mkdtemp(join(tmpdir(), "openbot-voice-host-bench-"));
+  const transcriptionHost = bundleVoiceTranscriptionHost(temporary);
   try {
     const downloader = new VoiceTranscriptionService({
       resourcesRoot: VOICE_RESOURCES_ROOT,
@@ -406,7 +436,7 @@ async function main(): Promise<void> {
     for (const modelId of modelIds.filter(isLocalVoiceModelId))
       for (const numThreads of threads)
         for (const sessionConfig of configsFor(TRANSCRIPTION_SESSION_CONFIGS[modelId])) {
-          const result = await benchTranscription(modelId, sessionConfig, numThreads, runs, clips);
+          const result = await benchTranscription(transcriptionHost, modelId, sessionConfig, numThreads, runs, clips);
           transcription.push(result);
           const times = Object.entries(result.decode).map(([name, value]) => `${name} ${value.medianMs} ms`);
           logger.info(
@@ -429,7 +459,13 @@ async function main(): Promise<void> {
     if (idle) {
       logger.info("Waiting for the services to stop the idle hosts…");
       const idleModel = modelIds.find(isLocalVoiceModelId) ?? "parakeet-tdt-0.6b-v3";
-      idleStop = await checkIdleStop(idleModel, temporary, clips.get("short") ?? new Uint8Array(0), speech);
+      idleStop = await checkIdleStop(
+        transcriptionHost,
+        idleModel,
+        temporary,
+        clips.get("short") ?? new Uint8Array(0),
+        speech,
+      );
       logger.info(`Idle stop: transcription ${idleStop.transcriptionStopMs} ms, speech ${idleStop.speechStopMs} ms`);
     }
 

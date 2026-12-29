@@ -46,12 +46,15 @@ function stepTextOfChatText(said: string): string | null {
   switch (keys[0]) {
     case "error.provider.acpProcessStopped":
     case "error.provider.piThreadStopped":
+    case "error.provider.lowMemoryStoppedComputer":
     case "error.provider.hermesConnectionLost":
       return sourceText("error.workflow.modelStopped");
     case "error.provider.acpNoAnswer":
       return sourceText("error.workflow.modelNoAnswer");
     case "error.provider.opencodeContextFull":
       return sourceText("error.workflow.inputTooLong");
+    case "error.provider.customEndpointContextOverflow":
+      return said;
   }
   return null;
 }

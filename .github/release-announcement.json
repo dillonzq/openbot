@@ -1,10 +1,10 @@
 {
-  "version": "0.96.7",
+  "version": "0.97.0",
   "highlights": [
-    "Update your joined server to 0.96.7 to use the server fixes.",
-    "Agents can read PDFs again. Version 0.96.6 could not read any PDF.",
-    "Spreadsheet cells, App Studio versions and App Studio starters work again.",
-    "A new thread in a channel of a joined server opens again, and your first message is sent.",
-    "ChatGPT and Gemini come back by themselves after a long network failure."
+    "Update your joined server to 0.97.0, and check that any duplicated \"Ask first\" agent still uses \"Ask first\" under Permissions.",
+    "Switch between multiple OpenBot accounts in the desktop app, and write to an offline joined server while OpenBot holds your messages until it returns.",
+    "Connect Outlook.com, Hotmail, Live, and Microsoft 365 mailboxes in Email, and organize Dashboard cards into tabs with action buttons.",
+    "Make surveys and multiplayer games with room codes in App Studio, and point at any part of an app to change it.",
+    "The desktop app installs updates automatically while you are away and plugged in, starts faster, and uses less CPU and memory."
   ]
 }

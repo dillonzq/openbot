@@ -1,5 +1,6 @@
 import type { StudioStarterApp } from "@openbot/contracts/game-studio";
 import type { AgentApproval, AgentEvent, AttachmentSummary } from "@openbot/contracts/ipc";
+import type { WholeApprovalControls } from "@openbot/team-client/whole-approval-reads";
 import { Bubble, BubbleContent, Button } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
@@ -29,6 +30,7 @@ import {
   type StudioFileControls,
   StudioSentFiles,
 } from "./StudioFiles";
+import { StudioRequest } from "./StudioRequest";
 import { CHANGE_IDEAS, STARTERS, UNFINISHED_IDEA } from "./starters";
 
 type ProjectPrompt = Extract<AgentEvent, { type: "prompt" }>;
@@ -89,9 +91,13 @@ export function StudioProjectView(props: {
   prompt?: ProjectPrompt | undefined;
   approval?: AgentApproval | undefined;
   media?: MediaApprovalControls | undefined;
+  wholeApproval?: WholeApprovalControls | undefined;
   onAnswer: (question: ProjectPrompt, answers: Record<string, string[]>) => Promise<boolean>;
   onApprove: (approval: AgentApproval, decision: "accept" | "decline") => Promise<boolean>;
   onChange: (value: string) => void;
+  ownIdeas?: readonly string[] | undefined;
+  pointed?: string | undefined;
+  onForgetPointed?: (() => void) | undefined;
   onIdea: (value: string) => void;
   onSend: () => void;
   onStop: () => void;
@@ -122,6 +128,7 @@ export function StudioProjectView(props: {
     props.loaded &&
     !busy() &&
     !props.draft &&
+    !props.pointed &&
     !hasStudioFiles(props.files) &&
     !voiceBusy() &&
     (untouched() || messages().length > 0);
@@ -133,6 +140,8 @@ export function StudioProjectView(props: {
     if (props.hasGame === undefined) return [];
     if (unfinished()) return [t(UNFINISHED_IDEA)];
     const asked = new Set(messages().flatMap((message) => (message.author === "you" ? [message.body.trim()] : [])));
+    const fresh = props.ownIdeas?.filter((idea) => !asked.has(idea)) ?? [];
+    if (fresh.length) return fresh;
     const own = props.starter ? STARTERS[props.starter].changes : [];
     return [...own, ...CHANGE_IDEAS].map((idea) => t(idea)).filter((idea) => !asked.has(idea));
   });
@@ -325,7 +334,7 @@ export function StudioProjectView(props: {
                       <BubbleContent>
                         <StudioSentFiles files={message().attachments ?? []} media={props.attachmentMedia} />
                         <Show when={message().body.trim()}>
-                          <Show when={message().author === "agent"} fallback={<span>{message().body}</span>}>
+                          <Show when={message().author === "agent"} fallback={<StudioRequest body={message().body} />}>
                             <div class="message-markdown">
                               <MarkdownMessageText
                                 body={message().body}
@@ -357,7 +366,7 @@ export function StudioProjectView(props: {
                   <BubbleContent>
                     <StudioSentFiles files={request().files} media={props.attachmentMedia} />
                     <Show when={request().text}>
-                      <span>{request().text}</span>
+                      <StudioRequest body={request().text} />
                     </Show>
                   </BubbleContent>
                 </Bubble>
@@ -395,6 +404,7 @@ export function StudioProjectView(props: {
                   {(prompt) => (
                     <QuestionPromptBubble
                       questions={prompt().questions}
+                      ignoresEarlyClicks
                       onSubmit={(answers) => props.onAnswer(prompt(), answers)}
                       onOpenLink={props.onOpenLink}
                     />
@@ -411,6 +421,7 @@ export function StudioProjectView(props: {
                       onApprove={() => props.onApprove(approval(), "accept")}
                       onReject={() => props.onApprove(approval(), "decline")}
                       media={props.media}
+                      wholeApproval={props.wholeApproval}
                       onHold={answeredApproval.hold(approval())}
                     />
                   )}
@@ -439,6 +450,8 @@ export function StudioProjectView(props: {
             placeholder={placeholder()}
             suggestion={hint()}
             onDismissSuggestion={() => setHintHiddenAt(lastMessageId())}
+            pointed={props.pointed}
+            onForgetPointed={props.onForgetPointed}
             focusRequest={props.focusRequest}
             sendShortcut={props.sendShortcut}
             modelLocked={busy()}
