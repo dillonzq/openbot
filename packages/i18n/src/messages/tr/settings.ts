@@ -410,6 +410,9 @@ export const messages = {
     "Etkin durum yokken OpenBot logosunu ve karşılamayı göster. Çentikli bir ekranda bunları görmek için işaretçiyi çentiğe getirin.",
   "settings.notch.displays.title": "Diğer ekranlarda da göster",
   "settings.notch.displays.description": "Bağlı harici ekranlarda Dynamic Island'ı gösterin.",
+  "settings.notch.position.title": "Konum",
+  "settings.notch.position.description": "Adayı ekranda istediğiniz yere sürükleyin.",
+  "settings.notch.position.reset": "Sıfırla",
   "settings.notch.haptics.title": "Titreşimli geri bildirim",
   "settings.notch.haptics.description":
     "Dynamic Island ile yapılan işlemleri Force Touch izleme dörtgeniyle onaylayın.",
@@ -1070,7 +1073,8 @@ export const messages = {
   "settings.voice.languages.description":
     "Bu dilleri iyi bilen modeller, önerilen olarak en üstte gösterilir. Codex canlı ses de bu dilleri duymayı bekler.",
   "settings.voice.languages.edit": "Tercih edilen dilleri düzenle",
-  "settings.voice.languages.dialogDescription": "OpenBot bu dilleri en iyi bilen konuşma modellerini önerir.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot bu dilleri en iyi bilen konuşma modellerini önerir. Codex canlı ses de bu dilleri duymayı bekler.",
   "settings.voice.languages.search": "Dil ara",
   "settings.voice.languages.chosen": "Dilleriniz",
   "settings.voice.languages.all": "Tüm diller",

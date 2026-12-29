@@ -335,6 +335,10 @@ export const messages = {
   "error.backend.agentWaitLimit":
     "Ten agent ma już maksymalną liczbę otwartych oczekiwań: {count}. Zamknij oczekiwanie za pomocą openbot.close_wait, zanim otworzysz kolejne.",
   "error.backend.agentWaitGone": "To oczekiwanie nie jest otwarte. Agent je zamknął albo ktoś je anulował.",
+  "error.backend.agentWaitOtherAgent":
+    "To oczekiwanie jest otwarte, ale należy do innego agenta. Aby je zamknąć, wywołaj ponownie openbot.close_wait z agentId {agentId}.",
+  "error.backend.agentWaitUnknown":
+    "Żadne otwarte oczekiwanie nie ma tego identyfikatora. Zostało już zamknięte albo identyfikator jest błędny. Wynik zawiera otwarte oczekiwania.",
   "error.backend.agentWaitNoRequest": "Oczekiwanie potrzebuje wiadomości, aby kontynuować. Ta tura nie ma wiadomości.",
   "error.backend.agentWaitOwnChatOnly":
     "Otwieraj oczekiwanie we własnym czacie lub w wątku bocznym. Rozmowa kanału lub komunikatora nie może czekać.",
@@ -375,6 +379,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Najpierw zaloguj się do konta OpenBot. OpenBot potrzebuje go, aby dokończyć logowanie do Google.",
   "error.backend.googleSignInUnavailable": "OpenBot nie mógł dokończyć logowania do Google. Spróbuj ponownie później.",
+  "error.backend.googleSignInHostRemoved":
+    "Ten OpenBot został usunięty z Twojego konta, więc nie może dokończyć logowania do Google. Połącz go ponownie, aby kontynuować.",
+  "error.backend.googleSignInOtherAccount":
+    "Ten OpenBot należy do innego konta OpenBot. Zaloguj się na to konto, aby połączyć aplikacje Google.",
+  "error.backend.googleSignInServerDeleted":
+    "Lokalny serwer na tym komputerze został usunięty, więc nie może dokończyć logowania do Google. Przywróć serwer, aby kontynuować.",
   "error.backend.googleMcpDailyLimit":
     "{service} osiągnął dzisiejszy limit OpenBot dla tego konta Google. Zadziała ponownie jutro.",
   "error.backend.googleMcpLimited": "Google tymczasowo ograniczył użycie {service}. Spróbuj ponownie później.",
@@ -648,8 +658,12 @@ export const messages = {
     "Strona pozostała otwarta: ma niezapisane zmiany. Zapisz je albo zamknij kartę, aby je odrzucić.",
   "error.backend.browserLowMemory":
     "Na tym serwerze brakuje pamięci, więc przeglądarka nie może otworzyć kolejnej karty. Zamknij kartę lub poczekaj, aż inni agenci skończą.",
+  "error.backend.browserLowMemoryComputer":
+    "Na tym komputerze brakuje pamięci, więc przeglądarka nie może otworzyć kolejnej karty. Zamknij kartę lub poczekaj, aż inni agenci skończą.",
   "error.backend.browserNoMemory":
     "Na tym serwerze prawie skończyła się pamięć, więc przeglądarka nie może teraz otworzyć karty. Poczekaj, aż inni agenci skończą, i spróbuj ponownie.",
+  "error.backend.browserNoMemoryComputer":
+    "Na tym komputerze prawie skończyła się pamięć, więc przeglądarka nie może teraz otworzyć karty. Poczekaj, aż inni agenci skończą, i spróbuj ponownie.",
   "error.backend.browserProcessLimit":
     "Przeglądarka nie mogła uruchomić tej strony, prawdopodobnie dlatego, że ten serwer osiągnął limit {limit} procesów i wątków. Poproś właściciela serwera o zwiększenie tego limitu, na przykład limitu procesów kontenera, a potem uruchom ponownie OpenBot. {detail}",
   "error.backend.browserOpenFailed": "Nie można otworzyć {url}: {reason}",
@@ -667,6 +681,7 @@ export const messages = {
   "error.backend.authDigitsRange": "Kody uwierzytelniające muszą mieć od 4 do 12 cyfr.",
   "error.backend.authExpired": "Żądanie uwierzytelnienia wygasło.",
   "error.backend.authDigitsRequired": "Wpisz wymaganą liczbę cyfr.",
+  "error.backend.authCodeRequired": "Wpisz cały kod.",
   "error.backend.browserViewProtected": "Widok przeglądarki jest chroniony podczas uwierzytelniania.",
   "error.backend.browserPreviewPageChanged": "Strona przeglądarki zmieniła się podczas podglądu. Spróbuj ponownie.",
   "error.backend.browserInputProtected": "Wprowadzanie w przeglądarce jest chronione podczas uwierzytelniania.",

@@ -334,6 +334,10 @@ export const messages = {
   "error.backend.agentWaitLimit":
     "У этого агента уже открыто максимальное число ожиданий: {count}. Закройте ожидание с помощью openbot.close_wait, прежде чем открывать новое.",
   "error.backend.agentWaitGone": "Это ожидание не открыто. Агент закрыл его, или кто-то его отменил.",
+  "error.backend.agentWaitOtherAgent":
+    "Это ожидание открыто, но принадлежит другому агенту. Чтобы закрыть его, вызовите openbot.close_wait ещё раз с agentId {agentId}.",
+  "error.backend.agentWaitUnknown":
+    "Нет открытого ожидания с таким id. Ожидание уже закрыто, или id неверный. В результате перечислены открытые ожидания.",
   "error.backend.agentWaitNoRequest": "Для продолжения ожиданию нужно сообщение. В этом ходе нет сообщения.",
   "error.backend.agentWaitOwnChatOnly":
     "Открывайте ожидание в своём чате или в боковой ветке. Разговор канала или мессенджера не может ждать.",
@@ -374,6 +378,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Сначала войдите в учётную запись OpenBot. Она нужна OpenBot, чтобы завершить вход в Google.",
   "error.backend.googleSignInUnavailable": "OpenBot не удалось завершить вход в Google. Повторите попытку позже.",
+  "error.backend.googleSignInHostRemoved":
+    "Этот OpenBot удалён из вашего аккаунта, поэтому он не может завершить вход в Google. Подключите его снова, чтобы продолжить.",
+  "error.backend.googleSignInOtherAccount":
+    "Этот OpenBot принадлежит другому аккаунту OpenBot. Войдите в этот аккаунт, чтобы подключить приложения Google.",
+  "error.backend.googleSignInServerDeleted":
+    "Локальный сервер на этом компьютере удалён, поэтому он не может завершить вход в Google. Восстановите сервер, чтобы продолжить.",
   "error.backend.googleMcpDailyLimit":
     "{service} достиг сегодняшнего лимита OpenBot для этого аккаунта Google. Сервис снова заработает завтра.",
   "error.backend.googleMcpLimited": "Google временно ограничил использование {service}. Повторите попытку позже.",
@@ -649,8 +659,12 @@ export const messages = {
     "Страница осталась открытой: есть несохранённые изменения. Сохраните их или закройте вкладку, чтобы их отменить.",
   "error.backend.browserLowMemory":
     "На этом сервере мало памяти, поэтому браузер не может открыть ещё одну вкладку. Закройте вкладку или дождитесь, пока другие агенты закончат.",
+  "error.backend.browserLowMemoryComputer":
+    "На этом компьютере мало памяти, поэтому браузер не может открыть ещё одну вкладку. Закройте вкладку или дождитесь, пока другие агенты закончат.",
   "error.backend.browserNoMemory":
     "На этом сервере почти закончилась память, поэтому браузер сейчас не может открыть вкладку. Дождитесь завершения работы других агентов и повторите попытку.",
+  "error.backend.browserNoMemoryComputer":
+    "На этом компьютере почти закончилась память, поэтому браузер сейчас не может открыть вкладку. Дождитесь завершения работы других агентов и повторите попытку.",
   "error.backend.browserProcessLimit":
     "Браузер не смог запустить эту страницу, вероятно, потому что этот сервер достиг своего лимита в {limit} процессов и потоков. Попросите владельца сервера увеличить этот лимит, например лимит процессов его контейнера, а затем перезапустите OpenBot. {detail}",
   "error.backend.browserOpenFailed": "Открыть {url} не удалось: {reason}",
@@ -668,6 +682,7 @@ export const messages = {
   "error.backend.authDigitsRange": "Коды аутентификации состоят из 4–12 цифр.",
   "error.backend.authExpired": "Срок действия запроса аутентификации истёк.",
   "error.backend.authDigitsRequired": "Введите нужное количество цифр.",
+  "error.backend.authCodeRequired": "Введите код полностью.",
   "error.backend.browserViewProtected": "Окно браузера защищено во время аутентификации.",
   "error.backend.browserPreviewPageChanged": "Страница браузера изменилась во время превью. Повторите попытку.",
   "error.backend.browserInputProtected": "Ввод в браузере защищён во время аутентификации.",

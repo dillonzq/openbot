@@ -413,6 +413,9 @@ export const messages = defineMessages("settings", {
     "Show the OpenBot logo and greeting when no status is active. On a display with a notch, move the pointer onto the notch to see them.",
   "settings.notch.displays.title": "Show on additional displays",
   "settings.notch.displays.description": "Show Dynamic Island on connected external displays.",
+  "settings.notch.position.title": "Position",
+  "settings.notch.position.description": "Drag the island anywhere on the screen.",
+  "settings.notch.position.reset": "Reset",
   "settings.notch.haptics.title": "Haptic feedback",
   "settings.notch.haptics.description": "Use the Force Touch trackpad to confirm Dynamic Island interactions.",
   "settings.notch.servers.title": "Servers",
@@ -1112,7 +1115,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.languages.description":
     "Models that know these languages well show first, as suggested. Codex live voice also expects to hear these languages.",
   "settings.voice.languages.edit": "Edit preferred languages",
-  "settings.voice.languages.dialogDescription": "OpenBot suggests the speech models that know these languages best.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot suggests the speech models that know these languages best. Codex live voice also expects to hear these languages.",
   "settings.voice.languages.search": "Search languages",
   "settings.voice.languages.chosen": "Your languages",
   "settings.voice.languages.all": "All languages",

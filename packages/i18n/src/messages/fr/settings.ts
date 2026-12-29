@@ -444,6 +444,9 @@ export const messages = {
     "Afficher le logo OpenBot et un message d’accueil lorsqu’aucun état n’est actif. Sur un écran avec encoche, amenez le pointeur sur l’encoche pour les voir.",
   "settings.notch.displays.title": "Afficher sur les écrans supplémentaires",
   "settings.notch.displays.description": "Afficher l’îlot dynamique sur les écrans externes connectés.",
+  "settings.notch.position.title": "Position",
+  "settings.notch.position.description": "Faites glisser l’îlot n’importe où sur l’écran.",
+  "settings.notch.position.reset": "Réinitialiser",
   "settings.notch.haptics.title": "Retour haptique",
   "settings.notch.haptics.description":
     "Utiliser le trackpad Force Touch pour confirmer les interactions avec l’îlot dynamique.",
@@ -1114,7 +1117,7 @@ export const messages = {
     "Les modèles qui connaissent bien ces langues s’affichent en premier, comme suggestions. La voix en direct Codex s’attend aussi à entendre ces langues.",
   "settings.voice.languages.edit": "Modifier les langues préférées",
   "settings.voice.languages.dialogDescription":
-    "OpenBot suggère les modèles vocaux qui connaissent le mieux ces langues.",
+    "OpenBot suggère les modèles vocaux qui connaissent le mieux ces langues. La voix en direct Codex s’attend aussi à entendre ces langues.",
   "settings.voice.languages.search": "Rechercher des langues",
   "settings.voice.languages.chosen": "Vos langues",
   "settings.voice.languages.all": "Toutes les langues",

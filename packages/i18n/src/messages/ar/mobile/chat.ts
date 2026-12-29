@@ -324,6 +324,8 @@ export const messages = {
   "mobile.chat.attachment.nameTooLong": "اختر ملفًا باسم أقصر.",
   "mobile.chat.attachment.damaged": "المرفق تالف. اختره مرة أخرى.",
   "mobile.chat.attachment.tooLarge": "{name} أكبر من {limit}.",
+  "mobile.chat.attachment.totalTooLarge":
+    "يمكن أن يصل إجمالي حجم ملفات الرسالة الواحدة إلى {limit} على هذا الهاتف. أرسل الملفات الأخرى في رسالة جديدة.",
   "mobile.chat.attachment.cameraPermission": "اسمح بالوصول إلى الكاميرا في الإعدادات لالتقاط صورة.",
   "mobile.chat.attachment.cameraUnavailable": "لا توجد كاميرا في هذا الجهاز.",
   "mobile.chat.attachment.photoNotLoaded":
@@ -724,6 +726,11 @@ export const messages = {
   "mobile.chat.outbox.expired": "انتظرت هذه الرسالة أكثر من 24 ساعة. هل تريد إرسالها الآن؟",
   "mobile.chat.outbox.sendNow": "إرسال الآن",
   "mobile.chat.outbox.cancelSend": "عدم الإرسال",
+  "mobile.chat.outbox.cancelTitle": "هل تريد عدم إرسال هذه الرسالة؟",
+  "mobile.chat.outbox.cancelBody":
+    "يؤدي هذا إلى حذف الرسالة وملفاتها من هذا الهاتف. ويمكن بعد ذلك إرسال الرسائل التي تنتظرها.",
+  "mobile.chat.outbox.cancelUnconfirmedBody":
+    "قد تكون هذه الرسالة قد وصلت إلى الخادم بالفعل. يؤدي هذا إلى إزالتها من هذا الهاتف فقط. ويمكن بعد ذلك إرسال الرسائل التي تنتظرها.",
   "mobile.chat.outbox.menuHint": "يعرض خيارات هذه الرسالة.",
   "mobile.chat.outbox.unconfirmed": "غير مؤكد. تحقق من الدردشة، ثم المس الرسالة مع الاستمرار لتعديلها أو إلغائها.",
   "mobile.chat.outbox.editFailed": "تعذّر فتح الرسالة لتعديلها.",
@@ -736,6 +743,7 @@ export const messages = {
   "mobile.chat.reply.to": "رد على: {text}",
   "mobile.chat.reply.attachment": "مرفق",
   "mobile.chat.reply.unavailable": "الرسالة غير متاحة",
+  "mobile.chat.reply.showOriginal": "إظهار الرسالة الأصلية",
   "mobile.chat.reply.stillWorking": "لا يزال العمل جاريًا",
   "mobile.chat.question.inputRequired": "مطلوب إدخال. {question}",
   "mobile.chat.activity.waitingForAnswer": "في انتظار إجابتك",
@@ -858,6 +866,10 @@ export const messages = {
   "mobile.chat.queue.repliesEnded": "انتهت الطلبات",
   "mobile.chat.queue.providerRestart": "في انتظار إعادة تشغيل {provider}",
   "mobile.chat.queue.signIn": "في انتظار تسجيل الدخول إلى {provider}",
+  "mobile.chat.queue.serverBusy": "في انتظار ذاكرة متاحة على المضيف",
+  "mobile.chat.queue.turnLimit": "في انتظار سلسلة متاحة على المضيف",
+  "mobile.chat.queue.agentBusy": "في انتظار عمل آخر لهذا الوكيل",
+  "mobile.chat.queue.oneTurn": "في انتظار الدور الآخر للوكيل",
   "mobile.chat.queue.usageLimit": "تم بلوغ حد الاستخدام",
   "mobile.chat.queue.usageLimitResets": "تم بلوغ حد الاستخدام · يُعاد التعيين {time}",
   "mobile.chat.providerSignIn.title": "لم يتم تسجيل الدخول إلى {provider}",

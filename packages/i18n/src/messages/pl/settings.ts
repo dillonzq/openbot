@@ -449,6 +449,9 @@ export const messages = {
     "Pokazuj logo OpenBot i powitanie, gdy żaden status nie jest aktywny. Na ekranie z wycięciem przesuń wskaźnik na wycięcie, aby je zobaczyć.",
   "settings.notch.displays.title": "Pokazuj na dodatkowych ekranach",
   "settings.notch.displays.description": "Pokazuj Dynamic Island na podłączonych ekranach zewnętrznych.",
+  "settings.notch.position.title": "Położenie",
+  "settings.notch.position.description": "Przeciągnij wyspę w dowolne miejsce na ekranie.",
+  "settings.notch.position.reset": "Przywróć",
   "settings.notch.haptics.title": "Reakcja haptyczna",
   "settings.notch.haptics.description": "Używaj gładzika Force Touch do potwierdzania interakcji z Dynamic Island.",
   "settings.notch.servers.title": "Serwery",
@@ -1144,7 +1147,8 @@ export const messages = {
   "settings.voice.languages.description":
     "Modele, które dobrze znają te języki, są na górze, jako sugerowane. Głos na żywo Codex też spodziewa się tych języków.",
   "settings.voice.languages.edit": "Edytuj preferowane języki",
-  "settings.voice.languages.dialogDescription": "OpenBot sugeruje modele mowy, które najlepiej znają te języki.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot sugeruje modele mowy, które najlepiej znają te języki. Głos na żywo Codex też spodziewa się tych języków.",
   "settings.voice.languages.search": "Szukaj języków",
   "settings.voice.languages.chosen": "Twoje języki",
   "settings.voice.languages.all": "Wszystkie języki",

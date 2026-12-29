@@ -155,6 +155,7 @@ export const messages = {
   "mobile.agent.info.addMemory": "Bellek ekle",
   "mobile.agent.info.routinePaused": "Ara verildi",
   "mobile.agent.info.noRoutines": "Şimdilik rutin yok.",
+  "mobile.agent.info.webhooksForAdmins": "Webhook rutinlerini yalnızca sunucu sahibi veya bir yönetici görür.",
   "mobile.agent.info.addRoutine": "Yeni rutin ekle",
   "mobile.agent.info.skillsUnsupported": "Bu ana makine becerileri desteklemiyor. Ana makinede OpenBot'u güncelleyin.",
   "mobile.agent.info.noSkills": "Şimdilik beceri yok.",
@@ -249,7 +250,7 @@ export const messages = {
   "mobile.agent.webhook.secretUrlHint":
     "Bu URL'yi OpenBot imzasını oluşturamayan bir göndericiye verin, örneğin Tally veya Gumroad. Her JSON gövdesini veya bir form gövdesini kabul eder.",
   "mobile.agent.webhook.copyFailed": "Kopyalanamadı. Tekrar deneyin.",
-  "mobile.agent.webhook.rotate": "İmzalama gizli anahtarını yeniden oluştur",
+  "mobile.agent.webhook.newSecret": "Yeni anahtar",
   "mobile.agent.webhook.events": "Olaylar",
   "mobile.agent.webhook.filterEvents": "Olayları filtrele",
   "mobile.agent.webhook.eventsAll": "Tüm olaylar",
@@ -405,7 +406,7 @@ export const messages = {
   "mobile.agent.runtime.usageLimitWindow": "{window} sınırı",
   "mobile.agent.runtime.usageLimitResets": "{limit} · {time} tarihinde sıfırlanır",
   "mobile.agent.runtime.pendingWait":
-    "Bu model, ajanın yan konular dahil mevcut işi bitince başlar. O zamana kadar yeni mesajlar bekler.",
+    "Bu model, ajanın yan konular dahil mevcut işi bitince başlar. O zamana kadar yeni mesajlar bekler. Arka plan işi sırasında bunları mevcut model yanıtlar.",
   "mobile.agent.runtime.keepCurrent": "Mevcut model kalsın",
   "mobile.agent.access.title": "Erişim izni",
   "mobile.agent.access.label": "Ajanın erişimi",
@@ -463,6 +464,18 @@ export const messages = {
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":
     "Bir kullanım sınırı {name} işe başladıktan sonra onu durdurursa, {name} aynı işe sıradaki ilk kullanılabilir modelle devam eder. Sınır bittiğinde veya bir sağlayıcı hatasından 10 dakika sonra {model} modeline geri döner.",
+  "mobile.agent.backupModels.copy": "{model} kullanan ajanlara kopyala",
+  "mobile.agent.backupModels.copyTitle": {
+    one: "{count} ajana kopyalansın mı?",
+    other: "{count} ajana kopyalansın mı?",
+  },
+  "mobile.agent.backupModels.copyDescription":
+    "Bu işlem, bu ajanların yedek modellerini {name} listesiyle değiştirir. Kendi modelleri değişmez.",
+  "mobile.agent.backupModels.copyConfirm": "Listeyi kopyala",
+  "mobile.agent.backupModels.copyReading": "Ajanlar kontrol ediliyor…",
+  "mobile.agent.backupModels.copyNone": "{model} kullanan başka hiçbir ajanın bu listeye ihtiyacı yok.",
+  "mobile.agent.backupModels.copyUnread": "{names} kontrol edilemedi.",
+  "mobile.agent.backupModels.copyFailed": "{names} için kopyalanamadı: {reason}",
   "mobile.agent.busyMessage.label": "Çalışırken",
   "mobile.agent.busyMessage.footer":
     "Ajan çalışırken sizden veya başka bir ajandan gelen bir mesajın ne olacağı. Kuyruk, mesajı tur bitene kadar tutar. Yönlendir, mesajı tur sırasında ajana verir. Ajan başka bir ajanın isteği üzerinde çalışırken mesajınız kuyrukta bekler.",
@@ -491,6 +504,10 @@ export const messages = {
   "mobile.agent.emailSend.label": "E-postaları sormadan gönder",
   "mobile.agent.emailSend.footer":
     "Ajan, onay kartı olmadan hesaplarınızdan e-posta gönderir. Gönderilen her e-postayı sohbette görürsünüz.",
+  "mobile.agent.autoContinue.label": "Bitmemiş işe devam et",
+  "mobile.agent.autoContinue.footer":
+    "Bir yanıttan sonra OpenBot isteğin tamamlanıp tamamlanmadığını kontrol eder ve ajanı yeniden başlatabilir. Kapalıyken ajan yanıtından sonra durur.",
+  "mobile.agent.compactionSize.provider": "Sağlayıcıyla aynı",
   "mobile.agent.planCard.label": "Uzun görevlerden önce planı göster",
   "mobile.agent.planCard.footer":
     "Uzun bir görevden önce ajan planını gösterir. 10 sn sonra veya Başlat'a bastığınızda başlar.",

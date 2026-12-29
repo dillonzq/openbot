@@ -90,6 +90,7 @@ import {
   withoutIdleHold,
 } from "./routine-failure-streak";
 import { isNoUpdateAnswer, quietRoutineRun } from "./routine-quiet-runs";
+import type { ActiveRoutine } from "./routine-rest-check";
 import { routineRunAnswer } from "./routine-run-answer";
 import {
   COMPLETE_ROUTINE_TOOL,
@@ -144,7 +145,7 @@ export interface RoutineHooks {
   emitQueue(agentId: string): void;
   scheduleDrain(agentId: string): void;
   interrupt(agentId: string, turnId: string): Effect.Effect<void, RoutineOperationFailed>;
-  awaitDrain(agentId: string): Effect.Effect<void, RoutineOperationFailed> | undefined;
+  endStarts(deliveryIds: readonly string[]): Effect.Effect<void, RoutineOperationFailed> | undefined;
   syncMailboxMessages(snapshot: ConversationSnapshot): void;
   listAgents(): AgentSummary[];
   excludedAgents(): ReadonlySet<string>;
@@ -905,6 +906,17 @@ export class RoutineScheduler implements RoutineDueSource {
     const routines = this.#routines.listRecords(agentId);
     const holds = this.#failureHolds(routines);
     return routines.map((routine) => withFailureHold(routine, holds));
+  }
+
+  workingRoutines(agentId: string): ActiveRoutine[] {
+    return this.listRecordsFor(agentId)
+      .filter((routine) => routine.active && !("failureHold" in routine) && hasLaterRun(routine))
+      .map(({ name, instruction, timezone, trigger }) => ({
+        name,
+        task: instruction,
+        timezone,
+        scheduled: trigger.kind === "schedule" ? { schedule: trigger.schedule, nextRunAt: trigger.nextRunAt } : null,
+      }));
   }
 
   getRecord(agentId: string, routineId: string): OwnedRoutineRecord | null {
@@ -2483,15 +2495,12 @@ export class RoutineScheduler implements RoutineDueSource {
     runs: RoutineRun[],
     action: "stop" | "delete",
   ) {
-    const startingRun = runs.find((run) => {
-      if (!run.deliveryId) return false;
-      const delivery = this.#mailbox.getDelivery(run.deliveryId)?.delivery;
-      return delivery?.status === "starting" && !delivery.turnId;
+    const starting = runs.flatMap(({ deliveryId }) => {
+      const delivery = deliveryId ? this.#mailbox.getDelivery(deliveryId)?.delivery : undefined;
+      return delivery?.status === "starting" && !delivery.turnId ? [delivery.id] : [];
     });
-    if (startingRun) {
-      const drain = this.#hooks.awaitDrain(agentId);
-      if (drain) yield* drain;
-    }
+    const starts = this.#hooks.endStarts(starting);
+    if (starts) yield* starts;
 
     const cancellableRuns: RoutineRun[] = [];
     const activeTurnIds = new Set<string>();
@@ -2795,6 +2804,12 @@ function failureHoldOf(routine: HeldRoutine, streak: RoutineFailureStreak, now: 
           new Date(Date.parse(holdUntil) - 1),
         ).nextRunAt.toISOString();
   return { state: "slowed", ...shown, nextAt };
+}
+
+function hasLaterRun(routine: OwnedRoutineRecord): boolean {
+  if (routineEndReached(routine)) return false;
+  if (routine.endsAt === undefined || routine.trigger.kind !== "schedule") return true;
+  return Date.parse(routine.trigger.nextRunAt) < Date.parse(routine.endsAt);
 }
 
 function routineEndReached(routine: OwnedRoutineRecord): boolean {

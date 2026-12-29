@@ -259,6 +259,8 @@ export const messages = {
   "mobile.chat.attachment.nameTooLong": "Pilih file dengan nama yang lebih pendek.",
   "mobile.chat.attachment.damaged": "Lampiran rusak. Pilih lagi.",
   "mobile.chat.attachment.tooLarge": "{name} lebih besar dari {limit}.",
+  "mobile.chat.attachment.totalTooLarge":
+    "Di ponsel ini, total ukuran file dalam satu pesan maksimal {limit}. Kirim file lainnya dalam pesan baru.",
   "mobile.chat.attachment.cameraPermission": "Izinkan akses kamera di Pengaturan untuk mengambil foto.",
   "mobile.chat.attachment.cameraUnavailable": "Perangkat ini tidak memiliki kamera.",
   "mobile.chat.attachment.photoNotLoaded":
@@ -590,6 +592,11 @@ export const messages = {
   "mobile.chat.outbox.expired": "Pesan ini sudah menunggu lebih dari 24 jam. Kirim sekarang?",
   "mobile.chat.outbox.sendNow": "Kirim sekarang",
   "mobile.chat.outbox.cancelSend": "Jangan kirim",
+  "mobile.chat.outbox.cancelTitle": "Jangan kirim pesan ini?",
+  "mobile.chat.outbox.cancelBody":
+    "Pesan ini dan filenya akan dihapus dari ponsel ini. Setelah itu, pesan yang menunggunya dapat dikirim.",
+  "mobile.chat.outbox.cancelUnconfirmedBody":
+    "Server mungkin sudah menerima pesan ini. Pesan ini hanya dihapus dari ponsel ini. Setelah itu, pesan yang menunggunya dapat dikirim.",
   "mobile.chat.outbox.menuHint": "Menampilkan opsi untuk pesan ini.",
   "mobile.chat.outbox.unconfirmed":
     "Belum dikonfirmasi. Periksa obrolan, lalu sentuh dan tahan pesan untuk mengedit atau membatalkannya.",
@@ -604,6 +611,7 @@ export const messages = {
   "mobile.chat.reply.to": "Balas: {text}",
   "mobile.chat.reply.attachment": "Lampiran",
   "mobile.chat.reply.unavailable": "Pesan tidak tersedia",
+  "mobile.chat.reply.showOriginal": "Tampilkan pesan asli",
   "mobile.chat.reply.stillWorking": "Masih mengerjakan ini",
   "mobile.chat.question.inputRequired": "Perlu masukan. {question}",
   "mobile.chat.activity.waitingForAnswer": "Menunggu jawaban Anda",
@@ -706,6 +714,10 @@ export const messages = {
   "mobile.chat.queue.repliesEnded": "Permintaan berakhir",
   "mobile.chat.queue.providerRestart": "Menunggu {provider} dimulai ulang",
   "mobile.chat.queue.signIn": "Menunggu Anda masuk ke {provider}",
+  "mobile.chat.queue.serverBusy": "Menunggu memori kosong di host",
+  "mobile.chat.queue.turnLimit": "Menunggu utas kosong di host",
+  "mobile.chat.queue.agentBusy": "Menunggu pekerjaan lain agen ini",
+  "mobile.chat.queue.oneTurn": "Menunggu giliran lain agen ini",
   "mobile.chat.queue.usageLimit": "Batas penggunaan tercapai",
   "mobile.chat.queue.usageLimitResets": "Batas penggunaan tercapai · Direset {time}",
   "mobile.chat.providerSignIn.title": "Anda belum masuk ke {provider}",

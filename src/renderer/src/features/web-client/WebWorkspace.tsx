@@ -26,8 +26,10 @@ import {
   type ClientAgentModelOption,
   canAdministerServer,
   type DashboardCard,
+  decodeAgentAutoContinueSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
+  decodeAgentCompactionSizeSettings,
   decodeAgentDefaultsOverview,
   decodeAgentHostSettings,
   decodeAgentNewChatSettings,
@@ -53,9 +55,11 @@ import type { PricingOrder } from "@openbot/contracts/license";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import type { McpInstallRequest, McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
+import { AGENT_AUTO_CONTINUE_ROUTES } from "@openbot/contracts/team-protocol/agent-auto-continue-v1";
 import { AGENT_BACKGROUND_WORK_STOP_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_BACKUP_MODELS_ROUTES } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
+import { AGENT_COMPACTION_SIZE_ROUTES } from "@openbot/contracts/team-protocol/agent-compaction-size-v1";
 import { AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import { AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-delete-provider-history-v1";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
@@ -175,6 +179,7 @@ import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-pro
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamRequest } from "@openbot/team-client";
+import { bytesToBase64 } from "@openbot/team-client/base64";
 import { eventChannelIn, withSideThreadSummaries } from "@openbot/team-client/channel-notifications";
 import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import {
@@ -344,6 +349,7 @@ import { createShortcut } from "../../keyboard-shortcut-preference";
 import { LatePage, LateWindow } from "../../LateScreen";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { createHostCreationDefault } from "../agents/host-creation-default";
+import { serverAttachmentLimit } from "../conversation/attachment-limit";
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { dashboardModelPicker } from "../dashboard/dashboard-model-picker";
 import { createFollowUps } from "../follow-ups/FollowUps";
@@ -406,7 +412,7 @@ import {
   readableAgentError,
   remoteAgentError,
 } from "../agents/agent-error-text";
-import { keepEqualRecord } from "../agents/agent-runtime-snapshot";
+import { channelWorkFor, keepEqualRecord } from "../agents/agent-runtime-snapshot";
 import {
   agentTakeoverTabIds,
   createNewestThreadLoading,
@@ -468,6 +474,7 @@ import {
 } from "../conversation/pending-send-link";
 import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
+import { keepSavedSendsOf } from "../conversation/stores/pending-send-storage";
 import { absentSentMessageIds } from "../conversation/stores/pending-send-store";
 import { trackUsageLimitShown, usageLimitAskFrom, usageLimitWaitFrom } from "../conversation/usage-limit-ask";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
@@ -482,6 +489,7 @@ import { FirstMorningPrompt } from "../first-morning/FirstMorningPrompt";
 import { createFirstMorning } from "../first-morning/first-morning-controller";
 import { startFirstMorning } from "../first-morning/first-morning-store";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
+import { chosenServerDefault, saveServerDefault } from "../onboarding/save-server-default";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
 import type { ScheduleRoutine } from "../schedule/SchedulePanel";
 import { scheduleRoutinePorts } from "../schedule/schedule-routine-create";
@@ -955,6 +963,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const creditPictures = creditServerPictures(servers, () => null);
   const server = createMemo(() => servers().find((item) => item.active));
   createEffect(
+    () => props.accountId,
+    (accountId) => keepSavedSendsOf([accountId]),
+  );
+  createEffect(
     () => ({
       accountId: props.accountId,
       activeId: server()?.id,
@@ -1417,6 +1429,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     readStatus: () => workspace.runtime.status(),
     browser: workspace.runtime.browser,
     agents: () => workspace.profiles(),
+    agentsChanged: () => workspace.shownAgents(),
   });
   onCleanup(
     workspace.onHostEvent((event) => {
@@ -1469,6 +1482,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       (providerSettings()?.connection?.connectKind(provider) ?? null) !== null
     );
   };
+  const imageCopiesSupported = () =>
+    workspace.state.synced ? workspace.state.capabilities.includes(ATTACHMENT_PREVIEW_CAPABILITY) : undefined;
   const runtime = createWebConversationRuntime(
     workspace.runtime,
     () => workspace.state.host?.hostId ?? "",
@@ -1494,7 +1509,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       workspace.state.capabilities.includes(capability) && canAdministerServer(workspace.state.host?.role),
     () => storageCalls,
     () => marketplaceCalls.skills,
-    () => (workspace.state.synced ? workspace.state.capabilities.includes(ATTACHMENT_PREVIEW_CAPABILITY) : undefined),
+    imageCopiesSupported,
     workspace.onHostResync,
   );
   const sidebarPublishAgent = createPublishAgent(
@@ -1587,6 +1602,24 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           agentId,
           quickAcknowledgement,
         }),
+      getAgentAutoContinue: (agentId, serverId) =>
+        hostRequest(serverId)("POST", AGENT_AUTO_CONTINUE_ROUTES.settings, decodeAgentAutoContinueSettings, {
+          agentId,
+        }),
+      getAgentCompactionSize: (agentId, serverId) =>
+        hostRequest(serverId)("POST", AGENT_COMPACTION_SIZE_ROUTES.settings, decodeAgentCompactionSizeSettings, {
+          agentId,
+        }),
+      updateAgentCompactionSize: ({ agentId, compactChatsAt }, serverId) =>
+        hostRequest(serverId)("POST", AGENT_COMPACTION_SIZE_ROUTES.update, decodeAgentCompactionSizeSettings, {
+          agentId,
+          compactChatsAt,
+        }),
+      updateAgentAutoContinue: ({ agentId, autoContinue }, serverId) =>
+        hostRequest(serverId)("POST", AGENT_AUTO_CONTINUE_ROUTES.update, decodeAgentAutoContinueSettings, {
+          agentId,
+          autoContinue,
+        }),
       getAgentBuiltinMemory: (agentId, serverId) =>
         hostRequest(serverId)("POST", AGENT_BUILTIN_MEMORY_ROUTES.settings, decodeAgentBuiltinMemorySettings, {
           agentId,
@@ -1605,6 +1638,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       updateAgentAdminSettings: (input, serverId) =>
         runTeamRequest(updateAgentAdminSettings(hostRequest(serverId), input)),
     }),
+    (reload, serverId) => providerAdmin.readAccounts(reload, serverId),
   );
   const conversationAgent = createMemo(() => {
     const selected = workspace.selected();
@@ -1776,7 +1810,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     hostId: () => workspace.state.host?.hostId,
     attachmentMedia: workflowMedia,
     previewMedia: workflowPreviews,
-    download: (attachmentId) => workspace.runtime.download(attachmentId),
+    download: async (attachmentId) => {
+      const file = await workspace.runtime.download(attachmentId);
+      return file.bytes ? { base64: bytesToBase64(file.bytes) } : file;
+    },
     saveFile: createWebFileSaver(),
     syncedList: async () => (await workspace.runtime.syncedWorkflows?.()) ?? null,
   });
@@ -2747,6 +2784,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       );
     },
   );
+  const attachmentLimit = () => serverAttachmentLimit(server());
   const channelsPort = createWebChannelsPort(
     workspace.runtime,
     workspace.onHostEvent,
@@ -2758,6 +2796,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     routinesOnceEnabled,
     webhookDomainEnabled,
     routinesOnceTimezoneEnabled,
+    attachmentLimit,
   );
   const channelsSupported = () =>
     workspace.state.status === "online" &&
@@ -3138,6 +3177,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         );
     },
   );
+  const selectedChannelWork = createMemo(() => {
+    const agentId = workspace.state.selectedId;
+    return channelWorkFor(agentId ? workspace.state.channelTurns[agentId] : undefined, channels.state.channels);
+  });
   const sidebarActivity = createMemo(() => {
     const agentThreads = new Map(
       [...workspace.state.agents, ...workspace.state.studioProjects].map((agent) => [agent.id, agent.threadId]),
@@ -3531,6 +3574,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   const usageLimitsShown = () => workspace.state.capabilities.includes(AGENT_USAGE_LIMIT_CAPABILITY);
   const usageLimited = (choice: AgentModelChoice) => hostUsageLimits()?.usageLimited(choice) === true;
+  const heldModels = () => hostUsageLimits()?.heldModels() ?? { usageLimitedModels: [], failedModels: [] };
   const providerFailed = (choice: AgentModelChoice) =>
     hostUsageLimits()?.providerFailed(choice, workspace.state.selectedId) === true;
   const heldAgent = () => {
@@ -3549,6 +3593,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     modelOptions: models,
     providers: () => providerAdmin.status().providers,
     limited: usageLimited,
+    heldModels,
     startsOnBackup: (agentId) => hostUsageLimits()?.startsOnBackup(agentId) === true,
     update: async (agentId, updates) => {
       await updateRemoteAgent(remoteAgentAdmin, { agentId, ...updates }, workspace.runtime.updateAgent);
@@ -3563,6 +3608,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     modelOptions: models,
     providers: () => providerAdmin.status().providers,
     limited: usageLimited,
+    heldModels,
   });
   const usageLimitWait = createMemo(() => usageLimitWaitFor(heldAgent(), usageLimitAsk() !== undefined));
   trackUsageLimitShown(() => {
@@ -3594,6 +3640,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   });
   const channelEnvironment: Omit<ChannelConversationEnvironment, "channelId"> = {
+    heldModels,
     isOwnSender: (senderId) =>
       isReaderAuthor(senderId, {
         memberId: workspace.state.memberId,
@@ -4569,7 +4616,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 levels={hostAgentLevels}
                                 onShowInChat={(agentId, messageId) => void openMessage(agentId, messageId)}
                                 onOpenUrl={(url) => void openWebLink(url)}
-                                mediaSource={runtime.attachmentMedia}
+                                mediaSource={runtime.attachmentMedia.withCopies}
                                 opensFiles={false}
                                 onPlayGame={playGameAction()}
                               />
@@ -4635,36 +4682,40 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       </Match>
                       <Match when={page() === "game-studio"}>
                         <Show when={target().id} keyed>
-                          {(serverId) => (
-                            <LatePage onClose={closeHostPage}>
-                              <GameStudioScreen
-                                draft={gameStudioDraft()}
-                                ready={gameStudioReady(serverId)}
-                                models={models()}
-                                status={providerAdmin.status()}
-                                preference={creationPreference()}
-                                customProviders={providerSettings()?.customProviders}
-                                agentNames={workspace.profiles().map((agent) => agent.name)}
-                                runtime={runtime}
-                                create={(input) => workspace.runtime.createAgent(input)}
-                                projects={workspace.state.studioProjects}
-                                states={studioProjectStates()}
-                                port={webStudioProjectPort(
-                                  workspace,
-                                  mediaApproval,
-                                  (agentId) => controller.promptSuggestions[composerDraftKey({ agentId, serverId })],
-                                  (id) =>
-                                    studioLimit(hostUsageLimits()?.usageLimits() ?? {}, id, () =>
-                                      usageLimitAskFor(workspace.state.studioProjects.find((agent) => agent.id === id)),
-                                    ),
-                                  () => studioSpeed(serverId),
-                                )}
-                                onConnect={connectGameStudioProvider()}
-                                server={server()}
-                                onCreated={workspace.rememberStudioProject}
-                              />
-                            </LatePage>
-                          )}
+                          {(serverId) => {
+                            const port = webStudioProjectPort(
+                              workspace,
+                              serverId,
+                              mediaApproval,
+                              (agentId) => controller.promptSuggestions[composerDraftKey({ agentId, serverId })],
+                              (id) =>
+                                studioLimit(hostUsageLimits()?.usageLimits() ?? {}, id, () =>
+                                  usageLimitAskFor(workspace.state.studioProjects.find((agent) => agent.id === id)),
+                                ),
+                              () => studioSpeed(serverId),
+                            );
+                            return (
+                              <LatePage onClose={closeHostPage}>
+                                <GameStudioScreen
+                                  draft={gameStudioDraft()}
+                                  ready={gameStudioReady(serverId)}
+                                  models={models()}
+                                  status={providerAdmin.status()}
+                                  preference={creationPreference()}
+                                  customProviders={providerSettings()?.customProviders}
+                                  agentNames={workspace.profiles().map((agent) => agent.name)}
+                                  runtime={runtime}
+                                  create={(input) => workspace.runtime.createAgent(input)}
+                                  projects={workspace.state.studioProjects}
+                                  states={studioProjectStates()}
+                                  port={port}
+                                  onConnect={connectGameStudioProvider()}
+                                  server={server()}
+                                  onCreated={workspace.rememberStudioProject}
+                                />
+                              </LatePage>
+                            );
+                          }}
                         </Show>
                       </Match>
                       <Match when={page() === "email"}>
@@ -5366,9 +5417,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       failureText={remoteAgentError}
                       responseStyle={responseStyle()}
                       turnStepLines={workspace.stepLines()}
-                      mediaSource={runtime.attachmentMedia}
+                      mediaSource={runtime.attachmentMedia.withCopies}
                       files={{
                         accepted: () => workspace.state.capabilities.includes(AGENT_THREAD_FILES_CAPABILITY),
+                        limit: attachmentLimit,
                         import: (data, serverId) => runtime.agent.importAttachmentData(data, serverId),
                         discard: (id, serverId) => runtime.agent.discardDraftAttachment(id, serverId),
                       }}
@@ -5394,6 +5446,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                           (request) => request.agentId === task.agentId && request.threadId === task.threadId,
                         )
                       }
+                      compactingThread={(threadId) =>
+                        workspace.state.threadContextStates[threadId]?.compaction?.status === "running"
+                      }
                       onOpenInChat={(task) => {
                         agentThreads()?.tabs.open(task.agentId, task.id);
                         setMobilePane("conversation");
@@ -5410,13 +5465,17 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     <ServerOnboarding
                       serverName={server()?.name ?? ""}
                       setup={hostSetupProviderProps(settings())}
-                      onContinue={(provider, model) => {
-                        const id = server()?.id;
-                        if (id)
-                          setServerSetupChoices((current) => ({
-                            ...current,
-                            [id]: { preferredProvider: provider, preferredModel: model },
-                          }));
+                      saved={creationPreference()}
+                      onContinue={(choice) => {
+                        const current = server();
+                        if (!current) return;
+                        void saveServerDefault(providerAdmin.hostDefaultProviderCalls, current, settings(), choice);
+                        const preference = chosenServerDefault(
+                          creationPreference(),
+                          choice,
+                          settings().customProviders,
+                        );
+                        setServerSetupChoices((choices) => ({ ...choices, [current.id]: preference }));
                       }}
                       onClose={
                         returnHostId()
@@ -5671,6 +5730,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   settingsRequest={settingsRequest()}
                   messageFocusRequest={messageFocusRequest()}
                   queue={workspace.state.selectedId ? workspace.state.queues[workspace.state.selectedId] : undefined}
+                  channelWork={selectedChannelWork()}
                   browserRuntime={workspace.runtime.browser}
                   browserTabs={workspace.state.browserTabs}
                   activeBrowserTabId={workspace.state.activeBrowserTabId}
@@ -5775,7 +5835,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   mediaApproval={mediaApproval}
                   agentAutoApproves={remoteAgentAdmin.autoApproves()}
                   remoteBackupModelsLoaded={remoteAgentAdmin.backupModels() !== undefined}
+                  backupModelCalls={remoteAgentAdmin.backupModelCalls()}
                   remotePlanCardLoaded={remoteAgentAdmin.quickAcknowledgement() !== undefined}
+                  remoteAutoContinueLoaded={remoteAgentAdmin.autoContinue() !== undefined}
+                  remoteCompactionSizeLoaded={remoteAgentAdmin.compactChatsAt() !== undefined}
                   remoteBuiltinMemoryLoaded={remoteAgentAdmin.memory() !== undefined}
                   remoteComputerUseLoaded={remoteAgentAdmin.computerUse() !== undefined}
                   remoteNewChatLoaded={remoteAgentAdmin.allowNewChat() !== undefined}

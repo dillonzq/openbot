@@ -37,8 +37,10 @@ import type { FollowUpPreferences } from "./follow-up-preferences";
 import type {
   GameEngineStatus,
   SaveGameAppResult,
+  StudioCaptureArea,
   StudioHistoryInput,
   StudioHistoryResult,
+  StudioRemoteExportInput,
   StudioShareInput,
   StudioShareResult,
 } from "./game-studio";
@@ -62,8 +64,10 @@ import type { AgentAccessChange, AgentAccessSnapshot } from "./ipc-agent-access"
 import type {
   AddedAgent,
   AgentAdminSettings,
+  AgentAutoContinueSettings,
   AgentBackupModelSettings,
   AgentBuiltinMemorySettings,
+  AgentCompactionSizeSettings,
   AgentDefaultsOverview,
   AgentEmailSendSettings,
   AgentFastModeSettings,
@@ -72,8 +76,10 @@ import type {
   AgentPlanCardSettings,
   SetAgentDefaultChoiceInput,
   UpdateAgentAdminSettingsInput,
+  UpdateAgentAutoContinueInput,
   UpdateAgentBackupModelsInput,
   UpdateAgentBuiltinMemoryInput,
+  UpdateAgentCompactionSizeInput,
   UpdateAgentDefaultsInput,
   UpdateAgentEmailSendInput,
   UpdateAgentFastModeInput,
@@ -225,6 +231,7 @@ import type {
   NavigationSwipeDirection,
   ProviderRuntimeSnapshot,
   RendererTimingReport,
+  SavedAccountsState,
   SaveSetupInput,
   SentMessageStats,
   SetAnalyticsPreferenceInput,
@@ -430,7 +437,9 @@ import type {
 import type {
   BrowserTakeoverPage,
   DynamicIslandAction,
+  DynamicIslandDragPhase,
   DynamicIslandGeometry,
+  DynamicIslandLayout,
   DynamicIslandPreference,
   DynamicIslandPresentation,
   DynamicIslandPublishWake,
@@ -905,6 +914,7 @@ import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
+import type { StudioAppInput, StudioAppResult } from "./studio-apps";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { BrowserSiteDataClear } from "./team-protocol/browser-site-data-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
@@ -1158,9 +1168,14 @@ export const IPC_ENDPOINTS = {
   gameStudio: {
     history: scopedRequest<StudioHistoryInput, StudioHistoryResult>()("game-studio:history"),
     share: scopedRequest<StudioShareInput, StudioShareResult>()("game-studio:share"),
+    app: scopedRequest<StudioAppInput, StudioAppResult>()("game-studio:app"),
+    capture: request<StudioCaptureArea, Uint8Array>()("game-studio:capture"),
     engine: request<undefined, GameEngineStatus>()("game-studio:engine"),
     build: request<{ agentId: string }, void>()("game-studio:build"),
     saveApp: request<{ agentId: string }, SaveGameAppResult>()("game-studio:save-app"),
+    exportWeb: request<{ agentId: string }, SaveGameAppResult>()("game-studio:export-web"),
+    exportRemoteWeb: request<StudioRemoteExportInput, SaveGameAppResult>()("game-studio:export-remote-web"),
+    openExport: request<{ agentId: string }, void>()("game-studio:open-export"),
     engineStatus: event<GameEngineStatus>()("game-studio:engine-status"),
     openWindow: request<ChatWindowTarget, void>()("game-studio:open-window"),
     closeWindow: request<ChatWindowTarget, void>()("game-studio:close-window"),
@@ -1179,6 +1194,8 @@ export const IPC_ENDPOINTS = {
     presentation: event<DynamicIslandPresentation>()("dynamic-island:presentation"),
     preference: event<DynamicIslandPreference>()("dynamic-island:preference"),
     geometry: event<DynamicIslandGeometry>()("dynamic-island:geometry"),
+    getLayout: request<undefined, DynamicIslandLayout>()("dynamic-island:get-layout"),
+    layout: event<DynamicIslandLayout>()("dynamic-island:layout"),
     getBuiltInDisplayGeometry: request<undefined, DynamicIslandGeometry>()(
       "dynamic-island:get-built-in-display-geometry",
     ),
@@ -1188,6 +1205,7 @@ export const IPC_ENDPOINTS = {
     openBrowserTakeover: request<BrowserTakeoverPage, void>()("dynamic-island:open-browser-takeover"),
     setInteractive: request<SetDynamicIslandInteractiveInput, void>()("dynamic-island:set-interactive"),
     setInputRegion: request<AgentDockInputRect[], void>()("dynamic-island:set-input-region"),
+    drag: request<DynamicIslandDragPhase, void>()("dynamic-island:drag"),
     setXWayland: request<SetAgentDockXWaylandInput, void>()("dynamic-island:set-xwayland"),
   },
   browserDock: {
@@ -1899,6 +1917,11 @@ export const IPC_ENDPOINTS = {
     cancelAccountDeletion: request<undefined, AccountDeletionStatus>()("auth:cancel-account-deletion"),
     revokeMobileConnectedDevice: request<string, void>()("auth:revoke-mobile-connected-device"),
     logout: request<undefined, CentralAuthState>()("auth:logout"),
+    getAccounts: request<undefined, SavedAccountsState>()("auth:get-accounts"),
+    confirmAccount: request<string, boolean>()("auth:confirm-account"),
+    switchAccount: request<string, void>()("auth:switch-account"),
+    startAddingAccount: request<undefined, void>()("auth:start-adding-account"),
+    cancelAddingAccount: request<undefined, void>()("auth:cancel-adding-account"),
     openCompanySignIn: request<undefined, CentralAuthState>()("auth:open-company-sign-in"),
     openHumanCheck: request<undefined, boolean>()("auth:open-human-check"),
     getCompanySignIn: request<string, CompanySignInSettings>()("auth:company-sign-in:get"),
@@ -1922,6 +1945,7 @@ export const IPC_ENDPOINTS = {
     ),
     unsnoozeExtensionSignIn: request<undefined, void>()("auth:unsnooze-extension-sign-in"),
     event: event<CentralAuthState>()("auth:event"),
+    accountsChanged: event<SavedAccountsState>()("auth:accounts-changed"),
     ownerTransfersChanged: event<undefined>()("auth:owner-transfers-changed"),
     extensionSignInRequestsChanged: event<undefined>()("auth:extension-sign-in-requests-changed"),
   },
@@ -2437,6 +2461,14 @@ export const IPC_ENDPOINTS = {
     getAgentPlanCard: scopedRequest<string, AgentPlanCardSettings>()("agent:admin:get-plan-card"),
     updateAgentPlanCard: scopedRequest<UpdateAgentPlanCardInput, AgentPlanCardSettings>()(
       "agent:admin:update-plan-card",
+    ),
+    getAgentAutoContinue: scopedRequest<string, AgentAutoContinueSettings>()("agent:admin:get-auto-continue"),
+    updateAgentAutoContinue: scopedRequest<UpdateAgentAutoContinueInput, AgentAutoContinueSettings>()(
+      "agent:admin:update-auto-continue",
+    ),
+    getAgentCompactionSize: scopedRequest<string, AgentCompactionSizeSettings>()("agent:admin:get-compaction-size"),
+    updateAgentCompactionSize: scopedRequest<UpdateAgentCompactionSizeInput, AgentCompactionSizeSettings>()(
+      "agent:admin:update-compaction-size",
     ),
     getAgentEmailSend: scopedRequest<string, AgentEmailSendSettings>()("agent:admin:get-email-send"),
     updateAgentEmailSend: scopedRequest<UpdateAgentEmailSendInput, AgentEmailSendSettings>()(

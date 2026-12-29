@@ -58,6 +58,16 @@ export const messages = {
     other:
       "{name} : {count} compétences sont ignorées, car les noms de leurs dossiers sont des chemins complets de l’ordinateur.",
   },
+  "error.import.agentsWithoutItems": {
+    one: "{count} agent n’a ni compétence ni routine dans l’export ({names}). S’il en avait, refaites l’export et importez plutôt ce nouveau fichier. Chaque import ajoute une nouvelle copie d’un agent.",
+    other:
+      "{count} agents n’ont ni compétence ni routine dans l’export ({names}). S’ils en avaient, refaites l’export et importez plutôt ce nouveau fichier. Chaque import ajoute une nouvelle copie d’un agent.",
+  },
+  "error.import.unlistedSkillsSkipped": {
+    one: "{count} compétence est ignorée, car l’export ne la mentionne pas dans sa liste (agents : {names}). Pour l’obtenir, refaites l’export et importez plutôt ce nouveau fichier.",
+    other:
+      "{count} compétences sont ignorées, car l’export ne les mentionne pas dans sa liste (agents : {names}). Pour les obtenir, refaites l’export et importez plutôt ce nouveau fichier.",
+  },
   "error.import.onlyFullPaths":
     "Tous les noms de fichiers de l’export sont des chemins complets de l’ordinateur, donc rien ne peut être importé. Refaites l’export avec l’agent d’export OpenBot.",
   "error.import.transferChannelThreadsLeftOut":
@@ -76,6 +86,7 @@ export const messages = {
     "{name} : le serveur a déjà la compétence « {skill} », l’agent utilise donc celle-ci. Demandez à un administrateur de la mettre à jour.",
   "error.import.skillRenamed":
     "{name} : le nom de la compétence « {skill} » est trop proche de celui d’une autre compétence, elle est donc enregistrée sous « {renamed} ».",
+  "error.import.hermesSkillSkipped": "{name} : la compétence « {skill} » est ignorée. {reason}",
   "error.import.transferRemoteTooLarge":
     "Un fichier de transfert pour un serveur rejoint doit faire moins de 100 Mo. Désactivez les fichiers des espaces de travail ou exportez moins d’agents.",
   "error.import.transferNotFile": "Ce fichier n’est pas un fichier de transfert OpenBot.",

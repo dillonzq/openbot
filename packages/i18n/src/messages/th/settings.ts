@@ -387,6 +387,9 @@ export const messages = {
     "แสดงโลโก้ OpenBot และคำทักทายเมื่อไม่มีสถานะที่ทำงานอยู่ บนจอที่มีรอยบาก เลื่อนตัวชี้ไปที่รอยบากเพื่อดู",
   "settings.notch.displays.title": "แสดงบนจอเพิ่มเติม",
   "settings.notch.displays.description": "แสดง Dynamic Island บนจอภายนอกที่เชื่อมต่อ",
+  "settings.notch.position.title": "ตำแหน่ง",
+  "settings.notch.position.description": "ลาก Island ไปวางไว้ที่ใดก็ได้บนหน้าจอ",
+  "settings.notch.position.reset": "รีเซ็ต",
   "settings.notch.haptics.title": "การตอบสนองแบบสัมผัส",
   "settings.notch.haptics.description": "ใช้แทร็คแพด Force Touch เพื่อยืนยันการโต้ตอบกับ Dynamic Island",
   "settings.notch.servers.title": "เซิร์ฟเวอร์",
@@ -1052,7 +1055,8 @@ export const messages = {
   "settings.voice.languages.description":
     "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ เสียงสดของ Codex จะคาดว่าได้ยินภาษาเหล่านี้ด้วย",
   "settings.voice.languages.edit": "แก้ไขภาษาที่ต้องการ",
-  "settings.voice.languages.dialogDescription": "OpenBot แนะนำโมเดลเสียงพูดที่รู้จักภาษาเหล่านี้ดีที่สุด",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot แนะนำโมเดลเสียงพูดที่รู้จักภาษาเหล่านี้ดีที่สุด เสียงสดของ Codex จะคาดว่าได้ยินภาษาเหล่านี้ด้วย",
   "settings.voice.languages.search": "ค้นหาภาษา",
   "settings.voice.languages.chosen": "ภาษาของคุณ",
   "settings.voice.languages.all": "ทุกภาษา",

@@ -321,6 +321,10 @@ export const messages = {
   "error.backend.agentWaitLimit":
     "이 에이전트에는 이미 대기가 {count}개 열려 있어요. 다른 대기를 열기 전에 openbot.close_wait로 대기 하나를 닫으세요.",
   "error.backend.agentWaitGone": "이 대기는 열려 있지 않아요. 에이전트가 닫았거나 누군가 취소했어요.",
+  "error.backend.agentWaitOtherAgent":
+    "이 대기는 열려 있지만 다른 에이전트의 것이에요. 닫으려면 agentId {agentId}로 openbot.close_wait를 다시 호출하세요.",
+  "error.backend.agentWaitUnknown":
+    "이 ID의 열린 대기가 없어요. 이미 닫혔거나 ID가 잘못됐어요. 결과에 열린 대기 목록이 있어요.",
   "error.backend.agentWaitNoRequest": "대기를 이어가려면 메시지가 필요한데, 이 턴에는 메시지가 없어요.",
   "error.backend.agentWaitOwnChatOnly":
     "대기는 자신의 채팅이나 사이드 스레드에서 열 수 있어요. 채널이나 메시징 대화에서는 대기할 수 없어요.",
@@ -361,6 +365,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "먼저 OpenBot 계정에 로그인하세요. Google 로그인을 완료하려면 이 계정이 필요해요.",
   "error.backend.googleSignInUnavailable": "OpenBot이 Google 로그인을 완료하지 못했어요. 나중에 다시 시도하세요.",
+  "error.backend.googleSignInHostRemoved":
+    "이 OpenBot이 계정에서 삭제되어 Google 로그인을 완료할 수 없어요. 계속하려면 다시 연결하세요.",
+  "error.backend.googleSignInOtherAccount":
+    "이 OpenBot은 다른 OpenBot 계정의 것이에요. Google 앱을 연결하려면 그 계정으로 로그인하세요.",
+  "error.backend.googleSignInServerDeleted":
+    "이 컴퓨터의 로컬 서버가 삭제되어 Google 로그인을 완료할 수 없어요. 계속하려면 서버를 복원하세요.",
   "error.backend.googleMcpDailyLimit":
     "{service}이(가) 이 Google 계정의 오늘 OpenBot 한도에 도달했어요. 내일 다시 사용할 수 있어요.",
   "error.backend.googleMcpLimited": "Google이 {service} 사용을 잠시 제한했어요. 나중에 다시 시도하세요.",
@@ -627,8 +637,12 @@ export const messages = {
     "저장하지 않은 변경사항이 있어 페이지가 그대로 열려 있어요. 저장하거나, 탭을 닫아 변경사항을 버리세요.",
   "error.backend.browserLowMemory":
     "이 서버의 메모리가 부족해서 브라우저에서 탭을 더 열 수 없어요. 탭을 닫거나 다른 에이전트가 끝날 때까지 기다리세요.",
+  "error.backend.browserLowMemoryComputer":
+    "이 컴퓨터의 메모리가 부족해서 브라우저에서 탭을 더 열 수 없어요. 탭을 닫거나 다른 에이전트가 끝날 때까지 기다리세요.",
   "error.backend.browserNoMemory":
     "이 서버의 메모리가 거의 없어서 지금은 브라우저에서 탭을 열 수 없어요. 다른 에이전트가 끝난 뒤 다시 시도하세요.",
+  "error.backend.browserNoMemoryComputer":
+    "이 컴퓨터의 메모리가 거의 없어서 지금은 브라우저에서 탭을 열 수 없어요. 다른 에이전트가 끝난 뒤 다시 시도하세요.",
   "error.backend.browserProcessLimit":
     "브라우저가 이 페이지를 실행하지 못했어요. 이 서버가 프로세스 및 스레드 한도({limit}개)에 도달했기 때문일 수 있어요. 서버 소유자에게 컨테이너의 프로세스 한도 등 이 한도를 늘려 달라고 요청한 다음 OpenBot을 다시 시작하세요. {detail}",
   "error.backend.browserOpenFailed": "{url}을(를) 열 수 없어요: {reason}",
@@ -646,6 +660,7 @@ export const messages = {
   "error.backend.authDigitsRange": "인증 코드는 4~12자리여야 해요.",
   "error.backend.authExpired": "인증 요청이 만료되었어요.",
   "error.backend.authDigitsRequired": "요청된 자릿수만큼 숫자를 입력하세요.",
+  "error.backend.authCodeRequired": "전체 코드를 입력하세요.",
   "error.backend.browserViewProtected": "인증 중에는 브라우저 보기가 보호돼요.",
   "error.backend.browserPreviewPageChanged": "미리보기 중에 브라우저 페이지가 바뀌었어요. 다시 시도해 주세요.",
   "error.backend.browserInputProtected": "인증 중에는 브라우저 입력이 보호돼요.",

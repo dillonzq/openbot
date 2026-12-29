@@ -443,6 +443,9 @@ export const messages = {
     "Mostra il logo e il saluto di OpenBot quando nessuno stato è attivo. Su un display con notch, porta il puntatore sul notch per vederli.",
   "settings.notch.displays.title": "Mostra sui display aggiuntivi",
   "settings.notch.displays.description": "Mostra la Dynamic Island sui display esterni collegati.",
+  "settings.notch.position.title": "Posizione",
+  "settings.notch.position.description": "Trascina l’isola in qualsiasi punto dello schermo.",
+  "settings.notch.position.reset": "Ripristina",
   "settings.notch.haptics.title": "Risposta tattile",
   "settings.notch.haptics.description": "Il trackpad Force Touch conferma le interazioni con la Dynamic Island.",
   "settings.notch.servers.title": "Server",
@@ -1110,7 +1113,7 @@ export const messages = {
     "I modelli che conoscono bene queste lingue compaiono per primi, come suggeriti. Anche la voce dal vivo di Codex si aspetta di sentire queste lingue.",
   "settings.voice.languages.edit": "Modifica lingue preferite",
   "settings.voice.languages.dialogDescription":
-    "OpenBot suggerisce i modelli vocali che conoscono meglio queste lingue.",
+    "OpenBot suggerisce i modelli vocali che conoscono meglio queste lingue. Anche la voce dal vivo di Codex si aspetta di sentire queste lingue.",
   "settings.voice.languages.search": "Cerca lingue",
   "settings.voice.languages.chosen": "Le tue lingue",
   "settings.voice.languages.all": "Tutte le lingue",

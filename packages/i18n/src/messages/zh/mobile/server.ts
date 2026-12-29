@@ -12,7 +12,6 @@ export const messages = {
     "已关联的服务器上的助手可以使用对方服务器的所有 MCP 工具。不需要密钥、邀请或公网地址。两台服务器都必须安装该更新。",
   "mobile.server.incomingMcp.linkServer": "关联服务器",
   "mobile.server.incomingMcp.linked": "已关联",
-  "mobile.server.incomingMcp.waiting": "将在 {name} 上线后关联",
   "mobile.server.incomingMcp.partial": "未在 {name} 上关联",
   "mobile.server.incomingMcp.linkAgain": "重新关联",
   "mobile.server.incomingMcp.asleep": "休眠中",
@@ -1985,6 +1984,8 @@ export const messages = {
   "mobile.server.planLimits.notReported": "无用量数据",
   "mobile.server.planLimits.readFailed": "无法读取用量",
   "mobile.server.planLimits.sameAccount": "与 {name} 是同一账户",
+  "mobile.server.planLimits.accountsLeftOut":
+    "其他人也可以打开此聊天，因此这里没有显示部分账户。智能体列表上方的“套餐用量上限”会显示你可以查看的所有账户。",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "上限",
   "mobile.server.planLimits.window.weekly": "按周",

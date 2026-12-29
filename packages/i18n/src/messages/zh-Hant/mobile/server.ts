@@ -13,7 +13,6 @@ export const messages = {
     "已關聯的伺服器上的助手可以使用對方伺服器的所有 MCP 工具。不需要金鑰、邀請或公網地址。兩台伺服器都必須安裝該更新。",
   "mobile.server.incomingMcp.linkServer": "關聯伺服器",
   "mobile.server.incomingMcp.linked": "已關聯",
-  "mobile.server.incomingMcp.waiting": "將在 {name} 上線後關聯",
   "mobile.server.incomingMcp.partial": "未在 {name} 上關聯",
   "mobile.server.incomingMcp.linkAgain": "重新關聯",
   "mobile.server.incomingMcp.asleep": "休眠中",
@@ -1988,6 +1987,8 @@ export const messages = {
   "mobile.server.planLimits.notReported": "無用量資料",
   "mobile.server.planLimits.readFailed": "無法讀取用量",
   "mobile.server.planLimits.sameAccount": "與 {name} 是同一帳戶",
+  "mobile.server.planLimits.accountsLeftOut":
+    "其他人也可以開啟此聊天，因此這裡沒有顯示部分帳戶。智慧體清單上方的「方案用量上限」會顯示你可以檢視的所有帳戶。",
   "mobile.server.planLimits.more": "+{number}",
   "mobile.server.planLimits.window.limit": "上限",
   "mobile.server.planLimits.window.weekly": "按周",

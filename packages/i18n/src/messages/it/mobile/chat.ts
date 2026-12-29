@@ -234,6 +234,8 @@ export const messages = {
   "mobile.chat.attachment.nameTooLong": "Scegli un file con un nome meno lungo.",
   "mobile.chat.attachment.damaged": "L’allegato è danneggiato. Selezionalo di nuovo.",
   "mobile.chat.attachment.tooLarge": "{name} supera i {limit}.",
+  "mobile.chat.attachment.totalTooLarge":
+    "Su questo telefono i file di un messaggio possono occupare {limit} in totale. Invia gli altri in un nuovo messaggio.",
   "mobile.chat.attachment.cameraPermission":
     "Consenti l’accesso alla fotocamera in Impostazioni per scattare una foto.",
   "mobile.chat.attachment.cameraUnavailable": "Questo dispositivo non ha una fotocamera.",
@@ -582,6 +584,11 @@ export const messages = {
   "mobile.chat.outbox.expired": "Questo messaggio ha atteso più di 24 ore. Inviarlo ora?",
   "mobile.chat.outbox.sendNow": "Invia ora",
   "mobile.chat.outbox.cancelSend": "Non inviarlo",
+  "mobile.chat.outbox.cancelTitle": "Non inviare questo messaggio?",
+  "mobile.chat.outbox.cancelBody":
+    "Il messaggio e i suoi file vengono eliminati da questo telefono. I messaggi che lo attendono possono poi essere inviati.",
+  "mobile.chat.outbox.cancelUnconfirmedBody":
+    "Il server potrebbe avere già questo messaggio. Viene rimosso solo da questo telefono. I messaggi che lo attendono possono poi essere inviati.",
   "mobile.chat.outbox.menuHint": "Mostra le opzioni di questo messaggio.",
   "mobile.chat.outbox.unconfirmed":
     "Non confermato. Controlla la chat, poi tieni premuto il messaggio per modificarlo o annullarlo.",
@@ -597,6 +604,7 @@ export const messages = {
   "mobile.chat.reply.to": "Risposta a: {text}",
   "mobile.chat.reply.attachment": "Allegato",
   "mobile.chat.reply.unavailable": "Il messaggio non è disponibile",
+  "mobile.chat.reply.showOriginal": "Mostra il messaggio originale",
   "mobile.chat.reply.stillWorking": "Ci sta ancora lavorando",
   "mobile.chat.question.inputRequired": "Serve un input. {question}",
   "mobile.chat.activity.waitingForAnswer": "In attesa di una tua risposta",
@@ -705,6 +713,10 @@ export const messages = {
   "mobile.chat.queue.repliesEnded": "Richieste terminate",
   "mobile.chat.queue.providerRestart": "In attesa del riavvio di {provider}",
   "mobile.chat.queue.signIn": "In attesa dell’accesso a {provider}",
+  "mobile.chat.queue.serverBusy": "In attesa di memoria libera sull’host",
+  "mobile.chat.queue.turnLimit": "In attesa di un thread libero sull’host",
+  "mobile.chat.queue.agentBusy": "In attesa di altro lavoro di questo agente",
+  "mobile.chat.queue.oneTurn": "In attesa dell’altro turno dell’agente",
   "mobile.chat.queue.usageLimit": "Limite di utilizzo raggiunto",
   "mobile.chat.queue.usageLimitResets": "Limite di utilizzo raggiunto · Si azzera il {time}",
   "mobile.chat.providerSignIn.title": "{provider} non ha eseguito l’accesso",

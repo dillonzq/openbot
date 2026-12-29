@@ -190,7 +190,8 @@ accepts the first signed update.
 find one remaining OpenBot process, the installer does not stop it, and the update fails with
 "Failed to uninstall old application files"
 ([electron-builder#10454](https://github.com/electron-userland/electron-builder/issues/10454)). When you upgrade
-electron-builder, keep this patch until the new version has the fix. Then delete it.
+electron-builder, keep this part until the new version has the fix. Always keep the parts that call
+`customAppCannotBeClosed` and `customAfterStartApp`: electron-builder has no such hooks.
 
 `patches/electron-updater@6.8.11.patch` changes how a Linux AppImage update replaces the AppImage
 (`AppImageUpdater.doInstall`). electron-updater 6.8 deletes the AppImage first and then moves the
@@ -216,7 +217,18 @@ the `InstallLocation` registry value: the template declares `$installationDir` a
 copy shows "Install failed" with Restart, from the install record `update-install.json` (macOS and
 Windows). An automatic install does not try that version again, also when it is a required update:
 the restored copy would otherwise close and open again at each failed attempt. Restart in the app,
-or a newer version, installs it.
+or a newer version, installs it. After the second failed install of the same version, the copy shows
+Download in place of Restart, and Download opens the download page.
+
+An automatic update installs silently, so nobody can answer a message. The messages about a failed
+uninstall and about free space then close by themselves. When the update stops because a program in
+the installation folder does not close, the `customAppCannotBeClosed` hook starts the earlier OpenBot.
+In a visible update, the messages wait for a click.
+
+The installer opens OpenBot through Windows Explorer. When Explorer does not answer in 30 seconds, the
+installer starts `OpenBot.exe` directly (`openBotStartWhenShellFails`), after a failed and after a
+successful update. The hooks are in `build/installer.nsh`, and `patches/app-builder-lib@26.18.0.patch`
+calls them.
 
 The `InstallLocation` registry value can have no backslash after the drive letter, such as
 `D:OpenBot`. The `/D=` option accepts that value, and Git Bash removes the backslash of
@@ -843,7 +855,8 @@ It logs in to Azure, then signs a throwaway executable once immediately and once
 the delay between login and signing in a release build. It uploads and publishes nothing. Run it once
 after a change to the Azure setup or to `electron-builder.windows-signing.yml`, before the next tag.
 
-Installed OpenBot builds check for updates shortly after launch and roughly every hour (60 minutes ±25%). A new version
+Installed OpenBot builds check for updates shortly after launch and roughly every hour (60 minutes ±25%). After a
+failed check, a build checks one more time after 2 to 4 minutes, unless GitHub answered with HTTP 429. A new version
 goes to a part of the installs first (see [Staged rollout](#staged-rollout)). New versions
 download automatically while **Automatically download updates** is on, which is the default and is
 persisted per user in `openbot-update-preference-v1.json`; with the setting off, a download starts
@@ -953,7 +966,8 @@ later release keeps its stage. No check gets a paused release (0%). A member of 
 not see the rolling-out text, because `host-update-v1` has no field for it. `UpdateService` does this through the `isUserWithinRollout` test of electron-updater.
 
 The publish job writes the percentage into the four manifests before it uploads them, with
-`scripts/update-rollout.ts`. The default is 10. To use a different first percentage, set the
+`scripts/update-rollout.ts`. `scripts/first-rollout-percentage.ts` selects it: 10, or more for
+[a patch over a paused release](#ship-a-patch-over-a-paused-release). To use a different first percentage, set the
 `RELEASE_STAGING_PERCENTAGE` repository variable to a whole number from 0 to 100 before you push the
 tag. 100 releases to all installs at once. The `Validate release tag` job stops the run when the
 value is not valid. The manifests are not in a `SHA256SUMS` file or in an attestation, so the
@@ -962,21 +976,33 @@ such as the SHA-512 or the size of a file.
 
 ### Release to all installs
 
+A release goes to 10%, 20%, 50% and then 100% of the installs (`scripts/rollout-steps.ts`).
+
+| Step | Earliest decision | Who raises it |
+| --- | --- | --- |
+| 10% | about 6 hours after the release | The scheduled check raises it to 20% |
+| 20% | about 4 hours after the raise to 20% | The scheduled check raises it to 50% |
+| 50% | about 4 hours after the raise to 50% | A person raises it to 100% |
+
 1. Push the tag. The release goes to 10% of the installs.
-2. Wait for the decision in the private release regression Discord channel. It comes about 6 hours
-   after the release:
-   - **GO**: read the in-app bug reports that the message lists. When none of them is a serious
-     regression, release to all installs with the command in the message:
+2. Read the messages in the private release regression Discord channel. Each step gives one decision:
+   - **GO** at 10% or 20%: the check raises the release. No action is necessary. The message lists the
+     in-app bug reports. They do not stop the raise, also with the `regression` label. When one of them
+     is a serious regression, [pause](#pause-a-release) the release with the command in the message.
+   - **GO** at 50%: read the bug reports. When none of them is a serious regression, release to all
+     installs with the command in the message:
 
      ```sh
      gh workflow run release-rollout.yml --ref main -f tag=vX.Y.Z -f percentage=100
      ```
 
-   - **HOLD**: do not raise the percentage. Find the cause, then [pause](#pause-a-release) the
-     release or [ship a patch](#ship-a-patch-over-a-paused-release).
+   - **HOLD**: the release stays at its percentage. Find the cause, then [pause](#pause-a-release) the
+     release or [ship a patch](#ship-a-patch-over-a-paused-release). After a HOLD, a later GO in the same
+     step does not raise the release: a person decides.
 
-There is no 50% step. The check measures the computers that updated in the first 2 hours, so a
-second step gives no new data. Add `-f dry-run=true` to see the change in the run summary and upload
+A person can raise a release sooner with `release-rollout.yml`. The check then measures the new step.
+The check never raises a paused release, and it stops when the percentage changed after it read it
+(the `expected` input). Add `-f dry-run=true` to see the change in the run summary and upload
 nothing. [Release health after publishing](#release-health-after-publishing) says how the decision
 is made.
 
@@ -1010,10 +1036,13 @@ asks for the check. A pause does not stop these:
 ### Ship a patch over a paused release
 
 Merge the fix to `main` and publish vX.Y.(Z+1) as usual. The patch becomes the latest release and
-starts at `RELEASE_STAGING_PERCENTAGE`. The same installs are first, so the installs that got the
-paused release get the patch first, while its percentage is not less than the highest percentage
-of the paused release. electron-updater reads only the latest release, so the paused release goes
-to no other install. Do not raise the paused release again.
+starts at the highest percentage that the paused release had, at least 10% and at most 50%. The same
+installs are first, so the installs that got the paused release get the patch. When the paused release
+was at 100%, the patch starts at 50%: raise it to 100% when it is safe. The name of the
+publish job in `release.yml` (`Publish vX.Y.Z to N%`) gives the first percentage of the paused
+release, and the names of the `release-rollout.yml` runs give the later ones.
+`RELEASE_STAGING_PERCENTAGE` replaces this value. electron-updater reads only the latest release, so
+the paused release goes to no other install. Do not raise the paused release again.
 
 To stop a bad release on each path at once, before the patch is ready, make the previous release
 the latest one:
@@ -1043,7 +1072,7 @@ all servers get a new release in about 6 hours, and a pause does not stop them.
 
 ### Notes
 
-- A re-run of the publish job writes `RELEASE_STAGING_PERCENTAGE` again. After a re-run, set the
+- A re-run of the publish job writes the first percentage again. After a re-run, set the
   percentage again with `release-rollout.yml`.
 - `gh release upload --clobber` deletes each manifest and then uploads it again. A check in that
   short time gets no manifest. Settings > Updates can then show a check error until the next check.
@@ -1120,9 +1149,11 @@ service routes. Use it on a pull request that changes the extension.
 
 ## Release health after publishing
 
-`scripts/release-health.ts` decides if a staged release can go from 10% to 100%.
-`.github/workflows/release-health.yml` runs it two times each hour in the first 24 hours of the newest
-release and posts each GO or HOLD once to the private release regression Discord channel. To run it by
+`scripts/release-health.ts` decides if a staged release can go to the next [rollout step](#release-to-all-installs).
+`.github/workflows/release-health.yml` runs it two times each hour in the first 48 hours of the newest
+release, posts each GO or HOLD once to the private release regression Discord channel, and starts
+`release-rollout.yml` for a raise to 20% or 50%. When a raise does not work, it posts one notice and
+tries again at each check. To run it by
 hand, use the read-only ClickHouse access of the `openpanel` skill
 (`.agents/skills/openpanel/SKILL.md`):
 
@@ -1134,15 +1165,21 @@ GH_TOKEN="$(gh auth token)" ./node_modules/.bin/dotenvx run -q -f apps/auth-api/
 
 | Decision | Exit code | Meaning |
 | --- | --- | --- |
-| GO | 0 | No signal is clearly worse. Read the bug reports, then go to 100% |
+| GO | 0 | No signal is clearly worse. The release can go to the next step |
 | HOLD | 1 | A signal is clearly worse, or too few computers got the release. Do not raise |
-| WAIT | 3 | The 6 hours are not over, or there are too few computers. It shows the time of the next decision |
+| WAIT | 3 | The time of the step is not over, or there are too few computers. It shows the time of the next decision |
 
-**What it compares.** The computers that updated to the release in its first 2 hours, each followed for
-4 hours, against the same group of the last 5 releases together. New installs do not count. A computer
-whose first start crashed before it could report counts from its crash report. The group
-is fixed, so a later run gives the same answer, and a rollout that goes faster does not change it. A
+**What it compares.** The computers that updated to the release in the first 2 hours of the step, against
+the computers that updated to each of the last 5 releases in its first 2 hours, together. Each computer is
+followed for 4 hours at the first step and for 2 hours at a later step, the same in both groups. A step
+starts when the release is published or when `latest.yml` gets a new percentage. New installs do not
+count. A computer
+whose first start crashed before it could report counts from its crash report. The group of a step
+is fixed, so a later run gives the same answer. A
 release that a newer one replaced in less than 6 hours is not in the comparison.
+
+A replay of 9 raises from 0.93.0 to 0.96.8 with 2 hours of follow time gave GO each time, with 1,837 to
+7,416 desktop computers in the first 2 hours.
 
 | Signal | What it finds | Smallest rise that can hold |
 | --- | --- | --- |
@@ -1159,10 +1196,10 @@ share with a z of 3.09 or more. At least 5 computers must have the problem. Unti
 comparison sent the event, so the check says nothing about window crashes.
 
 **Too few computers.** A decision needs 1,000 desktop computers, and 300 of them with a turn. When there
-are fewer, the group grows to the first 4 and then the first 6 hours, and the decision moves to 8 and
-then 10 hours after the release. If there are still too few, the decision is HOLD: a release that
+are fewer, the group grows to the first 4 and then the first 6 hours of the step, and the decision moves
+2 and then 4 hours later. If there are still too few, the decision is HOLD: a release that
 computers do not reach can be broken in a way that sends nothing. If more than half of at least 20
-update installs have no new start, the decision is HOLD from 2 hours after the release.
+update installs have no new start, the decision is HOLD from 2 hours after the start of the step.
 
 **What it cannot find.** A replay of the 14 releases from 0.83.0 to 0.95.0 gave GO for each one, also for
 0.93.0, which had a window crash loop: `system_window_gone` did not exist then. In a simulation, a release with no change got HOLD in about 1% of the runs, a desktop crash share 2 times

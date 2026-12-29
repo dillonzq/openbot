@@ -306,6 +306,8 @@ export const messages = {
   "mobile.chat.attachment.nameTooLong": "Wybierz plik o krótszej nazwie.",
   "mobile.chat.attachment.damaged": "Załącznik jest uszkodzony. Wybierz go ponownie.",
   "mobile.chat.attachment.tooLarge": "{name} ma ponad {limit}.",
+  "mobile.chat.attachment.totalTooLarge":
+    "Na tym telefonie pliki w jednej wiadomości mogą mieć łącznie {limit}. Wyślij pozostałe w nowej wiadomości.",
   "mobile.chat.attachment.cameraPermission": "Zezwól na dostęp do aparatu w Ustawieniach, aby zrobić zdjęcie.",
   "mobile.chat.attachment.cameraUnavailable": "To urządzenie nie ma aparatu.",
   "mobile.chat.attachment.photoNotLoaded":
@@ -690,6 +692,11 @@ export const messages = {
   "mobile.chat.outbox.expired": "Ta wiadomość czekała ponad 24 godziny. Wysłać ją teraz?",
   "mobile.chat.outbox.sendNow": "Wyślij teraz",
   "mobile.chat.outbox.cancelSend": "Nie wysyłaj",
+  "mobile.chat.outbox.cancelTitle": "Nie wysyłać tej wiadomości?",
+  "mobile.chat.outbox.cancelBody":
+    "Wiadomość i jej pliki zostaną usunięte z tego telefonu. Potem będzie można wysłać wiadomości, które na nią czekają.",
+  "mobile.chat.outbox.cancelUnconfirmedBody":
+    "Serwer może już mieć tę wiadomość. Zostanie usunięta tylko z tego telefonu. Potem będzie można wysłać wiadomości, które na nią czekają.",
   "mobile.chat.outbox.menuHint": "Pokazuje opcje tej wiadomości.",
   "mobile.chat.outbox.unconfirmed":
     "Niepotwierdzona. Sprawdź czat, a potem przytrzymaj wiadomość, aby ją edytować lub anulować.",
@@ -705,6 +712,7 @@ export const messages = {
   "mobile.chat.reply.to": "Odpowiedź na: {text}",
   "mobile.chat.reply.attachment": "Załącznik",
   "mobile.chat.reply.unavailable": "Wiadomość niedostępna",
+  "mobile.chat.reply.showOriginal": "Pokaż oryginalną wiadomość",
   "mobile.chat.reply.stillWorking": "Nadal nad tym pracuje",
   "mobile.chat.question.inputRequired": "Wymagana odpowiedź. {question}",
   "mobile.chat.activity.waitingForAnswer": "Czeka na twoją odpowiedź",
@@ -822,6 +830,10 @@ export const messages = {
   "mobile.chat.queue.repliesEnded": "Prośby zakończone",
   "mobile.chat.queue.providerRestart": "Oczekiwanie na ponowne uruchomienie {provider}",
   "mobile.chat.queue.signIn": "Oczekiwanie na zalogowanie do {provider}",
+  "mobile.chat.queue.serverBusy": "Oczekiwanie na wolną pamięć na hoście",
+  "mobile.chat.queue.turnLimit": "Oczekiwanie na wolny wątek na hoście",
+  "mobile.chat.queue.agentBusy": "Oczekiwanie na inną pracę tego agenta",
+  "mobile.chat.queue.oneTurn": "Oczekiwanie na inną turę agenta",
   "mobile.chat.queue.usageLimit": "Osiągnięto limit użycia",
   "mobile.chat.queue.usageLimitResets": "Osiągnięto limit użycia · Reset {time}",
   "mobile.chat.providerSignIn.title": "{provider} nie jest zalogowany",

@@ -261,6 +261,7 @@ try {
     );
     return agent.id;
   });
+  let showsPreview = false;
   const forwarders = createRendererForwarders({
     getMainWindow: () => mainWindow,
     getSecondaryWindows: () => [],
@@ -273,7 +274,7 @@ try {
     getTranslate: () => english,
     getFormat: () => createFormat("en"),
     desktopNotificationsEnabled: () => true,
-    notificationPreviewEnabled: () => false,
+    notificationPreviewEnabled: () => showsPreview,
     ownAgentNotificationLevels: () => ownLevels,
     ownNotificationRules: () => ownRules,
   });
@@ -338,6 +339,32 @@ try {
     assert.deepEqual(remindersOpened, [{ serverId: LOCAL_SERVER_ID }]);
     return { chat: opened.slice(opens), reminders: remindersOpened };
   });
+
+  await step(
+    "A message that the agent wrote on its own shows its short text, or no text without previews",
+    async () => {
+      await setLevel("all");
+      const from = shown.length;
+      const summary = "I wrote an opening message for Atlas.";
+      const notify = async () => {
+        const notice = new Promise<void>((resolve) => {
+          onShown = resolve;
+        });
+        forwarders.notifyAgentMessage(LOCAL_SERVER_ID, finished, summary);
+        await notice;
+        onShown = undefined;
+      };
+      await notify();
+      showsPreview = true;
+      try {
+        await notify();
+      } finally {
+        showsPreview = false;
+      }
+      assert.deepEqual(shownSince(from), [english("notification.finished"), summary]);
+      return { bodies: shownSince(from) };
+    },
+  );
 
   await step("A private follow-up in the active app shows one notice with only the server ID", async () => {
     const from = shown.length;
@@ -638,6 +665,35 @@ try {
       english("notification.failed"),
     ]);
     return { shown: shownSince(from) };
+  });
+
+  await step("Failed channel work uses the rule of its channel on the computer (#39644)", async () => {
+    const failure: AgentEvent = { ...finished, status: "failed" };
+    const allowed = (rules: NotificationRules, channelWork = true) =>
+      desktopRulesAgentEventLevel(failure, localServer(), true, rules, {
+        now: Date.now(),
+        channelId: "channel-1",
+        channelWork,
+      }) !== null;
+    const phoneOnly = putNotificationException(savedRules(), {
+      ...notificationException("channel", "channel-1", "default"),
+      devices: { computer: false, phone: true },
+    });
+    const result = {
+      allKinds: allowed(savedRules()),
+      phoneOnly: allowed(phoneOnly),
+      withoutFailed: allowed(savedRules(withoutKind("failed"))),
+      withoutChannel: allowed(savedRules(withoutKind("channel"))),
+      ownChat: allowed(savedRules(withoutKind("channel")), false),
+    };
+    assert.deepEqual(result, {
+      allKinds: true,
+      phoneOnly: false,
+      withoutFailed: true,
+      withoutChannel: false,
+      ownChat: true,
+    });
+    return result;
   });
 
   await step("Saved rules decide the desktop notification of a workflow", async () => {

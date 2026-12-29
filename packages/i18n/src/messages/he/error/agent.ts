@@ -170,6 +170,8 @@ export const messages = {
     "תוכנה אחרת עדיין משתמשת בתיקייה של הסוכן הזה, למשל תוכנה שהסוכן הפעיל. יש לסגור את התוכנה הזו או להפעיל מחדש את המחשב שהסוכן הזה פועל בו, ואז למחוק את הסוכן שוב.",
   "error.agent.deleteFolderNoPermission":
     "ל-OpenBot אין הרשאה להסיר חלק מהקבצים בתיקייה של הסוכן הזה. יש לבקש ממנהל המחשב שהסוכן הזה פועל בו להסיר אותם, ואז למחוק את הסוכן שוב.",
+  "error.agent.deleteFolderPartlyRefused":
+    "ל-OpenBot אין הרשאה להסיר חלק מהקבצים בתיקייה של הסוכן הזה. הסוכן לא נמחק, אבל ייתכן שחלק מהקבצים שלו כבר הוסרו. יש לבקש ממנהל המחשב שהסוכן הזה פועל בו להסיר את שאר הקבצים, ואז למחוק את הסוכן שוב.",
   "error.agent.deletedFolderHeld":
     "תוכנה אחרת עדיין משתמשת בתיקייה של סוכן שנמחק. סגרו את התוכנה הזו ו-OpenBot יסיר את התיקייה בעצמו.",
   "error.agent.deletedFolderRefused":
@@ -231,6 +233,8 @@ export const messages = {
   "error.agent.automationPayloadTooLong": "המטען ארוך מ-{limit} תווים.",
   "error.agent.automationRateLimited":
     "סקריפטים מקומיים הריצו את השגרות של הסוכן הזה {limit} פעמים בשעה האחרונה. יש לנסות שוב מאוחר יותר.",
+  "error.agent.workspaceOnlyNeedsMac":
+    "אצל הספק הזה, „סביבת עבודה בלבד” זמין רק ב-macOS. יש לבחור „לשאול קודם” או „גישה מלאה” בהגדרות הסוכן.",
   "error.agent.workspaceOnlyMacOnly":
     "מצב סביבת עבודה בלבד זמין לספק הזה רק ב-macOS. יש לבחור גישה מלאה בהגדרות הסוכן.",
   "error.agent.lowMemory":

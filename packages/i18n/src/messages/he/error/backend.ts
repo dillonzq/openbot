@@ -306,6 +306,10 @@ export const messages = {
   "error.backend.agentWaitLimit":
     "לסוכן הזה כבר יש {count} המתנות פתוחות. יש לסגור המתנה עם openbot.close_wait לפני שפותחים אחרת.",
   "error.backend.agentWaitGone": "ההמתנה הזו אינה פתוחה. הסוכן סגר אותה, או שמישהו ביטל אותה.",
+  "error.backend.agentWaitOtherAgent":
+    "ההמתנה הזו פתוחה, אבל היא שייכת לסוכן אחר. כדי לסגור אותה, יש לקרוא שוב ל-openbot.close_wait עם agentId {agentId}.",
+  "error.backend.agentWaitUnknown":
+    "אין המתנה פתוחה עם המזהה הזה. ההמתנה כבר נסגרה, או שהמזהה שגוי. התוצאה כוללת את ההמתנות הפתוחות.",
   "error.backend.agentWaitNoRequest": "המתנה צריכה הודעה כדי להמשיך. לתור הזה אין הודעה.",
   "error.backend.agentWaitOwnChatOnly":
     "יש לפתוח המתנה בצ'אט שלך או בשרשור צדדי. שיחת ערוץ או הודעות אינה יכולה להמתין.",
@@ -344,6 +348,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "יש להתחבר קודם לחשבון OpenBot. OpenBot צריך אותו כדי להשלים התחברות עם Google.",
   "error.backend.googleSignInUnavailable": "OpenBot לא הצליח להשלים את ההתחברות עם Google. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleSignInHostRemoved":
+    "ה-OpenBot הזה הוסר מהחשבון שלך, ולכן הוא לא יכול להשלים התחברות עם Google. יש לחבר אותו שוב כדי להמשיך.",
+  "error.backend.googleSignInOtherAccount":
+    "ה-OpenBot הזה שייך לחשבון OpenBot אחר. יש להתחבר עם החשבון הזה כדי לחבר את אפליקציות Google.",
+  "error.backend.googleSignInServerDeleted":
+    "השרת המקומי במחשב הזה נמחק, ולכן הוא לא יכול להשלים התחברות עם Google. יש לשחזר את השרת כדי להמשיך.",
   "error.backend.googleMcpDailyLimit":
     "{service} הגיע למגבלה היומית של OpenBot עבור חשבון Google הזה. השירות יפעל שוב מחר.",
   "error.backend.googleMcpLimited": "Google הגבילה את השימוש ב-{service} לעת עתה. יש לנסות שוב מאוחר יותר.",
@@ -605,8 +615,12 @@ export const messages = {
     "הדף נשאר פתוח כי יש בו שינויים שלא נשמרו. אפשר לשמור אותם, או לסגור את הלשונית כדי לוותר עליהם.",
   "error.backend.browserLowMemory":
     "בשרת הזה נותר מעט זיכרון, ולכן הדפדפן אינו יכול לפתוח לשונית נוספת. יש לסגור לשונית או להמתין לסיום העבודה של סוכנים אחרים.",
+  "error.backend.browserLowMemoryComputer":
+    "במחשב הזה נותר מעט זיכרון, ולכן הדפדפן אינו יכול לפתוח לשונית נוספת. יש לסגור לשונית או להמתין לסיום העבודה של סוכנים אחרים.",
   "error.backend.browserNoMemory":
     "הזיכרון בשרת הזה כמעט נגמר, ולכן הדפדפן אינו יכול לפתוח לשונית כרגע. יש להמתין לסיום העבודה של סוכנים אחרים ולנסות שוב.",
+  "error.backend.browserNoMemoryComputer":
+    "הזיכרון במחשב הזה כמעט נגמר, ולכן הדפדפן אינו יכול לפתוח לשונית כרגע. יש להמתין לסיום העבודה של סוכנים אחרים ולנסות שוב.",
   "error.backend.browserProcessLimit":
     "הדפדפן לא הצליח להריץ את הדף הזה, כנראה כי השרת הזה הגיע למגבלה של {limit} תהליכים ותהליכונים. יש לבקש מבעל השרת להגדיל את המגבלה, למשל את מגבלת התהליכים של הקונטיינר שלו, ולאחר מכן להפעיל מחדש את OpenBot. {detail}",
   "error.backend.browserOpenFailed": "לא ניתן לפתוח את {url}: {reason}",
@@ -623,6 +637,7 @@ export const messages = {
   "error.backend.authDigitsRange": "קודי אימות דורשים 4–12 ספרות.",
   "error.backend.authExpired": "תוקף בקשת האימות פג.",
   "error.backend.authDigitsRequired": "יש להזין את מספר הספרות המבוקש.",
+  "error.backend.authCodeRequired": "יש להזין את הקוד המלא.",
   "error.backend.browserViewProtected": "תצוגת הדפדפן מוגנת בזמן אימות.",
   "error.backend.browserPreviewPageChanged": "דף הדפדפן השתנה במהלך התצוגה המקדימה. יש לנסות שוב.",
   "error.backend.browserInputProtected": "קלט הדפדפן מוגן בזמן אימות.",

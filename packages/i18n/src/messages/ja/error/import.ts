@@ -54,6 +54,14 @@ export const messages = {
   "error.import.fullPathSkillsSkipped": {
     other: "{name}：フォルダー名がコンピューターの完全なパスのため、{count} 個のスキルを除外しました。",
   },
+  "error.import.agentsWithoutItems": {
+    other:
+      "エクスポート内でスキルもルーティンもないエージェントが {count} 個あります（{names}）。元はあった場合は、もう一度エクスポートして、代わりにそのファイルをインポートしてください。インポートするたびに、エージェントの新しいコピーが追加されます。",
+  },
+  "error.import.unlistedSkillsSkipped": {
+    other:
+      "エクスポートの一覧にないため、{count} 個のスキルを除外しました（エージェント：{names}）。追加するには、もう一度エクスポートして、代わりにそのファイルをインポートしてください。",
+  },
   "error.import.onlyFullPaths":
     "エクスポート内のすべてのファイル名がコンピューターの完全なパスのため、何もインポートできません。OpenBot のエクスポートエージェントでもう一度エクスポートしてください。",
   "error.import.transferChannelThreadsLeftOut": "{name} のスレッドは移行されません。メインチャットだけが移行されます。",
@@ -71,6 +79,7 @@ export const messages = {
     "{name}: サーバーにはすでにスキル「{skill}」があるため、エージェントはそのスキルを使います。更新は管理者に依頼してください。",
   "error.import.skillRenamed":
     "{name}: スキル「{skill}」の名前は別のスキルの名前に似すぎているため、「{renamed}」として保存されます。",
+  "error.import.hermesSkillSkipped": "{name}: スキル「{skill}」はスキップされます。{reason}",
   "error.import.transferRemoteTooLarge":
     "参加しているサーバーの移行ファイルは 100 MB 未満である必要があります。ワークスペースのファイルをオフにするか、エクスポートするエージェントを減らしてください。",
   "error.import.transferNotFile": "このファイルは OpenBot の移行ファイルではありません。",

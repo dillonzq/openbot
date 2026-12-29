@@ -347,6 +347,10 @@ export const messages = {
     "Deze agent heeft al {count} open wachtpunten. Sluit een wachtpunt met openbot.close_wait voordat je een nieuw opent.",
   "error.backend.agentWaitGone":
     "Dit wachtpunt is niet open. De agent heeft het gesloten, of iemand heeft het geannuleerd.",
+  "error.backend.agentWaitOtherAgent":
+    "Dit wachtpunt is open, maar het hoort bij een andere agent. Roep openbot.close_wait opnieuw aan met agentId {agentId} om het te sluiten.",
+  "error.backend.agentWaitUnknown":
+    "Geen open wachtpunt heeft deze id. Het wachtpunt is al gesloten, of de id is onjuist. Het resultaat bevat de open wachtpunten.",
   "error.backend.agentWaitNoRequest":
     "Een wachtpunt heeft een bericht nodig om verder te gaan. Deze beurt heeft geen bericht.",
   "error.backend.agentWaitOwnChatOnly":
@@ -391,6 +395,12 @@ export const messages = {
     "Meld je eerst aan bij je OpenBot-account. OpenBot heeft het nodig om een Google-aanmelding te voltooien.",
   "error.backend.googleSignInUnavailable":
     "OpenBot kon de Google-aanmelding niet voltooien. Probeer het later opnieuw.",
+  "error.backend.googleSignInHostRemoved":
+    "Deze OpenBot is uit je account verwijderd, dus hij kan geen Google-aanmelding voltooien. Verbind hem opnieuw om door te gaan.",
+  "error.backend.googleSignInOtherAccount":
+    "Deze OpenBot hoort bij een ander OpenBot-account. Meld je aan met dat account om Google-apps te verbinden.",
+  "error.backend.googleSignInServerDeleted":
+    "De lokale server op deze computer is verwijderd, dus hij kan geen Google-aanmelding voltooien. Herstel de server om door te gaan.",
   "error.backend.googleMcpDailyLimit":
     "{service} heeft de OpenBot-limiet van vandaag voor dit Google-account bereikt. Morgen werkt het weer.",
   "error.backend.googleMcpLimited":
@@ -670,8 +680,12 @@ export const messages = {
     "De pagina bleef open: er zijn niet-opgeslagen wijzigingen. Sla ze op of sluit het tabblad om ze te verwijderen.",
   "error.backend.browserLowMemory":
     "Deze server heeft weinig geheugen, dus de browser kan geen tabblad meer openen. Sluit een tabblad, of wacht tot andere agents klaar zijn.",
+  "error.backend.browserLowMemoryComputer":
+    "Deze computer heeft weinig geheugen, dus de browser kan geen tabblad meer openen. Sluit een tabblad, of wacht tot andere agents klaar zijn.",
   "error.backend.browserNoMemory":
     "Deze server heeft bijna geen geheugen meer, dus de browser kan nu geen tabblad openen. Wacht tot andere agents klaar zijn en probeer het dan opnieuw.",
+  "error.backend.browserNoMemoryComputer":
+    "Deze computer heeft bijna geen geheugen meer, dus de browser kan nu geen tabblad openen. Wacht tot andere agents klaar zijn en probeer het dan opnieuw.",
   "error.backend.browserProcessLimit":
     "De browser kon deze pagina niet uitvoeren, waarschijnlijk omdat deze server zijn limiet van {limit} processen en threads heeft bereikt. Vraag de eigenaar van de server om die limiet te verhogen, bijvoorbeeld de proceslimiet van de container, en start OpenBot daarna opnieuw. {detail}",
   "error.backend.browserOpenFailed": "Kan {url} niet openen: {reason}",
@@ -691,6 +705,7 @@ export const messages = {
   "error.backend.authDigitsRange": "Verificatiecodes moeten 4–12 cijfers hebben.",
   "error.backend.authExpired": "Het verificatieverzoek is verlopen.",
   "error.backend.authDigitsRequired": "Voer het gevraagde aantal cijfers in.",
+  "error.backend.authCodeRequired": "Voer de volledige code in.",
   "error.backend.browserViewProtected": "De browserweergave is beveiligd tijdens de verificatie.",
   "error.backend.browserPreviewPageChanged":
     "De browserpagina is gewijzigd tijdens de voorvertoning. Probeer het opnieuw.",

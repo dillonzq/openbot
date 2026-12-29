@@ -48,6 +48,7 @@
     "./request-reminders": "./src/request-reminders.ts",
     "./channel-notifications": "./src/channel-notifications.ts",
     "./channel-limit-waits": "./src/channel-limit-waits.ts",
+    "./model-after-other-work": "./src/model-after-other-work.ts",
     "./webrtc-framing": "./src/webrtc-framing.ts",
     "./webrtc-packet-text": "./src/webrtc-packet-text.ts",
     "./browser-view": "./src/browser-view.ts",
@@ -62,6 +63,7 @@
     "./meet-transcript": "./src/meet-transcript.ts",
     "./conversation-visibility": "./src/conversation-visibility.ts",
     "./agent-message-text": "./src/agent-message-text.ts",
+    "./backup-model-copies": "./src/backup-model-copies.ts",
     "./base64": "./src/base64.ts",
     "./instance-transfer-copy": "./src/instance-transfer-copy.ts",
     "./dynamic-island-coordinator": "./src/dynamic-island-coordinator.ts",
@@ -79,7 +81,8 @@
     "./email-decoding": "./src/email-decoding.ts",
     "./email-host-calls": "./src/email-host-calls.ts",
     "./email-senders": "./src/email-senders.ts",
-    "./email-server-draft": "./src/email-server-draft.ts"
+    "./email-server-draft": "./src/email-server-draft.ts",
+    "./email-tag-order": "./src/email-tag-order.ts"
   },
   "scripts": {
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"

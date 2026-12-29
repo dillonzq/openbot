@@ -11,9 +11,11 @@ import {
   decodeAddedAgent,
   decodeAgentAccessSnapshot,
   decodeAgentAdminSettings,
+  decodeAgentAutoContinueSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBrowserProfile,
   decodeAgentBuiltinMemorySettings,
+  decodeAgentCompactionSizeSettings,
   decodeAgentDefaultsOverview,
   decodeAgentEmailSendSettings,
   decodeAgentExclusionChangeFromMain,
@@ -223,6 +225,7 @@ import {
 } from "./agent-dock-decoding";
 import { decodeAgentSyncChangedEvent, decodeScopedAgentEvent } from "./agent-event-decoding";
 import {
+  decodeAccountConfirmed,
   decodeAccountDeletionStatus,
   decodeAccountSessions,
   decodeAgentDefaults,
@@ -304,6 +307,7 @@ import {
   decodeRemoteDesktopTestFromMain,
   decodeRemoteNetworkRouteState,
   decodeRemoteSessionReusePreference,
+  decodeSavedAccountsState,
   decodeSentMessageStats,
   decodeServerClaim,
   decodeSetupAgents,
@@ -401,6 +405,7 @@ import {
 import {
   decodeDynamicIslandAction,
   decodeDynamicIslandGeometry,
+  decodeDynamicIslandLayout,
   decodeDynamicIslandPreference,
   decodeDynamicIslandPresentation,
   decodeDynamicIslandPublishWakeToken,
@@ -434,6 +439,8 @@ import {
   decodeGameEngineStatus,
   decodeGameFullScreen,
   decodeSaveGameApp,
+  decodeStudioApp,
+  decodeStudioCapture,
   decodeStudioHistory,
   decodeStudioShare,
 } from "./game-studio-decoding";
@@ -681,7 +688,7 @@ async function importFiles(files: File[]): Promise<void> {
   const fitting = named.filter(fits);
   const tooLarge = named.filter((file) => !fits(file));
   const overLimit =
-    files.length > INPUT_LIMITS.attachments ||
+    files.length > INPUT_LIMITS.messageAttachments ||
     fitting.reduce((sum, { file }) => sum + file.size, 0) > ATTACHMENT_LIMITS.totalBytes;
   if (overLimit) {
     await runAttachmentImport(crypto.randomUUID(), serverId, named, false);
@@ -1101,9 +1108,14 @@ const openbotApi: OpenBotDesktopApi = {
   gameStudio: bridgeGroup(IPC_ENDPOINTS.gameStudio, {
     history: decodeStudioHistory,
     share: decodeStudioShare,
+    app: decodeStudioApp,
+    capture: decodeStudioCapture,
     engine: decodeGameEngineStatus,
     build: decodeVoid,
     saveApp: decodeSaveGameApp,
+    exportWeb: decodeSaveGameApp,
+    exportRemoteWeb: decodeSaveGameApp,
+    openExport: decodeVoid,
     engineStatus: decodeGameEngineStatus,
     openWindow: decodeVoid,
     closeWindow: decodeVoid,
@@ -1122,6 +1134,8 @@ const openbotApi: OpenBotDesktopApi = {
     preference: decodeDynamicIslandPreference,
     presentation: decodeDynamicIslandPresentation,
     geometry: decodeDynamicIslandGeometry,
+    getLayout: decodeDynamicIslandLayout,
+    layout: decodeDynamicIslandLayout,
     getBuiltInDisplayGeometry: decodeDynamicIslandGeometry,
     performAction: decodeVoid,
     performHaptic: decodeVoid,
@@ -1129,6 +1143,7 @@ const openbotApi: OpenBotDesktopApi = {
     openBrowserTakeover: decodeVoid,
     setInteractive: decodeVoid,
     setInputRegion: decodeVoid,
+    drag: decodeVoid,
     setXWayland: decodeVoid,
   }),
   computerUse: bridgeGroup(IPC_ENDPOINTS.computerUse, {
@@ -1334,6 +1349,11 @@ const openbotApi: OpenBotDesktopApi = {
     cancelAccountDeletion: decodeAccountDeletionStatus,
     revokeMobileConnectedDevice: decodeVoid,
     logout: decodeCentralAuthState,
+    getAccounts: decodeSavedAccountsState,
+    confirmAccount: decodeAccountConfirmed,
+    switchAccount: decodeVoid,
+    startAddingAccount: decodeVoid,
+    cancelAddingAccount: decodeVoid,
     openCompanySignIn: decodeCentralAuthState,
     openHumanCheck: decodeHumanCheckPassed,
     getCompanySignIn: decodeCompanySignInSettings,
@@ -1351,6 +1371,7 @@ const openbotApi: OpenBotDesktopApi = {
     denyExtensionSignInRequest: decodeExtensionSignInDenial,
     unsnoozeExtensionSignIn: decodeVoid,
     event: decodeCentralAuthState,
+    accountsChanged: decodeSavedAccountsState,
     ownerTransfersChanged: decodeVoid,
     extensionSignInRequestsChanged: decodeVoid,
   }),
@@ -1881,6 +1902,10 @@ const openbotApi: OpenBotDesktopApi = {
       unpublishAgentTemplate: decodeVoid,
       getAgentPlanCard: decodeAgentPlanCardSettings,
       updateAgentPlanCard: decodeAgentPlanCardSettings,
+      getAgentAutoContinue: decodeAgentAutoContinueSettings,
+      updateAgentAutoContinue: decodeAgentAutoContinueSettings,
+      getAgentCompactionSize: decodeAgentCompactionSizeSettings,
+      updateAgentCompactionSize: decodeAgentCompactionSizeSettings,
       getAgentEmailSend: decodeAgentEmailSendSettings,
       updateAgentEmailSend: decodeAgentEmailSendSettings,
       getAgentBuiltinMemory: decodeAgentBuiltinMemorySettings,

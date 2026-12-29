@@ -554,6 +554,7 @@ const MAXIMUM_EXPIRATION_TIMER_MILLISECONDS = 24 * 60 * 60_000;
 const INGRESS_RATE_FACTOR = 10;
 const HOST_RATE_FACTOR = 10;
 const ENDED_SESSION_MEMORY_SECONDS = 24 * 60 * 60;
+const LONG_REPLAY_PRUNE_INTERVAL_SECONDS = 60;
 const SLACK_TEAM_RATE_FACTOR = 2;
 const WEBHOOK_WAKE_RATE_FACTOR = 1 / 10;
 const WEBHOOK_WAKE_TOTAL_RATE_FACTOR = 1;
@@ -618,11 +619,14 @@ export class SignalService {
   #discordMembership: DiscordMembership | null = null;
   readonly #pendingDeliveries = new Map<string, PendingDelivery>();
   readonly #pendingDeliveriesByHost = new Map<string, { count: number; bytes: number }>();
+  readonly #pendingDeliveriesBySocket = new Map<string, Set<string>>();
   readonly #watchRelays = new Map<string, string>();
   readonly #pendingWatchRequests = new Map<string, PendingWatchRequest>();
   readonly #pendingWatchByHost = new Map<string, number>();
+  readonly #pendingWatchBySocket = new Map<string, Set<string>>();
   readonly #pendingMcpRequests = new Map<string, PendingMcpRequest>();
   readonly #pendingMcpByHost = new Map<string, number>();
+  readonly #pendingMcpBySocket = new Map<string, Set<string>>();
   readonly #utf8Decoder = new TextDecoder();
   #mcpBufferedBytes = 0;
   readonly #hostWaker: HostWaker | null;
@@ -652,6 +656,7 @@ export class SignalService {
   #draining = false;
   #lastRatePruneAt = 0;
   #lastReplayPruneAt = 0;
+  #lastLongReplayPruneAt = 0;
   #drain: SignalDrain | null = null;
   readonly #metrics: SignalMetrics = {
     acceptedConnections: 0,
@@ -1180,14 +1185,17 @@ export class SignalService {
         const calls = this.#telegramCalls.get(socket.id);
         this.#telegramCalls.delete(socket.id);
         if (calls) yield* Fiber.interruptAll([...calls]);
-        for (const [requestId, pending] of [...this.#pendingDeliveries]) {
-          if (pending.socketId === socket.id) this.#settleDelivery(requestId, null);
+        const pendingDeliveries = this.#pendingDeliveriesBySocket.get(socket.id);
+        if (pendingDeliveries) {
+          for (const requestId of [...pendingDeliveries]) this.#settleDelivery(requestId, null);
         }
-        for (const [requestId, pending] of [...this.#pendingWatchRequests]) {
-          if (pending.socketId === socket.id) this.#settleWatch(requestId, "closed");
+        const pendingWatches = this.#pendingWatchBySocket.get(socket.id);
+        if (pendingWatches) {
+          for (const requestId of [...pendingWatches]) this.#settleWatch(requestId, "closed");
         }
-        for (const [requestId, pending] of [...this.#pendingMcpRequests]) {
-          if (pending.socketId === socket.id) this.#settleMcp(requestId, MCP_HOST_OFFLINE);
+        const pendingMcp = this.#pendingMcpBySocket.get(socket.id);
+        if (pendingMcp) {
+          for (const requestId of [...pendingMcp]) this.#settleMcp(requestId, MCP_HOST_OFFLINE);
         }
         if (this.#watchRelays.get(peer.claims.hostId) === socket.id) {
           this.#watchRelays.delete(peer.claims.hostId);
@@ -1638,6 +1646,7 @@ export class SignalService {
         resolve: (answer) => resume(Effect.succeed(answer)),
       });
       this.#pendingMcpByHost.set(hostId, (this.#pendingMcpByHost.get(hostId) ?? 0) + 1);
+      addToIndex(this.#pendingMcpBySocket, ingress.socket.id, requestId);
       this.#send(ingress.socket, {
         type: "mcp-delivery",
         version: 1,
@@ -1677,6 +1686,7 @@ export class SignalService {
     const pending = this.#pendingMcpRequests.get(requestId);
     if (!pending) return undefined;
     this.#pendingMcpRequests.delete(requestId);
+    removeFromIndex(this.#pendingMcpBySocket, pending.socketId, requestId);
     const remaining = (this.#pendingMcpByHost.get(pending.hostId) ?? 1) - 1;
     if (remaining > 0) this.#pendingMcpByHost.set(pending.hostId, remaining);
     else this.#pendingMcpByHost.delete(pending.hostId);
@@ -1772,6 +1782,7 @@ export class SignalService {
         resolve: (result) => resume(Effect.succeed(result)),
       });
       this.#pendingWatchByHost.set(claims.hostId, (this.#pendingWatchByHost.get(claims.hostId) ?? 0) + 1);
+      addToIndex(this.#pendingWatchBySocket, ingress.socket.id, requestId);
       this.#send(ingress.socket, {
         type: "watch-delivery",
         version: 1,
@@ -1821,6 +1832,7 @@ export class SignalService {
     const pending = this.#pendingWatchRequests.get(requestId);
     if (!pending) return undefined;
     this.#pendingWatchRequests.delete(requestId);
+    removeFromIndex(this.#pendingWatchBySocket, pending.socketId, requestId);
     const remaining = (this.#pendingWatchByHost.get(pending.hostId) ?? 1) - 1;
     if (remaining > 0) this.#pendingWatchByHost.set(pending.hostId, remaining);
     else this.#pendingWatchByHost.delete(pending.hostId);
@@ -1862,6 +1874,7 @@ export class SignalService {
           );
           timer.unref?.();
           this.#pendingDeliveries.set(requestId, { kind, socketId: ingress.socket.id, hostId, bytes, timer, resolve });
+          addToIndex(this.#pendingDeliveriesBySocket, ingress.socket.id, requestId);
           const current = this.#pendingDeliveriesByHost.get(hostId);
           if (current) {
             current.count += 1;
@@ -2232,6 +2245,7 @@ export class SignalService {
     const pending = this.#pendingDeliveries.get(requestId);
     if (!pending) return undefined;
     this.#pendingDeliveries.delete(requestId);
+    removeFromIndex(this.#pendingDeliveriesBySocket, pending.socketId, requestId);
     const current = this.#pendingDeliveriesByHost.get(pending.hostId);
     if (current) {
       current.count -= 1;
@@ -3293,6 +3307,7 @@ export class SignalService {
     issuedAt: number,
     nowSeconds = Math.floor(Date.now() / 1_000),
   ): boolean {
+    if (this.#revokedMemberships.size === 0) return false;
     const revokedAt = this.#revokedMemberships.get(membershipKey(hostId, membershipId));
     return revokedAt !== undefined && issuedAt <= revokedAt && revokedAt + ENDED_SESSION_MEMORY_SECONDS > nowSeconds;
   }
@@ -3304,12 +3319,21 @@ export class SignalService {
 
   #pruneReplayCacheEachSecond(nowSeconds = Math.floor(Date.now() / 1_000)): void {
     if (nowSeconds <= this.#lastReplayPruneAt) return;
-    this.#pruneReplayCache(nowSeconds);
+    this.#lastReplayPruneAt = nowSeconds;
+    for (const [jti, expiresAt] of this.#usedTicketIds) if (expiresAt <= nowSeconds) this.#usedTicketIds.delete(jti);
+    if (nowSeconds - this.#lastLongReplayPruneAt >= LONG_REPLAY_PRUNE_INTERVAL_SECONDS) {
+      this.#pruneLongReplayMaps(nowSeconds);
+    }
   }
 
   #pruneReplayCache(nowSeconds = Math.floor(Date.now() / 1_000)): void {
     this.#lastReplayPruneAt = nowSeconds;
     for (const [jti, expiresAt] of this.#usedTicketIds) if (expiresAt <= nowSeconds) this.#usedTicketIds.delete(jti);
+    this.#pruneLongReplayMaps(nowSeconds);
+  }
+
+  #pruneLongReplayMaps(nowSeconds: number): void {
+    this.#lastLongReplayPruneAt = nowSeconds;
     for (const [sessionId, expiresAt] of this.#revokedSessions) {
       if (expiresAt <= nowSeconds) this.#revokedSessions.delete(sessionId);
     }

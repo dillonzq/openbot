@@ -31,6 +31,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import crossSpawn from "cross-spawn";
 import { Effect, Exit, Result, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
+import { forgetWindowsRegistryPath } from "./cli";
 import { causeHelpers } from "./effect-boundary";
 import { asksForApproval } from "./mcp-approval-relay";
 import {
@@ -107,6 +108,7 @@ export const inspectMcpServer = Effect.fnUntraced(function* (
   onRefusedAccount?: (token: string) => void,
 ) {
   clearMcpCommandCache();
+  forgetWindowsRegistryPath();
   forgetLearnedServers();
   return yield* Effect.acquireUseRelease(
     Effect.sync(() => (config.transport === "http" ? (oauth?.signIn(config.url) ?? null) : null)),
@@ -680,12 +682,14 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
   onChallenge: (challenge: McpChallenge) => void,
   checkTool?: McpToolRule,
   onAnswer?: (answer: McpSignInAnswer) => void,
+  onMoved?: () => void,
 ) {
+  const page = checkTool ? CHECKED_TOOLS_PAGE : LISTED_TOOLS_PAGE;
   return yield* countOverEffect(timeoutMs, () => {
     const client = new Client(PROBE_CLIENT_INFO, { capabilities: {} });
-    const transport = createTransport(server, signIn, onChallenge, onAnswer);
+    const transport = createTransport(server, signIn, onChallenge, onAnswer, onMoved);
     const lister: ProbeClient = {
-      listTools: (params, options) => client.request({ method: "tools/list", params }, LISTED_TOOLS_PAGE, options),
+      listTools: (params, options) => client.request({ method: "tools/list", params }, page, options),
       close: () => client.close(),
     };
     return { client: lister, transport, connect: (signal) => client.connect(transport, { signal }), checkTool };
@@ -696,6 +700,11 @@ const LISTED_TOOLS_PAGE = z.object({
   tools: z.array(
     z.object({ name: z.string(), description: z.string().nullish(), inputSchema: z.unknown().optional() }),
   ),
+  nextCursor: z.string().optional(),
+});
+
+const CHECKED_TOOLS_PAGE = z.object({
+  tools: z.array(z.looseObject({ name: z.string() })),
   nextCursor: z.string().optional(),
 });
 
@@ -728,7 +737,7 @@ interface ProbeClient {
     params: { cursor: string } | undefined,
     options: { signal: AbortSignal },
   ): Promise<{
-    tools: ReadonlyArray<{ name: string; description?: string | null | undefined; inputSchema?: unknown }>;
+    tools: ReadonlyArray<{ name: string; description?: unknown; inputSchema?: unknown }>;
     nextCursor?: string | undefined;
   }>;
   close(): Promise<void>;
@@ -948,7 +957,11 @@ class TailedStdioTransport implements Transport {
   }
 }
 
-export type McpToolRule = (name: string, inputSchema: unknown) => "unsupported_schema" | "unsupported_tool_name" | null;
+export type McpToolRule = (
+  name: string,
+  inputSchema: unknown,
+  tool?: unknown,
+) => "unsupported_schema" | "unsupported_tool_name" | null;
 
 interface UnsupportedMcpTool {
   reason: NonNullable<ReturnType<McpToolRule>>;
@@ -966,8 +979,11 @@ export const findUnsupportedMcpTool = Effect.fn("McpProbe.findUnsupportedTool")(
   server: ResolvedMcpServer,
   timeoutMs: number,
   checkTool: McpToolRule,
+  onMoved?: () => void,
 ) {
-  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}, checkTool));
+  const listed = yield* Effect.result(
+    connectAndCountEffect(server, timeoutMs, null, () => {}, checkTool, undefined, onMoved),
+  );
   return Result.isSuccess(listed) ? listed.success.unsupported : undefined;
 });
 
@@ -1005,7 +1021,7 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, check
     for (const tool of page.tools) {
       if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, MCP_PROBE_TOOL_NAME_LENGTH));
       toolDigests.push(sha256(sortedKeysJson([tool.name, tool.description ?? null, tool.inputSchema ?? null])));
-      const reason = checkTool?.(tool.name, tool.inputSchema);
+      const reason = checkTool?.(tool.name, tool.inputSchema, tool);
       if (reason) return listed(count, { reason, detail: tool.name.slice(0, MCP_PROBE_TOOL_NAME_LENGTH) });
     }
     count += page.tools.length;
@@ -1042,6 +1058,7 @@ function createTransport(
   signIn: McpSignIn | null,
   onChallenge: (challenge: McpChallenge) => void,
   onAnswer?: (answer: McpSignInAnswer) => void,
+  onMoved?: () => void,
 ): Transport {
   const { config } = server;
   const authProvider = signIn?.provider;
@@ -1049,7 +1066,7 @@ function createTransport(
     const headers = authProvider
       ? Object.fromEntries(config.headers.map(({ key, value }) => [key, value]))
       : mcpHandoffHeaders(server);
-    const transportFetch = challengeRecordingFetch(onChallenge, config, signIn, onAnswer);
+    const transportFetch = challengeRecordingFetch(onChallenge, config, signIn, onAnswer, onMoved);
     return new StreamableHTTPClientTransport(new URL(authProvider ? config.url : handoffUrl(server)), {
       fetch: transportFetch,
       ...(authProvider ? { authProvider } : {}),
@@ -1091,6 +1108,7 @@ function challengeRecordingFetch(
   config: McpServerConfig,
   signIn: McpSignIn | null,
   onAnswer?: (answer: McpSignInAnswer) => void,
+  onMoved?: () => void,
 ): FetchLike {
   const resource = config.url;
   const request = signIn
@@ -1100,6 +1118,7 @@ function challengeRecordingFetch(
   const send = signIn ? signIn.watchRegistration(run) : botProtectionRefusingFetch(run);
   return async (input, init) => {
     const response = await send(input, init);
+    if (response.redirected && new URL(response.url).origin !== new URL(input).origin) onMoved?.();
     const signInCall =
       signIn !== null &&
       init?.method === "POST" &&

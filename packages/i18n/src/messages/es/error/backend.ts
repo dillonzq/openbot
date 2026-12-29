@@ -345,6 +345,10 @@ export const messages = {
   "error.backend.agentWaitLimit":
     "Este agente ya tiene {count} esperas abiertas. Cierra una espera con openbot.close_wait antes de abrir otra.",
   "error.backend.agentWaitGone": "Esta espera no está abierta. El agente la cerró o alguien la canceló.",
+  "error.backend.agentWaitOtherAgent":
+    "Esta espera está abierta, pero pertenece a otro agente. Para cerrarla, llama de nuevo a openbot.close_wait con agentId {agentId}.",
+  "error.backend.agentWaitUnknown":
+    "Ninguna espera abierta tiene este ID. La espera ya está cerrada o el ID es incorrecto. El resultado incluye las esperas abiertas.",
   "error.backend.agentWaitNoRequest":
     "Una espera necesita un mensaje para continuar. Este turno no tiene ningún mensaje.",
   "error.backend.agentWaitOwnChatOnly":
@@ -388,6 +392,12 @@ export const messages = {
     "Primero inicia sesión en tu cuenta de OpenBot. OpenBot la necesita para completar un inicio de sesión con Google.",
   "error.backend.googleSignInUnavailable":
     "OpenBot no pudo completar el inicio de sesión con Google. Inténtalo de nuevo más tarde.",
+  "error.backend.googleSignInHostRemoved":
+    "Este OpenBot se quitó de tu cuenta, así que no puede completar un inicio de sesión con Google. Vuelve a conectarlo para continuar.",
+  "error.backend.googleSignInOtherAccount":
+    "Este OpenBot pertenece a otra cuenta de OpenBot. Inicia sesión con esa cuenta para conectar las apps de Google.",
+  "error.backend.googleSignInServerDeleted":
+    "Se eliminó el servidor local de este equipo, así que no puede completar un inicio de sesión con Google. Restaura el servidor para continuar.",
   "error.backend.googleMcpDailyLimit":
     "{service} alcanzó el límite de hoy de OpenBot para esta cuenta de Google. Volverá a funcionar mañana.",
   "error.backend.googleMcpLimited": "Google limitó el uso de {service} por ahora. Inténtalo de nuevo más tarde.",
@@ -663,8 +673,12 @@ export const messages = {
     "La página sigue abierta: tiene cambios sin guardar. Guárdalos o cierra la pestaña para descartarlos.",
   "error.backend.browserLowMemory":
     "Este servidor tiene poca memoria disponible, por lo que el navegador no puede abrir otra pestaña. Cierra una pestaña o espera a que terminen otros agentes.",
+  "error.backend.browserLowMemoryComputer":
+    "Este equipo tiene poca memoria disponible, por lo que el navegador no puede abrir otra pestaña. Cierra una pestaña o espera a que terminen otros agentes.",
   "error.backend.browserNoMemory":
     "Este servidor casi no tiene memoria libre, por lo que el navegador no puede abrir una pestaña ahora. Espera a que terminen otros agentes y vuelve a intentarlo.",
+  "error.backend.browserNoMemoryComputer":
+    "Este equipo casi no tiene memoria libre, por lo que el navegador no puede abrir una pestaña ahora. Espera a que terminen otros agentes y vuelve a intentarlo.",
   "error.backend.browserProcessLimit":
     "El navegador no pudo ejecutar esta página, probablemente porque este servidor alcanzó su límite de {limit} procesos e hilos. Pide al propietario del servidor que aumente ese límite, por ejemplo el límite de procesos de su contenedor, y luego reinicia OpenBot. {detail}",
   "error.backend.browserOpenFailed": "No se pudo abrir {url}: {reason}",
@@ -684,6 +698,7 @@ export const messages = {
   "error.backend.authDigitsRange": "Los códigos de autenticación requieren entre 4 y 12 dígitos.",
   "error.backend.authExpired": "La solicitud de autenticación caducó.",
   "error.backend.authDigitsRequired": "Introduce el número de dígitos solicitado.",
+  "error.backend.authCodeRequired": "Introduce el código completo.",
   "error.backend.browserViewProtected": "La vista del navegador está protegida durante la autenticación.",
   "error.backend.browserPreviewPageChanged":
     "La página del navegador cambió durante la vista previa. Inténtalo de nuevo.",

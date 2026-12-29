@@ -230,6 +230,8 @@ export const messages = {
   "mobile.chat.attachment.nameTooLong": "이름이 더 짧은 파일을 선택해 주세요.",
   "mobile.chat.attachment.damaged": "첨부 파일이 손상됐어요. 다시 선택해 주세요.",
   "mobile.chat.attachment.tooLarge": "{name} 파일이 {limit}보다 커요.",
+  "mobile.chat.attachment.totalTooLarge":
+    "이 휴대폰에서는 메시지 하나의 파일 크기가 총 {limit}까지 가능해요. 나머지 파일은 새 메시지로 보내 주세요.",
   "mobile.chat.attachment.cameraPermission": "사진을 찍으려면 설정에서 카메라 접근을 허용해 주세요.",
   "mobile.chat.attachment.cameraUnavailable": "이 기기에는 카메라가 없습니다.",
   "mobile.chat.attachment.photoNotLoaded":
@@ -560,6 +562,11 @@ export const messages = {
   "mobile.chat.outbox.expired": "이 메시지는 24시간 넘게 대기했어요. 지금 보낼까요?",
   "mobile.chat.outbox.sendNow": "지금 보내기",
   "mobile.chat.outbox.cancelSend": "보내지 않기",
+  "mobile.chat.outbox.cancelTitle": "이 메시지를 보내지 않을까요?",
+  "mobile.chat.outbox.cancelBody":
+    "메시지와 파일이 이 휴대폰에서 삭제돼요. 그런 다음 이 메시지를 기다리던 메시지를 보낼 수 있어요.",
+  "mobile.chat.outbox.cancelUnconfirmedBody":
+    "서버가 이 메시지를 이미 받았을 수 있어요. 이 휴대폰에서만 삭제돼요. 그런 다음 이 메시지를 기다리던 메시지를 보낼 수 있어요.",
   "mobile.chat.outbox.menuHint": "이 메시지의 옵션을 보여 줘요.",
   "mobile.chat.outbox.unconfirmed": "확인되지 않았어요. 채팅을 확인한 다음 메시지를 길게 눌러 수정하거나 취소하세요.",
   "mobile.chat.outbox.editFailed": "편집할 메시지를 열 수 없어요.",
@@ -573,6 +580,7 @@ export const messages = {
   "mobile.chat.reply.to": "답장 대상: {text}",
   "mobile.chat.reply.attachment": "첨부 파일",
   "mobile.chat.reply.unavailable": "메시지를 사용할 수 없음",
+  "mobile.chat.reply.showOriginal": "원본 메시지 보기",
   "mobile.chat.reply.stillWorking": "아직 작업 중이에요",
   "mobile.chat.question.inputRequired": "입력이 필요해요. {question}",
   "mobile.chat.activity.waitingForAnswer": "답변을 기다리는 중",
@@ -679,6 +687,10 @@ export const messages = {
   "mobile.chat.queue.repliesEnded": "요청이 끝났습니다",
   "mobile.chat.queue.providerRestart": "{provider} 재시작을 기다리는 중",
   "mobile.chat.queue.signIn": "{provider} 로그인을 기다리는 중",
+  "mobile.chat.queue.serverBusy": "호스트의 여유 메모리를 기다리는 중",
+  "mobile.chat.queue.turnLimit": "호스트의 빈 스레드를 기다리는 중",
+  "mobile.chat.queue.agentBusy": "이 에이전트의 다른 작업을 기다리는 중",
+  "mobile.chat.queue.oneTurn": "에이전트의 다른 턴을 기다리는 중",
   "mobile.chat.queue.usageLimit": "사용 한도에 도달했어요",
   "mobile.chat.queue.usageLimitResets": "사용 한도에 도달했어요 · {time} 초기화",
   "mobile.chat.providerSignIn.title": "{provider}에 로그인되어 있지 않습니다",

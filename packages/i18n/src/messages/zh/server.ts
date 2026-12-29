@@ -13,7 +13,6 @@ export const messages = {
   "server.links.pair": "{first} 和 {second}",
   "server.links.linking": "关联中…",
   "server.links.linked": "已关联。双方服务器上的助手都可以使用对方的所有 MCP 工具。",
-  "server.links.waiting": "将在 {name} 上线后关联",
   "server.links.isAsleep": "{name} 正在休眠",
   "server.links.notLinked": "未关联",
   "server.links.switchPair": "关联 {first} 和 {second}",

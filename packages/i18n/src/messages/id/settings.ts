@@ -412,6 +412,9 @@ export const messages = {
     "Tampilkan logo dan sapaan OpenBot saat tidak ada status aktif. Pada layar berponi, arahkan kursor ke poni untuk melihatnya.",
   "settings.notch.displays.title": "Tampilkan di layar tambahan",
   "settings.notch.displays.description": "Tampilkan Dynamic Island di layar eksternal yang terhubung.",
+  "settings.notch.position.title": "Posisi",
+  "settings.notch.position.description": "Seret Dynamic Island ke mana saja di layar.",
+  "settings.notch.position.reset": "Reset",
   "settings.notch.haptics.title": "Umpan balik haptik",
   "settings.notch.haptics.description":
     "Gunakan trackpad Force Touch untuk mengonfirmasi interaksi dengan Dynamic Island.",
@@ -1115,7 +1118,8 @@ export const messages = {
   "settings.voice.languages.description":
     "Model yang menguasai bahasa ini berada di urutan teratas sebagai saran. Suara langsung Codex juga memperkirakan Anda berbicara dalam bahasa ini.",
   "settings.voice.languages.edit": "Edit bahasa pilihan",
-  "settings.voice.languages.dialogDescription": "OpenBot menyarankan model suara yang paling menguasai bahasa ini.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot menyarankan model suara yang paling menguasai bahasa ini. Suara langsung Codex juga memperkirakan Anda berbicara dalam bahasa ini.",
   "settings.voice.languages.search": "Cari bahasa",
   "settings.voice.languages.chosen": "Bahasa Anda",
   "settings.voice.languages.all": "Semua bahasa",

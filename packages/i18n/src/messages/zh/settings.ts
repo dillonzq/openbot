@@ -386,6 +386,9 @@ export const messages = {
     "没有活动状态时，显示 OpenBot 徽标和问候语。在有刘海的显示器上，将指针移到刘海即可看到。",
   "settings.notch.displays.title": "在其他屏幕上也显示",
   "settings.notch.displays.description": "在连接的外部显示器上也显示灵动岛。",
+  "settings.notch.position.title": "位置",
+  "settings.notch.position.description": "可将灵动岛拖动到屏幕上的任意位置。",
+  "settings.notch.position.reset": "重置",
   "settings.notch.haptics.title": "触感反馈",
   "settings.notch.haptics.description": "用 Force Touch 触控板确认灵动岛上的操作。",
   "settings.notch.servers.title": "显示哪些服务器",
@@ -1054,7 +1057,8 @@ export const messages = {
   "settings.voice.languages.description":
     "最擅长这些语言的模型会作为推荐，显示在最前面。Codex 实时语音也会按这些语言来听。",
   "settings.voice.languages.edit": "编辑首选语言",
-  "settings.voice.languages.dialogDescription": "OpenBot 会推荐最擅长这些语言的语音模型。",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot 会推荐最擅长这些语言的语音模型。Codex 实时语音也会按这些语言来听。",
   "settings.voice.languages.search": "搜索语言",
   "settings.voice.languages.chosen": "你的语言",
   "settings.voice.languages.all": "所有语言",

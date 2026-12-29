@@ -310,6 +310,10 @@ export const messages = {
   "error.backend.agentWaitLimit":
     "لدى هذا الوكيل بالفعل {count} انتظارات مفتوحة. أغلق انتظارًا باستخدام openbot.close_wait قبل فتح انتظار آخر.",
   "error.backend.agentWaitGone": "هذا الانتظار غير مفتوح. أغلقه الوكيل، أو ألغاه شخص ما.",
+  "error.backend.agentWaitOtherAgent":
+    "هذا الانتظار مفتوح، لكنه يخص وكيلًا آخر. لإغلاقه، استدعِ openbot.close_wait مرة أخرى مع agentId {agentId}.",
+  "error.backend.agentWaitUnknown":
+    "لا يوجد انتظار مفتوح بهذا المعرّف. أُغلق الانتظار بالفعل، أو أن المعرّف غير صحيح. تعرض النتيجة الانتظارات المفتوحة.",
   "error.backend.agentWaitNoRequest": "يحتاج الانتظار إلى رسالة للمتابعة. لا توجد رسالة في هذا الدور.",
   "error.backend.agentWaitOwnChatOnly":
     "افتح انتظارًا في دردشتك أو في سلسلة جانبية. لا يمكن لمحادثة قناة أو مراسلة أن تنتظر.",
@@ -348,6 +352,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "سجّل الدخول إلى حساب OpenBot أولًا. يحتاج OpenBot إليه لإكمال تسجيل الدخول إلى Google.",
   "error.backend.googleSignInUnavailable": "تعذّر على OpenBot إكمال تسجيل الدخول إلى Google. حاول مرة أخرى لاحقًا.",
+  "error.backend.googleSignInHostRemoved":
+    "أُزيل OpenBot هذا من حسابك، لذا لا يمكنه إكمال تسجيل الدخول إلى Google. أعد توصيله للمتابعة.",
+  "error.backend.googleSignInOtherAccount":
+    "ينتمي OpenBot هذا إلى حساب OpenBot آخر. سجّل الدخول بذلك الحساب لتوصيل تطبيقات Google.",
+  "error.backend.googleSignInServerDeleted":
+    "حُذف الخادم المحلي على هذا الكمبيوتر، لذا لا يمكنه إكمال تسجيل الدخول إلى Google. استعد الخادم للمتابعة.",
   "error.backend.googleMcpDailyLimit": "بلغ {service} الحد اليومي في OpenBot لحساب Google هذا. سيعمل مرة أخرى غدًا.",
   "error.backend.googleMcpLimited": "حدّت Google من استخدام {service} مؤقتًا. حاول مرة أخرى لاحقًا.",
   "error.backend.googleAppsLimitReached":
@@ -612,8 +622,12 @@ export const messages = {
     "بقيت هذه الصفحة مفتوحة لأن فيها تغييرات غير محفوظة. احفظها، أو أغلق علامة التبويب لتجاهلها.",
   "error.backend.browserLowMemory":
     "ذاكرة هذا الخادم منخفضة، لذا لا يمكن للمتصفح فتح علامة تبويب أخرى. أغلق علامة تبويب، أو انتظر حتى ينتهي الوكلاء الآخرون.",
+  "error.backend.browserLowMemoryComputer":
+    "ذاكرة هذا الحاسوب منخفضة، لذا لا يمكن للمتصفح فتح علامة تبويب أخرى. أغلق علامة تبويب، أو انتظر حتى ينتهي الوكلاء الآخرون.",
   "error.backend.browserNoMemory":
     "ذاكرة هذا الخادم شبه ممتلئة، لذا لا يمكن للمتصفح فتح علامة تبويب الآن. انتظر حتى ينتهي الوكلاء الآخرون، ثم حاول مرة أخرى.",
+  "error.backend.browserNoMemoryComputer":
+    "ذاكرة هذا الحاسوب شبه ممتلئة، لذا لا يمكن للمتصفح فتح علامة تبويب الآن. انتظر حتى ينتهي الوكلاء الآخرون، ثم حاول مرة أخرى.",
   "error.backend.browserProcessLimit":
     "تعذّر على المتصفح تشغيل هذه الصفحة، والسبب على الأرجح أن هذا الخادم بلغ حده الأقصى البالغ {limit} من العمليات وسلاسل التنفيذ. اطلب من مالك الخادم رفع هذا الحد، مثل حد العمليات في الحاوية الخاصة به، ثم أعد تشغيل OpenBot. {detail}",
   "error.backend.browserOpenFailed": "تعذّر فتح {url}: {reason}",
@@ -631,6 +645,7 @@ export const messages = {
   "error.backend.authDigitsRange": "تتطلب رموز المصادقة من 4 إلى 12 رقمًا.",
   "error.backend.authExpired": "انتهت صلاحية طلب المصادقة.",
   "error.backend.authDigitsRequired": "أدخل العدد المطلوب من الأرقام.",
+  "error.backend.authCodeRequired": "أدخل الرمز كاملًا.",
   "error.backend.browserViewProtected": "عرض المتصفح محمي أثناء المصادقة.",
   "error.backend.browserPreviewPageChanged": "تغيّرت صفحة المتصفح أثناء المعاينة. حاول مرة أخرى.",
   "error.backend.browserInputProtected": "إدخال المتصفح محمي أثناء المصادقة.",

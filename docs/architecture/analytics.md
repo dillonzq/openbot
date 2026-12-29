@@ -96,7 +96,10 @@ Windows reports `provider_tree_supported: false`. A sample with a failed `ps` re
 comes from the change in each process's CPU time between two listings, so a command that starts
 and ends between two samples, such as a short tool run, is not counted. The main event loop uses
 a 20 ms timer (`src/main/event-loop-delay.ts`): each value is the time between two runs, less the
-20 ms interval. When the system clock moves back, that run gives no value.
+20 ms interval. When the system clock moves back, that run gives no value. On a desktop with no
+running turn, the timer stops at the next sample when no OpenBot window has focus or the computer had
+no input for 60 s, because it wakes the processor 50 times each second. It starts again when a turn
+starts, a window gets focus, or a sample finds a window in use.
 Database time comes from `AgentDatabaseSupervisor`, from the send of a statement to its answer or to
 the end of the host. The supervisor sends a statement only after the host reports ready, so the
 start of the host process is not counted. Renderer and child process exits other than a
@@ -213,6 +216,10 @@ first observation of a usable sandbox clears it and sends the `ready` action onc
 Migration 15 adds these tables on both database creation paths. They do not reference conversation
 projections: clearing a conversation must retain usage. Agent deletion removes usage, checkpoints,
 activity, and related command receipts in its existing transaction.
+
+The channel routing and summary requests run apart from the agent's turns, in sessions without tools. Their usage is
+booked by `sideSessionUsageObserver` under the agent whose model ran the request, with the session ID prefix
+`channel-routing:` or `channel-summary:`. That agent is the lead, or a member when the lead's model cannot route.
 
 The turn lifecycle accepts usage only for a provider session belonging to the agent, in its own chat
 or in one of its tasks. It finds the session in the public thread of the provider thread. Codex

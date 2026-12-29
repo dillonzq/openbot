@@ -421,6 +421,9 @@ export const messages = {
     "Toon het OpenBot-logo en een begroeting wanneer er geen status actief is. Op een scherm met een notch beweeg je de aanwijzer naar de notch om ze te zien.",
   "settings.notch.displays.title": "Toon op extra schermen",
   "settings.notch.displays.description": "Toon het Dynamic Island op aangesloten externe schermen.",
+  "settings.notch.position.title": "Positie",
+  "settings.notch.position.description": "Sleep het eiland naar elke plek op het scherm.",
+  "settings.notch.position.reset": "Herstellen",
   "settings.notch.haptics.title": "Haptische feedback",
   "settings.notch.haptics.description":
     "Gebruik het Force Touch-trackpad om interacties met het Dynamic Island te bevestigen.",
@@ -1080,7 +1083,8 @@ export const messages = {
   "settings.voice.languages.description":
     "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld. Codex live spraak verwacht ook deze talen.",
   "settings.voice.languages.edit": "Voorkeurstalen bewerken",
-  "settings.voice.languages.dialogDescription": "OpenBot stelt de spraakmodellen voor die deze talen het best kennen.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot stelt de spraakmodellen voor die deze talen het best kennen. Codex live spraak verwacht ook deze talen.",
   "settings.voice.languages.search": "Talen zoeken",
   "settings.voice.languages.chosen": "Jouw talen",
   "settings.voice.languages.all": "Alle talen",

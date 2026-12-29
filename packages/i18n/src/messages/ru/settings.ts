@@ -448,6 +448,9 @@ export const messages = {
     "Когда нет активного статуса, показывать логотип OpenBot и приветствие. На экране с вырезом подведите указатель к вырезу, чтобы увидеть их.",
   "settings.notch.displays.title": "Показывать на других экранах",
   "settings.notch.displays.description": "Показывать Dynamic Island на подключённых внешних экранах.",
+  "settings.notch.position.title": "Положение",
+  "settings.notch.position.description": "Перетащите остров в любое место на экране.",
+  "settings.notch.position.reset": "Сбросить",
   "settings.notch.haptics.title": "Вибрация",
   "settings.notch.haptics.description": "Трекпад Force Touch подтверждает действия с Dynamic Island.",
   "settings.notch.servers.title": "Серверы",
@@ -1141,7 +1144,7 @@ export const messages = {
     "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые. Живой голос Codex тоже ожидает услышать эти языки.",
   "settings.voice.languages.edit": "Изменить предпочтительные языки",
   "settings.voice.languages.dialogDescription":
-    "OpenBot предлагает речевые модели, которые лучше всего знают эти языки.",
+    "OpenBot предлагает речевые модели, которые лучше всего знают эти языки. Живой голос Codex тоже ожидает услышать эти языки.",
   "settings.voice.languages.search": "Поиск языков",
   "settings.voice.languages.chosen": "Ваши языки",
   "settings.voice.languages.all": "Все языки",

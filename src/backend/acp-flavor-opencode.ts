@@ -27,6 +27,7 @@ import {
   unreadableContentDiagnostic,
 } from "./agent/provider-diagnostics";
 import { refusedSessionFailure } from "./agent/thread-items";
+import { thinkingTokensOverLimit } from "./opencode-thinking-limit-plugin";
 import { isRecord, type ThreadItem } from "./protocol";
 import { endsWithToolCall, mayStartToolText, withoutLeftoverToolTags, withoutToolCallEnding } from "./text-tool-call";
 
@@ -166,6 +167,7 @@ function openCodeRetryUpdate(update: SessionUpdate, redact: (text: string) => st
   const cause = typeof type === "string" ? OPENCODE_RETRY_CAUSES.get(type) : undefined;
   if (cause === undefined) return null;
   const message = String(retry.error.message ?? "");
+  if (thinkingTokensOverLimit(message) !== null) return null;
   const attempt = Math.max(1, retry.attempt - 1);
   if (cause === "unreachable") return { attempt, cause, connection: connectionFailure(message) };
   if (cause === "rateLimited")
@@ -360,6 +362,7 @@ function isOpenCodeSafetyRefusal(error: unknown): boolean {
 
 function isReasoningEffortRefusal(error: unknown): error is RequestError {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
+  if (chineseAcceptedEfforts(error.message) !== null) return true;
   return (
     /\b(?:reasoning|thinking)[_ .]?effort\b/iu.test(error.message) &&
     /\b(?:does not support|doesn't support|not supported|unsupported|unrecognized|unknown|unexpected|invalid|not allowed|not permitted|must be|should be|expected|supported only|only supported)\b/iu.test(
@@ -383,6 +386,25 @@ function namedEfforts(text: string): readonly string[] {
 function acceptedEfforts(message: string): readonly string[] {
   const [phrase, list = ""] = ACCEPTED_EFFORT_LIST.exec(message) ?? [];
   if (!phrase || /\bverbosity\b/iu.test(message)) return [];
+  return clearlyAcceptedEfforts(message, phrase, list);
+}
+
+const CHINESE_THINKING = /(?:思考|推理)(?!模型|服务|服務)/u;
+const CHINESE_ACCEPTED_EFFORT_LIST = new RegExp(
+  `(?:[请請](?:使用|选择|選擇|改用)|[仅僅只]支[持援])` +
+    `((?:[\\s:：,，、/|'"\`“”「」\\\\]|[或和及与與]|${CUSTOM_PROVIDER_REASONING_EFFORTS.join("|")})+)` +
+    `(?:$|[。.;；!！)）\\]}])`,
+  "iu",
+);
+
+export function chineseAcceptedEfforts(message: string): readonly string[] | null {
+  const [phrase, list = ""] = CHINESE_ACCEPTED_EFFORT_LIST.exec(message) ?? [];
+  if (!phrase || namedEfforts(list).length === 0) return null;
+  if (!CHINESE_THINKING.test(message) || /\bverbosity\b/iu.test(message)) return null;
+  return clearlyAcceptedEfforts(message, phrase, list);
+}
+
+function clearlyAcceptedEfforts(message: string, phrase: string, list: string): readonly string[] {
   const accepted = namedEfforts(list);
   const otherwiseNamed = namedEfforts(message.replace(phrase, " "));
   const unclear =
@@ -536,6 +558,17 @@ function requestNotFound(detail: string, endpoint: AcpCustomEndpoint | null): st
   );
 }
 
+function requestFailureKey(reason: string) {
+  return OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
+}
+
+function isEndpointAnswer(error: RequestError): boolean {
+  if (!isRecord(error.data)) return false;
+  const { errorName, status } = error.data;
+  if (errorName === "provider.transport") return false;
+  return errorName === "provider.internal" || (typeof status === "number" && status >= 400);
+}
+
 function openCodeRequestFailure(
   error: unknown,
   detail: string,
@@ -592,6 +625,13 @@ function openCodeRequestFailure(
     log(`OpenCode request does not fit the model's context window: ${reason}`);
     return sourceText("error.provider.opencodeContextTooSmall");
   }
+  const thinkingTokens = thinkingTokensOverLimit(reason);
+  if (thinkingTokens) {
+    logger.warn("A model's thinking does not fit its output limit.", { reason: redact(reason) });
+    return endpoint
+      ? sourceText("error.provider.customEndpointThinkingLimit", { provider: endpoint.name, tokens: thinkingTokens })
+      : sourceText("error.provider.opencodeThinkingLimit", { tokens: thinkingTokens });
+  }
   const tokensPerMinute = requestOverTokensPerMinute(reason);
   if (tokensPerMinute) {
     logger.warn("One OpenCode request is larger than the provider's tokens-per-minute limit.", {
@@ -607,7 +647,9 @@ function openCodeRequestFailure(
   if (NVIDIA_MODEL_DEGRADED.test(reason))
     return sourceText("error.provider.opencodeProviderFailed", { detail: shownFailureDetail(redact(reason)) });
   const errorName = isRecord(error.data) ? error.data.errorName : undefined;
-  const matched = OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
+  const matched = requestFailureKey(reason);
+  if (endpoint && matched === "error.provider.opencodeNetwork" && isEndpointAnswer(error))
+    return sourceText("error.provider.opencodeProviderFailed", { detail: shownFailureDetail(redact(reason)) });
   const connection = connectionFailure(reason);
   if (
     endpoint?.host &&
@@ -644,6 +686,7 @@ function isGenericOpenCodeRefusal(error: unknown, message: string, detail: strin
     error.data.errorName === "provider.invalid-request" &&
     (message === detail ||
       (sourceTextValues(message, "error.provider.opencodeProviderFailed") !== null &&
+        requestFailureKey(error.message) !== "error.provider.opencodeNetwork" &&
         !OPENCODE_PROVIDER_OUTAGE.test(error.message) &&
         !NVIDIA_MODEL_DEGRADED.test(error.message)))
   );
@@ -778,7 +821,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     }
     if (endpoint && isReasoningEffortRefusal(error)) {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });
-      const levels = acceptedEfforts(error.message);
+      const levels = chineseAcceptedEfforts(error.message) ?? acceptedEfforts(error.message);
       return levels.length > 0
         ? sourceText("error.provider.customEndpointEffortNeeded", {
             levels: levels.join(", "),
@@ -846,6 +889,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   backgroundJobTurns: true,
   backgroundTurnsSentSince: { tasks: "2.4.0", jobs: "2.6.7" },
   contextCompaction: "events",
+  usageOnlyAtTurnEnd: true,
   reopenKeepsPrompts: true,
   keepsFailedPrompts: true,
   modelRetryUpdate: isOpenCodeTimeoutRetry,

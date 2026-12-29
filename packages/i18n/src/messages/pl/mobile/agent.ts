@@ -163,6 +163,7 @@ export const messages = {
   "mobile.agent.info.addMemory": "Dodaj wspomnienie",
   "mobile.agent.info.routinePaused": "Wstrzymana",
   "mobile.agent.info.noRoutines": "Brak rutyn.",
+  "mobile.agent.info.webhooksForAdmins": "Tylko właściciel serwera lub administrator widzi rutyny webhook.",
   "mobile.agent.info.addRoutine": "Dodaj rutynę",
   "mobile.agent.info.skillsUnsupported": "Ten host nie obsługuje umiejętności. Zaktualizuj OpenBot na hoście.",
   "mobile.agent.info.noSkills": "Brak umiejętności.",
@@ -254,7 +255,7 @@ export const messages = {
   "mobile.agent.webhook.secretUrlHint":
     "Podaj ten adres URL nadawcy, który nie może utworzyć podpisu OpenBot, np. Tally lub Gumroad. Przyjmuje on dowolną treść JSON lub treść formularza.",
   "mobile.agent.webhook.copyFailed": "Nie udało się skopiować. Spróbuj ponownie.",
-  "mobile.agent.webhook.rotate": "Wygeneruj nowy sekret podpisu",
+  "mobile.agent.webhook.newSecret": "Nowy sekret",
   "mobile.agent.webhook.events": "Zdarzenia",
   "mobile.agent.webhook.filterEvents": "Filtruj zdarzenia",
   "mobile.agent.webhook.eventsAll": "Wszystkie zdarzenia",
@@ -266,7 +267,7 @@ export const messages = {
   },
   "mobile.agent.webhook.rotateTitle": "Wygenerować nowy sekret podpisu?",
   "mobile.agent.webhook.rotateBody": "Obecny sekret przestanie działać. Host odrzuci żądania, które go używają.",
-  "mobile.agent.webhook.rotateConfirm": "Wygeneruj",
+  "mobile.agent.webhook.rotateConfirm": "Wygeneruj nowy",
   "mobile.agent.webhook.rotateFailed": "Nie udało się wygenerować nowego sekretu. Spróbuj ponownie.",
   "mobile.agent.webhook.giveToAgent": "Przekaż sekret podpisu agentowi {name}",
   "mobile.agent.webhook.giveTitle": "Przekazać nowy sekret podpisu agentowi {name}?",
@@ -416,7 +417,7 @@ export const messages = {
   "mobile.agent.runtime.usageLimitWindow": "Limit ({window})",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Reset {time}",
   "mobile.agent.runtime.pendingWait":
-    "Ten model zacznie, gdy agent skończy bieżącą pracę, także w bocznych wątkach. Do tego czasu nowe wiadomości czekają.",
+    "Ten model zacznie, gdy agent skończy bieżącą pracę, także w bocznych wątkach. Do tego czasu nowe wiadomości czekają. Podczas pracy w tle odpowiada na nie obecny model.",
   "mobile.agent.runtime.keepCurrent": "Zostaw obecny model",
   "mobile.agent.access.title": "Dostęp",
   "mobile.agent.access.label": "Dostęp agenta",
@@ -480,6 +481,20 @@ export const messages = {
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":
     "Gdy limit użycia zatrzyma agenta {name} po rozpoczęciu pracy, {name} kontynuuje tę samą pracę na pierwszym dostępnym modelu z kolejności. Wraca do modelu {model}, gdy limit się skończy, lub 10 minut po błędzie dostawcy.",
+  "mobile.agent.backupModels.copy": "Kopiuj do agentów z {model}",
+  "mobile.agent.backupModels.copyTitle": {
+    one: "Skopiować do {count} agenta?",
+    few: "Skopiować do {count} agentów?",
+    many: "Skopiować do {count} agentów?",
+    other: "Skopiować do {count} agenta?",
+  },
+  "mobile.agent.backupModels.copyDescription":
+    "To zastąpi modele zapasowe tych agentów listą agenta {name}. Ich własny model się nie zmieni.",
+  "mobile.agent.backupModels.copyConfirm": "Kopiuj listę",
+  "mobile.agent.backupModels.copyReading": "Sprawdzanie agentów…",
+  "mobile.agent.backupModels.copyNone": "Żaden inny agent z {model} nie potrzebuje tej listy.",
+  "mobile.agent.backupModels.copyUnread": "Nie udało się sprawdzić: {names}.",
+  "mobile.agent.backupModels.copyFailed": "Nie udało się skopiować do: {names}. {reason}",
   "mobile.agent.busyMessage.label": "Podczas pracy",
   "mobile.agent.busyMessage.footer":
     "Co dzieje się z wiadomością od ciebie lub innego agenta, która przychodzi, gdy agent pracuje. Kolejka trzyma ją do końca tury. Pokieruj przekazuje ją agentowi w trakcie tury. Gdy agent pracuje nad prośbą innego agenta, twoja wiadomość czeka w kolejce.",
@@ -507,6 +522,10 @@ export const messages = {
   "mobile.agent.emailSend.label": "Wysyłaj e-maile bez pytania",
   "mobile.agent.emailSend.footer":
     "Agent wysyła e-maile z Twoich kont bez karty potwierdzenia. Każdy wysłany e-mail widzisz na czacie.",
+  "mobile.agent.autoContinue.label": "Kontynuuj niedokończoną pracę",
+  "mobile.agent.autoContinue.footer":
+    "Po odpowiedzi OpenBot sprawdza, czy prośba jest wykonana, i może ponownie uruchomić agenta. Gdy wyłączone, agent kończy po swojej odpowiedzi.",
+  "mobile.agent.compactionSize.provider": "Jak u dostawcy",
   "mobile.agent.planCard.label": "Pokaż plan przed długimi zadaniami",
   "mobile.agent.planCard.footer":
     "Przed długim zadaniem agent pokazuje swój plan. Zaczyna po 10 s lub po naciśnięciu Start.",

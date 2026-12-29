@@ -166,6 +166,7 @@ import {
   lateAnswerText,
   locationPromptResult,
   MCP_TOOL_CONSENT_ALLOW_ONCE,
+  mcpAnswersWithinChoices,
   mcpElicitationQuestions,
   mcpElicitationResult,
   mcpToolCallConsent,
@@ -401,6 +402,7 @@ export type LateAnswerKind = "answer" | "takeover";
 export interface LateAnswerTarget {
   taskId?: string;
   untilNextRun?: true;
+  requestTurnId?: string;
 }
 
 export interface SurfacedUiBlock {
@@ -1624,9 +1626,20 @@ export class AttentionRegistry {
       if (Object.keys(answers).some((id) => !questionIds.has(id))) {
         throw new Error(sourceText("error.backend.promptAnswerMismatch"));
       }
+      const mcpAnswers =
+        pending.responseKind === "mcp-elicitation"
+          ? mcpAnswersWithinChoices(pending.params, pending.questions, answers)
+          : answers;
       const typedOutsideChoices =
-        !pending.detached && !pending.uiBlock && answersOutsideChoices(pending.params, answers);
-      const typedTarget = typedOutsideChoices ? this.#lateAnswerTarget(pending.agentId, pending.publicThreadId) : null;
+        mcpAnswers === null ||
+        (!pending.detached && !pending.uiBlock && answersOutsideChoices(pending.params, answers));
+      const typedText = typedOutsideChoices
+        ? lateAnswerText(
+            pending.questions.filter((question) => !question.isSecret),
+            answers,
+          )
+        : "";
+      const typedTarget = typedText ? this.#lateAnswerTarget(pending.agentId, pending.publicThreadId) : null;
       if (typedOutsideChoices && !typedTarget)
         throw new UnlistedPromptAnswer(sourceText("error.backend.promptChoiceOnly"));
       const uiBlockResponse = pending.uiBlock ? uiBlockAnswer(pending.uiBlock.spec, answers, responder) : null;
@@ -1658,7 +1671,9 @@ export class AttentionRegistry {
                   : pending.responseKind === "dynamic-tool"
                     ? dynamicPromptResult(pending.questions, answers, responder?.teammate)
                     : pending.responseKind === "mcp-elicitation"
-                      ? mcpElicitationResult(pending.params, answers)
+                      ? mcpAnswers
+                        ? mcpElicitationResult(pending.params, mcpAnswers)
+                        : expiredPromptResult("mcp-elicitation")
                       : {
                           answers: Object.fromEntries(
                             Object.entries(answers).map(([id, values]) => [
@@ -1713,10 +1728,9 @@ export class AttentionRegistry {
             preview,
           );
         } else {
-          const resolution = answeredByTeammate(
-            answeredPromptResolution(pending.questions, answers),
-            responder?.teammate,
-          );
+          const resolution: AgentPromptResolution = mcpAnswers
+            ? answeredByTeammate(answeredPromptResolution(pending.questions, mcpAnswers), responder?.teammate)
+            : { status: "cancelled", closedBy: "message" };
           this.#resolvePersistedPrompt(pending, resolution);
           this.#showWelcomeAnswer(pending, resolution, responder);
         }
@@ -1739,13 +1753,7 @@ export class AttentionRegistry {
               : lateAnswerText(pending.questions, answers) || skippedLateAnswerText(pending.questions, answers);
       if (pending.detached && lateAnswer)
         this.#sendLateAnswer(pending.agentId, pending.detached, lateAnswer, responder?.sender);
-      if (typedTarget)
-        this.#sendLateAnswer(
-          pending.agentId,
-          typedTarget,
-          lateAnswerText(pending.questions, answers),
-          responder?.sender,
-        );
+      if (typedTarget) this.#sendLateAnswer(pending.agentId, typedTarget, typedText, responder?.sender);
       this.#emitRuntimeSnapshot();
     });
   }).bind(this);
@@ -4092,7 +4100,9 @@ export class AttentionRegistry {
   }
 
   #targetUntilNextRun(pending: PendingPrompt): LateAnswerTarget | null {
-    return mayWaitAfterRoutineRun(pending) ? this.#routineAnswerTarget(pending.agentId, pending.publicThreadId) : null;
+    if (!mayWaitAfterRoutineRun(pending)) return null;
+    const target = this.#routineAnswerTarget(pending.agentId, pending.publicThreadId);
+    return target && { ...target, requestTurnId: pending.turnId };
   }
 
   #keepUntilNextRun(requestId: RequestId, pending: PendingPrompt): boolean {

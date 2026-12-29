@@ -301,6 +301,8 @@ export const messages = {
   "mobile.chat.attachment.nameTooLong": "Выберите файл, у которого имя короче.",
   "mobile.chat.attachment.damaged": "Вложение повреждено. Выберите его снова.",
   "mobile.chat.attachment.tooLarge": "{name} больше {limit}.",
+  "mobile.chat.attachment.totalTooLarge":
+    "На этом телефоне файлы одного сообщения могут занимать всего {limit}. Отправьте остальные в новом сообщении.",
   "mobile.chat.attachment.cameraPermission": "Чтобы сделать снимок, разрешите доступ к камере в настройках.",
   "mobile.chat.attachment.cameraUnavailable": "На этом устройстве нет камеры.",
   "mobile.chat.attachment.photoNotLoaded":
@@ -686,6 +688,11 @@ export const messages = {
   "mobile.chat.outbox.expired": "Это сообщение ждало больше 24 часов. Отправить сейчас?",
   "mobile.chat.outbox.sendNow": "Отправить",
   "mobile.chat.outbox.cancelSend": "Не отправлять",
+  "mobile.chat.outbox.cancelTitle": "Не отправлять это сообщение?",
+  "mobile.chat.outbox.cancelBody":
+    "Сообщение и его файлы будут удалены с этого телефона. После этого можно будет отправить сообщения, которые его ждут.",
+  "mobile.chat.outbox.cancelUnconfirmedBody":
+    "Возможно, это сообщение уже есть на сервере. Оно будет удалено только с этого телефона. После этого можно будет отправить сообщения, которые его ждут.",
   "mobile.chat.outbox.menuHint": "Показывает действия для этого сообщения.",
   "mobile.chat.outbox.unconfirmed":
     "Не подтверждено. Проверьте чат, затем нажмите и удерживайте сообщение, чтобы изменить или отменить его.",
@@ -700,6 +707,7 @@ export const messages = {
   "mobile.chat.reply.to": "В ответ на: {text}",
   "mobile.chat.reply.attachment": "Вложение",
   "mobile.chat.reply.unavailable": "Недоступное сообщение",
+  "mobile.chat.reply.showOriginal": "Показать исходное сообщение",
   "mobile.chat.reply.stillWorking": "Ещё работает над этим",
   "mobile.chat.question.inputRequired": "Нужен ввод. {question}",
   "mobile.chat.activity.waitingForAnswer": "Ждёт вашего ответа",
@@ -817,6 +825,10 @@ export const messages = {
   "mobile.chat.queue.repliesEnded": "Запросы завершены",
   "mobile.chat.queue.providerRestart": "Ожидание перезапуска {provider}",
   "mobile.chat.queue.signIn": "Ожидание входа в {provider}",
+  "mobile.chat.queue.serverBusy": "Ожидание свободной памяти на хосте",
+  "mobile.chat.queue.turnLimit": "Ожидание свободной ветки на хосте",
+  "mobile.chat.queue.agentBusy": "Ожидание другой работы этого агента",
+  "mobile.chat.queue.oneTurn": "Ожидание другого хода агента",
   "mobile.chat.queue.usageLimit": "Лимит использования исчерпан",
   "mobile.chat.queue.usageLimitResets": "Лимит использования исчерпан · Сброс: {time}",
   "mobile.chat.providerSignIn.title": "Вход в {provider} не выполнен",

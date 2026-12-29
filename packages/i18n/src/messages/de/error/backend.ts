@@ -360,6 +360,10 @@ export const messages = {
     "Dieser Agent hat bereits {count} offene Wartevorgänge. Schließe einen Wartevorgang mit openbot.close_wait, bevor du einen neuen öffnest.",
   "error.backend.agentWaitGone":
     "Dieser Wartevorgang ist nicht offen. Der Agent hat ihn geschlossen, oder jemand hat ihn abgebrochen.",
+  "error.backend.agentWaitOtherAgent":
+    "Dieser Wartevorgang ist offen, gehört aber zu einem anderen Agenten. Rufe openbot.close_wait noch einmal mit agentId {agentId} auf, um ihn zu schließen.",
+  "error.backend.agentWaitUnknown":
+    "Kein offener Wartevorgang hat diese ID. Er ist bereits geschlossen, oder die ID ist falsch. Das Ergebnis enthält die offenen Wartevorgänge.",
   "error.backend.agentWaitNoRequest":
     "Ein Wartevorgang braucht eine Nachricht, um fortzufahren. Dieser Durchlauf hat keine Nachricht.",
   "error.backend.agentWaitOwnChatOnly":
@@ -406,6 +410,12 @@ export const messages = {
     "Melde dich zuerst bei deinem OpenBot-Konto an. OpenBot braucht es, um eine Google-Anmeldung abzuschließen.",
   "error.backend.googleSignInUnavailable":
     "OpenBot konnte die Google-Anmeldung nicht abschließen. Versuche es später erneut.",
+  "error.backend.googleSignInHostRemoved":
+    "Dieser OpenBot wurde aus deinem Konto entfernt, daher kann er keine Google-Anmeldung abschließen. Verbinde ihn erneut, um fortzufahren.",
+  "error.backend.googleSignInOtherAccount":
+    "Dieser OpenBot gehört zu einem anderen OpenBot-Konto. Melde dich mit diesem Konto an, um Google-Apps zu verbinden.",
+  "error.backend.googleSignInServerDeleted":
+    "Der lokale Server auf diesem Computer wurde gelöscht, daher kann er keine Google-Anmeldung abschließen. Stelle den Server wieder her, um fortzufahren.",
   "error.backend.googleMcpDailyLimit":
     "{service} hat das heutige OpenBot-Limit für dieses Google-Konto erreicht. Ab morgen funktioniert es wieder.",
   "error.backend.googleMcpLimited":
@@ -688,8 +698,12 @@ export const messages = {
     "Seite bleibt offen: Änderungen sind nicht gespeichert. Speichere sie oder schließe den Tab, um sie zu verwerfen.",
   "error.backend.browserLowMemory":
     "Dieser Server hat wenig freien Arbeitsspeicher. Der Browser kann daher keinen weiteren Tab öffnen. Schließe einen Tab oder warte, bis andere Agenten fertig sind.",
+  "error.backend.browserLowMemoryComputer":
+    "Dieser Computer hat wenig freien Arbeitsspeicher. Der Browser kann daher keinen weiteren Tab öffnen. Schließe einen Tab oder warte, bis andere Agenten fertig sind.",
   "error.backend.browserNoMemory":
     "Der Arbeitsspeicher dieses Servers ist fast voll. Der Browser kann daher jetzt keinen Tab öffnen. Warte, bis andere Agenten fertig sind, und versuche es dann erneut.",
+  "error.backend.browserNoMemoryComputer":
+    "Der Arbeitsspeicher dieses Computers ist fast voll. Der Browser kann daher jetzt keinen Tab öffnen. Warte, bis andere Agenten fertig sind, und versuche es dann erneut.",
   "error.backend.browserProcessLimit":
     "Der Browser konnte diese Seite nicht ausführen, wahrscheinlich weil dieser Server sein Limit von {limit} Prozessen und Threads erreicht hat. Bitte den Besitzer des Servers, dieses Limit zu erhöhen, zum Beispiel das Prozesslimit seines Containers, und starte OpenBot danach neu. {detail}",
   "error.backend.browserOpenFailed": "{url} konnte nicht geöffnet werden: {reason}",
@@ -709,6 +723,7 @@ export const messages = {
   "error.backend.authDigitsRange": "Authentifizierungscodes benötigen 4–12 Ziffern.",
   "error.backend.authExpired": "Die Authentifizierungsanfrage ist abgelaufen.",
   "error.backend.authDigitsRequired": "Gib die angeforderte Anzahl an Ziffern ein.",
+  "error.backend.authCodeRequired": "Gib den vollständigen Code ein.",
   "error.backend.browserViewProtected": "Die Browseransicht ist während der Authentifizierung geschützt.",
   "error.backend.browserPreviewPageChanged":
     "Die Browserseite wurde während der Vorschau geändert. Versuche es erneut.",

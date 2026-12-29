@@ -183,6 +183,8 @@ export const messages = defineMessages("error.agent", {
     "Another program still uses this agent's folder, for example a program that the agent started. Close that program or restart the computer that this agent runs on, then delete the agent again.",
   "error.agent.deleteFolderNoPermission":
     "OpenBot does not have permission to remove some files in this agent's folder. Ask the administrator of the computer that this agent runs on to remove them, then delete the agent again.",
+  "error.agent.deleteFolderPartlyRefused":
+    "OpenBot does not have permission to remove some files in this agent's folder. The agent was not deleted, but some of its files may already be gone. Ask the administrator of the computer that this agent runs on to remove the rest, then delete the agent again.",
   "error.agent.deletedFolderHeld":
     "Another program still uses the folder of a deleted agent. Close that program, and OpenBot removes the folder by itself.",
   "error.agent.deletedFolderRefused":
@@ -245,6 +247,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.automationPayloadTooLong": "The payload is longer than {limit} characters.",
   "error.agent.automationRateLimited":
     "Local scripts ran this agent's routines {limit} times in the last hour. Try again later.",
+  "error.agent.workspaceOnlyNeedsMac":
+    "Workspace only is available for this provider on macOS only. Choose Ask first or Full access in the agent settings.",
   "error.agent.workspaceOnlyMacOnly":
     "Workspace only is available for this provider on macOS only. Choose Full access in the agent settings.",
   "error.agent.lowMemory":

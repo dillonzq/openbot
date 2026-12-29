@@ -62,6 +62,7 @@ export const messages = {
   "mobile.watch.android.approval.onPhone": "請在手機上檢視並回復該請求。",
   "mobile.watch.android.question.onPhone": "請在手機上回答該問題。",
   "mobile.watch.android.question.private": "該回答為私密內容。請在手機上輸入。",
+  "mobile.watch.android.question.next": "下一步",
   "mobile.watch.android.takeover.onPhone": "助手需要你在它的瀏覽器中操作。請在手機上開啟。",
   "mobile.watch.android.done.onPhone": "請檢視手機",
   "mobile.watch.android.offline.title": "無法連線手機",

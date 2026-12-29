@@ -326,6 +326,10 @@ export const messages = {
   "error.backend.agentWaitLimit":
     "Bu ajanın zaten {count} açık beklemesi var. Başka bir bekleme açmadan önce openbot.close_wait ile bir beklemeyi kapatın.",
   "error.backend.agentWaitGone": "Bu bekleme açık değil. Ajan onu kapattı veya biri iptal etti.",
+  "error.backend.agentWaitOtherAgent":
+    "Bu bekleme açık, ancak başka bir ajana ait. Kapatmak için openbot.close_wait aracını agentId {agentId} ile yeniden çağırın.",
+  "error.backend.agentWaitUnknown":
+    "Bu kimliğe sahip açık bir bekleme yok. Bekleme zaten kapatılmış veya kimlik yanlış. Sonuç, açık beklemeleri listeler.",
   "error.backend.agentWaitNoRequest": "Beklemenin devam etmesi için bir mesaj gerekir. Bu turda mesaj yok.",
   "error.backend.agentWaitOwnChatOnly":
     "Beklemeyi kendi sohbetinizde veya bir yan ileti dizisinde açın. Bir kanal veya mesajlaşma konuşması bekleyemez.",
@@ -366,6 +370,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Önce OpenBot hesabınıza oturum açın. OpenBot, Google oturum açmayı tamamlamak için buna ihtiyaç duyar.",
   "error.backend.googleSignInUnavailable": "OpenBot, Google oturum açmayı tamamlayamadı. Daha sonra yeniden deneyin.",
+  "error.backend.googleSignInHostRemoved":
+    "Bu OpenBot hesabınızdan kaldırıldı, bu yüzden Google oturum açmayı tamamlayamıyor. Devam etmek için yeniden bağlayın.",
+  "error.backend.googleSignInOtherAccount":
+    "Bu OpenBot başka bir OpenBot hesabına ait. Google uygulamalarını bağlamak için o hesapla oturum açın.",
+  "error.backend.googleSignInServerDeleted":
+    "Bu bilgisayardaki yerel sunucu silindi, bu yüzden Google oturum açmayı tamamlayamıyor. Devam etmek için sunucuyu geri yükleyin.",
   "error.backend.googleMcpDailyLimit":
     "{service}, bu Google hesabı için bugünkü OpenBot sınırına ulaştı. Yarın yeniden çalışır.",
   "error.backend.googleMcpLimited": "Google, {service} kullanımını şimdilik sınırladı. Daha sonra yeniden deneyin.",
@@ -635,8 +645,12 @@ export const messages = {
     "Sayfa açık kaldı: kaydedilmemiş değişiklikler var. Değişiklikleri kaydet veya silmek için sekmeyi kapat.",
   "error.backend.browserLowMemory":
     "Bu sunucunun belleği az, bu yüzden tarayıcı başka bir sekme açamıyor. Bir sekmeyi kapatın veya diğer ajanların bitmesini bekleyin.",
+  "error.backend.browserLowMemoryComputer":
+    "Bu bilgisayarın belleği az, bu yüzden tarayıcı başka bir sekme açamıyor. Bir sekmeyi kapatın veya diğer ajanların bitmesini bekleyin.",
   "error.backend.browserNoMemory":
     "Bu sunucunun belleği neredeyse doldu, bu nedenle tarayıcı şu anda sekme açamıyor. Diğer ajanların bitmesini bekleyin, sonra tekrar deneyin.",
+  "error.backend.browserNoMemoryComputer":
+    "Bu bilgisayarın belleği neredeyse doldu, bu nedenle tarayıcı şu anda sekme açamıyor. Diğer ajanların bitmesini bekleyin, sonra tekrar deneyin.",
   "error.backend.browserProcessLimit":
     "Tarayıcı bu sayfayı çalıştıramadı; büyük olasılıkla bu sunucu {limit} işlem ve iş parçacığı sınırına ulaştı. Sunucunun sahibinden bu sınırı, örneğin kapsayıcısının işlem sınırını, artırmasını isteyin ve ardından OpenBot'u yeniden başlatın. {detail}",
   "error.backend.browserOpenFailed": "{url} açılamadı. Neden: {reason}",
@@ -655,6 +669,7 @@ export const messages = {
   "error.backend.authDigitsRange": "Kimlik doğrulama kodları 4–12 hane gerektirir.",
   "error.backend.authExpired": "Kimlik doğrulama isteği zaman aşımına uğradı.",
   "error.backend.authDigitsRequired": "İstenen sayıda hane girin.",
+  "error.backend.authCodeRequired": "Kodun tamamını girin.",
   "error.backend.browserViewProtected": "Kimlik doğrulama sürerken tarayıcı görünümü korumada.",
   "error.backend.browserPreviewPageChanged": "Tarayıcı sayfası önizleme sırasında değişti. Tekrar deneyin.",
   "error.backend.browserInputProtected": "Kimlik doğrulama sürerken tarayıcı girdisi korumada.",

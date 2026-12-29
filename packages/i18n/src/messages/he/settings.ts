@@ -428,6 +428,9 @@ export const messages = {
     "הצגת הלוגו של OpenBot וברכה כשאין סטטוס פעיל. בתצוגה עם חריץ, הזזת המצביע אל החריץ מציגה אותם.",
   "settings.notch.displays.title": "הצגה בתצוגות נוספות",
   "settings.notch.displays.description": "הצגת Dynamic Island בתצוגות חיצוניות מחוברות.",
+  "settings.notch.position.title": "מיקום",
+  "settings.notch.position.description": "אפשר לגרור את האי לכל מקום על המסך.",
+  "settings.notch.position.reset": "איפוס",
   "settings.notch.haptics.title": "משוב haptic",
   "settings.notch.haptics.description": "שימוש במשטח המגע Force Touch לאישור אינטראקציות עם Dynamic Island.",
   "settings.notch.servers.title": "שרתים",
@@ -1101,7 +1104,8 @@ export const messages = {
   "settings.voice.languages.description":
     "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים, כמוצעים. גם הקול החי של Codex מצפה לשמוע את השפות האלה.",
   "settings.voice.languages.edit": "עריכת שפות מועדפות",
-  "settings.voice.languages.dialogDescription": "OpenBot מציע את מודלי הדיבור שמכירים את השפות האלה הכי טוב.",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot מציע את מודלי הדיבור שמכירים את השפות האלה הכי טוב. גם הקול החי של Codex מצפה לשמוע את השפות האלה.",
   "settings.voice.languages.search": "חיפוש שפות",
   "settings.voice.languages.chosen": "השפות שלך",
   "settings.voice.languages.all": "כל השפות",
