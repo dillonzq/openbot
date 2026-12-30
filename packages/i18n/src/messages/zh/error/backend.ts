@@ -484,6 +484,8 @@ export const messages = {
     "由于数据保护规则，Google 没有在该结果中提供一个或多个项目，且没有获得可放行这些项目的批准。这并不表示没有匹配的内容。请告诉用户有项目缺失。除非用户要求，否则不要再次尝试。在 OpenBot 对话中，Google 可以请求用户批准，但仍可能因用户所在组织的规则而不提供某些项目。用户可以在相应的 Google 应用中打开这些项目。",
   "error.backend.mcpOAuthScopeUnavailable":
     "该 MCP 服务器处理这个请求需要的访问权限超出了 OpenBot Google 登录能提供的范围。登录会为其他工具保留，重新登录也无法获得该权限。用户可以在该应用本身中完成这个操作，例如在其网页上，或在 OpenBot 中为该服务器保存自己的登录应用。",
+  "error.backend.mcpCallNoAnswer":
+    "该服务器在 {seconds} 秒内没有响应。操作可能已经执行。再次调用该工具前，请先检查结果。",
   "error.backend.mcpApprovalUnavailable":
     "该应用要求用户批准这项操作，但该助手目前还无法显示审批。未做任何更改。用户可以直接在该应用中执行这项操作，例如在它的网页上。",
   "error.backend.mcpServerUnreachable": "OpenBot 无法连接该服务器。请检查 URL 和你的网络。",

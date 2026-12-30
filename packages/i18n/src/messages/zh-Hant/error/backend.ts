@@ -487,6 +487,8 @@ export const messages = {
     "由於資料保護規則，Google 沒有在該結果中提供一個或多個項目，且沒有獲得可放行這些項目的批准。這並不表示沒有匹配的內容。請告訴使用者有項目缺失。除非使用者要求，否則不要再次嘗試。在 OpenBot 對話中，Google 可以請求使用者批准，但仍可能因使用者所在組織的規則而不提供某些項目。使用者可以在相應的 Google 應用中開啟這些項目。",
   "error.backend.mcpOAuthScopeUnavailable":
     "該 MCP 伺服器處理這個請求需要的存取權限超出了 OpenBot Google 登入能提供的範圍。登入會為其他工具保留，重新登入也無法獲得該權限。使用者可以在該應用本身中完成這個操作，例如在其網頁上，或在 OpenBot 中為該伺服器儲存自己的登入應用。",
+  "error.backend.mcpCallNoAnswer":
+    "該伺服器在 {seconds} 秒內沒有響應。操作可能已經執行。再次呼叫該工具前，請先檢查結果。",
   "error.backend.mcpApprovalUnavailable":
     "該應用要求使用者批准這項操作，但該助手目前還無法顯示審批。未做任何更改。使用者可以直接在該應用中執行這項操作，例如在它的網頁上。",
   "error.backend.mcpServerUnreachable": "OpenBot 無法連線該伺服器。請檢查 URL 和你的網路。",

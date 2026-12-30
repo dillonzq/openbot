@@ -476,6 +476,7 @@ export const messages = {
   "connector.whatsappAgent.dialogDescription":
     "只有你可以在 WhatsApp 中给该助手发消息，而且它不能在群组中发消息。消息会经过 WhatsApp 的服务器，没有端到端加密。",
   "connector.whatsappAgent.stepSettings": "在手机上的 WhatsApp 中，打开“设置”，然后打开“助手”",
+  "connector.whatsappAgent.stepNoAgents": "WhatsApp 里没有“助手”？",
   "connector.whatsappAgent.stepAdd": "点击“添加助手”，输入名称，然后复制 API 密钥",
   "connector.whatsappAgent.stepPaste": "在这里粘贴密钥，并选择负责回答的助手",
   "connector.whatsappAgent.keyLabel": "API 密钥",

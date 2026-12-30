@@ -774,8 +774,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "connector.whatsappAgent.stepPaste": [
     "ar",
@@ -1054,8 +1053,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.backend.mcpOAuthProxyBusy": [
     "ar",
