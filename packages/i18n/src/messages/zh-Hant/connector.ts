@@ -460,9 +460,9 @@ export const messages = {
   "connector.whatsapp.keep": "保持關聯",
   "connector.whatsapp.close": "關閉",
   "connector.whatsappAgent.description":
-    "在你自己的 WhatsApp 聊天中與 OpenBot 助手對話。它不能在群組中發訊息。WhatsApp 會在「設定 > 助手」中為每個助手提供一個金鑰。",
+    "在你自己的 WhatsApp 聊天中與 OpenBot 助手對話。它不能在群組中發訊息。手機上的 WhatsApp 應用會在「設定 > 助手」中為每個助手提供一個金鑰。",
   "connector.whatsappAgent.descriptionHost":
-    "在你自己的 WhatsApp 聊天中與該伺服器上的助手對話。它不能在群組中發訊息。WhatsApp 會在「設定 > 助手」中為每個助手提供一個金鑰。",
+    "在你自己的 WhatsApp 聊天中與該伺服器上的助手對話。它不能在群組中發訊息。手機上的 WhatsApp 應用會在「設定 > 助手」中為每個助手提供一個金鑰。",
   "connector.whatsappAgent.summary": { other: "WhatsApp 中有 {count} 個助手" },
   "connector.whatsappAgent.attentionTitle": { other: "{count} 個 WhatsApp 助手需要處理" },
   "connector.whatsappAgent.connect": "連線 WhatsApp",
@@ -486,7 +486,7 @@ export const messages = {
   "connector.whatsappAgent.connectButton": "連線",
   "connector.whatsappAgent.disconnectTitle": "斷開 {name}？",
   "connector.whatsappAgent.disconnectDescription":
-    "OpenBot 會刪除該金鑰，並停止讀取這個 WhatsApp 聊天。若要同時從 WhatsApp 中移除該助手，請在「設定 > 助手」中刪除它。",
+    "OpenBot 會刪除該金鑰，並停止讀取這個 WhatsApp 聊天。若要同時從 WhatsApp 中移除該助手，請在手機上的 WhatsApp 應用中開啟「設定 > 助手」，然後刪除它。",
   "connector.whatsappAgent.disconnectEffect": "你將無法再在 WhatsApp 中給 {name} 發訊息。",
   "connector.whatsappAgent.disconnectKept": "該助手及其對話會保留在 OpenBot 中。",
   "connector.whatsappAgent.legacyLabel": "將號碼關聯為裝置",
