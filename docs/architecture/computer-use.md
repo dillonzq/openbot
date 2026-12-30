@@ -698,7 +698,12 @@ the project files changed. Run `bun scripts/browser-godot-game-e2e.ts` to check 
 Chromium draws a hidden window that changes all the time about one time each second, also with
 `backgroundThrottling` off, so a game almost stops. For this reason, the test starts a screencast
 that sends almost no frames (`KEEPS_HIDDEN_WINDOW_DRAWING`): while it is active, Chromium draws at the
-full frame rate. Do not stop it or start a second screencast in this window. Run
+full frame rate. Do not stop it or start a second screencast in this window.
+
+The system makes a window that is larger than the display smaller, also a hidden one. A server shows OpenBot on
+a 1280x800 display. For this reason, the test sets the page size through the debugger, and the picture and
+the input positions agree. It does this on a blank page before the app loads, because an app can read the size
+only at its start, and the command does not answer in a window that has no page. Run
 `bun scripts/browser-game-playtest-e2e.ts` to check this path.
 
 ### App Studio saved data and errors
@@ -826,17 +831,16 @@ On Linux, `OPENBOT_THREE_TEST_SOFTWARE=1` runs it with the graphics switches of 
 **Share with friends** publishes the app with the hosted sites of the account service
 (`StudioGameSharing` in `src/main/studio-game-sharing.ts`). The address has the app name and a random
 part, and search engines are told not to list it. Anyone who has the link can open it. The limits, the
-report page and the operator block are those of a hosted site. The link works for 30 days, or for one
-year when the account has a paid plan at that time. The account service sets the date
-(`siteLifetime`). **Update** publishes the app again and starts a new period. **Stop sharing** deletes the site.
+report page and the operator block are those of a hosted site. The link has no end date. **Update**
+publishes the app again at the same address. **Stop sharing** deletes the site.
 
 Only the finished page is published, never the project folder or the chat. Before that, the host
 checks the page, with the files that are embedded in it, for a known key format or a saved secret, and
 refuses to share when it finds one. For a Godot game it also checks the text files of the project. A plain password that is not saved in OpenBot is not found.
 The host keeps the site and a hash of the published page of each shared app in `openbot-shared-games-v1.json`,
 so the dialog can say that friends still see an older version. A server move does not copy this file.
-**Make this a new server** clears it: the old links belong to the old server, and they stop at their
-end date.
+**Make this a new server** clears it: the old links belong to the old server, and they work until
+the owner deletes the sites.
 
 A shared Godot game loads the engine from `/_openbot/game-engine/<version>/` on its own host name.
 The site router reads these files from the site bucket. `bun run sites:engine` uploads them; see
@@ -895,8 +899,12 @@ room with up to 4 players sends each change at once. A larger room sends one fra
 
 Each live call has a price (`LIVE_COST` in `apps/site-router/src/live-budget.ts`), which is not lower than
 the Cloudflare price of its requests, rows and awake time. `LiveSite` pays from a small purse, and gets
-more from one `LiveBudget` object that counts the spending of the app, of the account that shares it and
-of all apps. At a limit, live calls stop until the next day or month (UTC), and the page still opens. A
+more from one `LiveBudget` object that counts the spending of the account that shares it and of all apps.
+Each account has a free allowance of $0.01 each month for all its apps. After that, `LiveBudget` buys credits
+(1 credit is $0.01 of live usage) from `POST /v1/internal/live-credits` of the account service, up to the monthly
+credit limit of the site (`liveCreditCap` in the route manifest, 0 by default). It saves each purchase with its
+request ID before it asks. When the answer is lost, it asks again with the same ID, and the account service
+charges a request ID one time. At a limit, live calls stop until the next day or month (UTC), and the page still opens. A
 room that is open at that moment closes at its next report, not more than 5 minutes later. A page that only follows shared values stops in 10
 minutes or less. The owner can still
 read the answers. **Stop sharing** does not reset the count. When `LiveBudget` does not answer, live calls stop
@@ -919,7 +927,7 @@ marks the link as stopped, and tries again each 30 minutes. A new link of the sa
 answers are saved. The owner calls work without the site: `LiveSite` compares the key itself. The server
 refuses a wrong owner key with 401. The host then handles the link as one with no live data of its own, so
 a stop always ends. `LiveSite` also looks at its site each day. It deletes its data when the site is gone, or
-7 days after the end date of the link.
+7 days after the end date of a site that still has one.
 
 The agent reads this data with `openbot.app_visitor_data`. The text comes from strangers, so the tool
 result says that it is data and not instructions. The tool can reset shared values and scores only for a
@@ -951,8 +959,12 @@ switch. The agent uses `get_browser_state` and follows the driver's setup reques
 On a shared computer, this call can use up to 60 seconds of unused approval time in addition
 to the usual 90 seconds. The host deadline stays the same.
 Only the person can turn on remote debugging and answer the Chrome prompt. The driver checks which process owns the connection.
-The agent must stop on refusal. Turning the switch off closes the connection and prevents a new
-attachment. It does not sign the user out.
+The agent must stop on refusal. For `launch_grant_required`, the driver tells the person to run
+`cua-driver grant` or to restart `cua-driver` with the grant, which OpenBot does not use.
+`withBrowserSetupHint` replaces that text with the steps to the switch. OpenBot before v0.93.0 has no
+switch and no grant, and it sends the text of the driver. The host of a shared computer then adds the
+steps and the update (`withProfileAccessStep` in `client-computer-tools.ts`). Turning the switch off
+closes the connection and prevents a new attachment. It does not sign the user out.
 
 Remote debugging must be on in that browser. When it is off, the driver refuses with the reason
 `remote_debugging_off` and names the settings page. It does not change the setting. `withBrowserSetupHint`
@@ -1326,6 +1338,18 @@ bring the window forward by itself, because the window of the user does not come
 texts when the pinned driver keeps the focus during `delay_ms`.
 `bun scripts/computer-use-locked-screen-e2e.ts` checks the answers.
 
+On X11, the driver sends foreground input only to a window that is the active window (`_NET_ACTIVE_WINDOW`)
+and has the keyboard focus. When only one of the two is true, it does not bring the window forward, and
+refuses the first input with `foreground_unavailable: focus left the guarded window` (#44974, drivers 0.84.1
+to 0.88.2). This occurs on a desktop with no window manager, and for an active window without the focus.
+`FOCUS_LEFT_LEAD` puts text before the driver message: read the window, call `bring_to_front`, and send the
+missing action once more. This repairs the second state only. After a second refusal, the agent uses `scope:
+"desktop"`, which has no such check, so it must first see the control in the desktop picture. Desktop input
+goes in separate calls: a `run_steps` call gives its `pid` and `window_id` to each step, and the driver
+refuses the step again. OpenBot does not raise the window or send the input again itself, because the driver
+cannot say that nothing was sent. Remove the text when the pinned driver brings such a window forward.
+`bun scripts/computer-use-locked-screen-e2e.ts` checks the answers.
+
 On Windows, `launch_app` waits 15 s for the shell to start the app (#42740, drivers 0.84.1 to 0.88.0). Then
 the driver stops waiting, but it cannot cancel the launch: the app can be open already, or open later. Its
 error still says `aborted` and names a missing handler, so an agent could launch the app again and open it
@@ -1454,6 +1478,27 @@ step needs. The tap does not change a call that has its own `observe`, or a step
 that finds or checks an element. When the tap is wrong, the agent gets one more picture. A read that the agent asks for does not change. When a
 pinned driver takes only a picture here, the rewrite can go. Check it with
 `bun scripts/computer-use-locked-screen-e2e.ts`.
+
+### Windows clicks on elements of an older accessibility tree
+
+The driver reads LibreOffice windows, and floating windows that are layered, never active and tool
+windows, through MSAA, not UI Automation. It reports `degraded_reason: msaa_fallback_partial` for such a
+read. A background click on an element of that read raises the window, moves the real pointer, sends the
+click with `SendInput`, and puts the pointer and the windows back (`click_raised` in the driver, 0.73.7 to
+0.90.0, #46114). In Wine, with another window in front, drivers 0.84.1 to 0.88.0 often clicked that
+other window. The answer still said that the click was sent in the background.
+
+So on Windows the tap keeps the IDs of the snapshots with that reason. The driver numbers all snapshots
+with one counter. The tap does not send a background `click` on an `element_token` of such a snapshot,
+and refuses the complete `run_steps` list when one step is such a click. The answer starts with
+`background_unavailable`, says that nothing was sent, and tells the agent what to do when nobody uses
+the screen or the user agrees: call `bring_to_front`, then send the click with
+`delivery_mode: "foreground"`. `bring_to_front` comes first, because the driver gives the front back to the user's
+window after a foreground click. LibreOffice then closes its open menu, and a click on an item of it
+does nothing. Foreground clicks, clicks by position and other actions do not change. The tap does not
+see a step that names its element by role or name, or a click in `run_script`.
+`bun scripts/computer-use-locked-screen-e2e.ts` checks the answers. Remove the refusal when the pinned
+driver refuses such a click or sends it without the pointer.
 
 ### Pictures while Windows is locked
 

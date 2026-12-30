@@ -17,6 +17,7 @@ import {
   removeToollessDirectory,
   startToolless,
   stopToolless,
+  type ToollessMode,
   toollessConfig,
   toollessTurn,
   type WarmThreadState,
@@ -104,7 +105,7 @@ interface WarmClient extends WarmThreadState {
   readonly client: AgentClient;
   readonly cwd: string;
   readonly onNotification: GenerationObserver;
-  config: DynamicRecord | null;
+  readonly configs: Partial<Record<ToollessMode, DynamicRecord>>;
   current?: () => boolean;
   busy: boolean;
   task: TaskThread | null;
@@ -125,7 +126,7 @@ function warmClient(
     owner,
     client,
     cwd,
-    config: null,
+    configs: {},
     busy: false,
     stale: false,
     prepared: null,
@@ -173,9 +174,9 @@ export interface WarmGenerateOptions {
   readonly cancelled?: (() => boolean) | undefined;
   readonly hooks?: GenerationHooks | undefined;
   readonly images?: readonly string[] | undefined;
+  readonly mode?: ToollessMode | undefined;
   readonly outputSchema?: DynamicRecord | null | undefined;
   readonly promptCache?: boolean | undefined;
-  readonly mode?: "text" | "screen" | undefined;
   readonly taskId?: string | undefined;
 }
 
@@ -320,9 +321,16 @@ export class WarmGenerations {
           isScreenAssistantProvider(entry.client.provider) &&
           Boolean(entry.client.releaseThread);
         let turnPrepare = prepare;
-        if (mode === "text") {
+        let cachedConfig: DynamicRecord | undefined;
+        if (mode === "text" || mode === "webSearch") {
+          if (checkCancelled()) return yield* providerChanged();
           yield* prepare;
-          if (entry.config === null) entry.config = yield* toollessConfig(entry.client, "text");
+          let config = entry.configs[mode];
+          if (!config) {
+            config = yield* toollessConfig(entry.client, mode);
+            entry.configs[mode] = config;
+          }
+          cachedConfig = config;
           turnPrepare = Effect.void;
         }
         const turn = yield* toollessTurn(
@@ -341,7 +349,7 @@ export class WarmGenerations {
           null,
           keepThread,
           promptCache,
-          mode === "text" ? entry.config : undefined,
+          cachedConfig,
         ).pipe(
           Effect.tapError(() =>
             Effect.gen(function* () {

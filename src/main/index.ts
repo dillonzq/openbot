@@ -55,13 +55,14 @@ import { OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { AgentNotificationPictures } from "./agent-notification-pictures";
 import { watchAppArchive } from "./app-archive-watch";
 import { readAppVariant, resolveAppIconPath, resolveLogoColorIconPath, resolveMenuBarIconPath } from "./app-icon";
-import { readSavedAppearance, readSavedScheme, readSavedTransparentWindow } from "./appearance-service";
-import { removeAppImageLaunchEnvironment } from "./appimage-runtime-environment";
 import {
   APPEARANCE_PREFERENCE_FILE,
-  type ApplicationServices,
-  createApplicationServices,
-} from "./application-services";
+  readSavedAppearance,
+  readSavedScheme,
+  readSavedTransparentWindow,
+} from "./appearance-service";
+import { removeAppImageLaunchEnvironment } from "./appimage-runtime-environment";
+import type { ApplicationServices } from "./application-services";
 import { type BackgroundTray, createBackgroundTray } from "./background-tray";
 import { removeClaudeCodeSessionEnvironment } from "./claude-session-environment";
 import { allowSlowConnectionAttempts } from "./connection-attempt-timeout";
@@ -275,12 +276,19 @@ function reportMainProcessFailure(origin: "uncaughtException" | "unhandledReject
 
 allowSlowConnectionAttempts();
 
-try {
-  trustSystemCertificates();
-} catch (error) {
-  logger.warn("Could not read the system certificate store; Node uses its bundled roots only:", toLogValue(error));
+let systemCertificatesTrusted = false;
+
+function ensureSystemCertificatesTrusted(): void {
+  if (systemCertificatesTrusted) return;
+  systemCertificatesTrusted = true;
+  performance.mark("openbot:system-certificates-start");
+  try {
+    trustSystemCertificates();
+  } catch (error) {
+    logger.warn("Could not read the system certificate store; Node uses its bundled roots only:", toLogValue(error));
+  }
+  performance.mark("openbot:system-certificates");
 }
-performance.mark("openbot:system-certificates");
 
 const commandLineUserDataDirectory = app.commandLine.getSwitchValue("user-data-dir").trim();
 const developmentProfile = !app.isPackaged ? readDevelopmentProfile(process.env.OPENBOT_DEV_PROFILE) : null;
@@ -327,7 +335,8 @@ const disabledChromiumFeatures = [
   "WebRtcAllowInputVolumeAdjustment",
   "WebRtcSuspendInhibition",
   ...(process.platform === "darwin" ? ["RWHVMacHasFocusReturnsFalseForNonKeyWindow"] : []),
-];
+  app.commandLine.getSwitchValue("disable-features"),
+].filter(Boolean);
 app.commandLine.appendSwitch("disable-features", disabledChromiumFeatures.join(","));
 if (developmentRemoteDebuggingPort) {
   app.commandLine.appendSwitch("remote-debugging-port", developmentRemoteDebuggingPort);
@@ -667,9 +676,9 @@ const {
   ownNotificationRules: () => services?.notificationRules.savedRules(OWNER_NOTIFICATION_KEY) ?? null,
 });
 
-function workingAgents(): AgentSummary[] {
+function quitWarningAgents(): AgentSummary[] {
   if (!services) return [];
-  return [...services.service.workingAgents(), ...(services.localServers?.workingAgents() ?? [])];
+  return [...services.service.quitWarningAgents(), ...(services.localServers?.quitWarningAgents() ?? [])];
 }
 
 function quitGuard(): QuitGuard {
@@ -706,7 +715,7 @@ const windows = createMainWindowController({
   },
   reportError: (message, error) => logger.error(message, toLogValue(error)),
   quitFromShortcut: () => quitFor("shortcut"),
-  workingAgents,
+  workingAgents: quitWarningAgents,
   quitGuard,
   onHiddenWhileWorking: (hidden) => backgroundTray?.setHiddenWhileWorking(hidden),
 });
@@ -856,6 +865,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
     closeDatabaseBeforeExit("The database did not close before Windows ended the session.");
+    Effect.runFork(flushMainLog());
   });
 }
 
@@ -878,155 +888,169 @@ function closeDatabaseBeforeExit(failureMessage: string): void {
   }
 }
 
-async function registerIpcHandlers({
-  service,
-  signInRelayClient,
-  signInRelayHost,
-  signInRedirectUrl,
-  localSignInPages,
-  messagingInstallAttempts,
-  relayedMessagingInstalls,
-  relayedNearSignatures,
-  nearSigningPageOrigin,
-  providerRuntimes,
-  providerCredentials,
-  messaging,
-  mailbox,
-  browser,
-  browserPictureInPicture,
-  detachedBrowserWindow,
-  localSignIn,
-  humanCheck,
-  browserDock,
-  browserView,
-  updater,
-  setupFile,
-  analyticsPreferences,
-  telemetry,
-  updatePreferenceFile,
-  autoInstallByDefault,
-  unsavedWork,
-  requestedUpdate,
-  idleRestart,
-  describeRestartReadiness,
-  approvalAutomation,
-  agentAdminSettings,
-  agentHostSettings,
-  agentDefaultsSettings,
-  agentFolders,
-  channelFolders,
-  agentInstructions,
-  browserProfiles,
-  language,
-  logoColor,
-  appearance,
-  interfaceSize,
-  notificationPreference,
-  busyMessageMode,
-  agentDefaults,
-  agentMemoryLimit,
-  agentSkillLimit,
-  retention,
-  memoryReview,
-  skillLearning,
-  browsingMemory,
-  remoteChatContent,
-  agentAccess,
-  mcpAccess,
-  openbotMcp,
-  serverAudit,
-  teamStore,
-  serverTimezone,
-  hostTurnLimits,
-  hostAgentLimit,
-  serverPersonality,
-  serverSharedInstructions,
-  promptCacheTtl,
-  claudeUserSetup,
-  cacheExpiryCompaction,
-  backgroundCompaction,
-  appStudio,
-  promptSuggestions,
-  voiceAudio,
-  mediaApprovalCredits,
-  googleAppsUsage,
-  creditAsks,
-  contextCompactionSizes,
-  providerEnvironment,
-  modelVisibility,
-  remoteSessionReuse,
-  externalLinkPreference,
-  externalLinks,
-  openLink,
-  remoteNetworkRoute,
-  remoteSessionCache,
-  appBehavior,
-  agentInitialization,
-  sidebarLayout,
-  sidebarPins,
-  host,
-  remoteDesktop,
-  remoteServers,
-  centralAuth,
-  savedAccounts,
-  skills,
-  pluginCatalog,
-  hostedSites,
-  githubConnector,
-  linkAccount,
-  nearWallet,
-  onePasswordConnector,
-  bitwardenConnector,
-  passwordManagers,
-  vault,
-  billing,
-  referral,
-  license,
-  credits,
-  hostedServers,
-  localServers,
-  routineFeed,
-  events,
-  customProviderChanges,
-  customAgentChanges,
-  acpRegistry,
-  providerDetection,
-  providerDetectionSettings,
-  marketplaceAgents,
-  agentTemplates,
-  agentImport,
-  hermesImport,
-  instanceTransfer,
-  voice,
-  hostVoiceModel,
-  hostSignalHome,
-  gameStudio,
-  speech,
-  voiceServer,
-  geminiLive,
-  dynamicIsland,
-  agentDock,
-  screenAsk,
-  selectionSpeech,
-  agentTerminals,
-  cuaDriver,
-  computerUsePermissionHelp,
-  storageUsage,
-  libraryFoldersService,
-  dashboardService,
-  dashboardPagesService,
-  workflowFoldersService,
-  workflowFiles,
-  machineAlerts,
-  trace,
-  resourceMonitor,
-  startup,
-  workflows,
-  workflowGitHub,
-  crm,
-  email,
-  routineResults,
-}: ApplicationServices): Promise<void> {
+async function closeDatabaseCleanlyBeforeExit(failureMessage: string): Promise<void> {
+  if (!services) return;
+  try {
+    await services.closeDatabaseCleanly();
+  } catch (error) {
+    logger.warn(failureMessage, toLogValue(error));
+  }
+}
+
+async function registerIpcHandlers(
+  {
+    service,
+    signInRelayClient,
+    signInRelayHost,
+    signInRedirectUrl,
+    localSignInPages,
+    messagingInstallAttempts,
+    relayedMessagingInstalls,
+    relayedNearSignatures,
+    nearSigningPageOrigin,
+    providerRuntimes,
+    providerCredentials,
+    messaging,
+    mailbox,
+    browser,
+    browserPictureInPicture,
+    detachedBrowserWindow,
+    localSignIn,
+    humanCheck,
+    browserDock,
+    browserView,
+    updater,
+    setupFile,
+    analyticsPreferences,
+    telemetry,
+    updatePreferenceFile,
+    autoInstallByDefault,
+    unsavedWork,
+    requestedUpdate,
+    idleRestart,
+    describeRestartReadiness,
+    approvalAutomation,
+    agentAdminSettings,
+    agentHostSettings,
+    agentDefaultsSettings,
+    agentFolders,
+    channelFolders,
+    agentInstructions,
+    browserProfiles,
+    language,
+    logoColor,
+    appearance,
+    interfaceSize,
+    notificationPreference,
+    busyMessageMode,
+    agentDefaults,
+    agentMemoryLimit,
+    agentSkillLimit,
+    retention,
+    memoryReview,
+    skillLearning,
+    browsingMemory,
+    remoteChatContent,
+    agentAccess,
+    mcpAccess,
+    openbotMcp,
+    serverAudit,
+    teamStore,
+    serverTimezone,
+    hostTurnLimits,
+    hostAgentLimit,
+    serverPersonality,
+    serverSharedInstructions,
+    promptCacheTtl,
+    claudeUserSetup,
+    cacheExpiryCompaction,
+    backgroundCompaction,
+    appStudio,
+    promptSuggestions,
+    voiceAudio,
+    mediaApprovalCredits,
+    googleAppsUsage,
+    creditAsks,
+    contextCompactionSizes,
+    providerEnvironment,
+    modelVisibility,
+    remoteSessionReuse,
+    externalLinkPreference,
+    externalLinks,
+    openLink,
+    remoteNetworkRoute,
+    remoteSessionCache,
+    appBehavior,
+    agentInitialization,
+    sidebarLayout,
+    sidebarPins,
+    host,
+    remoteDesktop,
+    remoteServers,
+    centralAuth,
+    savedAccounts,
+    skills,
+    pluginCatalog,
+    hostedSites,
+    githubConnector,
+    linkAccount,
+    nearWallet,
+    onePasswordConnector,
+    bitwardenConnector,
+    passwordManagers,
+    vault,
+    billing,
+    referral,
+    license,
+    credits,
+    hostedServers,
+    localServers,
+    routineFeed,
+    events,
+    customProviderChanges,
+    customAgentChanges,
+    acpRegistry,
+    providerDetection,
+    providerDetectionSettings,
+    marketplaceAgents,
+    agentTemplates,
+    agentImport,
+    hermesImport,
+    instanceTransfer,
+    voice,
+    hostVoiceModel,
+    hostSignalHome,
+    gameStudio,
+    speech,
+    voiceServer,
+    geminiLive,
+    dynamicIsland,
+    agentDock,
+    screenAsk,
+    selectionSpeech,
+    wisper,
+    agentTerminals,
+    cuaDriver,
+    computerUsePermissionHelp,
+    storageUsage,
+    libraryFoldersService,
+    dashboardService,
+    dashboardPagesService,
+    workflowFoldersService,
+    workflowFiles,
+    machineAlerts,
+    trace,
+    resourceMonitor,
+    startup,
+    workflows,
+    workflowGitHub,
+    crm,
+    email,
+    routineResults,
+    analytics,
+  }: ApplicationServices,
+  ipcHandlersModule?: Promise<typeof import("./ipc/all-ipc-handlers")> | null,
+): Promise<void> {
   if (
     !browserPictureInPicture ||
     !detachedBrowserWindow ||
@@ -1040,6 +1064,7 @@ async function registerIpcHandlers({
     !agentDock ||
     !screenAsk ||
     !selectionSpeech ||
+    !wisper ||
     !computerUsePermissionHelp
   )
     return;
@@ -1105,6 +1130,7 @@ async function registerIpcHandlers({
     routineResultIpcHandlers,
     screenAskIpcHandlers,
     selectionSpeechIpcHandlers,
+    wisperIpcHandlers,
     sharedTableIpcHandlers,
     skillIpcHandlers,
     storageIpcHandlers,
@@ -1115,11 +1141,11 @@ async function registerIpcHandlers({
     vaultIpcHandlers,
     voiceIpcHandlers,
     workflowIpcHandlers,
-  } = await import("./ipc/all-ipc-handlers");
+  } = await (ipcHandlersModule ?? import("./ipc/all-ipc-handlers"));
   const getDialogParent = () =>
     windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
-  setLocalServerAvailable(() => !localServers?.defaultServerDeleted);
+  setLocalServerAvailable(() => !remoteServers?.localServerGone);
   registerIpcGroups({
     ...appIpcHandlers({
       service,
@@ -1164,6 +1190,7 @@ async function registerIpcHandlers({
     }),
     ...gameStudioIpcHandlers({
       service,
+      centralAuth,
       engineStatus: gameStudio.engineStatus,
       saveApp: gameStudio.saveApp,
       exportWeb: gameStudio.exportWeb,
@@ -1188,6 +1215,10 @@ async function registerIpcHandlers({
       selectionSpeech,
       mainRendererIds: () => agentDock.mainRendererIds,
     }),
+    ...wisperIpcHandlers({
+      wisper,
+      mainRendererIds: () => agentDock.mainRendererIds,
+    }),
     ...screenAskIpcHandlers({
       screenAsk,
       mainRendererIds: () => agentDock.mainRendererIds,
@@ -1206,6 +1237,7 @@ async function registerIpcHandlers({
         process.platform === "darwin" && systemPreferences.getMediaAccessStatus("screen") === "granted",
       openExternal: (url) => shell.openExternal(url),
       permissionHelp: computerUsePermissionHelp,
+      onPermissionReset: (report) => analytics.handlePermissionReset(report),
     }),
     ...macAutomationIpcHandlers({ platform: process.platform }),
     ...backgroundProcessIpcHandlers({
@@ -1242,8 +1274,7 @@ async function registerIpcHandlers({
       savedAccounts,
       humanCheck,
       host,
-      selectedMobileHost: () =>
-        remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
+      selectedMobileHost: () => remoteServers.mobileConnectHost() ?? (remoteServers.localServerGone ? null : undefined),
       refreshServers: () => remoteServers.requestDirectoryRefresh(),
     }),
     ...skillIpcHandlers({ skills, pluginCatalog }),
@@ -1550,6 +1581,7 @@ function haltServerStart(reason: StartHaltReason): Omit<StartHaltRecord, "versio
 
 async function enterServerSafeMode(halt: Omit<StartHaltRecord, "version">): Promise<void> {
   if (shutdownStarted) return;
+  ensureSystemCertificatesTrusted();
   const markerDirectory = safeModeMarkerDirectory(process.env, process.platform);
   try {
     serverSafeMode = await runCauseEffect(
@@ -2008,6 +2040,11 @@ if (!hasSingleInstanceLock) {
       const earlyRenderer =
         mainWindow && rendererEntryHold ? windows.loadRendererEarly(mainWindow, rendererEntryHold) : null;
 
+      const applicationServicesModule = import("./application-services");
+      ensureSystemCertificatesTrusted();
+      const { createApplicationServices } = await applicationServicesModule;
+      const ipcHandlersModule = runsAsServer ? null : import("./ipc/all-ipc-handlers");
+      ipcHandlersModule?.catch(() => undefined);
       const built = await createApplicationServices({
         mainWindow,
         windows,
@@ -2238,6 +2275,8 @@ if (!hasSingleInstanceLock) {
         onRequest: (report) => built.analytics.handleGlideRequest(report),
       });
       if (stopGlideAnalytics) teardown.push(0, "glide analytics listener", stopGlideAnalytics);
+      const stopWisperAnalytics = built.wisper?.onSession((report) => built.analytics.handleWisperSession(report));
+      if (stopWisperAnalytics) teardown.push(0, "wisper analytics listener", stopWisperAnalytics);
       host.on("changed", onHostChanged);
       if (!runsAsServer) {
         service.on("liveVoice", forwardVoiceLiveEvent);
@@ -2331,7 +2370,7 @@ if (!hasSingleInstanceLock) {
         await prepareForUpdateInstall(SHUTDOWN_DEADLINE_MS);
         app.quit();
       });
-      if (!runsAsServer) await registerIpcHandlers(built);
+      if (!runsAsServer) await registerIpcHandlers(built, ipcHandlersModule);
       const renewHostSignal = () =>
         void runCauseEffect(built.teamWebRtcBridge.renewHostSignal()).catch((error) =>
           logger.warn("Unable to renew the host Signal connection after sleep:", toLogValue(error)),
@@ -2425,7 +2464,7 @@ if (!hasSingleInstanceLock) {
           interfaceSize,
           language.translate,
           () => windowHolder.current,
-          workingAgents,
+          quitWarningAgents,
           quitGuard,
           quitFor,
           askScreenMenu,
@@ -2582,10 +2621,22 @@ if (!hasSingleInstanceLock) {
       screen.on("display-metrics-changed", (_event, display, changed) =>
         built.screenAsk?.displayChanged(display.id, changed),
       );
-      powerMonitor.on("lock-screen", () => built.selectionSpeech?.suspend("lock"));
-      powerMonitor.on("suspend", () => built.selectionSpeech?.suspend("sleep"));
-      powerMonitor.on("unlock-screen", () => built.selectionSpeech?.resume("lock"));
-      powerMonitor.on("resume", () => built.selectionSpeech?.resume("sleep"));
+      powerMonitor.on("lock-screen", () => {
+        built.selectionSpeech?.suspend("lock");
+        built.wisper?.suspend("lock");
+      });
+      powerMonitor.on("suspend", () => {
+        built.selectionSpeech?.suspend("sleep");
+        built.wisper?.suspend("sleep");
+      });
+      powerMonitor.on("unlock-screen", () => {
+        built.selectionSpeech?.resume("lock");
+        built.wisper?.resume("lock");
+      });
+      powerMonitor.on("resume", () => {
+        built.selectionSpeech?.resume("sleep");
+        built.wisper?.resume("sleep");
+      });
       powerMonitor.on("lock-screen", interruptSelection);
       powerMonitor.on("suspend", interruptSelection);
       screen.on("display-added", reconcileAgentDock);
@@ -2778,11 +2829,14 @@ app.on("before-quit", (event) => {
   quitStarted = true;
   pauseNetworkServiceRepair(true);
   if (systemSessionEnding) {
+    services?.service.saveUnfinishedWork();
     if (services) void Effect.runPromise(services.updater.stop());
     if (services)
       void Effect.runPromise(services.providerRuntimes.stop()).catch((error) =>
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
+    closeDatabaseBeforeExit("The database did not close before the session ended.");
+    Effect.runFork(flushMainLog());
     return;
   }
   if (shutdownDone) return;
@@ -2823,8 +2877,9 @@ function forceExitAfterShutdownDeadline(deadlineMs: number): void {
   setTimeout(() => {
     logger.error(`OpenBot did not quit within ${deadlineMs} ms and will exit now.`);
     runMarker?.quitTimedOut();
-    closeDatabaseBeforeExit("The database did not close before the forced exit.");
-    exitAfterFailedInstall();
+    void closeDatabaseCleanlyBeforeExit("The database did not close before the forced exit.").finally(() =>
+      exitAfterFailedInstall(),
+    );
   }, deadlineMs);
 }
 
@@ -2906,11 +2961,13 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       services?.agentDock?.destroy();
       services?.screenAsk?.destroy();
       services?.selectionSpeech?.destroy();
+      services?.wisper?.destroy();
       macHapticFeedback.destroy();
       await teardown.runAll();
       if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
       runMarker?.clean();
     } finally {
+      await Effect.runPromise(Effect.timeoutOption(flushMainLog(), "2 seconds")).catch(() => undefined);
       shutdownDone = true;
     }
   })();

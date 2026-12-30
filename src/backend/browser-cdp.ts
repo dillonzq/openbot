@@ -37,6 +37,12 @@ import {
   parseCardFieldDescription,
 } from "./browser-card-fill";
 import {
+  CARD_MASK_HOLDS_SELECTION,
+  type CardMask,
+  HIDE_CARD_FIELD_FUNCTION,
+  WATCH_CARD_FUNCTION,
+} from "./browser-card-mask";
+import {
   buttonMask,
   dispatchComposition,
   dispatchKeyedText,
@@ -64,6 +70,7 @@ import {
   controlIdentity,
   cssObjectMatch,
   describeTargetCandidates,
+  domControlIdentityScript,
   ELEMENT_TEXT_EXPRESSION,
   elementRules,
   fallbackRole,
@@ -145,7 +152,7 @@ import {
   pickerValueEntered,
 } from "./browser-picker-fields";
 import { guardedPress } from "./browser-press-guard";
-import { createFramePacer } from "./browser-screencast-pacing";
+import { createScreencastAckPacer } from "./browser-screencast-pacing";
 import {
   PAGE_SCRIPTS_DISABLED,
   probeSettle,
@@ -356,6 +363,7 @@ export interface BrowserScreencastOptions {
   quality: number;
   maxWidth: number;
   maxHeight: number;
+  tallPageMaxHeight: number;
   viewport?: { width: number; height: number };
   onPageCopy?: (text: string) => void;
   watchDialogs?: boolean;
@@ -369,7 +377,7 @@ export interface BrowserScreencastFrame {
 }
 
 interface ScreencastPicture {
-  data: string;
+  image: Uint8Array;
   width: number;
   height: number;
 }
@@ -378,18 +386,29 @@ interface ScreencastView {
   readonly options: BrowserScreencastOptions;
   readonly show: (picture: ScreencastPicture) => void;
   rejoin: () => void;
+  refit: () => void;
 }
 
 type ScreencastLimits = Pick<BrowserScreencastOptions, "quality" | "maxWidth" | "maxHeight">;
 
-function limitsForEveryView(views: ReadonlySet<ScreencastView>): ScreencastLimits | undefined {
+const TALL_PAGE_MAX_PIXELS = 1_600_000;
+
+function limitsForEveryView(
+  views: ReadonlySet<ScreencastView>,
+  page: { width: number; height: number } | null,
+): ScreencastLimits | undefined {
   if (views.size === 0) return undefined;
   const options = [...views].map((view) => view.options);
-  return {
-    quality: Math.min(...options.map((option) => option.quality)),
-    maxWidth: Math.min(...options.map((option) => option.maxWidth)),
-    maxHeight: Math.min(...options.map((option) => option.maxHeight)),
-  };
+  const quality = Math.min(...options.map((option) => option.quality));
+  const maxWidth = Math.min(...options.map((option) => option.maxWidth));
+  const maxHeight = Math.min(...options.map((option) => option.maxHeight));
+  if (!page || page.height <= page.width) return { quality, maxWidth, maxHeight };
+  const pixels = Math.min(TALL_PAGE_MAX_PIXELS, maxWidth * maxHeight);
+  const tallest = Math.min(...options.map((option) => option.tallPageMaxHeight));
+  const samePixels = Math.floor(Math.sqrt((pixels * page.height) / page.width));
+  const tallHeight = Math.max(maxHeight, Math.min(tallest, samePixels));
+  const tallWidth = Math.min(maxWidth, Math.ceil((tallHeight * page.width) / page.height));
+  return { quality, maxWidth: tallWidth, maxHeight: tallHeight };
 }
 
 function sameLimits(left: ScreencastLimits, right: ScreencastLimits): boolean {
@@ -555,11 +574,13 @@ const noSemanticMatch = (target: BrowserTarget) =>
   sourceText("error.backend.browserTargetNoMatch", { target: describeBrowserTarget(target) });
 
 const SELECTION_TEXT_SCRIPT = `(max) => {${FOCUSED_SELECTION}
+  if (${CARD_MASK_HOLDS_SELECTION}) return "";
   const text = selected();
   return text.length > max ? null : text;
 }`;
 
 const CUT_SCRIPT = `(expected) => {${FOCUSED_SELECTION}
+  if (${CARD_MASK_HOLDS_SELECTION}) return false;
   const editable = isField ? !active.readOnly && !active.disabled : active?.isContentEditable === true;
   if (!editable || selected() !== expected) return false;
   return doc.execCommand("delete");
@@ -572,6 +593,9 @@ const PASTE_EVENT_SCRIPT = `(text) => {${FOCUSED_SELECTION}
   return (active ?? doc.body).dispatchEvent(event);
 }`;
 
+const MIN_MASKED_CARD_DIGITS = 12;
+const CARD_MASK_TIMEOUT_MS = 5_000;
+const CARD_MASK_RETRY_MS = 50;
 const PAGE_COPY_RETRY_MS = 500;
 const PAGE_COPY_SCRIPT = `(() => {
   const key = Symbol.for("openbot.pageCopy");
@@ -758,14 +782,20 @@ export class BrowserCdpEngine {
   #environment: BrowserTabEnvironment | null = null;
   #location: BrowserLocation | null = null;
   #locationApplied = false;
+  #appliedFocusEmulation: boolean | null = null;
+  #focusEmulationGeneration = 0;
+  #appliedDeviceMetrics: string | null = null;
+  #deviceMetricsGeneration = 0;
+  #appliedEmulatedMedia: string | null = null;
+  #emulatedMediaGeneration = 0;
   readonly #viewViewports: Array<{ width: number; height: number }> = [];
   #userPanel: { width: number; height: number } | null = null;
   #liveViews = 0;
   readonly #screencastViews = new Set<ScreencastView>();
   readonly #screencastChange = Semaphore.makeUnsafe(1);
   #screencastLimits: ScreencastLimits | undefined;
-  #nextScreencastAckAt = 0;
-  readonly #screencastAckTimers = new Set<ReturnType<typeof setTimeout>>();
+  readonly #screencastAckPacer = createScreencastAckPacer();
+  #screencastPage: { width: number; height: number } | null = null;
   #sentScale = 1;
   #sentScaleDrawn = true;
   #navigationGeneration = 0;
@@ -1310,6 +1340,7 @@ export class BrowserCdpEngine {
       checkOrigin: (origin: string, servedByWorker: boolean) => void;
       allowFill: (numberField: string) => Effect.Effect<boolean, BrowserOperationError>;
       onFill: () => void;
+      onMasked: () => void;
     },
     deadline: number,
   ): Effect.fn.Return<BrowserCardFillResult, BrowserOperationError> {
@@ -1384,6 +1415,10 @@ export class BrowserCdpEngine {
           return yield* browserFailure(new Error("The card page changed. Take a fresh snapshot."));
         this.#cardScrub.add(card.number, card.securityCode);
         policy.onFill();
+        const masked = yield* this.#hideCardFields(send, fields, card);
+        const confirmMask = Effect.gen({ self: this }, function* () {
+          if (masked && (yield* this.#watchCardFrames(send))) policy.onMasked();
+        });
         const filled: BrowserCardField[] = [];
         const unconfirmed: BrowserCardField[] = [];
         yield* Effect.gen({ self: this }, function* () {
@@ -1432,11 +1467,136 @@ export class BrowserCdpEngine {
               ),
             ),
           ),
+          Effect.tapError(() => confirmMask),
         );
+        yield* confirmMask;
         return { filled, unconfirmed };
       }),
     );
   });
+
+  readonly #hideCardFields = Effect.fn("BrowserCdp.hideCardFields")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    fields: ReadonlyArray<{
+      field: BrowserCardField;
+      backendNodeId: number;
+      sessionId?: string | undefined;
+      contextId: number;
+    }>,
+    card: VaultCardSecret,
+  ) {
+    const number = card.number.replace(/[^0-9]/gu, "");
+    const failedBefore = this.#cardMaskFailed;
+    const previous = this.#cardMask;
+    this.#cardMaskFailed = true;
+    this.#cardMask = undefined;
+    const frameOrigins = yield* Effect.forEach(fields, (entry) =>
+      this.#callOnNode(send, entry.backendNodeId, HIDE_CARD_FIELD_FUNCTION, [], entry.sessionId, entry.contextId),
+    ).pipe(Effect.catch(() => Effect.succeed(null)));
+    if (!frameOrigins) return false;
+    const secretOrigins = frameOrigins
+      .filter((_, index) => fields[index]?.field === "number" || fields[index]?.field === "securityCode")
+      .filter(isString);
+    if (failedBefore || secretOrigins.length === 0 || secretOrigins.includes("null")) return false;
+    if (number.length < MIN_MASKED_CARD_DIGITS) return false;
+    this.#cardMaskFailed = false;
+    this.#cardMask = {
+      origins: new Set([...(previous?.origins ?? []), ...secretOrigins]),
+      cards: [
+        ...(previous?.cards ?? []).filter(
+          (entry) => entry.number !== number || entry.securityCode !== card.securityCode,
+        ),
+        { number, securityCode: card.securityCode },
+      ],
+    };
+    return yield* this.#watchCardFrames(send);
+  });
+
+  readonly #watchCardFrames = Effect.fn("BrowserCdp.watchCardFrames")(
+    function* (this: BrowserCdpEngine, send: SendCommand) {
+      const deadline = Date.now() + CARD_MASK_TIMEOUT_MS;
+      while (Date.now() < deadline) {
+        const mask = this.#cardMask;
+        if (!mask) return false;
+        const watched = yield* this.#watchCardFramesOnce(send, mask).pipe(Effect.catch(() => Effect.succeed(false)));
+        if (watched) return this.#cardMask === mask;
+        yield* Effect.sleep(CARD_MASK_RETRY_MS);
+      }
+      return false;
+    },
+    Effect.timeoutOrElse({ duration: CARD_MASK_TIMEOUT_MS, orElse: () => Effect.succeed(false) }),
+  );
+
+  readonly #watchCardFramesOnce = Effect.fn("BrowserCdp.watchCardFramesOnce")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    mask: CardMask,
+  ) {
+    const open = yield* browserSync(() =>
+      this.#contents.mainFrame.framesInSubtree.map(({ origin }) => origin).filter((origin) => mask.origins.has(origin)),
+    );
+    const watched = new Map<string, string>();
+    const sessions = [undefined, ...[...this.#targetSessions.values()].map(({ sessionId }) => sessionId)];
+    for (const sessionId of sessions) {
+      const frames = yield* send("Page.getFrameTree", {}, sessionId).pipe(
+        Effect.map(frameIds),
+        Effect.catch(() => Effect.succeed([])),
+      );
+      for (const frameId of frames) {
+        if (watched.has(frameId)) continue;
+        const origin = yield* this.#watchCardFrame(send, mask, frameId, sessionId).pipe(
+          Effect.catch(() => Effect.succeed(null)),
+        );
+        if (origin !== null) watched.set(frameId, origin);
+      }
+    }
+    const count = (origins: Iterable<string>, wanted: string) =>
+      [...origins].filter((origin) => origin === wanted).length;
+    return open.every((origin) => count(watched.values(), origin) >= count(open, origin));
+  });
+
+  readonly #watchCardFrame = Effect.fn("BrowserCdp.watchCardFrame")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    mask: CardMask,
+    frameId: string,
+    sessionId: string | undefined,
+  ) {
+    const executionContextId = yield* frameAutomationContextId(send, frameId, sessionId);
+    const origin = yield* send(
+      "Runtime.evaluate",
+      { expression: "self.origin", contextId: executionContextId, returnByValue: true },
+      sessionId,
+    );
+    if (!mask.origins.has(stringValue(recordValue(origin.result)?.value))) return null;
+    const result = yield* send(
+      "Runtime.callFunctionOn",
+      {
+        executionContextId,
+        functionDeclaration: WATCH_CARD_FUNCTION,
+        arguments: [{ value: mask.cards }],
+        returnByValue: true,
+      },
+      sessionId,
+    );
+    const watched = recordValue(result.exceptionDetails) ? undefined : recordValue(result.result)?.value;
+    return isString(watched) ? watched : null;
+  });
+
+  readonly watchCardFrames = Effect.fn("BrowserCdp.watchCardFramesAgain")(function* (this: BrowserCdpEngine) {
+    if (!this.#cardMask) return false;
+    return yield* this.#leaseEffect((send) => this.#watchCardFrames(send)).pipe(
+      Effect.catch(() => Effect.succeed(false)),
+    );
+  });
+
+  masksCardIn(origin: string): boolean {
+    return this.#cardMask?.origins.has(origin) === true;
+  }
+
+  #cardMask: CardMask | undefined;
+  #cardMaskFailed = false;
   #retainDebugger = false;
   #ownsDebugger = false;
   #cancellations = 0;
@@ -1448,6 +1608,7 @@ export class BrowserCdpEngine {
   readonly #scope = Scope.makeUnsafe();
   #activeLeases = 0;
   readonly #sentMousePresses = new Set<symbol>();
+  readonly #sentKeyPresses = new Set<symbol>();
   readonly #dialogWatches = new Set<DialogWatch>();
   #dialog: (BrowserDialog & { owner: BrowserDialogOwner | undefined }) | undefined;
   #dialogChanged = Deferred.makeUnsafe<void>();
@@ -1478,6 +1639,10 @@ export class BrowserCdpEngine {
     contents.once("destroyed", () => pageRequests.forget(contentsId));
     contents.on("did-navigate", () => {
       this.#committedDocument = this.#documentGeneration;
+      this.#clearEmulationState();
+    });
+    contents.on("render-process-gone", () => {
+      this.#clearEmulationState();
     });
     contents.on("dom-ready", () => {
       if (this.#committedDocument === this.#documentGeneration) this.#readyDocument = this.#documentGeneration;
@@ -1518,7 +1683,11 @@ export class BrowserCdpEngine {
         if (record.targetId !== undefined) this.#targets.delete(ref);
       }
     });
-    contents.on("did-navigate", () => this.#cardScrub.endDocument());
+    contents.on("did-navigate", () => {
+      this.#cardScrub.endDocument();
+      this.#cardMask = undefined;
+      this.#cardMaskFailed = false;
+    });
     contents.debugger.on("message", (_event, method, params, sessionId) => {
       if (method === "Target.attachedToTarget" && isDynamicRecord(params)) {
         const attachedSessionId = stringValue(params.sessionId) || sessionId || "";
@@ -1579,11 +1748,12 @@ export class BrowserCdpEngine {
     return yield* this.#readSnapshot(context, false);
   });
 
-  #findChallenge(send: SendCommand) {
+  #findChallenge(send: SendCommand, mainContextId?: number) {
     return detectChallenge(
       this.#contents,
       send,
       this.#pageFrames().map((frame) => frame.targetId),
+      mainContextId,
     );
   }
 
@@ -1605,7 +1775,8 @@ export class BrowserCdpEngine {
         const documentGeneration = this.#documentGeneration;
         const controlDeadline =
           context.deadline - Math.min(SNAPSHOT_CONTROL_RESERVE_MS, (context.deadline - Date.now()) / 4);
-        const collect = () =>
+        const mainContextId = yield* automationContextId(send).pipe(Effect.catch(() => Effect.succeed(undefined)));
+        const collect = (contextId?: number) =>
           Effect.all(
             [
               collectBoundedSnapshot(
@@ -1616,14 +1787,20 @@ export class BrowserCdpEngine {
                 undefined,
                 controlDeadline,
                 this.#cardScrub.documentSecretShown,
+                contextId,
               ),
-              collectFocus(send).pipe(Effect.catch(() => Effect.succeed(null))),
+              collectFocus(send, undefined, contextId).pipe(Effect.catch(() => Effect.succeed(null))),
             ],
             { concurrency: "unbounded" },
           );
-        const findChallenge = () => this.#findChallenge(send);
+        const findChallenge = (contextId?: number) => this.#findChallenge(send, contextId);
         let [metrics, [parsed, focus], challenge, settle] = yield* Effect.all(
-          [send("Page.getLayoutMetrics"), collect(), findChallenge(), probeSettle(send)],
+          [
+            send("Page.getLayoutMetrics"),
+            collect(mainContextId),
+            findChallenge(mainContextId),
+            probeSettle(send, mainContextId),
+          ],
           { concurrency: "unbounded" },
         );
         const isBlank = (page: typeof parsed) =>
@@ -2018,7 +2195,14 @@ export class BrowserCdpEngine {
             const verify = () =>
               Effect.gen({ self: this }, function* () {
                 yield* checkPage;
-                const current = yield* this.#targetFingerprint(send, resolved.backendNodeId).pipe(
+                const current = yield* this.#targetFingerprint(
+                  send,
+                  resolved.backendNodeId,
+                  undefined,
+                  record.drawnOnly,
+                  contextId,
+                  record.domOnly,
+                ).pipe(
                   Effect.catch(() =>
                     Effect.fail(fillFieldsFailure(Date.now() >= deadline ? "deadline" : "target_changed")),
                   ),
@@ -3676,6 +3860,10 @@ export class BrowserCdpEngine {
     return this.#cardScrub.text(value);
   }
 
+  fileNameHoldsSecret(name: string): boolean {
+    return this.#cardScrub.fileNameHoldsSecret(name);
+  }
+
   forContents(contents: WebContents): BrowserCdpEngine {
     return new BrowserCdpEngine(contents, this.#cardScrub, this.#pageRequests);
   }
@@ -3819,6 +4007,11 @@ export class BrowserCdpEngine {
     return press !== undefined && this.#sentMousePresses.delete(press);
   }
 
+  takeSentKeyPress(): boolean {
+    const [press] = this.#sentKeyPresses;
+    return press !== undefined && this.#sentKeyPresses.delete(press);
+  }
+
   notePersonViewInput(): void {
     this.#personInputAt = Date.now();
   }
@@ -3921,6 +4114,7 @@ export class BrowserCdpEngine {
         if (!pageDebugger.isAttached()) {
           yield* browserSync(() => pageDebugger.attach("1.3"));
           this.#ownsDebugger = true;
+          this.#clearEmulationState();
         }
         const reply = yield* Effect.exit(
           browserCall(() => pageDebugger.sendCommand("Runtime.evaluate", { expression: "0" })),
@@ -3945,9 +4139,16 @@ export class BrowserCdpEngine {
     enabled: boolean,
   ): Effect.fn.Return<void, BrowserOperationError> {
     this.#idleFocusOff = !enabled;
-    if (!this.#mayEmulateIdleFocus()) return;
+    if (!this.#mayEmulateIdleFocus() || this.#appliedFocusEmulation === enabled) return;
+    const generation = ++this.#focusEmulationGeneration;
+    this.#appliedFocusEmulation = null;
     yield* browserCall(() => this.#contents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled }));
+    if (this.#focusEmulationGeneration === generation) this.#appliedFocusEmulation = enabled;
   });
+
+  get hasActiveScreencast(): boolean {
+    return this.#screencastViews.size > 0;
+  }
 
   get frozen(): boolean {
     return this.#frozen;
@@ -3962,6 +4163,7 @@ export class BrowserCdpEngine {
     if (!this.#contents.debugger.isAttached()) {
       yield* browserSync(() => this.#contents.debugger.attach("1.3"));
       this.#ownsDebugger = true;
+      this.#clearEmulationState();
     }
     yield* browserCall(() =>
       this.#contents.debugger.sendCommand("Page.setWebLifecycleState", { state: frozen ? "frozen" : "active" }),
@@ -4088,6 +4290,8 @@ export class BrowserCdpEngine {
       const viewport = recordValue(recordValue(result.result)?.value);
       cssSize = { width: numberValue(viewport?.width), height: numberValue(viewport?.height) };
       if (fill) {
+        this.#deviceMetricsGeneration += 1;
+        this.#appliedDeviceMetrics = null;
         yield* send("Emulation.setDeviceMetricsOverride", {
           ...cssSize,
           deviceScaleFactor: numberValue(viewport?.scale),
@@ -4117,6 +4321,10 @@ export class BrowserCdpEngine {
           height: Math.round(capture.getSize().height / pixelsPerCss),
         });
         if (!fitsInside(inCss(image), viewport, 1)) {
+          this.#deviceMetricsGeneration += 1;
+          this.#appliedDeviceMetrics = null;
+          this.#emulatedMediaGeneration += 1;
+          this.#appliedEmulatedMedia = null;
           const current = this.#appliedEnvironment(this.#environment);
           yield* current ? this.#applyEnvironmentEffect(send, current) : this.#clearEnvironmentEffect(send);
           image = yield* browserCall(() => this.#contents.capturePage());
@@ -4135,7 +4343,12 @@ export class BrowserCdpEngine {
     }).pipe(
       Effect.ensuring(
         Effect.gen({ self: this }, function* () {
-          if (fill) yield* send("Emulation.clearDeviceMetricsOverride");
+          if (fill) {
+            const generation = ++this.#deviceMetricsGeneration;
+            this.#appliedDeviceMetrics = null;
+            yield* send("Emulation.clearDeviceMetricsOverride");
+            if (this.#deviceMetricsGeneration === generation) this.#appliedDeviceMetrics = "clear";
+          }
         }).pipe(Effect.orDie),
       ),
     );
@@ -4194,31 +4407,27 @@ export class BrowserCdpEngine {
         .sendCommand("Page.screencastFrameAck", { sessionId: frameSessionId }, sessionId || undefined)
         .catch(() => undefined);
     };
-    const now = Date.now();
-    const delay = Math.max(0, this.#nextScreencastAckAt - now);
-    this.#nextScreencastAckAt = now + delay + 33;
-    if (delay === 0) {
-      ack();
-    } else {
-      const timer = setTimeout(() => {
-        this.#screencastAckTimers.delete(timer);
-        ack();
-      }, delay);
-      this.#screencastAckTimers.add(timer);
-    }
+    this.#screencastAckPacer.schedule(ack);
     if (!data) return;
-    const picture = {
-      data,
+    const picture: ScreencastPicture = {
+      image: Buffer.from(data, "base64"),
       width: Math.max(1, Math.round(numberValue(metadata?.deviceWidth))),
       height: Math.max(1, Math.round(numberValue(metadata?.deviceHeight))),
     };
     for (const view of [...this.#screencastViews]) view.show(picture);
+    this.#screencastPage = { width: picture.width, height: picture.height };
+    this.#refitToPage();
   };
 
+  #refitToPage(): void {
+    const limits = limitsForEveryView(this.#screencastViews, this.#screencastPage);
+    if (!limits || !this.#screencastLimits || sameLimits(limits, this.#screencastLimits)) return;
+    const [view] = this.#screencastViews;
+    view?.refit();
+  }
+
   #clearScreencastAcks(): void {
-    for (const timer of this.#screencastAckTimers) clearTimeout(timer);
-    this.#screencastAckTimers.clear();
-    this.#nextScreencastAckAt = 0;
+    this.#screencastAckPacer.clear();
   }
 
   #addScreencastView(view: ScreencastView): void {
@@ -4231,6 +4440,7 @@ export class BrowserCdpEngine {
     if (this.#screencastViews.size === 0) {
       this.#contents.debugger.off("message", this.#showScreencastFrame);
       this.#clearScreencastAcks();
+      this.#screencastPage = null;
     }
   }
 
@@ -4241,21 +4451,24 @@ export class BrowserCdpEngine {
     this.#screencastLimits = undefined;
     this.#clearScreencastAcks();
     yield* send("Page.stopScreencast");
-    const limits = limitsForEveryView(this.#screencastViews);
+    const limits = limitsForEveryView(this.#screencastViews, this.#screencastPage);
     if (!limits) return;
     yield* send("Page.startScreencast", { format: "jpeg", ...limits, everyNthFrame: 1 });
     this.#screencastLimits = limits;
+    this.#refitToPage();
   });
 
   #joinScreencast(send: SendCommand): Effect.Effect<void, BrowserOperationError> {
+    const viewport = this.#appliedEnvironment(this.#environment)?.viewport;
+    if (viewport?.mode === "custom") this.#screencastPage ??= { width: viewport.width, height: viewport.height };
     return this.#screencastChange.withPermits(1)(this.#restartScreencast(send));
   }
 
-  #leaveScreencast(send: SendCommand): Effect.Effect<void> {
+  #refitScreencast(send: SendCommand): Effect.Effect<void> {
     return this.#screencastChange
       .withPermits(1)(
         Effect.suspend(() => {
-          const limits = limitsForEveryView(this.#screencastViews);
+          const limits = limitsForEveryView(this.#screencastViews, this.#screencastPage);
           const keeps = limits && this.#screencastLimits && sameLimits(limits, this.#screencastLimits);
           return keeps ? Effect.void : this.#restartScreencast(send);
         }),
@@ -4309,11 +4522,15 @@ export class BrowserCdpEngine {
       this.#viewDialogWatches -= 1;
     };
     let sequence = 0;
-    const pacer = createFramePacer<ScreencastPicture>(({ data, width, height }) => {
-      sequence += 1;
-      onFrame({ image: Buffer.from(data, "base64"), width, height, sequence });
-    });
-    const view: ScreencastView = { options, show: pacer.offer, rejoin: () => {} };
+    const view: ScreencastView = {
+      options,
+      show: ({ image, width, height }) => {
+        sequence += 1;
+        onFrame({ image, width, height, sequence });
+      },
+      rejoin: () => {},
+      refit: () => {},
+    };
     const running = yield* Effect.forkIn(
       Effect.gen({ self: this }, function* () {
         while (!stopRequested) {
@@ -4330,6 +4547,9 @@ export class BrowserCdpEngine {
             (send) =>
               Effect.gen({ self: this }, function* () {
                 this.#contents.debugger.on("detach", onDetach);
+                view.refit = () => {
+                  Effect.runFork(this.#refitScreencast(send).pipe(Effect.forkIn(this.#scope)));
+                };
                 this.#addScreencastView(view);
                 yield* Effect.gen({ self: this }, function* () {
                   yield* this.#joinScreencast(send);
@@ -4345,7 +4565,7 @@ export class BrowserCdpEngine {
                       this.#contents.debugger.off("detach", onDetach);
                       this.#removeScreencastView(view);
                       if (joined && !stopRequested) return;
-                      yield* this.#leaveScreencast(send);
+                      yield* this.#refitScreencast(send);
                       if (!stopRequested) return;
                       const viewportReleased = releaseViewport();
                       if (!releaseLiveView() && !viewportReleased) return;
@@ -4365,7 +4585,6 @@ export class BrowserCdpEngine {
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
-            pacer.stop();
             releaseViewport();
             releaseLiveView();
             releaseDialogWatch();
@@ -5117,9 +5336,14 @@ export class BrowserCdpEngine {
         const current =
           record.ownFrame && contextId === undefined
             ? null
-            : yield* this.#targetFingerprint(send, record.backendNodeId, sessionId, record.drawnOnly, contextId).pipe(
-                Effect.catch(() => Effect.succeed(null)),
-              );
+            : yield* this.#targetFingerprint(
+                send,
+                record.backendNodeId,
+                sessionId,
+                record.drawnOnly,
+                contextId,
+                record.domOnly,
+              ).pipe(Effect.catch(() => Effect.succeed(null)));
         yield* browserSync(() => assertBeforeDeadline(deadline));
         const concealedLater = current?.hiddenInput === "secret" && !record.hiddenSecretField;
         if (concealedLater || (!current?.visible && !current?.hiddenInput))
@@ -5395,6 +5619,7 @@ export class BrowserCdpEngine {
     sessionId?: string,
     drawnOnly = false,
     contextId?: number,
+    domOnly = false,
   ): Effect.fn.Return<
     {
       role: string;
@@ -5406,6 +5631,28 @@ export class BrowserCdpEngine {
     },
     BrowserOperationError
   > {
+    if (domOnly) {
+      const [description, pageState] = yield* Effect.all(
+        [
+          send("DOM.describeNode", { backendNodeId, depth: 0 }, sessionId),
+          this.#callOnNode(send, backendNodeId, domControlIdentityScript(!drawnOnly), [], sessionId, contextId),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const node = recordValue(description.node);
+      const state = recordValue(pageState);
+      const visibleText = stringValue(state?.visibleText);
+      const hiddenInput = hiddenInputUse(state?.hiddenInput);
+      return {
+        role: stringValue(state?.role) || fallbackRole(node ?? {}),
+        name: stringValue(state?.name).slice(0, 500),
+        tag: (stringValue(node?.localName) || stringValue(node?.nodeName)).toLowerCase(),
+        visibleText,
+        visible: state !== undefined && !hiddenInput,
+        hiddenInput,
+      };
+    }
+    yield* send("Accessibility.enable", {}, sessionId);
     const [description, partialAxTree, pageState] = yield* Effect.all(
       [
         send("DOM.describeNode", { backendNodeId, depth: 0 }, sessionId),
@@ -5913,6 +6160,7 @@ export class BrowserCdpEngine {
     if (!this.#contents.debugger.isAttached()) {
       yield* browserSync(() => this.#contents.debugger.attach("1.3"));
       this.#ownsDebugger = true;
+      this.#clearEmulationState();
     }
     this.#activeLeases += 1;
     const inputHold = yield* BrowserInputHold;
@@ -5928,6 +6176,11 @@ export class BrowserCdpEngine {
         if (held) return yield* browserFailure(held);
         const press = pressesMouse(method, params) ? Symbol("press") : null;
         if (press) this.#sentMousePresses.add(press);
+        const keyPress =
+          method === "Input.dispatchKeyEvent" && (params.type === "rawKeyDown" || params.type === "keyDown")
+            ? Symbol("key-press")
+            : null;
+        if (keyPress) this.#sentKeyPresses.add(keyPress);
         const result = yield* browserCall(() => this.#contents.debugger.sendCommand(method, params, sessionId)).pipe(
           Effect.tapError((failure) =>
             Effect.sync(() => {
@@ -5937,6 +6190,7 @@ export class BrowserCdpEngine {
           Effect.ensuring(
             Effect.sync(() => {
               if (press) this.#sentMousePresses.delete(press);
+              if (keyPress) this.#sentKeyPresses.delete(keyPress);
             }),
           ),
         );
@@ -5951,7 +6205,12 @@ export class BrowserCdpEngine {
         yield* send("Page.enable");
         this.#pageEnabled = true;
       }
-      yield* send("Emulation.setFocusEmulationEnabled", { enabled: true });
+      if (this.#appliedFocusEmulation !== true) {
+        const generation = ++this.#focusEmulationGeneration;
+        this.#appliedFocusEmulation = null;
+        yield* send("Emulation.setFocusEmulationEnabled", { enabled: true });
+        if (this.#focusEmulationGeneration === generation) this.#appliedFocusEmulation = true;
+      }
       if (attachFrames) {
         yield* send("Target.setAutoAttach", FRAME_ATTACH).pipe(Effect.ignore);
       }
@@ -5980,10 +6239,15 @@ export class BrowserCdpEngine {
   #restoreIdleFocus(): void {
     if (!this.#idleFocusOff || this.#activeLeases > 0) return;
     setImmediate(() => {
-      if (!this.#idleFocusOff || !this.#mayEmulateIdleFocus()) return;
-      void this.#contents.debugger
-        .sendCommand("Emulation.setFocusEmulationEnabled", { enabled: false })
-        .catch(() => {});
+      if (!this.#idleFocusOff || !this.#mayEmulateIdleFocus() || this.#appliedFocusEmulation === false) return;
+      const generation = ++this.#focusEmulationGeneration;
+      this.#appliedFocusEmulation = null;
+      void this.#contents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: false }).then(
+        () => {
+          if (this.#focusEmulationGeneration === generation) this.#appliedFocusEmulation = false;
+        },
+        () => undefined,
+      );
     });
   }
 
@@ -6000,8 +6264,18 @@ export class BrowserCdpEngine {
     this.#contents.debugger.detach();
   }
 
+  #clearEmulationState(): void {
+    this.#focusEmulationGeneration += 1;
+    this.#appliedFocusEmulation = null;
+    this.#deviceMetricsGeneration += 1;
+    this.#appliedDeviceMetrics = null;
+    this.#emulatedMediaGeneration += 1;
+    this.#appliedEmulatedMedia = null;
+  }
+
   #clearDebuggerSessions(): void {
     this.#locationApplied = false;
+    this.#clearEmulationState();
     this.#targetSessions.clear();
     this.#highlightSessionId = undefined;
     this.#pageEnabled = false;
@@ -6023,35 +6297,60 @@ export class BrowserCdpEngine {
       this.#sentScale = scale;
       this.#sentScaleDrawn = false;
     }
-    if (environment.viewport.mode === "fill") {
-      yield* send("Emulation.clearDeviceMetricsOverride");
-    } else {
-      yield* send("Emulation.setDeviceMetricsOverride", {
-        width: environment.viewport.width,
-        height: environment.viewport.height,
-        deviceScaleFactor: environment.viewport.deviceScaleFactor,
-        mobile: false,
-        screenWidth: environment.viewport.width,
-        screenHeight: environment.viewport.height,
-        scale,
-      });
+    const metricsKey =
+      environment.viewport.mode === "fill"
+        ? "clear"
+        : `${environment.viewport.width}:${environment.viewport.height}:${environment.viewport.deviceScaleFactor}:${scale}`;
+    if (this.#appliedDeviceMetrics !== metricsKey) {
+      const generation = ++this.#deviceMetricsGeneration;
+      this.#appliedDeviceMetrics = null;
+      if (environment.viewport.mode === "fill") {
+        yield* send("Emulation.clearDeviceMetricsOverride");
+      } else {
+        yield* send("Emulation.setDeviceMetricsOverride", {
+          width: environment.viewport.width,
+          height: environment.viewport.height,
+          deviceScaleFactor: environment.viewport.deviceScaleFactor,
+          mobile: false,
+          screenWidth: environment.viewport.width,
+          screenHeight: environment.viewport.height,
+          scale,
+        });
+      }
+      if (this.#deviceMetricsGeneration === generation) this.#appliedDeviceMetrics = metricsKey;
     }
-    const features: Array<{ name: string; value: string }> = [];
-    if (environment.colorScheme !== "system") {
-      features.push({ name: "prefers-color-scheme", value: environment.colorScheme });
+    const mediaKey = `${environment.colorScheme}:${environment.reducedMotion}`;
+    if (this.#appliedEmulatedMedia !== mediaKey) {
+      const generation = ++this.#emulatedMediaGeneration;
+      this.#appliedEmulatedMedia = null;
+      const features: Array<{ name: string; value: string }> = [];
+      if (environment.colorScheme !== "system") {
+        features.push({ name: "prefers-color-scheme", value: environment.colorScheme });
+      }
+      if (environment.reducedMotion !== "system") {
+        features.push({ name: "prefers-reduced-motion", value: environment.reducedMotion });
+      }
+      yield* send("Emulation.setEmulatedMedia", { features });
+      if (this.#emulatedMediaGeneration === generation) this.#appliedEmulatedMedia = mediaKey;
     }
-    if (environment.reducedMotion !== "system") {
-      features.push({ name: "prefers-reduced-motion", value: environment.reducedMotion });
-    }
-    yield* send("Emulation.setEmulatedMedia", { features });
   });
 
   readonly #clearEnvironmentEffect = Effect.fn("BrowserCdp.clearEnvironment")(function* (
     this: BrowserCdpEngine,
     send: SendCommand,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    yield* send("Emulation.clearDeviceMetricsOverride");
-    yield* send("Emulation.setEmulatedMedia", { features: [] });
+    if (this.#appliedDeviceMetrics !== "clear") {
+      const generation = ++this.#deviceMetricsGeneration;
+      this.#appliedDeviceMetrics = null;
+      yield* send("Emulation.clearDeviceMetricsOverride");
+      if (this.#deviceMetricsGeneration === generation) this.#appliedDeviceMetrics = "clear";
+    }
+    if (this.#appliedEmulatedMedia !== "system:system") {
+      const generation = ++this.#emulatedMediaGeneration;
+      this.#appliedEmulatedMedia = null;
+      yield* send("Emulation.setEmulatedMedia", { features: [] });
+      if (this.#emulatedMediaGeneration === generation) this.#appliedEmulatedMedia = "system:system";
+    }
   });
 
   setUserPanel(panel: { width: number; height: number } | null): boolean {
