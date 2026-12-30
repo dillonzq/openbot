@@ -109,7 +109,7 @@ export const messages = {
   "vault.unavailableDescription": "OpenBot 使用系統的機密儲存來加密 Vault。請先設定金鑰環，然後重新開啟此頁面。",
   "vault.unreadableTitle": "OpenBot 無法讀取 Vault",
   "vault.unreadableDescription":
-    "Vault 檔案仍然存在，但 OpenBot 無法解密。系統金鑰環被鎖定或發生變化時可能出現這種情況。請在儲存此 Vault 的電腦上解鎖金鑰環，然後退出 OpenBot 並重新開啟。只有在這樣做無效時才重置 Vault。",
+    "Vault 檔案仍然存在，但 OpenBot 無法解密。系統鑰匙串或金鑰環被鎖定或發生變化時可能出現這種情況。請在儲存此 Vault 的電腦上解鎖鑰匙串或金鑰環，然後退出 OpenBot 並重新開啟。只有在這樣做無效時才重置 Vault。",
   "vault.link.group": "支付帳戶",
   "vault.link.name": "Link",
   "vault.link.connect": "連線",
@@ -123,7 +123,7 @@ export const messages = {
   "vault.reset": "重置 Vault",
   "vault.resetTitle": "重置 Vault？",
   "vault.resetDescription":
-    "重置之前，請先解鎖系統金鑰環，然後退出 OpenBot 並重新開啟。重置會刪除 Vault 檔案及其中所有項目。此操作無法撤銷。",
+    "重置之前，請先解鎖系統鑰匙串或金鑰環，然後退出 OpenBot 並重新開啟。重置會刪除 Vault 檔案及其中所有項目。此操作無法撤銷。",
   "vault.request.private": "將儲存到你的保險庫。{agent} 永遠看不到它。",
   "vault.request.privateUnnamed": "將儲存到你的保險庫。助手永遠看不到它。",
   "vault.request.addLogin": "新增登入資訊",

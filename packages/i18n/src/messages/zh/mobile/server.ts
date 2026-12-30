@@ -907,7 +907,7 @@ export const messages = {
   "mobile.server.vault.loadFailed": "无法读取该服务器的保险库。",
   "mobile.server.vault.statusUnavailable": "{host} 没有密钥存储，因此其保险库无法保存项目。",
   "mobile.server.vault.statusUnreadable":
-    "{host} 上的 OpenBot 无法读取保险库文件。请在 {host} 上解锁系统密钥环，然后退出 OpenBot 并重新打开。只有在这样做无效时才在那里重置保险库。",
+    "{host} 上的 OpenBot 无法读取保险库文件。请在 {host} 上解锁系统钥匙串或密钥环，然后退出 OpenBot 并重新打开。只有在这样做无效时才在那里重置保险库。",
   "mobile.server.vault.description":
     "{host} 上的助手会用这些项目登录、付款和填写表单。密码、卡号和安全码保存在 {host} 上，这部手机无法显示它们。",
   "mobile.server.vault.logins": "登录信息",
