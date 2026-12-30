@@ -23,6 +23,7 @@ export const messages = {
   "server.mcp.tasks": "发送任务并读取回复",
   "server.mcp.control": "停止、关闭和重新打开任务",
   "server.mcp.files": "任务文件",
+  "server.mcp.apps": "使用代理已连接的应用",
   "server.mcp.publish": "发布具名工具",
   "server.mcp.delegate": "将工作再委派给一个服务器",
   "server.mcp.routines": "自动化任务",
@@ -36,6 +37,7 @@ export const messages = {
   "server.mcp.admin": "服务器管理",
   "server.mcp.tasksShort": "任务",
   "server.mcp.controlShort": "任务控制",
+  "server.mcp.appsShort": "应用",
   "server.mcp.publishShort": "具名工具",
   "server.mcp.delegateShort": "委派",
   "server.mcp.adminShort": "管理",
@@ -103,7 +105,7 @@ export const messages = {
   "server.connection.offlineMemberStep": "如果一直离线，请联系它的所有者启动它。",
   "server.connection.lastOnline": "上次在线：{time}",
   "server.connection.computerOffline":
-    "{name} 已离线。请确认它的电脑已开机并打开了 OpenBot，且已在“服务器设置 > 成员管理”中打开“发布此服务器”。",
+    "{name} 已离线。请确认它的电脑已开机并打开了 OpenBot，且已在服务器选项 > 成员管理中打开“发布此服务器”。",
   "server.connection.conversationFailed": "无法加载对话。请重试。",
   "server.connection.panelsFailed": "部分工作区面板无法加载。请重试。",
   "server.connection.retry": "再试一次",
@@ -571,7 +573,8 @@ export const messages = {
   "server.settings.turnLimitUnlimited": "无限制",
   "server.settings.turnLimitsLoadFailed": "无法加载此服务器的话题数限制。",
   "server.settings.agentTaskLimit": "每个助手的并行话题数",
-  "server.settings.agentTaskLimitDescription": "没有自身限制的每个助手可以同时运行的话题数。",
+  "server.settings.agentTaskLimitDescription":
+    "没有自身限制的每个助手可以同时运行的话题数。大于 8 时，助手还可以自行启动更多话题。",
   "server.settings.agentTaskLimitDefault": "默认（{count}）",
   "server.settings.agentLimit": "此服务器上的助手",
   "server.settings.agentLimitDescription": {
@@ -1060,7 +1063,7 @@ export const messages = {
   "server.computer.approve.computerUse": "使用这台电脑的鼠标、键盘和屏幕：{tool}\n\n{arguments}",
   "server.computer.approve.deny": "不允许",
   "server.computer.approve.allow": "允许",
-  "server.computer.approve.always": "始终允许该助手",
+  "server.computer.approve.always": "关闭共享前始终允许该助手",
   "server.settings.computerName": "电脑名称",
   "server.settings.computerNameDescription":
     "助手用这个名称称呼这台电脑。你与之共享的所有服务器都看到同一个名称。留空则使用系统名称。",

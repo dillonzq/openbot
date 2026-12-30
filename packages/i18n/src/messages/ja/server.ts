@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.apps": "エージェントの接続済みアプリを使う",
+  "server.mcp.appsShort": "アプリ",
   "server.mcp.place": "アプリの実行場所",
   "server.mcp.placeLocal": "このサーバーのコンピューター",
   "server.mcp.placeLocalHint": "ローカルアドレスを使用します。ほかのコンピューターからは接続できません。",
@@ -472,7 +474,8 @@ export const messages = {
   "server.settings.turnLimitUnlimited": "上限なし",
   "server.settings.turnLimitsLoadFailed": "このサーバーのスレッド上限を読み込めませんでした。",
   "server.settings.agentTaskLimit": "エージェントごとの並列スレッド",
-  "server.settings.agentTaskLimitDescription": "独自の上限がない各エージェントが同時に実行できるスレッド数です。",
+  "server.settings.agentTaskLimitDescription":
+    "独自の上限がない各エージェントが同時に実行できるスレッド数です。8 を超える値にすると、エージェントが自分で開始できるスレッドも増えます。",
   "server.settings.agentTaskLimitDefault": "デフォルト ({count})",
   "server.settings.agentLimit": "このサーバーのエージェント",
   "server.settings.agentLimitDescription": {
@@ -944,7 +947,7 @@ export const messages = {
   "server.computer.approve.computerUse": "このコンピューターのマウス、キーボード、画面を使う: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "拒否",
   "server.computer.approve.allow": "許可",
-  "server.computer.approve.always": "このエージェントを常に許可",
+  "server.computer.approve.always": "共有をオフにするまでこのエージェントを許可",
   "server.settings.computerName": "コンピュータ名",
   "server.settings.computerNameDescription":
     "エージェントはこのコンピュータをこの名前で呼びます。共有しているすべてのサーバーで同じ名前が表示されます。空にするとシステム名を使います。",

@@ -135,6 +135,7 @@ import {
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MCP_SERVER_ACCESS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
+  DEFAULT_MEET_MODEL_ID,
   DEFAULT_MEMORY_REVIEW_INTERVAL,
   DEFAULT_PROMPT_CACHE_TTL,
   DEFAULT_PROMPT_SUGGESTIONS,
@@ -146,7 +147,6 @@ import {
   DEFAULT_RETENTION_POLICY,
   DEFAULT_SKILL_LEARNING_MODE,
   DEFAULT_TRANSPARENT_WINDOW,
-  DEFAULT_VOICE_MODEL_ID,
   type DirectConversationSnapshot,
   type DirectMessageRealtimeEvent,
   type DirectTypingRealtimeEvent,
@@ -443,6 +443,7 @@ function mockTurnTrace(turnId: string, endedAt: Date): ConversationTurnTrace {
       { id: `${turnId}:answer`, kind: "message", startedAt: at(5_560), endedAt: at(6_400) },
     ],
     tokens: 18_342,
+    modelRequests: 4,
     cachedInput: 14_120,
     costUsd: 0.0427,
   };
@@ -622,7 +623,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let appStudio: AppStudioSetting = { ...DEFAULT_APP_STUDIO };
   let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
   let voiceAudioProviders: string[] = [];
-  let defaultMeetModel: MeetModelId = DEFAULT_VOICE_MODEL_ID;
+  let defaultMeetModel: MeetModelId = DEFAULT_MEET_MODEL_ID;
   const callModels = new Map<string, MeetModelId>();
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
   let googleAppsUsage: GoogleAppsUsage = clone(options.googleAppsUsage ?? previewGoogleAppsUsage());
@@ -1884,9 +1885,32 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       finish: async () => undefined,
     },
     screenAsk: {
-      configure: async () => "unavailable",
+      configure: async () => ({ askScreen: "unavailable", screenMode: "unavailable" }),
+      openMode: async () => undefined,
+      dismissMode: async () => undefined,
+      onModeChange: () => () => undefined,
+      modeClosed: async () => undefined,
+      setIncludeScreen: async () => false,
+      assistantCommand: async () => undefined,
+      takeInk: async () => ({
+        busy: false,
+        model: "",
+        title: "",
+        marks: [],
+        reply: null,
+        error: null,
+        confirmation: null,
+      }),
+      onAssistantView: () => () => undefined,
       previewShortcut: async () => "unavailable",
+      onShortcutTaken: () => () => undefined,
       open: async () => undefined,
+      startSession: async () => false,
+      setCompact: async () => undefined,
+      captureSession: async () => {
+        throw new Error("Screen selection requires the desktop app.");
+      },
+      stopControl: async () => undefined,
       takeSnapshot: async () => {
         throw new Error("Screen selection requires the desktop app.");
       },
@@ -1899,6 +1923,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onWatch: () => () => undefined,
       publishReplies: async () => undefined,
       onReplies: () => () => undefined,
+      microphoneAccess: async () => "granted",
+      requestMicrophone: async () => "granted",
     },
     agentDock: {
       publishPresentation: async () => undefined,
@@ -2881,7 +2907,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           modelId: (callId === null ? defaultMeetModel : callModels.get(callId)) ?? defaultMeetModel,
           defaultModelId: defaultMeetModel,
           serverModelName: null,
-          available: [DEFAULT_VOICE_MODEL_ID, "whisper-turbo", "groq-whisper-large-v3-turbo"],
+          available: [DEFAULT_MEET_MODEL_ID, "whisper-turbo", "groq-whisper-large-v3-turbo"],
         };
       },
       readAgentSessionSettings: async (agentId) => clone(previewSessionSettings(agentId)),
@@ -3326,6 +3352,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       cancelMcpSignIn: async () => {
         cancelPendingMcpSignIn?.();
       },
+      mcpSignInLinkReady: async () => true,
       copyMcpSignInLink: async () => undefined,
       signOutMcpServer: async ({ mcpServerId }) => {
         forgetMcpSignIn(mcpServerId);
@@ -4577,6 +4604,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return () => agentListeners.delete(notify);
       },
       onWorkflowOpened: () => () => undefined,
+      onAgentPictureRequested: () => () => undefined,
+      answerAgentPicture: async () => undefined,
     },
     maintenance: {
       exportData: async () => ({ saved: true }),

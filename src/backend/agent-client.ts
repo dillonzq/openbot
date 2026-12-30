@@ -9,6 +9,7 @@ import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import { hasZeroRealtimeLimit } from "./agent/realtime-limit";
+import type { CodexLeftOutTools } from "./codex-mcp-tools";
 import type { McpToolArguments } from "./mcp-probe";
 import type { RelayedMcpToolOutcome } from "./mcp-stdio-relay";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder, RpcError } from "./protocol";
@@ -83,7 +84,7 @@ export interface ModelResponseSignal {
   precedesCalls: boolean;
 }
 
-export type BackgroundMoveCause = "accountLeftOut" | "agentMoved";
+export type BackgroundMoveCause = "accountLeftOut" | "agentMoved" | "openBotRestarted";
 
 export interface UnfinishedBackgroundWork {
   readonly origin: string | null;
@@ -107,6 +108,8 @@ export interface AgentClient {
   readonly provisionalAnswers?: boolean;
   readonly turnContext?: boolean;
   readonly userInputNote?: boolean;
+  accountPlan?(): string | null;
+  pictureToolNeedsPaidPlan?(): boolean;
   readonly modelAddressVariable?: string;
   commandProxyVariables?(codexConfig: DynamicRecord | null): Readonly<Record<string, string>>;
   readonly running: boolean;
@@ -188,10 +191,13 @@ export interface AgentClient {
   releaseExtraIdleThreads?(): Effect.Effect<void, ProviderClientOperationError>;
   reloadMcpServers?(): Effect.Effect<void>;
   threadMcpTools?(externalThreadId: string, serverKey: string): Effect.Effect<ThreadMcpTools>;
+  leftOutMcpTools?(externalThreadId: string, serverKey: string): Effect.Effect<CodexLeftOutTools | null>;
   releaseFolderProcesses?(folder: string): Effect.Effect<boolean | null>;
+  startsWorkspaceSandbox?(): Effect.Effect<boolean>;
   releaseQuietBackgroundThreads?(options?: QuietBackgroundRelease): Effect.Effect<void, ProviderClientOperationError>;
   stopBackgroundWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   unfinishedBackgroundWork?(externalThreadId: string, cause: BackgroundMoveCause): UnfinishedBackgroundWork[];
+  unfinishedWorkThreads?(): readonly string[];
   readSessionSettings?(
     externalThreadId: string,
   ): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError>;

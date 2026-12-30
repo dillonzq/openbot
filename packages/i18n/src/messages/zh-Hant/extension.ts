@@ -62,6 +62,10 @@ export const messages = {
   "extension.chat.loadFailed": "無法載入該對話。",
   "extension.chat.sendFailed": "訊息未傳送。",
   "extension.chat.queued": "排隊中",
+  "extension.browserStep.title": "{name} 正在等你",
+  "extension.browserStep.body": "請在 openbot.run 上開啟此對話，並在那裡完成瀏覽器步驟。",
+  "extension.browserStep.desktopBody":
+    "此網站不接受來自伺服器的登入。請在你電腦上的 OpenBot 桌面應用中開啟此對話，並在那裡登入。",
   "extension.chat.sendNowFailed": "現在無法傳送這條訊息。助手完成後會收到它。",
   "extension.chat.dictation.start": "聽寫訊息",
   "extension.chat.dictation.stop": "停止聽寫",

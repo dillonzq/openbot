@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.apps": "Ajanların bağlı uygulamalarını kullan",
+  "server.mcp.appsShort": "Uygulamalar",
   "server.mcp.place": "Uygulamanın çalıştığı yer",
   "server.mcp.placeLocal": "Bu sunucunun bilgisayarında",
   "server.mcp.placeLocalHint": "Yerel bir adres kullanır. Diğer bilgisayarlar bağlanamaz.",
@@ -42,7 +44,7 @@ export const messages = {
   "server.connection.offlineMemberStep": "Çevrimdışı kalırsa sahibinden bilgisayarı başlatmasını isteyin.",
   "server.connection.lastOnline": "Son çevrimiçi: {time}",
   "server.connection.computerOffline":
-    "{name} çevrimdışı. Bilgisayarının açık olduğundan, OpenBot'un açık olduğundan ve Sunucu ayarları > Üyeler bölümünde Bu sunucuyu yayımla seçeneğinin etkin olduğundan emin olun.",
+    "{name} çevrimdışı. Bilgisayarının açık olduğundan, OpenBot'un açık olduğundan ve Sunucunun ayarları > Katılımcılar bölümünde “Bu sunucuyu yayınla” seçeneğinin etkin olduğundan emin olun.",
   "server.connection.conversationFailed": "Konuşma yüklenemedi. Tekrar deneyin.",
   "server.connection.panelsFailed": "Bazı çalışma alanı panelleri yüklenemedi. Tekrar deneyin.",
   "server.connection.retry": "Tekrar dene",
@@ -482,7 +484,7 @@ export const messages = {
   "server.settings.turnLimitsLoadFailed": "Bu sunucunun mesaj dizisi sınırları yüklenemedi.",
   "server.settings.agentTaskLimit": "Ajan başına paralel mesaj dizileri",
   "server.settings.agentTaskLimitDescription":
-    "Kendi sınırı olmayan her ajanın aynı anda kaç mesaj dizisi çalıştırabileceği.",
+    "Kendi sınırı olmayan her ajanın aynı anda kaç mesaj dizisi çalıştırabileceği. 8’in üzerinde, bir ajan kendisi de daha fazla mesaj dizisi başlatabilir.",
   "server.settings.agentTaskLimitDefault": "Varsayılan ({count})",
   "server.settings.agentLimit": "Bu sunucudaki ajanlar",
   "server.settings.agentLimitDescription": {
@@ -963,7 +965,7 @@ export const messages = {
     "Bu bilgisayarın faresini, klavyesini ve ekranını kullan: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Geri çevir",
   "server.computer.approve.allow": "Kabul et",
-  "server.computer.approve.always": "Bu ajana her zaman izin ver",
+  "server.computer.approve.always": "Paylaşımı kapatana kadar bu ajana izin ver",
   "server.settings.computerName": "Bilgisayar adı",
   "server.settings.computerNameDescription":
     "Ajanlar bu bilgisayar için bu adı kullanır. Paylaştığınız tüm sunucular aynı adı görür. Sistem adını kullanmak için boş bırakın.",

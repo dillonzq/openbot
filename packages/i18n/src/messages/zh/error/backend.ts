@@ -82,6 +82,8 @@ export const messages = {
     "{provider} 拒绝压缩此对话。对话没有变化。等待中的消息现在会发送给智能体。选择“马上压缩”重试，或开始新对话。",
   "error.backend.contextCompactionRefusedStopped":
     "{provider} 拒绝压缩此对话。此对话的压缩连续失败了两次，因此 OpenBot 停止自动压缩它。选择“马上压缩”重试，或开始新对话。",
+  "error.backend.contextCompactionCancelled":
+    "Pi 扩展取消了此次压缩，因此对话没有变化。该扩展可以自行缩小对话。要让 OpenBot 压缩它，请更改该扩展的设置或将其关闭。",
   "error.backend.contextCompactionTimedOut":
     "压缩此对话超时，因此 OpenBot 已停止它。对话没有变化。等待中的消息现在会发送给智能体。",
   "error.backend.providerModelAtCapacity":
@@ -181,6 +183,8 @@ export const messages = {
     "“{name}”最近三次定时运行时，向提供商发送的请求均失败。在有一次运行成功之前，OpenBot 会降低其运行频率。请检查运行历史记录和智能体的模型。",
   "error.backend.routineRunFailedNoReason": "运行因错误而停止，但没有收到原因。打开这次运行，查看智能体做了什么。",
   "error.backend.routineRunNotStarted": "OpenBot 无法打开智能体的文件夹，因此这次运行没有开始。",
+  "error.backend.scheduledRunFolderUnavailable":
+    "OpenBot 无法打开智能体的文件夹，因此这次运行没有开始。文件夹恢复可用后，请打开例行任务并选择“试运行”。",
   "error.backend.turnNotStarted": "服务商没有开始这一轮。",
   "error.backend.turnStartUnconfirmed":
     "{provider} 未及时确认已开始处理这条消息。为避免重复执行，OpenBot 不会再次发送。OpenBot 最多等待 5 分钟让智能体开始。",
@@ -424,6 +428,12 @@ export const messages = {
     "{provider} 无法连接到 MCP 服务器 {name}。请在 市场、应用 中打开 {name}，确认地址正确并且服务器正在运行。然后开始新的聊天再试一次。",
   "error.backend.mcpServerNoToolListInProvider":
     "{provider} 已连接到 MCP 服务器 {name}，但没有获得可用的工具列表。请确认运行该服务器的应用已打开、准备就绪并且是最新版本。请等待一分钟，然后发送一条新消息。",
+  "error.backend.mcpServerAnswerRefusedByProvider":
+    "{provider} 无法使用 MCP 服务器 {name}，因为它不接受该服务器的某个响应。新建聊天无法解决此问题。使用其他提供商的智能体或许可以使用它。",
+  "error.backend.mcpServerAnswerRefusedAtLastStart":
+    "{provider} 上次启动 MCP 服务器 {name} 时，不接受该服务器的某个响应。使用其他提供商的智能体或许可以使用它。",
+  "error.backend.mcpServerToolRefusedByProvider":
+    "{provider} 无法使用 MCP 服务器 {name}，因为它不接受工具 {tool} 的格式。新建聊天无法解决此问题。使用其他提供商的智能体或许可以使用它。",
   "error.backend.mcpServerProgramNotFoundForProvider":
     "{provider} 无法启动 MCP 服务器 {name}，因为 OpenBot 找不到它的程序。请开始新的对话后重试。如果仍无法启动，请在 市场、应用 中打开 {name}，选择“编辑”，然后检查它的命令。",
   "error.backend.mcpServerNameConflictForProvider":
@@ -446,6 +456,8 @@ export const messages = {
     "助手没有访问 ChatGPT 上 {name} 所需的权限。请在 ChatGPT 上连接 {name}，然后再次询问助手。",
   "error.backend.mcpAppAutoReview":
     "助手的访问权限为“先询问”或“完全访问”时，该 ChatGPT 应用无法运行。该应用需要 Codex 的自动审批审核，OpenBot 暂不支持。你可以在助手设置中把访问权限改为“仅限工作区”，然后再次询问助手。",
+  "error.backend.codexAutoReviewRequired":
+    "你所在组织的 Codex 策略要求自动审核。该助手的操作由 Codex 批准或拒绝，因此 OpenBot 不会事先询问你。",
   "error.backend.mcpServerSignInPage":
     "MCP 服务器 {name} 要求你在网页上登录。OpenBot 不会为服务器打开该页面，因此拒绝了请求。请在“市场”的“应用”中打开 {name} 并登录，然后再次询问助手。",
   "error.backend.mcpServerRequestDeclined": "MCP 服务器 {name} 提出了 OpenBot 无法显示的请求，因此 OpenBot 拒绝了它。",
@@ -475,6 +487,8 @@ export const messages = {
   "error.backend.mcpApprovalUnavailable":
     "该应用要求用户批准这项操作，但该助手目前还无法显示审批。未做任何更改。用户可以直接在该应用中执行这项操作，例如在它的网页上。",
   "error.backend.mcpServerUnreachable": "OpenBot 无法连接该服务器。请检查 URL 和你的网络。",
+  "error.backend.mcpServerUnreachableAt":
+    "运行 OpenBot 的计算机无法连接到 {host}。请确认该计算机上的防火墙、VPN、代理或 DNS 过滤器没有阻止此地址。",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot 不信任该服务器的安全证书。请确认运行 OpenBot 的电脑信任此证书。如果你是在 OpenBot 启动后才信任它的，请在那台电脑上退出 OpenBot，然后重新打开。",
   "error.backend.mcpLocalServerOff":
@@ -518,6 +532,9 @@ export const messages = {
   "error.backend.dashboardChart": "卡片上的图表无效。",
   "error.backend.dashboardContent": "卡片标题或内容为空或过长。",
   "error.backend.dashboardRefresh": "自动更新需要一个命令，以及 10 秒到 1 天之间的间隔。",
+  "error.backend.dashboardTabLimit": "仪表板最多只能有 {limit} 个标签页。",
+  "error.backend.dashboardTabGone": "该标签页不存在或已被删除。",
+  "error.backend.dashboardTabAccess": "此标签页包含你无法使用的智能体的卡片。请让管理员更改它。",
   "error.backend.dashboardPageLimit": "仪表板最多只能有 {limit} 个页面。",
   "error.backend.dashboardPageGone": "页面不存在或已被移除。",
   "error.backend.dashboardPagePublishUnavailable": "请登录 OpenBot 以发布页面。",
@@ -684,6 +701,7 @@ export const messages = {
   "error.backend.taskUnfinishedLimit": "该助手已有 {count} 个未完成的任务。请等其中一个结束后再启动新任务。",
   "error.backend.taskOpenLimitReached": "该助手已有 {count} 个未关闭的任务。请先关闭一个任务，再开始或打开另一个。",
   "error.backend.taskRemoteUnsupported": "任务仅适用于这台电脑上的助手。",
+  "error.backend.taskFollowUpFailed": "“{title}”中 UTC {time} 的后续消息处理失败。{reason}",
   "error.backend.taskMessageFailed": "OpenBot 无法将消息发送给该任务，请稍后重试。",
   "error.backend.taskStartFailed": "OpenBot 无法开始该任务。请改为在这一轮中完成这项工作。",
   "error.backend.uiBlockActionRunning": "OpenBot 仍在执行此操作。请等待完成。",

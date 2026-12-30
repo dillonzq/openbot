@@ -7,15 +7,19 @@ import { z } from "zod";
 import type { LocalMcpSession } from "./local-mcp-bridge";
 import type { ClaudeMcpServer } from "./mcp-provider-shapes";
 import { isInheritedProfileValue } from "./mcp-redaction";
-import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
-import { OPENBOT_DYNAMIC_TOOLS } from "./openbot-tools";
+import { startStdioMcpRelay } from "./mcp-stdio-relay";
+import { startMcpToolFilterRelay } from "./mcp-tool-filter-relay";
 import {
   COMPUTER_USE_GUIDE_URI,
   PI_MCP_SERVER_VARIABLE,
   PI_OPENBOT_TOOL_PREFIX,
   piMcpServerName,
 } from "./pi-mcp-names";
-import { providerCall } from "./provider-client-effects";
+import {
+  type ProviderClientOperationError,
+  providerCall,
+  toProviderClientOperationError,
+} from "./provider-client-effects";
 
 export const PI_PREPARED_COMPACTION_COMMAND = "openbot-prepared-compaction";
 export const PI_STOP_RESTORE_WAIT_COMMAND = "openbot-stop-tool-restore";
@@ -348,8 +352,6 @@ const EXTENSION = String.raw`export default function (pi) {
 }
 `;
 
-const PI_SEARCH_ONLY_OPENBOT_TOOLS = ["request_api_key", "suggest_marketplace_app", "show_setting"] as const;
-
 function piToolSearchNote(): string {
   return `This search loads only the tools of the servers in <mcp_servers>. It never finds OpenBot or browser tools: find them with ${PI_OPENBOT_TOOL_PREFIX}tool_search, and run them with ${PI_OPENBOT_TOOL_PREFIX}tool_call.`;
 }
@@ -400,12 +402,14 @@ export interface PiMcpExtension {
   path: string;
   environment: Record<string, string>;
   secrets: string[];
-  close: () => Effect.Effect<void, import("./provider-client-effects").ProviderClientOperationError>;
+  close: () => Effect.Effect<void, ProviderClientOperationError>;
 }
 
 export interface PiStdioRelayOptions {
   environment: Record<string, string>;
   cwd: string;
+  confine?: boolean | undefined;
+  boundHttpServers?: ReadonlySet<string> | undefined;
 }
 
 export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function* (
@@ -431,16 +435,42 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
         return [key, `\${${variable}}`];
       }),
     );
-  const relays: StdioMcpRelay[] = [];
-  const closeRelays = Effect.suspend(() => Effect.forEach(relays, (started) => started.close(), { discard: true }));
+  const closers: Array<() => Effect.Effect<void, ProviderClientOperationError>> = [];
+  const closeRelays = Effect.suspend(() =>
+    Effect.forEach(closers.splice(0), (close) => close().pipe(Effect.ignore), {
+      concurrency: "unbounded",
+      discard: true,
+    }),
+  );
   const entries = yield* Effect.forEach(Object.entries(servers), ([name, server]) =>
     Effect.gen(function* () {
-      if (server.type === "http")
+      if (server.type === "http") {
+        if (!relay?.boundHttpServers?.has(name))
+          return {
+            name: piMcpServerName("external", name),
+            config: { ...server, headers: values(server.headers), exposure: "deferred", description: name },
+          };
+        const headers = Object.entries(server.headers).map(([header, value]) => ({ name: header, value }));
+        const started = yield* Effect.uninterruptible(
+          startMcpToolFilterRelay({ type: "http", name, url: server.url, headers }, undefined, {
+            ownsPageTool: true,
+          }).pipe(
+            toProviderClientOperationError,
+            Effect.tap((opened) => Effect.sync(() => closers.push(() => opened.close))),
+          ),
+        );
         return {
           name: piMcpServerName("external", name),
-          config: { ...server, headers: values(server.headers), exposure: "deferred", description: name },
+          config: {
+            type: "http",
+            url: started.server.url,
+            headers: values(Object.fromEntries(started.server.headers.map((header) => [header.name, header.value]))),
+            exposure: "deferred",
+            description: name,
+          },
         };
-      if (!relay)
+      }
+      if (!relay || (name === COMPUTER_USE_MCP_SERVER_NAME && relay.confine === false))
         return {
           name: piMcpServerName("external", name),
           config: {
@@ -450,13 +480,15 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
             description: name,
           },
         };
-      const started = yield* startStdioMcpRelay({
-        command: server.command,
-        args: server.args,
-        env: { ...relay.environment, ...server.env },
-        cwd: server.cwd ?? relay.cwd,
-      });
-      relays.push(started);
+      const started = yield* Effect.uninterruptible(
+        startStdioMcpRelay({
+          command: server.command,
+          args: server.args,
+          env: { ...relay.environment, ...server.env },
+          cwd: server.cwd ?? relay.cwd,
+          advertisePageTool: name === COMPUTER_USE_MCP_SERVER_NAME ? undefined : true,
+        }).pipe(Effect.tap((opened) => Effect.sync(() => closers.push(() => opened.close())))),
+      );
       return {
         name: piMcpServerName("external", name),
         config: {
@@ -475,9 +507,6 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
       url: server.url,
       headers: values(Object.fromEntries(server.headers.map(({ name, value }) => [name, value]))),
       exposure: "direct",
-      ...(server.name === OPENBOT_DYNAMIC_TOOLS.name
-        ? { toolExposure: Object.fromEntries(PI_SEARCH_ONLY_OPENBOT_TOOLS.map((tool) => [tool, "hidden"])) }
-        : {}),
     },
   }));
   environment.OPENBOT_PI_MCP_SERVERS = JSON.stringify([...entries, ...bridge]);

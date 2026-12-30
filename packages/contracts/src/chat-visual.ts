@@ -132,6 +132,10 @@ function isRequesterId(value: string): boolean {
   return isIdentifier(value) && REQUESTER_ID_PATTERN.test(value);
 }
 
+export function isAgentBackdropScene(html: string): boolean {
+  return new RegExp(REQUESTERS_META_SOURCE, "iu").test(html);
+}
+
 export function chatBackdropRequesters(html: string): string[] {
   const tag = new RegExp(REQUESTERS_META_SOURCE, "iu").exec(html)?.[0];
   const content = tag ? META_CONTENT_PATTERN.exec(tag) : null;
@@ -457,6 +461,7 @@ const BASE_STYLE = [
   "::-webkit-scrollbar{display:none}",
   "body{margin:0;color:var(--foreground);font:14px/1.5 var(--font-sans)}",
   "img:not(a img,button img,label img){cursor:zoom-in}",
+  ":where([popover]){max-height:100%}",
 ].join("");
 
 const STORAGE_STAND_IN_QUOTA = 5 * 1_024 * 1_024;
@@ -582,6 +587,7 @@ if(/\\bopenbot\\b/.test(code)&&/\\b(?:joinRoom|shared)\\b/.test(code))tell();
 });
 }
 `;
+const OPENED_BY_USER_MS = 1_000;
 const bootstrap = (standalone: boolean) => `(()=>{
 const parentWindow=window.parent,root=document.documentElement;
 const send=(message)=>parentWindow.postMessage(Object.assign({jsonrpc:"2.0"},message),"*");
@@ -634,10 +640,62 @@ exitFullscreen:()=>request("${CHAT_VISUAL_REQUEST_DISPLAY_MODE}",{mode:"inline"}
 get displayMode(){return displayMode;}
 });
 let lastHeight=-1;
-const report=()=>{const height=Math.ceil(root.getBoundingClientRect().height);if(height===lastHeight)return;lastHeight=height;send({method:"${CHAT_VISUAL_SIZE_CHANGED}",params:{height}});};
+const openedBoxes=new Map();
+const isOpen=(box)=>box.isConnected&&box.matches(":popover-open,dialog[open]");
+const openedHeight=()=>{
+let height=0;
+for(const [box,needed] of openedBoxes){
+if(isOpen(box))height=Math.max(height,needed);
+else openedBoxes.delete(box);
+}
+return height;
+};
+let heightBeforeOpen=0;
+const rootHeight=()=>Math.ceil(root.getBoundingClientRect().height);
+const report=()=>{
+let height=rootHeight();
+const opened=Math.min(${CHAT_VISUAL_MAX_HEIGHT},Math.ceil(openedHeight()));
+if(opened)height=Math.max(height,opened);
+else if(heightBeforeOpen){
+const stretched=height>=lastHeight&&height>heightBeforeOpen&&innerHeight>Math.max(heightBeforeOpen,${CHAT_VISUAL_MIN_HEIGHT});
+if(stretched)height=heightBeforeOpen;
+else heightBeforeOpen=0;
+}
+if(height===lastHeight)return;
+lastHeight=height;
+send({method:"${CHAT_VISUAL_SIZE_CHANGED}",params:{height}});
+};
 new ResizeObserver(report).observe(root);
+addEventListener("resize",()=>{if(heightBeforeOpen)report();});
 addEventListener("DOMContentLoaded",report);
 addEventListener("load",report);
+const neededHeight=(box)=>{
+const top=Math.max(0,box.getBoundingClientRect().top),shown=box.offsetHeight;
+if(!getComputedStyle(box).maxHeight.includes("%"))return top+shown;
+const ownLimit=box.style.maxHeight;
+box.style.maxHeight="none";
+const full=box.offsetHeight;
+box.style.maxHeight=ownLimit;
+return full>shown?full+Math.max(top,innerHeight-shown):top+shown;
+};
+let usedAt=-Infinity;
+for(const type of ["click","keydown","pointerdown"])addEventListener(type,(event)=>{if(event.isTrusted)usedAt=event.timeStamp;},true);
+const removals=new MutationObserver(report);
+document.addEventListener("toggle",(event)=>{
+const box=event.target;
+if(!(box instanceof HTMLElement)||(box.popover!=="auto"&&box.localName!=="dialog"))return;
+const opened=event.newState==="open",byUser=event.timeStamp-usedAt<${OPENED_BY_USER_MS};
+if(!opened)openedBoxes.delete(box);
+requestAnimationFrame(()=>setTimeout(()=>{
+if(opened&&byUser&&isOpen(box)){
+if(!heightBeforeOpen)heightBeforeOpen=rootHeight();
+openedBoxes.set(box,neededHeight(box));
+}
+report();
+if(openedBoxes.size)removals.observe(root,{childList:true,subtree:true});
+else removals.disconnect();
+}));
+},true);
 addEventListener("focus",(event)=>{if(event.isTrusted)send({method:"${CHAT_VISUAL_FOCUSED}",params:{}});});
 const fields=new Set(["INPUT","TEXTAREA","SELECT"]);
 addEventListener("keydown",(event)=>{
@@ -665,10 +723,11 @@ if(!event.defaultPrevented&&src)send({method:"${CHAT_VISUAL_OPEN_IMAGE}",params:
 });
 const framed=parentWindow!==window,nativeOpen=window.open;
 const resolved=(address)=>{try{return new URL(address,document.baseURI);}catch{return null;}};
+const pageFolder=location.protocol==="openbot-visual:"?location.pathname.split("/").slice(2,-1).map((name)=>name+"/").join(""):"";
 const isWeb=(url)=>url!==null&&(url.protocol==="http:"||url.protocol==="https:");
 const sendAddress=(url,path)=>{
 if(isWeb(url))send({id:nextId++,method:"${CHAT_VISUAL_OPEN_LINK}",params:{url:url.href}});
-else if(!${NOT_FILE_LINK}.test(path))send({id:nextId++,method:"${CHAT_VISUAL_OPEN_FILE}",params:{path}});
+else if(!${NOT_FILE_LINK}.test(path))send({id:nextId++,method:"${CHAT_VISUAL_OPEN_FILE}",params:{path:pageFolder+path}});
 };
 const jump=(fragment)=>{
 const target=document.getElementById(decodeURIComponent(fragment.slice(1)));
@@ -826,9 +885,35 @@ export const CHAT_VISUAL_STANDALONE_PARAMETER = "standalone";
 
 export const CHAT_VISUAL_STATIC_APPEARANCE_PARAMETER = "appearance";
 
+export const CHAT_BACKDROP_MOTION_MESSAGE = "openbot-backdrop-motion";
+
+export const CHAT_BACKDROP_PAUSE_PARAMETER = "backdrop";
+
+export const CHAT_BACKDROP_REST_FRAGMENT = "openbot-backdrop-rest";
+
+export const CHAT_BACKDROP_LIVE_FRAGMENT = "openbot-backdrop-live";
+
+export const CHAT_BACKDROP_STATIC_PAUSE_STYLE =
+  "<style>:root,:root::before,:root::after,:root *,:root *::before,:root *::after{animation-play-state:paused!important;transition:none!important}</style>";
+
+export const CHAT_BACKDROP_STATIC_REST_STYLE = `<style id="${CHAT_BACKDROP_REST_FRAGMENT}">:root:has(#${CHAT_BACKDROP_REST_FRAGMENT}:target),:root:has(#${CHAT_BACKDROP_REST_FRAGMENT}:target)::before,:root:has(#${CHAT_BACKDROP_REST_FRAGMENT}:target)::after,:root:has(#${CHAT_BACKDROP_REST_FRAGMENT}:target) *,:root:has(#${CHAT_BACKDROP_REST_FRAGMENT}:target) *::before,:root:has(#${CHAT_BACKDROP_REST_FRAGMENT}:target) *::after{animation-play-state:paused!important}</style>`;
+
+export const CHAT_BACKDROP_SCRIPTED_PAUSE_BRIDGE = `<style>:root[data-openbot-ambient-motion-paused],:root[data-openbot-ambient-motion-paused]::before,:root[data-openbot-ambient-motion-paused]::after,:root[data-openbot-ambient-motion-paused] *,:root[data-openbot-ambient-motion-paused] *::before,:root[data-openbot-ambient-motion-paused] *::after{animation-play-state:paused!important}</style><script>(()=>{const parentWindow=window.parent;let paused=false,nextId=1;const nativeRaf=window.requestAnimationFrame.bind(window),nativeCancel=window.cancelAnimationFrame.bind(window),queued=new Map(),active=new Map(),pausedAnims=new Set();const schedule=(id,cb)=>{const nativeId=nativeRaf((time)=>{active.delete(id);if(paused){queued.set(id,cb);return;}cb(time);});active.set(id,nativeId);};window.requestAnimationFrame=(cb)=>{if(typeof cb!=="function")return nativeRaf(cb);const id=nextId++;if(paused)queued.set(id,cb);else schedule(id,cb);return id;};window.cancelAnimationFrame=(id)=>{if(queued.delete(id))return;const nativeId=active.get(id);if(nativeId!==undefined){active.delete(id);nativeCancel(nativeId);}};const setPaused=(next)=>{if(paused===next)return;paused=next;document.documentElement.toggleAttribute("data-openbot-ambient-motion-paused",paused);if(paused){for(const anim of document.getAnimations()){if(anim.playState==="running"){anim.pause();pausedAnims.add(anim);}}}else{for(const anim of pausedAnims){if(anim.playState==="paused")anim.play();}pausedAnims.clear();const pending=[...queued.entries()];queued.clear();for(const [id,cb] of pending)schedule(id,cb);}};window.addEventListener("message",(event)=>{if(event.source!==parentWindow||!event.data||event.data.type!=="${CHAT_BACKDROP_MOTION_MESSAGE}")return;setPaused(event.data.paused===true);});})();</script>`;
+
 export function chatVisualStaticFrameUrl(src: string, appearance: ChatVisualAppearance): string {
   const base = src.split("#", 1)[0] ?? src;
   return `${base}${base.includes("?") ? "&" : "?"}${CHAT_VISUAL_STATIC_PARAMETER}=1&${CHAT_VISUAL_STATIC_APPEARANCE_PARAMETER}=${appearance}`;
+}
+
+export function chatBackdropFrameUrl(src: string, theme: ChatVisualTheme): string {
+  const base = src.split("#", 1)[0] ?? src;
+  const withBridge = `${base}${base.includes("?") ? "&" : "?"}${CHAT_BACKDROP_PAUSE_PARAMETER}=bridge`;
+  return chatVisualFrameUrl(withBridge, theme);
+}
+
+export function chatBackdropStaticFrameUrl(src: string, appearance: ChatVisualAppearance, still: boolean): string {
+  const url = chatVisualStaticFrameUrl(src, appearance);
+  return `${url}&${CHAT_BACKDROP_PAUSE_PARAMETER}=${still ? "still" : "rest"}`;
 }
 
 const RESOURCE_HINT =

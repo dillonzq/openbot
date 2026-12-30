@@ -99,6 +99,8 @@ export const messages = {
     "{provider} a refusé de compacter cette discussion. La discussion n’a pas changé. Les messages en attente partent maintenant vers l’agent. Sélectionnez « Compacter » pour réessayer, ou démarrez une nouvelle discussion.",
   "error.backend.contextCompactionRefusedStopped":
     "{provider} a refusé de compacter cette discussion. Deux compactages de suite de cette discussion ont échoué, donc OpenBot ne la compacte plus automatiquement. Sélectionnez « Compacter » pour réessayer, ou démarrez une nouvelle discussion.",
+  "error.backend.contextCompactionCancelled":
+    "Une extension Pi a annulé ce compactage, donc la discussion n'a pas changé. L'extension peut réduire elle-même la discussion. Pour laisser OpenBot la compacter, modifiez les réglages de l'extension ou désactivez-la.",
   "error.backend.contextCompactionTimedOut":
     "Le compactage de cette discussion a pris trop de temps, donc OpenBot l’a arrêté. La discussion n’a pas changé. Les messages en attente partent maintenant vers l’agent.",
   "error.backend.providerModelAtCapacity":
@@ -231,6 +233,8 @@ export const messages = {
     "L’exécution s’est arrêtée sur une erreur, sans raison indiquée. Ouvrez l’exécution pour voir ce que l’agent a fait.",
   "error.backend.routineRunNotStarted":
     "OpenBot n’a pas pu ouvrir le dossier de l’agent, donc cette exécution n’a pas démarré.",
+  "error.backend.scheduledRunFolderUnavailable":
+    "OpenBot n’a pas pu ouvrir le dossier de l’agent, donc cette exécution n’a pas démarré. Quand le dossier est de nouveau disponible, ouvrez la routine et lancez une exécution de test.",
   "error.backend.turnNotStarted": "Le fournisseur n’a pas démarré ce tour.",
   "error.backend.turnStartUnconfirmed":
     "{provider} n’a pas confirmé à temps qu’il a démarré ce message. OpenBot ne le renvoie pas, pour que le travail ne s’exécute pas deux fois. OpenBot attend jusqu’à 5 minutes que l’agent démarre.",
@@ -509,6 +513,12 @@ export const messages = {
     "{provider} n’a pas pu joindre le serveur MCP {name}. Ouvrez {name} dans Marketplace, Apps, et vérifiez que son adresse est correcte et que le serveur fonctionne. Commencez ensuite une nouvelle discussion pour réessayer.",
   "error.backend.mcpServerNoToolListInProvider":
     "{provider} a joint le serveur MCP {name}, mais n’a pas reçu de liste d’outils utilisable. Vérifiez que l’app qui exécute le serveur est ouverte, prête et à jour. Attendez une minute, puis envoyez un nouveau message.",
+  "error.backend.mcpServerAnswerRefusedByProvider":
+    "{provider} ne peut pas utiliser le serveur MCP {name}, car il n’accepte pas une réponse du serveur. Un nouveau chat n’y change rien. Les agents d’autres fournisseurs le peuvent peut-être.",
+  "error.backend.mcpServerAnswerRefusedAtLastStart":
+    "Au dernier démarrage du serveur MCP {name}, {provider} n’a pas accepté une réponse du serveur. Les agents d’autres fournisseurs peuvent peut-être l’utiliser.",
+  "error.backend.mcpServerToolRefusedByProvider":
+    "{provider} ne peut pas utiliser le serveur MCP {name}, car il n’accepte pas le format de l’outil {tool}. Un nouveau chat n’y change rien. Les agents d’autres fournisseurs le peuvent peut-être.",
   "error.backend.mcpServerProgramNotFoundForProvider":
     "{provider} n’a pas pu démarrer le serveur MCP {name}, car OpenBot n’a pas trouvé son programme. Commencez une nouvelle discussion pour réessayer. S’il ne démarre toujours pas, ouvrez {name} dans Marketplace, Apps, choisissez Modifier et vérifiez sa commande.",
   "error.backend.mcpServerNameConflictForProvider":
@@ -525,6 +535,8 @@ export const messages = {
     "{provider} n’a pas pu obtenir les outils GitHub, car GitHub n’a pas répondu. Ouvrez GitHub dans Marketplace, Apps, et reconnectez-le s’il vous le demande. Commencez ensuite une nouvelle discussion pour réessayer.",
   "error.backend.computerUseNotStarted":
     "{provider} n’a pas pu démarrer Computer Use, donc les agents ne peuvent pas utiliser d’autres apps pour le moment. Commencez une nouvelle discussion pour réessayer. Si cela échoue encore, redémarrez OpenBot et vérifiez la configuration dans Réglages, Computer Use.",
+  "error.backend.codexAutoReviewRequired":
+    "La politique Codex de votre organisation exige la vérification automatique. Codex approuve ou refuse les actions de cet agent, donc OpenBot ne vous demande pas votre accord avant.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot n’a pas pu démarrer sa connexion locale de connexion pour ce serveur. Redémarrez OpenBot, puis réessayez.",
   "error.backend.mcpOAuthSignInNeeded":
@@ -534,6 +546,8 @@ export const messages = {
   "error.backend.mcpOAuthScopeUnavailable":
     "Le serveur MCP a besoin de plus d’accès pour cette requête que la connexion Google d’OpenBot ne peut en donner. La connexion est conservée pour les autres outils, et une nouvelle connexion ne peut pas donner cet accès. L’utilisateur peut faire cette action dans l’app elle-même, par exemple sur sa page web, ou enregistrer sa propre app de connexion pour ce serveur dans OpenBot.",
   "error.backend.mcpServerUnreachable": "OpenBot n’a pas pu joindre le serveur. Vérifiez l’URL et votre réseau.",
+  "error.backend.mcpServerUnreachableAt":
+    "L’ordinateur qui exécute OpenBot n’a pas pu se connecter à {host}. Vérifiez qu’un pare-feu, un VPN, un proxy ou un filtre DNS de cet ordinateur ne bloque pas cette adresse.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot ne fait pas confiance au certificat de sécurité de ce serveur. Vérifiez que l’ordinateur qui exécute OpenBot lui fait confiance. Si vous l’avez approuvé après le démarrage d’OpenBot, quittez OpenBot sur cet ordinateur et rouvrez-le.",
   "error.backend.mcpLocalServerOff":
@@ -582,6 +596,10 @@ export const messages = {
   "error.backend.dashboardContent": "Le titre ou le contenu de la carte est vide ou trop long.",
   "error.backend.dashboardRefresh":
     "La mise à jour automatique nécessite une commande et un intervalle de 10 secondes à 1 jour.",
+  "error.backend.dashboardTabLimit": "Le tableau de bord ne peut contenir que {limit} onglets.",
+  "error.backend.dashboardTabGone": "L’onglet n’existe pas ou est déjà supprimé.",
+  "error.backend.dashboardTabAccess":
+    "Cet onglet contient des cartes d’agents que vous ne pouvez pas utiliser. Demandez à un administrateur de le modifier.",
   "error.backend.dashboardPageLimit": "Le Tableau de bord ne peut contenir que {limit} pages.",
   "error.backend.dashboardPageGone": "La page n’existe pas ou a déjà été retirée.",
   "error.backend.dashboardPagePublishUnavailable": "Connectez-vous à OpenBot pour publier une page.",
@@ -767,6 +785,7 @@ export const messages = {
   "error.backend.taskOpenLimitReached":
     "Cet agent a {count} tâches ouvertes. Fermez une tâche, puis lancez-en ou ouvrez-en une autre.",
   "error.backend.taskRemoteUnsupported": "Les tâches sont disponibles uniquement pour les agents de cet ordinateur.",
+  "error.backend.taskFollowUpFailed": "Le suivi de {time} UTC dans « {title} » a échoué. {reason}",
   "error.backend.taskMessageFailed": "OpenBot n’a pas pu envoyer le message à la tâche. Réessayez plus tard.",
   "error.backend.taskStartFailed": "OpenBot n’a pas pu lancer la tâche. Faites plutôt le travail dans ce tour.",
   "error.backend.uiBlockActionRunning": "OpenBot est encore en train de le faire. Attends la fin.",

@@ -73,6 +73,7 @@ import {
 import { addPromptAnsweringAgents } from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
 import { addPromptCloseReasons } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import { addPromptQuestionDetails } from "@openbot/contracts/team-protocol/prompt-detail-v1";
+import { addPromptTeammateMarks } from "@openbot/contracts/team-protocol/prompt-teammate-asked-v1";
 import { QUEUE_WELCOME_CAPABILITY, withQueueEventWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import { addReplySteps } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import {
@@ -128,6 +129,7 @@ class CapabilitiesRequiredError extends Error {
 class RemotePeerError extends Schema.TaggedError<RemotePeerError>()("RemotePeerError", {
   message: Schema.String,
   reference: Schema.optional(Schema.NullOr(Schema.String)),
+  refusedFile: Schema.optional(Schema.Struct({ name: Schema.String, size: Schema.Number })),
 }) {}
 const failureReference = (error: unknown): string | null =>
   error instanceof RemotePeerError ? (error.reference ?? null) : errorReference(error);
@@ -166,7 +168,19 @@ const peerCall = <A>(operation: () => Promise<A> | A) =>
 const peerDecode = <A>(operation: () => A) => Effect.try({ try: operation, catch: peerError });
 const deviceFileError = () => new FileTransferError({ message: sourceText("error.remote.attachmentChanged") });
 
-import { createRemoteFileReceiver, type NativeDownloadDigest, type ReceivedFile } from "./file-download";
+import {
+  BulkWebRtcPool,
+  FILES_CHANNEL_LOW_BYTES,
+  PacedChannelSender,
+  readFileControlFrame,
+  TEAM_BULK_SIGNAL_CHANNEL,
+} from "./bulk-webrtc-pool";
+import {
+  createRemoteFileReceiver,
+  type NativeDownloadDigest,
+  type ReceivedFile,
+  type RefusedLargeFile,
+} from "./file-download";
 import {
   createRemoteFileSender,
   FileTransferError,
@@ -200,7 +214,7 @@ import {
   type PathWatch,
   TRANSPORT_PROGRESS_MIN_BYTES,
 } from "./remote-path-watch";
-import { startRemoteRequestDeadline } from "./remote-recovery";
+import { createLegacyDownloadQueue, startRemoteRequestDeadline } from "./remote-recovery";
 import { createTeamRequestId } from "./request-id";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./webrtc-framing";
 import { EncodedFileChunk, readFileChunkText, WebRtcPacketText } from "./webrtc-packet-text";
@@ -243,6 +257,7 @@ export interface RemoteTeamCommandResult {
   binaryFile?: ReceivedFile | undefined;
   error?: string;
   reference?: string;
+  refusedFile?: RefusedLargeFile;
   kept?: boolean;
 }
 
@@ -457,11 +472,13 @@ interface PendingRequest {
   path: string;
   checkSequence: number;
   binary: boolean;
+  fileDownload: boolean;
   resolve: (value: PeerResponse) => void;
   reject: (error: Error) => void;
   timer: ClientTimer;
   profile: RemoteRequestProfile | null;
   conditional: ConditionalRead | null;
+  refusedFile?: RefusedLargeFile;
 }
 
 interface PeerState {
@@ -488,6 +505,9 @@ interface PeerState {
   relayRequested: boolean;
   channels: Partial<Record<ChannelKind, RTCDataChannel>>;
   decoders: Partial<Record<ChannelKind, TeamWebRtcPayloadDecoder>>;
+  filesSender: PacedChannelSender | null;
+  bulkPool: BulkWebRtcPool | null;
+  filesIncomingChain: Promise<void>;
   identity: Ed25519Identity;
   clientPublicKey: string;
   clientNonce: string;
@@ -513,6 +533,7 @@ interface PeerState {
   waitingForHost: boolean;
   hostWaitTimer: ClientTimer | null;
   failedOpens: number;
+  ticketSpent: boolean;
   signalAnswered: boolean;
   hostWaitingSince: number | null;
   hostWaitTicketMs: number;
@@ -556,6 +577,13 @@ interface PeerState {
   reconnectGraceMs: number;
   preparedSocket: WebSocket | null;
   preparedOffer: Deferred.Deferred<void> | null;
+  preparedOfferDescription: RTCSessionDescriptionInit | null;
+  preparedAuthInit: {
+    clientFingerprint: string;
+    hostFingerprint: string;
+    ticket: string;
+    frame: Promise<string | null>;
+  } | null;
   preparedAt: number;
   preparedIceServersAt: number;
 }
@@ -565,6 +593,7 @@ const DISCONNECT_GRACE_MS = 15_000;
 const EARLY_EVENT_FRAME_LIMIT = 1_024;
 const EARLY_EVENT_CHARACTER_LIMIT = 8 * 1024 * 1024;
 const CHANNEL_DRAIN_IDLE_MS = 60_000;
+const UPLOAD_PROGRESS_INTERVAL_MS = 10_000;
 const ICE_RESTART_DELAY_MS = 2_000;
 const ICE_RESTART_PROBE_MS = 6_000;
 const TYPING_REFRESH_MILLISECONDS = 2_000;
@@ -670,6 +699,9 @@ export function createRemoteTeamPeer(
   let resumedAt = 0;
   let peer: PeerState | null = null;
   let openingSocket: WebSocket | null = null;
+  let openingSocketUrl: string | null = null;
+  let openingSocketHostId: string | null = null;
+  let preparedIdentity: { hostId: string; identity: Promise<Ed25519Identity> } | null = null;
   let signalRetryAt = 0;
   let signalRateLimitDelay = 0;
   let generation = 0;
@@ -681,6 +713,8 @@ export function createRemoteTeamPeer(
     return Math.max(0, signalRetryAt - Date.now());
   }
   const pendingRequests = new Map<string, PendingRequest>();
+  const legacyDownload = createLegacyDownloadQueue();
+  const queuedDownloads = new Set<{ file: string | undefined; stopped: Deferred.Deferred<never, RemotePeerError> }>();
   const files = createRemoteFileSender(
     (data) =>
       Effect.suspend(() => {
@@ -697,6 +731,10 @@ export function createRemoteTeamPeer(
           if (!digest) throw new Error("This client cannot read device files.");
           return digest(ref);
         }).pipe(Effect.mapError(deviceFileError)),
+      digestBytes: (bytes) =>
+        peerCall(async () => (await actions.current.digestDownloadBytes?.(bytes)) ?? "").pipe(
+          Effect.mapError(fileTransferError),
+        ),
       read: (ref, offset, length) =>
         peerCall(() => {
           const read = actions.current.readUploadFile;
@@ -707,6 +745,7 @@ export function createRemoteTeamPeer(
           Effect.mapError(deviceFileError),
         ),
     },
+    () => (peer?.bulkPool?.openLaneCount ?? 0) > 0,
   );
   const downloadTarget = (ref: string | undefined) => {
     const write = actions.current.writeDownloadFile;
@@ -746,8 +785,15 @@ export function createRemoteTeamPeer(
       void runPeerEffect(cancel).catch(() => undefined);
     },
     () => !active || peer === null || !isPeerOnline(peer),
+    (requestId, file) => {
+      const pending = pendingRequests.get(requestId);
+      if (pending) pending.refusedFile = file;
+    },
+    () => (peer?.bulkPool?.openLaneCount ?? 0) > 0,
   );
-  const closingSessions = new Map<string, Deferred.Deferred<void>>();
+  const endingSessionsByHost = new Map<string, Map<string, Promise<void>>>();
+  const endingObserversByHost = new Map<string, Set<(sessionId: string, ending: Promise<void>) => void>>();
+  const pendingBootstrapsByHost = new Map<string, Set<Promise<void>>>();
   const recentAuthTimeoutHosts = new Map<string, number>();
   let retainedSession: Pick<PeerState, "hostId" | "sessionId" | "hostCapabilities"> | null = null;
   let sessionDroppedForRefusedTicket: string | null = null;
@@ -768,14 +814,21 @@ export function createRemoteTeamPeer(
       await runPeerEffect(sendPayload(state, "desktop", data));
     },
     cancelUpload: () => runPeerEffect(files.cancelUpload()),
-    cancelDownload: (file: string) =>
-      runPeerEffect(
+    cancelDownload: (file: string) => {
+      for (const queued of queuedDownloads)
+        if (queued.file === file)
+          Deferred.doneUnsafe(
+            queued.stopped,
+            Effect.fail(new RemotePeerError({ message: sourceText("error.remote.downloadStopped") })),
+          );
+      return runPeerEffect(
         downloads.cancelTarget(file, (requestId, error) => {
           const pending = pendingRequests.get(requestId);
           pendingRequests.delete(requestId);
           pending?.reject(error);
         }),
-      ),
+      );
+    },
     setTyping(agentId: string | null, typing: boolean) {
       const state = peer;
       if (!state || !isPeerOnline(state)) return;
@@ -812,13 +865,29 @@ export function createRemoteTeamPeer(
       await runPeerEffect(sendSyncControl(state, message));
     },
     execute: (command: RemoteTeamCommand<RemoteFileUploadSource>) => runPeerEffect(executeCommand(command)),
+    prepareIdentity(hostId: string): Promise<string> {
+      if (preparedIdentity?.hostId !== hostId) {
+        const created = runPeerEffect(createEd25519Identity((size) => crypto.getRandomValues(new Uint8Array(size))));
+        const entry = { hostId, identity: created };
+        preparedIdentity = entry;
+        void created.catch(() => {
+          if (preparedIdentity === entry) preparedIdentity = null;
+        });
+      }
+      return preparedIdentity.identity.then((identity) => identity.publicKeyPem);
+    },
+    prepareEarly(hostId: string) {
+      if (!active || peer) return;
+      prepareSignalFor(hostId);
+    },
     setWaitForHost(value: boolean) {
       waitForHost = value;
     },
     dispose: async () => {
       active = false;
-      await runPeerEffect(closePeer());
-      await runPeerEffect(releaseRetainedSession());
+      preparedIdentity = null;
+      detachPeer(false);
+      detachRetainedSession();
       await Promise.allSettled([...running]);
       await runPeerEffect(Scope.close(workScope, Exit.void));
       await runtime.dispose();
@@ -852,7 +921,7 @@ export function createRemoteTeamPeer(
         state.reconnectTimer = null;
         state.turnRefreshTimer = null;
         state.needsResync ||= [...pendingRequests.values()].some(
-          (request) => request.method === "GET" || request.method === "HEAD",
+          (request) => !request.fileDownload && (request.method === "GET" || request.method === "HEAD"),
         );
         rejectRequests(new Error(sourceText("error.remote.appInBackground")), true);
         if (!state.authenticated) failPeer(state, new Error(sourceText("error.remote.appInBackground")));
@@ -881,7 +950,7 @@ export function createRemoteTeamPeer(
             away >= ICE_CONSENT_TIMEOUT_MS ? "renew Signal" : state.socket ? "keep path and Signal" : "open Signal",
           );
           if (away >= ICE_CONSENT_TIMEOUT_MS) renewSignal(state);
-          else if (!state.socket) openSignal(state);
+          else if (!state.socket) reopenSignal(state);
           watchPath(state);
         }
       }
@@ -1041,7 +1110,7 @@ export function createRemoteTeamPeer(
   function reopenSignal(state: PeerState): void {
     const hostWait = state.hostWaitingSince !== null && Date.now() - state.hostWaitingSince >= state.hostWaitTicketMs;
     const failedHome = state.failedOpens >= FAILED_OPENS_BEFORE_NEW_TICKET && ticketNamesSignalHome(state.ticket);
-    if (failedHome || hostWait) void runPeerEffect(followHost(state)).catch(() => undefined);
+    if (state.ticketSpent || failedHome || hostWait) void runPeerEffect(followHost(state)).catch(() => undefined);
     else openSignal(state);
   }
 
@@ -1099,6 +1168,7 @@ export function createRemoteTeamPeer(
         else {
           moved = bootstrap.signalUrl !== state.signalUrl;
           state.ticket = bootstrap.ticket;
+          state.ticketSpent = false;
           if (moved) {
             state.signalUrl = bootstrap.signalUrl;
             state.resumeFrom = state.resumeToken ?? state.resumeFrom;
@@ -1114,6 +1184,7 @@ export function createRemoteTeamPeer(
       }
       if (!active) return;
       if (moved && state.socket) renewSignal(state);
+      else if (state.ticketSpent) scheduleReconnect(state);
       else if (!state.socket && state.reconnectTimer === null) openSignal(state);
     })();
   }
@@ -1150,6 +1221,24 @@ export function createRemoteTeamPeer(
     );
   }
 
+  function queueLegacyDownload(
+    state: PeerState,
+    size: number,
+    file: string | undefined,
+    request: ReturnType<typeof requestEffect>,
+  ): ReturnType<typeof requestEffect> {
+    const queued = { file, stopped: Deferred.makeUnsafe<never, RemotePeerError>() };
+    queuedDownloads.add(queued);
+    const download = Effect.suspend(() => {
+      queuedDownloads.delete(queued);
+      if (peer === state) return request;
+      return Effect.fail(new RemotePeerError({ message: sourceText("error.remote.attachmentConnectionChanged") }));
+    });
+    return Effect.raceFirst(legacyDownload(state.hostId, size, download), Deferred.await(queued.stopped)).pipe(
+      Effect.ensuring(Effect.sync(() => queuedDownloads.delete(queued))),
+    );
+  }
+
   function executeCommand(
     command: RemoteTeamCommand<RemoteFileUploadSource>,
   ): Effect.Effect<RemoteTeamCommandResult, RemotePeerError, RemotePeerIO> {
@@ -1180,7 +1269,7 @@ export function createRemoteTeamPeer(
           ) {
             return { commandId: command.id, ok: true, kept: keepsReads(peer) };
           }
-          yield* Effect.forkIn(closePeer(), workScope, {
+          yield* Effect.forkIn(closePeer(false, command.hostId), workScope, {
             startImmediately: true,
             uninterruptible: true,
           });
@@ -1194,16 +1283,21 @@ export function createRemoteTeamPeer(
           return { commandId: command.id, ok: true };
         }
         let reported = -1;
+        let reportedBytes = -1;
+        let reportedAt = 0;
         let downloaded = -1;
-        const response = yield* requestEffect(
+        const request = requestEffect(
           command.method,
           command.path,
           command.body,
           command.upload,
           (sent, total) => {
             const percent = total > 0 ? Math.floor((sent / total) * 100) : 100;
-            if (percent === reported) return;
+            const waited = Date.now() - reportedAt >= UPLOAD_PROGRESS_INTERVAL_MS;
+            if (percent === reported && (!waited || sent <= reportedBytes)) return;
             reported = percent;
+            reportedBytes = sent;
+            reportedAt = Date.now();
             void runPeerEffect(
               peerCall(() => actions.current.onUploadProgress?.({ commandId: command.id, sent, total })),
             ).catch(() => undefined);
@@ -1224,6 +1318,12 @@ export function createRemoteTeamPeer(
                 },
               },
         );
+        const state = peer;
+        const response = yield* state &&
+        command.downloadSize !== undefined &&
+        !state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY)
+          ? queueLegacyDownload(state, command.downloadSize, command.largeDownload?.file, request)
+          : request;
         return {
           commandId: command.id,
           ok: true,
@@ -1247,6 +1347,7 @@ export function createRemoteTeamPeer(
         ok: false,
         error: message,
         ...referenceField,
+        ...(error instanceof RemotePeerError && error.refusedFile ? { refusedFile: error.refusedFile } : {}),
       };
     })();
   }
@@ -1259,31 +1360,90 @@ export function createRemoteTeamPeer(
       if (currentGeneration !== generation || !active)
         return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
       const known = lastSignal?.hostId === hostId ? lastSignal : null;
-      const expectedSignalUrl = known?.signalUrl ?? options.signalHomes?.get(hostId);
-      const prepare = () =>
-        expectedSignalUrl && Date.now() >= signalRetryAt ? prepareSignalSocket(expectedSignalUrl) : null;
-      const prepareEarly = known !== null && !closingSessions.has(hostId);
-      if (prepareEarly) openingSocket = prepare();
+      const expectedSignalUrl = prepareSignalFor(hostId);
       const { identity, saved, bootstrap } = yield* Effect.gen(function* () {
-        const identity = yield* createEd25519Identity((size) => crypto.getRandomValues(new Uint8Array(size)));
-        while (closingSessions.has(hostId)) {
-          const closing = closingSessions.get(hostId);
-          if (closing) yield* Deferred.await(closing);
+        while (true) {
+          const prior = [...(pendingBootstrapsByHost.get(hostId) ?? [])];
+          if (prior.length === 0) break;
+          yield* Effect.promise(() => Promise.allSettled(prior));
+          if (currentGeneration !== generation || !active)
+            return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
         }
-        if (currentGeneration !== generation || !active)
-          return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
-        const saved = retainedSession?.hostId === hostId ? retainedSession : null;
-        const existingSessionId = saved?.sessionId ?? null;
-        if (!prepareEarly) openingSocket = prepare();
-        yield* Effect.forkIn(releaseRetainedSession(hostId), workScope, {
-          startImmediately: true,
-          uninterruptible: true,
+        let finishBootstrap = () => undefined;
+        const bootstrapDone = new Promise<void>((resolve) => {
+          finishBootstrap = () => {
+            resolve();
+            return undefined;
+          };
         });
-        const bootstrap = yield* RemotePeerIO.use((io) =>
-          io.bootstrap(hostId, identity.publicKeyPem, existingSessionId),
+        let hostBootstraps = pendingBootstrapsByHost.get(hostId);
+        if (!hostBootstraps) {
+          hostBootstraps = new Set();
+          pendingBootstrapsByHost.set(hostId, hostBootstraps);
+        }
+        hostBootstraps.add(bootstrapDone);
+        return yield* Effect.gen(function* () {
+          const prepared = preparedIdentity?.hostId === hostId ? preparedIdentity.identity : null;
+          if (prepared) preparedIdentity = null;
+          const identity = prepared
+            ? yield* peerCall(() => prepared).pipe(
+                Effect.catch(() => createEd25519Identity((size) => crypto.getRandomValues(new Uint8Array(size)))),
+              )
+            : yield* createEd25519Identity((size) => crypto.getRandomValues(new Uint8Array(size)));
+          if (currentGeneration !== generation || !active)
+            return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
+          const saved = retainedSession?.hostId === hostId ? retainedSession : null;
+          const existingSessionId = saved?.sessionId ?? null;
+          detachRetainedSession(hostId);
+          const endingObserved = new Map(endingSessionsByHost.get(hostId));
+          const onEnding = (sessionId: string, ending: Promise<void>) => {
+            endingObserved.set(sessionId, ending);
+          };
+          let hostObservers = endingObserversByHost.get(hostId);
+          if (!hostObservers) {
+            hostObservers = new Set();
+            endingObserversByHost.set(hostId, hostObservers);
+          }
+          hostObservers.add(onEnding);
+          const bootstrap = yield* Effect.gen(function* () {
+            let result = yield* RemotePeerIO.use((io) =>
+              io.bootstrap(hostId, identity.publicKeyPem, existingSessionId),
+            );
+            const ending =
+              endingObserved.get(result.sessionId) ?? endingSessionsByHost.get(hostId)?.get(result.sessionId);
+            if (ending) {
+              yield* Effect.promise(() => ending);
+              if (currentGeneration !== generation || !active)
+                return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
+              result = yield* RemotePeerIO.use((io) => io.bootstrap(hostId, identity.publicKeyPem, null));
+            }
+            return result;
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                hostObservers.delete(onEnding);
+                if (hostObservers.size === 0) endingObserversByHost.delete(hostId);
+              }),
+            ),
+          );
+          if (currentGeneration !== generation || !active) {
+            if (peer?.hostId !== hostId || peer.sessionId !== bootstrap.sessionId) {
+              const ending = endSessionInBackground(hostId, bootstrap.sessionId);
+              yield* Effect.promise(() => ending);
+            }
+            return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
+          }
+          if (retainedSession?.sessionId === existingSessionId) retainedSession = null;
+          return { identity, saved, bootstrap };
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              hostBootstraps.delete(bootstrapDone);
+              if (hostBootstraps.size === 0) pendingBootstrapsByHost.delete(hostId);
+              finishBootstrap();
+            }),
+          ),
         );
-        if (retainedSession?.sessionId === existingSessionId) retainedSession = null;
-        return { identity, saved, bootstrap };
       }).pipe(
         Effect.onError(() =>
           Effect.sync(() => {
@@ -1291,13 +1451,13 @@ export function createRemoteTeamPeer(
           }),
         ),
       );
-      if (currentGeneration !== generation || !active) {
-        yield* peerCall(() => actions.current.endSession(bootstrap.sessionId)).pipe(Effect.catch(() => Effect.void));
-        return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
-      }
       const preparedSocket = openingSocket;
+      const preparedSocketUrl = openingSocketUrl;
       openingSocket = null;
-      const usableSocket = preparedSocket && expectedSignalUrl === bootstrap.signalUrl ? preparedSocket : null;
+      openingSocketUrl = null;
+      openingSocketHostId = null;
+      const usableSocket =
+        preparedSocket && (preparedSocketUrl ?? expectedSignalUrl) === bootstrap.signalUrl ? preparedSocket : null;
       if (preparedSocket && !usableSocket) preparedSocket.close();
       const state: PeerState = {
         hostId,
@@ -1323,6 +1483,9 @@ export function createRemoteTeamPeer(
         relayRequested: false,
         channels: {},
         decoders: {},
+        filesSender: null,
+        bulkPool: null,
+        filesIncomingChain: Promise.resolve(),
         identity,
         clientPublicKey: identity.publicKeyPem,
         clientNonce: randomBase64Url(32),
@@ -1348,6 +1511,7 @@ export function createRemoteTeamPeer(
         waitingForHost: false,
         hostWaitTimer: null,
         failedOpens: 0,
+        ticketSpent: false,
         signalAnswered: false,
         hostWaitingSince: null,
         hostWaitTicketMs: HOST_WAIT_TICKET_MS,
@@ -1390,15 +1554,28 @@ export function createRemoteTeamPeer(
         reconnectGraceMs: SIGNAL_DEFAULT_RECONNECT_GRACE_MS,
         preparedSocket: usableSocket,
         preparedOffer: null,
+        preparedOfferDescription: null,
+        preparedAuthInit: null,
         preparedAt: 0,
         preparedIceServersAt: 0,
       };
       peer = state;
       const connected = Deferred.makeUnsafe<void, RemotePeerError>();
       state.connected = connected;
-      if (known && known.signalUrl === bootstrap.signalUrl && Date.now() - known.at < ICE_SERVERS_REUSE_MS)
+      const hasWarmIce =
+        known !== null && known.signalUrl === bootstrap.signalUrl && Date.now() - known.at < ICE_SERVERS_REUSE_MS;
+      if (hasWarmIce)
         yield* Effect.forkIn(
-          prepareConnection(state, known.iceServers, known.at).pipe(
+          prepareConnection(state, known.iceServers, known.at, true).pipe(
+            Effect.raceFirst(Deferred.await(state.rtcStopped)),
+            Effect.ignore,
+          ),
+          workScope,
+          { startImmediately: true },
+        );
+      else if (typeof RTCPeerConnection === "function")
+        yield* Effect.forkIn(
+          prepareConnection(state, [], 0, false).pipe(
             Effect.raceFirst(Deferred.await(state.rtcStopped)),
             Effect.ignore,
           ),
@@ -1414,9 +1591,30 @@ export function createRemoteTeamPeer(
     })();
   }
 
-  function closeOpeningSocket(): void {
+  function closeOpeningSocket(keepHostId?: string): void {
+    if (keepHostId && openingSocketHostId === keepHostId) return;
     openingSocket?.close();
     openingSocket = null;
+    openingSocketUrl = null;
+    openingSocketHostId = null;
+  }
+
+  function prepareSignalFor(hostId: string): string | undefined {
+    const known = lastSignal?.hostId === hostId ? lastSignal : null;
+    const expectedSignalUrl = known?.signalUrl ?? options.signalHomes?.get(hostId);
+    if (!expectedSignalUrl || Date.now() < signalRetryAt) return expectedSignalUrl;
+    if (
+      openingSocket &&
+      openingSocketHostId === hostId &&
+      openingSocketUrl === expectedSignalUrl &&
+      openingSocket.readyState <= WebSocket.OPEN
+    )
+      return expectedSignalUrl;
+    closeOpeningSocket();
+    openingSocket = prepareSignalSocket(expectedSignalUrl);
+    openingSocketUrl = openingSocket ? expectedSignalUrl : null;
+    openingSocketHostId = openingSocket ? hostId : null;
+    return expectedSignalUrl;
   }
 
   function prepareSignalSocket(signalUrl: string): WebSocket | null {
@@ -1429,19 +1627,27 @@ export function createRemoteTeamPeer(
     }
   }
 
-  function prepareConnection(state: PeerState, iceServers: RTCIceServer[], iceServersAt: number) {
+  function prepareConnection(
+    state: PeerState,
+    iceServers: RTCIceServer[],
+    iceServersAt: number,
+    setLocalImmediately: boolean,
+  ) {
     return Effect.fn("RemotePeer.prepareConnection")(function* () {
       if (state.closed || peer !== state || state.connection || state.signalReady) return;
       const connection = yield* peerDecode(() => createPeerConnection(state, iceServers));
       const prepared = Deferred.makeUnsafe<void>();
       state.preparedOffer = prepared;
+      state.preparedOfferDescription = null;
       state.preparedAt = Date.now();
       state.preparedIceServersAt = iceServersAt;
       yield* Effect.gen(function* () {
         for (const kind of CHANNELS)
           bindChannel(state, kind, connection.createDataChannel(channelLabel(kind), { ordered: true }));
         const offer = yield* peerCall(() => connection.createOffer());
-        if (state.connection === connection) yield* peerCall(() => connection.setLocalDescription(offer));
+        if (state.connection !== connection) return;
+        if (setLocalImmediately) yield* peerCall(() => connection.setLocalDescription(offer));
+        else state.preparedOfferDescription = offer;
       }).pipe(
         Effect.onError(() =>
           Effect.sync(() => {
@@ -1457,9 +1663,14 @@ export function createRemoteTeamPeer(
     if (!state.preparedOffer) return;
     const connection = state.connection;
     state.preparedOffer = null;
+    state.preparedOfferDescription = null;
+    state.preparedAuthInit = null;
     state.connection = null;
     state.channels = {};
     state.decoders = {};
+    state.filesSender = null;
+    state.bulkPool?.close();
+    state.bulkPool = null;
     state.localCandidates.clear();
     state.pendingCandidates = [];
     connection?.close();
@@ -1625,6 +1836,11 @@ export function createRemoteTeamPeer(
           }
           return;
         }
+        if (message.code === "host_unavailable" && isPeerOnline(state)) {
+          if (!state.resumeToken) state.ticketSpent = true;
+          probePath(state, "host not on Signal");
+          return;
+        }
         if (message.code === "session_revoked")
           return yield* failPeerEffect(state, referenced(message.message, reference), "session_revoked");
         const text = SIGNAL_ERROR_TEXT.get(message.code) ?? sourceText("error.remote.signalRefused");
@@ -1729,7 +1945,9 @@ export function createRemoteTeamPeer(
             return;
           }
         }
-        let preparedSdp = state.preparedOffer ? state.connection?.localDescription?.sdp : undefined;
+        let preparedSdp = state.preparedOffer
+          ? (state.preparedOfferDescription?.sdp ?? state.connection?.localDescription?.sdp)
+          : undefined;
         if (state.preparedOffer && !preparedSdp) {
           const socket = state.socket;
           const waitMs = state.relayTimer === null ? TEAM_RELAY_DELAY_MS : 2 * TEAM_RELAY_DELAY_MS;
@@ -1742,17 +1960,24 @@ export function createRemoteTeamPeer(
             state.relay?.open
           )
             return;
-          preparedSdp = state.connection?.localDescription?.sdp;
+          preparedSdp = state.preparedOfferDescription?.sdp ?? state.connection?.localDescription?.sdp;
         }
         const preparedConnection = state.preparedOffer ? state.connection : null;
         if (preparedConnection) {
+          const pendingDescription = state.preparedOfferDescription;
           const sdp = preparedSdp;
           if (!sdp) discardPreparedConnection(state);
           else {
             state.preparedOffer = null;
+            state.preparedOfferDescription = null;
             yield* peerDecode(() =>
               preparedConnection.setConfiguration({ iceServers: state.iceServers, bundlePolicy: "max-bundle" }),
             );
+            if (pendingDescription) {
+              yield* peerCall(() => preparedConnection.setLocalDescription(pendingDescription));
+              if (state.closed || peer !== state || state.connection !== preparedConnection || state.relay?.open)
+                return;
+            }
             const sentAt = yield* peerDecode(() => sendOffer(state, connectionId, sdp, "new connection"));
             yield* notify(
               diagnosticCall(
@@ -1762,10 +1987,12 @@ export function createRemoteTeamPeer(
               ),
             );
             yield* notify(diagnosticCall(state, "signal-ready", `${state.iceServers.length} ICE servers`));
-            scheduleTurnRefresh(
-              state,
-              Math.max(0, state.preparedIceServersAt + SIGNAL_TURN_REFRESH_INTERVAL_MS - Date.now()),
-            );
+            if (state.preparedIceServersAt > 0)
+              scheduleTurnRefresh(
+                state,
+                Math.max(0, state.preparedIceServersAt + SIGNAL_TURN_REFRESH_INTERVAL_MS - Date.now()),
+              );
+            else scheduleTurnRefresh(state);
             return;
           }
         }
@@ -1841,6 +2068,8 @@ export function createRemoteTeamPeer(
         }
         yield* peerCall(() => connection.setRemoteDescription({ type: "answer", sdp: message.sdp }));
         if (state.closed || state.connection !== connection) return;
+        if (!state.authenticated && !state.binding && nextFingerprint)
+          prepareAuthInit(state, connection, nextFingerprint);
         state.iceRestartSentAt = null;
         for (const line of remoteLines) state.remoteCandidates.add(line);
         for (const candidate of takeEarlyIceCandidates(connection)) {
@@ -1991,6 +2220,42 @@ export function createRemoteTeamPeer(
       startRtcAuth(state);
   }
 
+  function attachBulkPool(state: PeerState) {
+    const connection = state.connection;
+    if (state.closed || peer !== state || state.relay?.open || !connection || state.bulkPool) return;
+    const pool = new BulkWebRtcPool({
+      role: "client",
+      getIceServers: () => state.iceServers,
+      getIceTransportPolicy: () => "all",
+      onBinaryData: (data) => {
+        if (state.closed || state.bulkPool !== pool) return;
+        state.filesIncomingChain = state.filesIncomingChain
+          .then(() =>
+            runPeerEffect(
+              Effect.gen(function* () {
+                if (state.closed || state.bulkPool !== pool) return;
+                yield* handleChannelData(state, "files", data);
+              }),
+            ),
+          )
+          .catch((error) => {
+            if (!state.closed && state.bulkPool === pool) failPeer(state, error);
+          });
+      },
+      onFallbackSend: async (data) => {
+        if (state.closed) return;
+        if (state.filesSender?.isOpen) await state.filesSender.enqueueBinary(data);
+      },
+    });
+    state.bulkPool = pool;
+    try {
+      pool.attachSignalChannel(connection.createDataChannel(TEAM_BULK_SIGNAL_CHANNEL, { ordered: true }));
+    } catch {
+      pool.close();
+      state.bulkPool = null;
+    }
+  }
+
   function startRtcAuth(state: PeerState) {
     if (
       state.closed ||
@@ -2033,9 +2298,14 @@ export function createRemoteTeamPeer(
           clearAuthStallTimer(state);
           const connection = state.connection;
           state.preparedOffer = null;
+          state.preparedOfferDescription = null;
+          state.preparedAuthInit = null;
           state.connection = null;
           state.channels = {};
           state.decoders = {};
+          state.filesSender = null;
+          state.bulkPool?.close();
+          state.bulkPool = null;
           state.binding = null;
           state.handshakeTicket = null;
           state.hostNonce = null;
@@ -2164,9 +2434,16 @@ export function createRemoteTeamPeer(
 
   function bindChannel(state: PeerState, kind: ChannelKind, channel: RTCDataChannel): void {
     channel.binaryType = "arraybuffer";
-    channel.bufferedAmountLowThreshold = 1024 * 1024;
+    channel.bufferedAmountLowThreshold = kind === "files" ? FILES_CHANNEL_LOW_BYTES : 1024 * 1024;
     state.channels[kind] = channel;
     state.decoders[kind] = new TeamWebRtcPayloadDecoder();
+    if (kind === "files" && state.connection) {
+      state.filesSender = new PacedChannelSender(
+        state.connection,
+        channel,
+        () => !active || Date.now() - resumedAt < CHANNEL_DRAIN_IDLE_MS,
+      );
+    }
     let handled = Promise.resolve();
     let opened = false;
     const onOpen = () => {
@@ -2186,7 +2463,7 @@ export function createRemoteTeamPeer(
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (state.channels[kind] !== channel) return;
       const data = event.data;
-      handled = handled
+      const next = (kind === "files" ? state.filesIncomingChain : handled)
         .then(() =>
           runPeerEffect(
             Effect.gen(function* () {
@@ -2204,7 +2481,17 @@ export function createRemoteTeamPeer(
                 },
                 catch: peerError,
               });
-              if (decoded !== undefined) yield* handleChannelData(state, kind, decoded);
+              if (decoded !== undefined) {
+                if (kind === "files" && typeof decoded === "string") {
+                  const control = readFileControlFrame(decoded);
+                  if (control?.type === "file-ack" && control.receivedThrough !== undefined) {
+                    state.bulkPool?.acknowledgeTransfer(control.transferId, control.receivedThrough);
+                  } else if (control?.type === "file-cancel") {
+                    state.bulkPool?.dropTransfer(control.transferId);
+                  }
+                }
+                yield* handleChannelData(state, kind, decoded);
+              }
             }),
           ),
         )
@@ -2212,6 +2499,8 @@ export function createRemoteTeamPeer(
           if (state.channels[kind] !== channel) return;
           failPeer(state, error);
         });
+      if (kind === "files") state.filesIncomingChain = next;
+      else handled = next;
     };
     channel.onerror = () => {
       if (state.channels[kind] !== channel || tryRelayAfterRtcError(state)) return;
@@ -2251,6 +2540,43 @@ export function createRemoteTeamPeer(
     })();
   }
 
+  function prepareAuthInit(state: PeerState, connection: RTCPeerConnection, hostFingerprint: string): void {
+    const expiresAt = ticketExpiresAtMs(state.ticket);
+    if (expiresAt !== null && expiresAt - Date.now() <= AUTH_TICKET_MARGIN_MS) return;
+    let clientFingerprint: string;
+    try {
+      clientFingerprint = descriptionFingerprint(connection.localDescription ?? null);
+    } catch {
+      return;
+    }
+    const ticket = state.ticket;
+    const transcript = teamProtocolV2AuthenticationTranscript({
+      hostId: state.hostId,
+      sessionId: state.sessionId,
+      ticket,
+      clientPublicKey: state.clientPublicKey,
+      clientNonce: state.clientNonce,
+      clientFingerprint,
+      hostFingerprint,
+    });
+    const frame = runPeerEffect(
+      signEd25519(new TextEncoder().encode(transcript), state.identity.secretKey).pipe(
+        Effect.map((signature) =>
+          encodeTeamProtocolV2Frame({
+            version: 2,
+            type: "auth-init",
+            ticket,
+            clientPublicKey: state.clientPublicKey,
+            clientNonce: state.clientNonce,
+            signature: bytesToBase64Url(signature),
+          }),
+        ),
+        Effect.catch(() => Effect.succeed(null)),
+      ),
+    );
+    state.preparedAuthInit = { clientFingerprint, hostFingerprint, ticket, frame };
+  }
+
   function beginAuthentication(
     state: PeerState,
     relayBinding?: { clientFingerprint: string; hostFingerprint: string },
@@ -2268,33 +2594,45 @@ export function createRemoteTeamPeer(
       if (state.closed || peer !== state || state.binding !== binding) return;
       const ticket = state.ticket;
       state.handshakeTicket = ticket;
-      const transcript = yield* peerDecode(() =>
-        teamProtocolV2AuthenticationTranscript({
-          hostId: state.hostId,
-          sessionId: state.sessionId,
-          ticket,
-          clientPublicKey: state.clientPublicKey,
-          clientNonce: state.clientNonce,
-          clientFingerprint: binding.clientFingerprint,
-          hostFingerprint: binding.hostFingerprint,
-        }),
-      );
-      const signature = yield* signEd25519(new TextEncoder().encode(transcript), state.identity.secretKey);
+      const prepared = state.preparedAuthInit;
+      state.preparedAuthInit = null;
+      const prebuilt =
+        !relayBinding &&
+        prepared &&
+        prepared.clientFingerprint === binding.clientFingerprint &&
+        prepared.hostFingerprint === binding.hostFingerprint &&
+        prepared.ticket === ticket
+          ? yield* Effect.promise(() => prepared.frame)
+          : null;
       if (state.closed || peer !== state || state.binding !== binding) return;
-      yield* sendPayload(
-        state,
-        "rpc",
-        yield* peerDecode(() =>
-          encodeTeamProtocolV2Frame({
-            version: 2,
-            type: "auth-init",
-            ticket,
-            clientPublicKey: state.clientPublicKey,
-            clientNonce: state.clientNonce,
-            signature: bytesToBase64Url(signature),
-          }),
-        ),
-      );
+      const authInitFrame =
+        prebuilt ??
+        (yield* Effect.gen(function* () {
+          const transcript = yield* peerDecode(() =>
+            teamProtocolV2AuthenticationTranscript({
+              hostId: state.hostId,
+              sessionId: state.sessionId,
+              ticket,
+              clientPublicKey: state.clientPublicKey,
+              clientNonce: state.clientNonce,
+              clientFingerprint: binding.clientFingerprint,
+              hostFingerprint: binding.hostFingerprint,
+            }),
+          );
+          const signature = yield* signEd25519(new TextEncoder().encode(transcript), state.identity.secretKey);
+          return yield* peerDecode(() =>
+            encodeTeamProtocolV2Frame({
+              version: 2,
+              type: "auth-init",
+              ticket,
+              clientPublicKey: state.clientPublicKey,
+              clientNonce: state.clientNonce,
+              signature: bytesToBase64Url(signature),
+            }),
+          );
+        }));
+      if (state.closed || peer !== state || state.binding !== binding) return;
+      yield* sendPayload(state, "rpc", authInitFrame);
       if (state.closed || peer !== state || state.binding !== binding) return;
       state.authStage = "init-sent";
     })();
@@ -2347,7 +2685,11 @@ export function createRemoteTeamPeer(
         const result = "error" in frame ? null : frame.result;
         const inline = isDynamicRecord(result) ? yield* peerDecode(() => readInlineFileBody(result.file)) : null;
         if ("error" in frame) {
-          const refusal = referenced(frame.error.message, referenceFrom("host", frame.error.status, frame.error.code));
+          const refusal = new RemotePeerError({
+            message: frame.error.message,
+            reference: referenceFrom("host", frame.error.status, frame.error.code),
+            ...(pending.refusedFile ? { refusedFile: pending.refusedFile } : {}),
+          });
           pending.reject(
             isCapabilityListRefusalCode(frame.error.code) ? new CapabilitiesRequiredError(refusal) : refusal,
           );
@@ -2591,6 +2933,7 @@ export function createRemoteTeamPeer(
       yield* notify(diagnosticCall(state, "authenticated"));
       settleConnected(state);
       yield* sendEventAckEffect(state);
+      attachBulkPool(state);
       yield* RemotePeerIO.use((io) =>
         io.connectionUpdate({
           hostId: state.hostId,
@@ -2884,6 +3227,7 @@ export function createRemoteTeamPeer(
               path,
               checkSequence,
               binary: largeDownload?.binary === true && largeDownload.file === undefined,
+              fileDownload: largeDownload !== undefined,
               resolve,
               reject,
               profile: startRemoteRequest(method, path, payload),
@@ -3133,6 +3477,28 @@ export function createRemoteTeamPeer(
       const channel = state.channels[kind];
       if (channel?.readyState !== "open")
         return yield* new RemotePeerError({ message: sourceText("error.remote.channelNotOpen") });
+      if (kind === "files" && data instanceof ArrayBuffer) {
+        const sent = yield* peerCall(async () => {
+          const rttMs = state.filesSender?.rttMs ?? null;
+          if (rttMs !== null && rttMs >= 15 && (await state.bulkPool?.trySendBinary(data, rttMs))) return true;
+          if (state.filesSender?.isOpen) {
+            await state.filesSender.enqueueBinary(data);
+            return true;
+          }
+          return false;
+        });
+        if (sent) return;
+      } else if (kind === "files" && typeof data === "string") {
+        const control = readFileControlFrame(data);
+        if (control?.type === "file-complete") {
+          yield* peerCall(async () => {
+            await state.bulkPool?.flushTransfer(control.transferId);
+            await state.filesSender?.flushTransfer(control.transferId);
+          });
+        } else if (control?.type === "file-cancel") {
+          state.bulkPool?.dropTransfer(control.transferId);
+        }
+      }
       const maximumMessageSize = state.connection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
       const frames = yield* peerDecode(() => encodeTeamWebRtcPayload(data, maximumMessageSize, undefined, { deflate }));
       measure?.(frames);
@@ -3411,76 +3777,96 @@ export function createRemoteTeamPeer(
     }
   }
 
-  function releaseRetainedSession(keepHostId?: string) {
+  function endSessionInBackground(hostId: string, sessionId: string): Promise<void> {
     const endSession = actions.current.endSession;
-    return Effect.fn("RemotePeer.releaseRetainedSession")(function* () {
-      const retained = retainedSession;
-      if (!retained || retained.hostId === keepHostId) return;
-      retainedSession = null;
-      yield* peerCall(() => endSession(retained.sessionId)).pipe(Effect.catch(() => Effect.void));
-    })();
+    let hostEnding = endingSessionsByHost.get(hostId);
+    if (!hostEnding) {
+      hostEnding = new Map();
+      endingSessionsByHost.set(hostId, hostEnding);
+    }
+    let started: Promise<void>;
+    try {
+      started = Promise.resolve(endSession(sessionId));
+    } catch {
+      started = Promise.resolve();
+    }
+    const ending = started
+      .catch(() => undefined)
+      .finally(() => {
+        const current = endingSessionsByHost.get(hostId);
+        if (current?.get(sessionId) === ending) {
+          current.delete(sessionId);
+          if (current.size === 0) endingSessionsByHost.delete(hostId);
+        }
+      });
+    hostEnding.set(sessionId, ending);
+    for (const observer of endingObserversByHost.get(hostId) ?? []) observer(sessionId, ending);
+    return ending;
   }
 
-  function closePeer(retainSession = false) {
-    const endSession = actions.current.endSession;
-    return Effect.fn("RemotePeer.closePeer")(function* () {
-      files.cancel();
-      downloads.clear();
-      const state = peer;
-      peer = null;
-      generation += 1;
-      closeOpeningSocket();
-      if (!state) return;
-      state.closed = true;
-      state.taskConversations.clear();
-      lastTyping = null;
-      typingInFlight = null;
-      cancelRelay(state);
-      Deferred.doneUnsafe(state.rtcStopped, Effect.void);
-      state.abort.abort();
-      if (state.reconnectTimer !== null) clientRuntime.clearTimeout(state.reconnectTimer);
-      if (state.turnRefreshTimer !== null) clientRuntime.clearTimeout(state.turnRefreshTimer);
-      if (state.connectedTimer !== null) clientRuntime.clearTimeout(state.connectedTimer);
-      if (state.disconnectedTimer !== null) clientRuntime.clearTimeout(state.disconnectedTimer);
-      if (state.iceRecoveryTimer !== null) clientRuntime.clearTimeout(state.iceRecoveryTimer);
-      if (state.hostWaitTimer !== null) clientRuntime.clearTimeout(state.hostWaitTimer);
-      if (state.hostWaitTicketTimer !== null) clientRuntime.clearTimeout(state.hostWaitTicketTimer);
-      if (state.goAwayTimer !== null) clientRuntime.clearTimeout(state.goAwayTimer);
-      if (state.eventAckTimer !== null) clientRuntime.clearTimeout(state.eventAckTimer);
-      stopPathWatch(state);
-      state.socket?.close();
-      state.preparedSocket?.close();
-      state.preparedSocket = null;
-      state.connection?.close();
-      for (const decoder of Object.values(state.decoders)) decoder?.reset();
-      rejectRequests(new Error(sourceText("error.remote.serverDisconnected")));
-      rejectConnection(state, new Error(sourceText("error.remote.serverDisconnected")));
-      if (retainSession) {
-        retainedSession = {
-          hostId: state.hostId,
-          sessionId: state.sessionId,
-          hostCapabilities: state.hostCapabilities,
-        };
-        return;
-      }
-      const previous = closingSessions.get(state.hostId);
-      const cleanup = Deferred.makeUnsafe<void>();
-      closingSessions.set(state.hostId, cleanup);
-      yield* Effect.gen(function* () {
-        if (previous) yield* Deferred.await(previous);
-        yield* peerCall(() => endSession(state.sessionId)).pipe(Effect.catch(() => Effect.void));
-      }).pipe(
-        Effect.onExit((exit) =>
-          Deferred.done(cleanup, exit).pipe(
-            Effect.tap(() =>
-              Effect.sync(() => {
-                if (closingSessions.get(state.hostId) === cleanup) closingSessions.delete(state.hostId);
-              }),
-            ),
-          ),
-        ),
-      );
-    })();
+  function detachRetainedSession(keepHostId?: string): void {
+    const retained = retainedSession;
+    if (!retained || retained.hostId === keepHostId) return;
+    retainedSession = null;
+    void endSessionInBackground(retained.hostId, retained.sessionId);
+  }
+
+  function releaseRetainedSession(keepHostId?: string) {
+    return Effect.sync(() => detachRetainedSession(keepHostId)).pipe(
+      Effect.withSpan("RemotePeer.releaseRetainedSession"),
+    );
+  }
+
+  function detachPeer(retainSession = false, keepOpeningHostId?: string): void {
+    files.cancel();
+    downloads.clear();
+    const state = peer;
+    peer = null;
+    generation += 1;
+    closeOpeningSocket(keepOpeningHostId);
+    if (!state) return;
+    state.closed = true;
+    state.taskConversations.clear();
+    lastTyping = null;
+    typingInFlight = null;
+    cancelRelay(state);
+    Deferred.doneUnsafe(state.rtcStopped, Effect.void);
+    state.abort.abort();
+    if (state.reconnectTimer !== null) clientRuntime.clearTimeout(state.reconnectTimer);
+    if (state.turnRefreshTimer !== null) clientRuntime.clearTimeout(state.turnRefreshTimer);
+    if (state.connectedTimer !== null) clientRuntime.clearTimeout(state.connectedTimer);
+    if (state.disconnectedTimer !== null) clientRuntime.clearTimeout(state.disconnectedTimer);
+    if (state.iceRecoveryTimer !== null) clientRuntime.clearTimeout(state.iceRecoveryTimer);
+    if (state.hostWaitTimer !== null) clientRuntime.clearTimeout(state.hostWaitTimer);
+    if (state.hostWaitTicketTimer !== null) clientRuntime.clearTimeout(state.hostWaitTicketTimer);
+    if (state.goAwayTimer !== null) clientRuntime.clearTimeout(state.goAwayTimer);
+    if (state.eventAckTimer !== null) clientRuntime.clearTimeout(state.eventAckTimer);
+    stopPathWatch(state);
+    state.socket?.close();
+    state.preparedSocket?.close();
+    state.preparedSocket = null;
+    state.bulkPool?.close();
+    state.bulkPool = null;
+    state.filesSender = null;
+    state.connection?.close();
+    for (const decoder of Object.values(state.decoders)) decoder?.reset();
+    rejectRequests(new Error(sourceText("error.remote.serverDisconnected")));
+    rejectConnection(state, new Error(sourceText("error.remote.serverDisconnected")));
+    if (retainSession) {
+      retainedSession = {
+        hostId: state.hostId,
+        sessionId: state.sessionId,
+        hostCapabilities: state.hostCapabilities,
+      };
+      return;
+    }
+    void endSessionInBackground(state.hostId, state.sessionId);
+  }
+
+  function closePeer(retainSession = false, keepOpeningHostId?: string) {
+    return Effect.sync(() => detachPeer(retainSession, keepOpeningHostId)).pipe(
+      Effect.withSpan("RemotePeer.closePeer"),
+    );
   }
 
   function armConnectedTimer(state: PeerState): void {
@@ -3642,6 +4028,7 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
     addPromptQuestionDetails(decoded, wire);
     addPromptCloseReasons(decoded, wire);
     addPromptAnsweringAgents(decoded, wire);
+    addPromptTeammateMarks(decoded, wire);
     addRecipientThreads(decoded, wire);
   }
   return withWireAttachmentDimensions(decoded, wire);

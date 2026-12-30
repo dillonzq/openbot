@@ -18,8 +18,6 @@ export const messages = {
   "mobile.emailAccounts.connect.passwordPlaceholder": "邮箱密码",
   "mobile.emailAccounts.connect.appPassword": "应用专用密码",
   "mobile.emailAccounts.connect.appPasswordPlaceholder": "abcd efgh ijkl mnop",
-  "mobile.emailAccounts.connect.found": "已找到 {provider} 的设置。",
-  "mobile.emailAccounts.connect.foundServer": "已找到服务器设置。",
   "mobile.emailAccounts.connect.notFound": "OpenBot 未找到服务器设置，请在下方输入。",
   "mobile.emailAccounts.connect.appPasswordNeeded": "该账户需要应用专用密码。",
   "mobile.emailAccounts.connect.appPasswordLink": "创建应用专用密码",
@@ -133,4 +131,11 @@ export const messages = {
   "mobile.emailAccounts.signature.saveFailed": "OpenBot 无法保存签名。",
   "mobile.emailAccounts.tag.namePlaceholder": "客户",
   "mobile.emailAccounts.folder.namePlaceholder": "发票",
+  "mobile.emailAccounts.signIn.waiting": "请在浏览器的 Microsoft 页面上完成登录。",
+  "mobile.emailAccounts.signIn.pasteRequired":
+    "最后一个 Microsoft 页面不会加载，这是正常的。请复制它的完整地址并粘贴到此处。",
+  "mobile.emailAccounts.signIn.failed": "Microsoft 登录未成功。请重试。",
+  "mobile.emailAccounts.signIn.ended": "Microsoft 已结束此邮箱的登录。请重新登录以接收新邮件。",
+  "mobile.emailAccounts.signIn.onPage": "在 Microsoft 页面上输入",
+  "mobile.emailAccounts.signIn.again": "重新登录",
 } as const satisfies PartialTranslation<typeof source>;

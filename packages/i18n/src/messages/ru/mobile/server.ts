@@ -3,14 +3,14 @@ import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
   "mobile.server.incomingMcp.relayHint": "Запросы и ответы проходят через OpenBot. OpenBot их не хранит.",
+  "mobile.server.incomingMcp.action.apps": "Использовать подключённые приложения агентов",
+  "mobile.server.incomingMcp.short.apps": "Приложения",
   "mobile.server.drawer.local": "Локальный",
   "mobile.server.remoteDesktop.title": "Управление компьютером",
   "mobile.server.remoteDesktop.unlockPrompt": "Разблокируйте, чтобы управлять компьютером",
   "mobile.server.remoteDesktop.connecting": "Подключение к компьютеру…",
   "mobile.server.remoteDesktop.unsupported":
     "Этот сервер не может показать свой экран. Обновите OpenBot на компьютере.",
-  "mobile.server.remoteDesktop.notReady":
-    "Удалённый рабочий стол не настроен на этом компьютере. Настройте его в OpenBot на компьютере, в разделе «Настройки».",
   "mobile.server.remoteDesktop.offline": "Сервер не подключён. Повторите попытку, когда он будет в сети.",
   "mobile.server.remoteDesktop.appUpdate": "Обновите приложение, чтобы управлять компьютером.",
   "mobile.server.remoteDesktop.streamNotReady": "Компьютер не передал изображение экрана. Повторите попытку.",
@@ -416,6 +416,12 @@ export const messages = {
   "mobile.server.threads.archiveFinished.undo": "Отменить",
   "mobile.server.threads.reopen": "Восстановить",
   "mobile.server.threads.queued": "Сообщения, ожидающие в этой ветке",
+  "mobile.server.threads.queuedCount": {
+    one: "{count} сообщение ожидает",
+    few: "{count} сообщения ожидают",
+    many: "{count} сообщений ожидают",
+    other: "{count} сообщения ожидают",
+  },
   "mobile.server.threads.failedTitle": "Ветка завершилась с ошибкой",
   "mobile.server.threads.failedBody": "Провайдер не указал причину. Отправьте сообщение, чтобы повторить попытку.",
   "mobile.server.threads.messagePlaceholder": "Сообщение в ветку",
@@ -737,7 +743,7 @@ export const messages = {
     "Обновите OpenBot на этом сервере, чтобы изменить здесь его ограничение веток.",
   "mobile.server.settings.agentTaskLimit": "Параллельные ветки на агента",
   "mobile.server.settings.agentTaskLimitDescription":
-    "Сколько веток одновременно может выполнять каждый агент без собственного ограничения.",
+    "Сколько веток одновременно может выполнять каждый агент без собственного ограничения. Если значение больше 8, агент также может сам запускать больше веток.",
   "mobile.server.settings.agentTaskLimitDefault": "По умолчанию ({count})",
   "mobile.server.settings.agentLimit": "Агенты на этом сервере",
   "mobile.server.settings.agentLimitDescription": {
@@ -941,6 +947,8 @@ export const messages = {
     "«Автоматически» использует настройки прокси компьютера, на котором работает сервер. Изменение закрывает открытые вкладки профиля.",
   "mobile.server.browserProxies.shareHint":
     "Чтобы использовать свой компьютер, откройте к нему доступ в настольном приложении OpenBot.",
+  "mobile.server.vault.statusUnreadable":
+    "OpenBot на {host} не может прочитать файл Vault. На {host} разблокируйте связку ключей системы, затем выйдите из OpenBot и откройте его снова. Сбрасывайте Vault там, только если это не помогло.",
   "mobile.server.vault.importFailedTitle": "Не удалось импортировать пароли",
   "mobile.server.vault.payWithoutAsking": "Платить без вопросов",
   "mobile.server.vault.cardLimitPayment": "Лимит на платёж (USD)",

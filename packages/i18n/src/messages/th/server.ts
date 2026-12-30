@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.apps": "ใช้แอปที่เชื่อมต่อของเอเจนต์",
+  "server.mcp.appsShort": "แอป",
   "server.mcp.place": "ตำแหน่งที่แอปทำงาน",
   "server.mcp.placeLocal": "บนคอมพิวเตอร์ของเซิร์ฟเวอร์นี้",
   "server.mcp.placeLocalHint": "ใช้ที่อยู่ภายในเครื่อง คอมพิวเตอร์เครื่องอื่นเชื่อมต่อไม่ได้",
@@ -494,7 +496,8 @@ export const messages = {
   "server.settings.turnLimitUnlimited": "ไม่จำกัด",
   "server.settings.turnLimitsLoadFailed": "โหลดขีดจำกัดเธรดของเซิร์ฟเวอร์นี้ไม่สำเร็จ",
   "server.settings.agentTaskLimit": "เธรดคู่ขนานต่อเอเจนต์",
-  "server.settings.agentTaskLimitDescription": "จำนวนเธรดที่แต่ละเอเจนต์ทำงานพร้อมกันได้ เมื่อเอเจนต์ไม่มีขีดจำกัดของตัวเอง",
+  "server.settings.agentTaskLimitDescription":
+    "จำนวนเธรดที่แต่ละเอเจนต์ทำงานพร้อมกันได้ เมื่อเอเจนต์ไม่มีขีดจำกัดของตัวเอง หากตั้งค่ามากกว่า 8 เอเจนต์จะเริ่มเธรดเองได้มากขึ้นด้วย",
   "server.settings.agentTaskLimitDefault": "ค่าเริ่มต้น ({count})",
   "server.settings.agentLimit": "เอเจนต์บนเซิร์ฟเวอร์นี้",
   "server.settings.agentLimitDescription": { other: "จำนวนเอเจนต์ที่เซิร์ฟเวอร์นี้มีได้ ตอนนี้มี {count} เอเจนต์" },
@@ -975,7 +978,7 @@ export const messages = {
   "server.computer.approve.computerUse": "ใช้เมาส์ แป้นพิมพ์ และหน้าจอของคอมพิวเตอร์เครื่องนี้: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "ปฏิเสธ",
   "server.computer.approve.allow": "อนุญาต",
-  "server.computer.approve.always": "อนุญาตเอเจนต์นี้เสมอ",
+  "server.computer.approve.always": "อนุญาตเอเจนต์นี้จนกว่าจะปิดการแชร์",
   "server.settings.computerName": "ชื่อคอมพิวเตอร์",
   "server.settings.computerNameDescription":
     "เอเจนต์ใช้ชื่อนี้เรียกคอมพิวเตอร์เครื่องนี้ เซิร์ฟเวอร์ทุกเครื่องที่คุณแชร์ด้วยจะเห็นชื่อเดียวกัน เว้นว่างไว้เพื่อใช้ชื่อของระบบ",

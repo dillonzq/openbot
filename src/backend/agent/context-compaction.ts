@@ -16,6 +16,7 @@ import type { AgentStore } from "../agent-store";
 import type { StoredContextUsage } from "../database/thread-context-usage";
 import { causeHelpers } from "../effect-boundary";
 import { decodeRecordResponse, getRecord } from "../protocol";
+import { CompactionCancelledError } from "../provider-client-effects";
 import { finiteNumberOrNull } from "./account-usage";
 import { BackgroundCompaction } from "./background-compaction";
 import { CacheExpiryCompaction } from "./cache-expiry-compaction";
@@ -43,6 +44,8 @@ interface ThreadContextBudget {
   compactionResultTokens: number | null;
   repeatedCompactions: number;
   refusal: CompactionRefusal | null;
+  earlierCompaction: AgentContextState["compaction"];
+  cancelledTokens: number | null;
 }
 
 const logger = createOpenBotLogger("context-compaction");
@@ -73,6 +76,8 @@ function unknownBudget(): ThreadContextBudget {
     compactionResultTokens: null,
     repeatedCompactions: 0,
     refusal: null,
+    earlierCompaction: null,
+    cancelledTokens: null,
   };
 }
 
@@ -85,6 +90,14 @@ function stopped(budget: ThreadContextBudget): boolean {
     budget.ineffectiveCompactions >= INEFFECTIVE_COMPACTION_LIMIT || budget.failedCompactions >= FAILED_COMPACTION_LIMIT
   );
 }
+
+function cancelledNearThisSize(budget: ThreadContextBudget): boolean {
+  return (
+    budget.cancelledTokens !== null &&
+    budget.usedTokens < budget.cancelledTokens + minimumGrowth(budget.compactionWindow)
+  );
+}
+
 const RETRY_COMPACTION_SHARE = 0.5;
 const CHARACTERS_PER_TOKEN = 4;
 const CONTEXT_COMPACTION_TIMEOUT_MS = 120_000;
@@ -159,7 +172,7 @@ function compactsWhenAsked(client: AgentClient, reason: AgentContextCompactionRe
 
 const UNKNOWN_CONTEXT = { usage: null, compaction: null } as const;
 
-export type CompactionStart = "started" | "providerUnavailable" | "sessionUnavailable" | "rejected";
+export type CompactionStart = "started" | "providerUnavailable" | "sessionUnavailable" | "cancelled" | "rejected";
 
 interface CompactionHold {
   agentId: string;
@@ -399,6 +412,9 @@ export class ContextCompaction {
   }
 
   forgetUsage(threadId: string): void {
+    const budget = this.#budgets.get(threadId);
+    if (budget) budget.pending = false;
+    if (budget?.phase === "idle") budget.usedTokens = 0;
     const display = this.#display.get(threadId);
     if (!display?.usage) return;
     this.#usageWhileCompacting.delete(threadId);
@@ -443,7 +459,8 @@ export class ContextCompaction {
   observeCompaction(
     threadId: string,
     status: "running" | "completed" | "failed",
-    tokenComparison: "context" | "none" = "context",
+    tokenComparison: "context" | "none" | "unchanged" = "context",
+    runningSince = Date.now(),
   ): void {
     const display = this.#display.get(threadId) ?? { usage: null, compaction: null };
     if (status === "running" && display.compaction?.status === "running") return;
@@ -452,7 +469,7 @@ export class ContextCompaction {
     const before = previous ? previous.beforeTokens : (display.usage?.usedTokens ?? display.compaction?.beforeTokens);
     const startedAt = previous ? previous.startedAt : Date.now();
     if ((status === "running" || previous?.status !== "running") && !this.#triggers.has(threadId))
-      this.#triggers.set(threadId, { trigger: "provider", startedAt: status === "running" ? Date.now() : null });
+      this.#triggers.set(threadId, { trigger: "provider", startedAt: status === "running" ? runningSince : null });
     const expectedMs = this.#durations.get(threadId);
     const reason = previous ? previous.reason : this.#reasons.get(threadId);
     const compaction: NonNullable<typeof display.compaction> = {
@@ -465,7 +482,7 @@ export class ContextCompaction {
     };
     compaction.status = status;
     display.compaction = compaction;
-    if (tokenComparison === "none") {
+    if (tokenComparison !== "context") {
       delete compaction.beforeTokens;
       delete compaction.afterTokens;
     } else if (before !== undefined) compaction.beforeTokens = before;
@@ -483,7 +500,7 @@ export class ContextCompaction {
     }
     if (status === "completed") {
       const shrunk = before !== undefined && display.usage !== null && display.usage.usedTokens < before;
-      if (!shrunk) this.#usageBeforeCompaction.add(threadId);
+      if (!shrunk && tokenComparison !== "unchanged") this.#usageBeforeCompaction.add(threadId);
       this.#unsavedUsage.add(threadId);
     }
     this.#display.set(threadId, display);
@@ -529,10 +546,10 @@ export class ContextCompaction {
     this.#reported(threadId, afterTokens === null ? report : { ...report, afterTokens });
   }
 
-  clearRunningCompaction(threadId: string): void {
+  clearRunningCompaction(threadId: string, earlier: AgentContextState["compaction"] = null): void {
     const display = this.#display.get(threadId);
     if (display?.compaction?.status !== "running") return;
-    display.compaction = null;
+    display.compaction = earlier;
     this.#triggers.delete(threadId);
     this.#usageWhileCompacting.delete(threadId);
     this.#estimating.delete(threadId);
@@ -623,6 +640,7 @@ export class ContextCompaction {
   #markPressure(budget: ThreadContextBudget): void {
     const { usedTokens, compactionWindow } = budget;
     const pressured = usedTokens / compactionWindow >= CONTEXT_COMPACTION_THRESHOLD;
+    if (budget.cancelledTokens !== null) budget.cancelledTokens = Math.min(budget.cancelledTokens, usedTokens);
     if (!pressured) {
       budget.pending = false;
       budget.lastCompactedTokens = null;
@@ -637,8 +655,8 @@ export class ContextCompaction {
     }
 
     if (
-      budget.lastCompactedTokens !== null &&
-      usedTokens < budget.lastCompactedTokens + minimumGrowth(compactionWindow)
+      cancelledNearThisSize(budget) ||
+      (budget.lastCompactedTokens !== null && usedTokens < budget.lastCompactedTokens + minimumGrowth(compactionWindow))
     ) {
       return;
     }
@@ -683,6 +701,7 @@ export class ContextCompaction {
       budget.phase !== "idle" ||
       budget.compactionWindow <= 1 ||
       stopped(budget) ||
+      cancelledNearThisSize(budget) ||
       (budget.lastCompactedTokens !== null && budget.usedTokens <= budget.lastCompactedTokens)
     )
       return;
@@ -790,6 +809,7 @@ export class ContextCompaction {
     }
     this.#budgets.set(threadId, budget);
     budget.phase = "requested";
+    budget.earlierCompaction = this.#display.get(threadId)?.compaction ?? null;
     this.#compacting.set(threadId, { agentId, client: null, turnId });
     if (reason) this.#reasons.set(threadId, reason);
     this.#triggers.set(threadId, {
@@ -896,6 +916,16 @@ export class ContextCompaction {
               return "rejected" as const;
             }
             budget.lastCompactedTokens = budget.usedTokens;
+            if (failure.cause instanceof CompactionCancelledError) {
+              logger.info("The provider cancelled a compaction, so the chat stays as it is.", {
+                provider: client.provider,
+              });
+              budget.cancelledTokens = budget.usedTokens;
+              this.clearRunningCompaction(threadId, budget.earlierCompaction);
+              this.#release(agentId, threadId);
+              this.#scheduleDrain(agentId);
+              return "cancelled" as const;
+            }
             this.#emitError("context_compaction_failed", failure.cause, agentId);
             if (budget.phase === "requested") this.#countFailure(threadId, agentId);
             this.observeCompaction(threadId, "failed");
@@ -1023,23 +1053,56 @@ export class ContextCompaction {
     if (!enabled) this.#background.dropAll();
   }
 
-  finish(agentId: string, threadId: string, status: string): void {
+  #knownSize(
+    agentId: string,
+    threadId: string,
+  ): Pick<ThreadContextBudget, "usedTokens" | "contextWindow" | "compactionWindow"> | null {
+    const budget = this.#budgets.get(threadId);
+    if (budget && budget.contextWindow > 1) return budget;
+    const usage = this.#display.get(threadId)?.usage;
+    const client = this.#clientFor(agentId, threadId);
+    if (!usage || usage.estimated || !client) return null;
+    return {
+      usedTokens: usage.usedTokens,
+      contextWindow: usage.windowTokens,
+      compactionWindow: compactionWindowFor(usage.windowTokens, this.#sizeFor(client.provider, agentId)),
+    };
+  }
+
+  finish(agentId: string, threadId: string, status: string, nothingToCompact = false): void {
     const budget = this.#budgets.get(threadId);
     const refusal = budget?.refusal ?? null;
     if (budget) budget.refusal = null;
-    if (budget && status === "completed") budget.failedCompactions = 0;
-    if (budget && status !== "completed") {
-      budget.lastCompactedTokens = budget.usedTokens;
+    const noOp = nothingToCompact && status === "completed";
+    const known = noOp ? this.#knownSize(agentId, threadId) : null;
+    const compactedBefore = budget?.awaitingUsage === true;
+    const alreadyCompact =
+      noOp &&
+      (compactedBefore || (known !== null && known.usedTokens / known.compactionWindow < CONTEXT_COMPACTION_THRESHOLD));
+    const tooFull = noOp && known !== null && known.usedTokens / known.contextWindow >= CONTEXT_COMPACTION_THRESHOLD;
+    const outcome = alreadyCompact || !noOp ? status : "failed";
+    if (budget && (noOp || outcome !== "completed")) budget.lastCompactedTokens = budget.usedTokens;
+    if (budget && outcome === "completed") budget.failedCompactions = 0;
+    if (budget && outcome !== "completed") {
       if (budget.phase !== "stopping") {
-        logger.warn("A compaction turn did not complete.", { status });
+        logger.warn("A compaction turn did not complete.", { status, nothingToCompact: noOp });
         const stops = budget.failedCompactions + 1 === FAILED_COMPACTION_LIMIT;
         if (refusal === null)
-          this.#emitError("context_compaction_failed", sourceText("error.backend.contextCompactionFailed"), agentId);
+          this.#emitError(
+            "context_compaction_failed",
+            sourceText(tooFull ? "error.provider.contextOverflow" : "error.backend.contextCompactionFailed"),
+            agentId,
+          );
         else if (!stops) this.#emitError("context_compaction_failed", refusal.notice, agentId);
         this.#countFailure(threadId, agentId, refusal);
       }
     }
-    this.observeCompaction(threadId, status === "completed" ? "completed" : "failed");
+    if (alreadyCompact) logger.info("The provider had nothing to compact, so the chat is already compact.");
+    this.observeCompaction(
+      threadId,
+      outcome === "completed" ? "completed" : "failed",
+      alreadyCompact ? "unchanged" : "context",
+    );
     this.#release(agentId, threadId);
     this.#scheduleDrain(agentId);
   }

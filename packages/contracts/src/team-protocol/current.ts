@@ -42,7 +42,7 @@ import { AGENT_IMPORT_CAPABILITY } from "./agent-import-v1";
 import { AGENT_IMPORT_V2_CAPABILITY } from "./agent-import-v2";
 import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
-import { AGENT_MEET_MODEL_CAPABILITY } from "./agent-meet-model-v1";
+import { AGENT_MEET_MODEL_CAPABILITY, AGENT_MEET_TINYASR_CAPABILITY } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
 import { AGENT_MEMORY_ARCHIVE_CAPABILITY } from "./agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
@@ -101,6 +101,7 @@ import { ATTENTION_QUEUE_CAPABILITY } from "./attention-queue-v1";
 import { BACKGROUND_COMPACTION_CAPABILITY } from "./background-compaction-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "./background-processes-v1";
 import { BITWARDEN_CONNECTOR_CAPABILITY } from "./bitwarden-connector-v1";
+import { BROWSER_APP_LINKS_CAPABILITY } from "./browser-app-links-v1";
 import { BROWSER_EGRESS_CAPABILITY } from "./browser-egress-v1";
 import { BROWSER_ELEMENT_NOTES_CAPABILITY } from "./browser-element-notes-v1";
 import { BROWSER_HTTP_SIGN_IN_CAPABILITY, BROWSER_LOCAL_HTTP_SIGN_IN_CAPABILITY } from "./browser-http-sign-in-v1";
@@ -111,6 +112,7 @@ import { BROWSER_PROFILES_EVENTS_CAPABILITY } from "./browser-profiles-events-v1
 import { BROWSER_PROFILES_CAPABILITY } from "./browser-profiles-v1";
 import { BROWSER_PROXIES_CAPABILITY } from "./browser-proxies-v1";
 import { BROWSER_SECRET_VAULT_CAPABILITY } from "./browser-secret-vault-v1";
+import { BROWSER_SIGN_IN_SITE_CAPABILITY } from "./browser-sign-in-site-v1";
 import { BROWSER_SIGN_IN_STORAGE_CAPABILITY } from "./browser-sign-in-storage-v1";
 import { BROWSER_SIGN_IN_CAPABILITY } from "./browser-sign-in-v1";
 import { BROWSER_SITE_DATA_CAPABILITY } from "./browser-site-data-v1";
@@ -180,7 +182,9 @@ import { CUSTOM_PROVIDER_UNREADABLE_CAPABILITY } from "./custom-provider-unreada
 import { CUSTOM_WIDGETS_CAPABILITY } from "./custom-widgets-v1";
 import { DASHBOARD_PAGES_CAPABILITY } from "./dashboard-pages-v1";
 import {
+  DASHBOARD_BUTTONS_CAPABILITY,
   DASHBOARD_CAPABILITY,
+  DASHBOARD_CARD_TABS_CAPABILITY,
   DASHBOARD_NUMBER_FORMS_CAPABILITY,
   DASHBOARD_REFRESH_CAPABILITY,
   DASHBOARD_SPARKLINE_CAPABILITY,
@@ -205,6 +209,7 @@ import {
 } from "./email-v1";
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
+import { FILE_RANGES_CAPABILITY } from "./file-ranges-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
 import { FOLLOW_UP_CONTROLS_CAPABILITY } from "./follow-up-controls-v1";
 import { FOLLOW_UPS_CAPABILITY } from "./follow-ups-v1";
@@ -297,6 +302,7 @@ import { TEAM_PROMPT_CLOSE_REASON_CAPABILITY } from "./prompt-close-reason-v1";
 import { TEAM_PROMPT_DETAIL_CAPABILITY } from "./prompt-detail-v1";
 import { TEAM_PROMPT_MULTI_SELECT_CAPABILITY } from "./prompt-multi-select-v1";
 import { PROMPT_SUGGESTION_CAPABILITY } from "./prompt-suggestion-v1";
+import { TEAM_PROMPT_TEAMMATE_ASKED_CAPABILITY } from "./prompt-teammate-asked-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "./provider-account-code-v1";
 import { PROVIDER_ACCOUNT_API_KEYS_CAPABILITY, PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "./provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "./provider-account-models-v1";
@@ -334,6 +340,7 @@ import { ANDROID_PUSH_NOTIFICATIONS_CAPABILITY } from "./push-notifications-andr
 import { PUSH_NOTIFICATIONS_CAPABILITY } from "./push-notifications-v1";
 import { TEAM_QUEUE_EDIT_CAPABILITY } from "./queue-edit-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY, QUEUE_HOLD_WORK_CAPABILITY } from "./queue-hold-v1";
+import { QUEUE_REQUEST_OUTCOME_CAPABILITY } from "./queue-request-outcome-v1";
 import { QUEUE_WELCOME_CAPABILITY } from "./queue-welcome-v1";
 import { QUIET_TURN_CAPABILITY } from "./quiet-turn-v1";
 import { TEAM_REASONING_EFFORTS_CAPABILITY } from "./reasoning-efforts-v1";
@@ -362,6 +369,7 @@ import { ROUTINE_RUN_COMMAND_CAPABILITY } from "./routine-run-command-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "./routine-run-place-v1";
 import { ROUTINE_THREAD_TURN_CAPABILITY } from "./routine-thread-turn-v1";
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_TIMEZONE_CAPABILITY } from "./routines-once-v1";
+import { GLIDE_CAPABILITY } from "./screen-assistant-v1";
 import { SERVER_AUDIT_CAPABILITY } from "./server-audit-v1";
 import { SERVER_RECAP_CAPABILITY } from "./server-recap-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "./server-safe-mode-v1";
@@ -589,6 +597,7 @@ export {
   BACKGROUND_COMPACTION_CAPABILITY,
   BACKGROUND_PROCESSES_CAPABILITY,
   BITWARDEN_CONNECTOR_CAPABILITY,
+  BROWSER_APP_LINKS_CAPABILITY,
   BROWSER_EGRESS_CAPABILITY,
   BROWSER_ELEMENT_NOTES_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
@@ -1390,6 +1399,15 @@ const TEAM_CAPABILITY_REGISTRY = [
   [WHATSAPP_NOTICE_LANGUAGE_CAPABILITY, V10],
   [QUEUE_HOLD_WORK_CAPABILITY, V10],
   [AGENT_CHANNEL_TURNS_CAPABILITY, V10],
+  [QUEUE_REQUEST_OUTCOME_CAPABILITY, V10],
+  [BROWSER_SIGN_IN_SITE_CAPABILITY, V10],
+  [BROWSER_APP_LINKS_CAPABILITY, V10],
+  [FILE_RANGES_CAPABILITY, V10],
+  [DASHBOARD_BUTTONS_CAPABILITY, V10],
+  [DASHBOARD_CARD_TABS_CAPABILITY, V10],
+  [TEAM_PROMPT_TEAMMATE_ASKED_CAPABILITY, V10],
+  [AGENT_MEET_TINYASR_CAPABILITY, V10],
+  [GLIDE_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
@@ -1404,6 +1422,7 @@ export type TeamCurrentCapability = (typeof TEAM_CURRENT_CAPABILITIES)[number];
 export const TEAM_CLIENT_ONLY_CAPABILITIES: ReadonlySet<string> = new Set<string>([
   SYNC_ONLY_RELOAD_CAPABILITY,
   GEMINI_LIVE_VOICE_EARLY_ANSWERS_CAPABILITY,
+  AGENT_WAITS_EVENTS_CAPABILITY,
   MCP_LINK_CHECK_CAPABILITY,
   SKILL_LONG_LISTS_CAPABILITY,
   CHANNEL_TASK_WAITS_V4_CAPABILITY,
@@ -1412,11 +1431,20 @@ export const TEAM_CLIENT_ONLY_CAPABILITIES: ReadonlySet<string> = new Set<string
   EMAIL_SEND_REFUSALS_CAPABILITY,
   QUEUE_HOLD_WORK_CAPABILITY,
   AGENT_CHANNEL_TURNS_CAPABILITY,
+  QUEUE_REQUEST_OUTCOME_CAPABILITY,
+  AGENT_TASK_CONTINUED_ANSWER_CAPABILITY,
+  CHANNEL_PAGE_TASKS_CAPABILITY,
+  AGENT_THREAD_NAMING_CAPABILITY,
+  DASHBOARD_BUTTONS_CAPABILITY,
+  DASHBOARD_CARD_TABS_CAPABILITY,
+  TEAM_PROMPT_TEAMMATE_ASKED_CAPABILITY,
+  AGENT_MEET_TINYASR_CAPABILITY,
 ]);
 export const TEAM_HOST_ONLY_CAPABILITIES: ReadonlySet<string> = new Set<string>([
   OUTLOOK_MCP_CAPABILITY,
   AGENT_AUTO_CONTINUE_CAPABILITY,
   STUDIO_APPS_CAPABILITY,
+  EMAIL_BCC_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   AGENT_QUIET_START_CAPABILITY,
   AGENT_COMPACTION_SIZE_CAPABILITY,
@@ -1424,6 +1452,14 @@ export const TEAM_HOST_ONLY_CAPABILITIES: ReadonlySet<string> = new Set<string>(
   WHATSAPP_NOTICE_LANGUAGE_CAPABILITY,
   ROUTINES_ONCE_TIMEZONE_CAPABILITY,
   WORKFLOWS_MEDIA_CLIPS_CAPABILITY,
+  SIDE_QUESTION_THREADS_CAPABILITY,
+  BROWSER_SIGN_IN_SITE_CAPABILITY,
+  ATTACHMENT_RANGES_CAPABILITY,
+  FILE_RANGES_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
+  OWNER_TRANSFER_CAPABILITY,
+  TEAM_BROWSER_VIEW_FRAME_SIZE_CAPABILITY,
+  LIVE_VOICE_LANGUAGES_CAPABILITY,
 ]);
 export const TEAM_HOST_CAPABILITIES: readonly TeamCurrentCapability[] = TEAM_CURRENT_CAPABILITIES.filter(
   (capability) => !TEAM_CLIENT_ONLY_CAPABILITIES.has(capability),

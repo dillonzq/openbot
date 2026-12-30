@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.apps": "Utiliser les apps connectées des agents",
+  "server.mcp.appsShort": "Apps",
   "server.mcp.place": "Où l’application s’exécute",
   "server.mcp.placeLocal": "Sur l’ordinateur de ce serveur",
   "server.mcp.placeLocalHint": "Utilise une adresse locale. Les autres ordinateurs ne peuvent pas se connecter.",
@@ -488,7 +490,7 @@ export const messages = {
   "server.settings.turnLimitsLoadFailed": "Impossible de charger les limites de fils de ce serveur.",
   "server.settings.agentTaskLimit": "Fils en parallèle par agent",
   "server.settings.agentTaskLimitDescription":
-    "Le nombre de fils que chaque agent sans limite propre peut exécuter en même temps.",
+    "Le nombre de fils que chaque agent sans limite propre peut exécuter en même temps. Au-delà de 8, un agent peut aussi lancer lui-même plus de fils.",
   "server.settings.agentTaskLimitDefault": "Par défaut ({count})",
   "server.settings.agentLimit": "Agents sur ce serveur",
   "server.settings.agentLimitDescription": {
@@ -970,7 +972,7 @@ export const messages = {
     "Utiliser la souris, le clavier et l'écran de cet ordinateur : {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Refuser",
   "server.computer.approve.allow": "Autoriser",
-  "server.computer.approve.always": "Toujours autoriser cet agent",
+  "server.computer.approve.always": "Autoriser cet agent jusqu’à l’arrêt du partage",
   "server.settings.computerName": "Nom de l’ordinateur",
   "server.settings.computerNameDescription":
     "Les agents utilisent ce nom pour cet ordinateur. Tous les serveurs avec lesquels vous le partagez voient le même nom. Laissez le champ vide pour utiliser le nom du système.",

@@ -97,6 +97,8 @@ export const messages = {
     "{provider} がこのチャットの圧縮を拒否しました。チャットは変更されていません。待機中のメッセージは今エージェントに送られます。もう一度試すには「今すぐ圧縮」を選択するか、新しいチャットを開始してください。",
   "error.backend.contextCompactionRefusedStopped":
     "{provider} がこのチャットの圧縮を拒否しました。このチャットの圧縮が2回続けて失敗したため、OpenBot は自動圧縮を停止します。もう一度試すには「今すぐ圧縮」を選択するか、新しいチャットを開始してください。",
+  "error.backend.contextCompactionCancelled":
+    "Pi の拡張機能がこの圧縮をキャンセルしたため、チャットは変わっていません。この拡張機能はチャットを自分で小さくできます。OpenBot で圧縮するには、拡張機能の設定を変更するか、オフにしてください。",
   "error.backend.contextCompactionTimedOut":
     "このチャットの圧縮に時間がかかりすぎたため、OpenBot が停止しました。チャットは変更されていません。待機中のメッセージは今エージェントに送られます。",
   "error.backend.providerModelAtCapacity":
@@ -231,6 +233,8 @@ export const messages = {
     "実行はエラーで停止しましたが、理由は届いていません。実行を開いて、エージェントが何をしたかを確認してください。",
   "error.backend.routineRunNotStarted":
     "OpenBot はエージェントのフォルダーを開けなかったため、この実行は開始されませんでした。",
+  "error.backend.scheduledRunFolderUnavailable":
+    "OpenBot はエージェントのフォルダーを開けなかったため、この実行は開始されませんでした。フォルダーが再び使えるようになったら、ルーティンを開いて「テスト実行」を選択してください。",
   "error.backend.turnNotStarted": "プロバイダーはこのターンを開始しませんでした。",
   "error.backend.turnStartUnconfirmed":
     "{provider} はこのメッセージを開始したことを時間内に確認しませんでした。作業が二重に実行されないように、OpenBot はメッセージを再送信しません。OpenBot はエージェントが開始するまで最大 5 分待ちます。",
@@ -507,6 +511,12 @@ export const messages = {
     "{provider} は MCP サーバー {name} に接続できませんでした。マーケットプレイス、アプリで {name} を開き、アドレスが正しいことと、サーバーが動作していることを確認してください。その後、新しいチャットを開始して、もう一度お試しください。",
   "error.backend.mcpServerNoToolListInProvider":
     "{provider} は MCP サーバー {name} に接続しましたが、使用できるツールの一覧を取得できませんでした。サーバーを実行するアプリが開いていて、準備ができており、最新であることを確認してください。1 分待ってから、新しいメッセージを送信してください。",
+  "error.backend.mcpServerAnswerRefusedByProvider":
+    "{provider} はサーバーの応答を受け付けないため、MCP サーバー {name} を使えません。新しいチャットを始めても解決しません。他のプロバイダーのエージェントなら使える可能性があります。",
+  "error.backend.mcpServerAnswerRefusedAtLastStart":
+    "{provider} が前回 MCP サーバー {name} を起動したとき、サーバーの応答を受け付けませんでした。他のプロバイダーのエージェントなら使える可能性があります。",
+  "error.backend.mcpServerToolRefusedByProvider":
+    "{provider} はツール {tool} の形式を受け付けないため、MCP サーバー {name} を使えません。新しいチャットを始めても解決しません。他のプロバイダーのエージェントなら使える可能性があります。",
   "error.backend.mcpServerProgramNotFoundForProvider":
     "OpenBot がプログラムを見つけられなかったため、{provider} は MCP サーバー {name} を起動できませんでした。新しいチャットを開始して、もう一度お試しください。それでも起動しない場合は、マーケットプレイス、アプリで {name} を開き、「編集」を選択してコマンドを確認してください。",
   "error.backend.mcpServerNameConflictForProvider":
@@ -523,6 +533,8 @@ export const messages = {
     "GitHub が応答しなかったため、{provider} は GitHub のツールを取得できませんでした。マーケットプレイス、アプリで GitHub を開き、求められた場合はもう一度接続してください。その後、新しいチャットを開始して、もう一度お試しください。",
   "error.backend.computerUseNotStarted":
     "{provider} が Computer Use を開始できなかったため、エージェントは今ほかのアプリを使えません。新しいチャットを開始してもう一度試してください。再び失敗した場合は、OpenBot を再起動し、設定、Computer Use でセットアップを確認してください。",
+  "error.backend.codexAutoReviewRequired":
+    "組織の Codex ポリシーでは、自動レビューが必須です。このエージェントの操作は Codex が承認または拒否するため、OpenBot は事前に確認しません。",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot はこのサーバーのローカルサインイン接続を開始できませんでした。OpenBot を再起動してから、もう一度お試しください。",
   "error.backend.mcpOAuthSignInNeeded":
@@ -533,6 +545,8 @@ export const messages = {
     "このリクエストには、OpenBot の Google サインインで付与できる範囲を超えるアクセスが MCP サーバーに必要です。サインインはほかのツールのために維持されます。新しくサインインしても、このアクセスは付与できません。ユーザーはこの操作をアプリ自体（たとえばその Web ページ）で行うか、OpenBot でこのサーバー用の独自のサインインアプリを保存できます。",
   "error.backend.mcpServerUnreachable":
     "OpenBot はサーバーに接続できませんでした。URL とネットワークを確認してください。",
+  "error.backend.mcpServerUnreachableAt":
+    "OpenBot を実行しているコンピューターが {host} に接続できませんでした。そのコンピューターのファイアウォール、VPN、プロキシ、DNS フィルターがこのアドレスをブロックしていないか確認してください。",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot はこのサーバーのセキュリティ証明書を信頼していません。OpenBot を実行しているコンピューターがこの証明書を信頼していることを確認してください。OpenBot の起動後に信頼した場合は、そのコンピューターで OpenBot を終了してから、もう一度開いてください。",
   "error.backend.mcpLocalServerOff":
@@ -579,6 +593,10 @@ export const messages = {
   "error.backend.dashboardChart": "カードのグラフが無効です。",
   "error.backend.dashboardContent": "カードのタイトルまたは内容が空か、長すぎます。",
   "error.backend.dashboardRefresh": "自動更新には、コマンドと 10 秒から 1 日までの間隔が必要です。",
+  "error.backend.dashboardTabLimit": "ダッシュボードに置けるタブは {limit} 個までです。",
+  "error.backend.dashboardTabGone": "タブが存在しないか、すでに削除されています。",
+  "error.backend.dashboardTabAccess":
+    "このタブには、あなたが使用できないエージェントのカードがあります。管理者に変更を依頼してください。",
   "error.backend.dashboardPageLimit": "ダッシュボードに置けるページは {limit} 件までです。",
   "error.backend.dashboardPageGone": "ページが存在しないか、すでに削除されています。",
   "error.backend.dashboardPagePublishUnavailable": "ページを公開するには OpenBot にサインインしてください。",
@@ -757,6 +775,7 @@ export const messages = {
   "error.backend.taskOpenLimitReached":
     "このエージェントには {count} 件の開いているタスクがあります。タスクを閉じてから、別のタスクを開始するか開いてください。",
   "error.backend.taskRemoteUnsupported": "タスクは、このコンピューター上のエージェントでのみ利用できます。",
+  "error.backend.taskFollowUpFailed": "「{title}」の {time} UTC の追加メッセージの処理に失敗しました。{reason}",
   "error.backend.taskMessageFailed": "OpenBot はタスクにメッセージを送信できませんでした。後でもう一度お試しください。",
   "error.backend.taskStartFailed": "OpenBot はタスクを開始できませんでした。代わりにこのターンで作業してください。",
   "error.backend.uiBlockActionRunning": "OpenBot はまだ処理中です。完了するまでお待ちください。",

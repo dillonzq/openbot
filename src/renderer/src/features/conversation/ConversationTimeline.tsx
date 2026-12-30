@@ -123,7 +123,7 @@ import {
 import { useConversationController } from "./conversation-controller-context";
 import { promptRequestKey } from "./conversation-keys";
 import { conversationPort } from "./conversation-port";
-import { isIncomingAgentMessage } from "./conversation-read-state";
+import { isIncomingAgentMessage, onlyUnreadReplyIsInProgress } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
 import { ConversationDashboardPageCard, dashboardPageMarker } from "./DashboardPageChatCard";
@@ -144,7 +144,7 @@ import { ServerInstallChatCard } from "./ServerInstallChatCard";
 import { SettingLinkChatCard } from "./SettingLinkChatCard";
 import { SkillSuggestionChatCard, skillSuggestionOutcome } from "./SkillSuggestionChatCard";
 import { PENDING_SEND_ID_PREFIX, pendingSendRestorable, pendingSendRetrySafe } from "./stores/pending-send-store";
-import { createTurnSteps, SUBAGENT_SPAN_PREFIX } from "./turn-steps";
+import { createTurnSteps, SUBAGENT_SPAN_PREFIX, sameIds } from "./turn-steps";
 import { useTurnTrace } from "./turn-trace";
 import { usageReadingMarker } from "./UsageReadingChatCard";
 
@@ -278,7 +278,6 @@ export function ConversationTimeline() {
     showScrollToLatest,
     unreadDividerVisible,
     updateScrollFade,
-    updateUnreadDividerVisibility,
     setAgentActivitySlotElement,
     setLiveAreaElement,
     setChatSearchInputElement,
@@ -383,6 +382,11 @@ export function ConversationTimeline() {
         toggleReadAloud({ serverId: props.server?.id ?? "local", agentId, messageId: message.id }, message.body),
     };
   };
+  const unreadReplyInProgress = createMemo(
+    () => !channel && onlyUnreadReplyIsInProgress(props.unreadCount, props.firstUnreadMessageId, props.messages),
+  );
+  const unreadBannerVisible = () =>
+    props.unreadCount > 0 && !unreadReplyInProgress() && unreadDividerVisible() === false && !sideThreadOpen();
   const markUnreadAction = (message: AgentMessage) => {
     const onMarkUnread = props.onMarkUnread;
     if (channel || !onMarkUnread || !isIncomingAgentMessage(message) || message.streaming) return;
@@ -566,6 +570,7 @@ export function ConversationTimeline() {
       onAlwaysAllow={props.onAlwaysAllowApproval}
       onAllowForRequest={props.onAllowForRequestApproval}
       media={props.mediaApproval}
+      wholeApproval={props.wholeApproval}
       mediaProgress={approval === props.approval ? approvalProgress() : undefined}
       onHold={holdAnswered(approval)}
     />
@@ -591,7 +596,7 @@ export function ConversationTimeline() {
       chatColor: member?.chatColor,
     };
   };
-  const teammateTurns = createMemo(() => teammateTurnIds(props.messages));
+  const teammateTurns = createMemo(() => teammateTurnIds(props.messages), { equals: sameIds });
   const loadedMessageIds = createMemo(() => new Set(props.messages.map((message) => message.id)));
   const shownTeammateAnswer = (message: AgentMessage | undefined) => {
     if (!message) return undefined;
@@ -605,10 +610,17 @@ export function ConversationTimeline() {
         props.messages.flatMap((message) => (message.exchange ? [[message.exchange.messageId, message] as const] : [])),
       ),
   );
+  const namedAgents = () => props.namedAgents ?? props.agents;
   const exchangeAuthor = (message: AgentMessage): ChatMessageAuthor => {
     const agentId = message.exchange?.senderAgentId;
-    const agent = props.agents.find((candidate) => candidate.id === agentId);
-    return { kind: "agent", name: agent?.name ?? t("chat.message.agentFallback"), agent, avatarSeed: agentId };
+    const agent = namedAgents().find((candidate) => candidate.id === agentId);
+    return {
+      kind: "agent",
+      name: agent?.name ?? t("chat.message.agentFallback"),
+      agent,
+      opensChat: agent && props.canOpenAgent?.(agent.id),
+      avatarSeed: agentId,
+    };
   };
   const exchangeRequest = (replyToMessageId: string | null | undefined) =>
     replyToMessageId
@@ -1014,7 +1026,7 @@ export function ConversationTimeline() {
         />
       </Show>
 
-      <Show when={props.unreadCount > 0 && unreadDividerVisible() === false && !sideThreadOpen()}>
+      <Show when={unreadBannerVisible()}>
         <UnreadMessagesBanner
           count={props.unreadCount}
           busy={markingRead()}
@@ -1043,7 +1055,7 @@ export function ConversationTimeline() {
           const element = event.currentTarget;
           followReaderScroll(element);
           updateScrollFade(element);
-          updateUnreadDividerVisibility();
+          scheduleUnreadDividerVisibilityUpdate();
           replyJump.updateReturnVisibility();
           runDock.update();
         }}
@@ -1384,7 +1396,8 @@ export function ConversationTimeline() {
                                                                       <ChatActionMarker
                                                                         onOpenSkill={changeMarkerActions.onOpenSkill}
                                                                         marker={marker()}
-                                                                        agents={props.agents}
+                                                                        agents={namedAgents()}
+                                                                        canOpenAgent={props.canOpenAgent}
                                                                         announce={arrives}
                                                                         routineAvailable={routineMarkerAvailable(
                                                                           marker(),

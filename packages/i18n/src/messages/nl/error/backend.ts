@@ -100,6 +100,8 @@ export const messages = {
     "{provider} heeft geweigerd deze chat te comprimeren. De chat is niet gewijzigd. Wachtende berichten gaan nu naar de agent. Kies ‘Nu comprimeren’ om het opnieuw te proberen, of start een nieuwe chat.",
   "error.backend.contextCompactionRefusedStopped":
     "{provider} heeft geweigerd deze chat te comprimeren. Twee compressies van deze chat zijn na elkaar mislukt, dus OpenBot comprimeert hem niet meer automatisch. Kies ‘Nu comprimeren’ om het opnieuw te proberen, of start een nieuwe chat.",
+  "error.backend.contextCompactionCancelled":
+    "Een Pi-extensie heeft deze compressie geannuleerd, dus de chat is niet veranderd. De extensie kan de chat zelf kleiner maken. Wijzig de instellingen van de extensie of schakel die uit om OpenBot de chat te laten comprimeren.",
   "error.backend.contextCompactionTimedOut":
     "Het comprimeren van deze chat duurde te lang, dus OpenBot heeft het gestopt. De chat is niet gewijzigd. Wachtende berichten gaan nu naar de agent.",
   "error.backend.providerModelAtCapacity":
@@ -227,6 +229,8 @@ export const messages = {
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",
   "error.backend.routineRunNotStarted": "OpenBot kon de map van de agent niet openen, dus deze run is niet gestart.",
+  "error.backend.scheduledRunFolderUnavailable":
+    "OpenBot kon de map van de agent niet openen, dus deze run is niet gestart. Open de routine en selecteer Testrun als de map weer beschikbaar is.",
   "error.backend.turnNotStarted": "De aanbieder heeft deze beurt niet gestart.",
   "error.backend.turnStartUnconfirmed":
     "{provider} heeft niet op tijd bevestigd dat dit bericht is gestart. OpenBot stuurt het niet opnieuw, zodat het werk niet twee keer wordt uitgevoerd. OpenBot wacht tot 5 minuten tot de agent begint.",
@@ -507,6 +511,12 @@ export const messages = {
     "{provider} kon de MCP-server {name} niet bereiken. Open {name} in Marktplaats, Apps, en controleer of het adres klopt en of de server draait. Begin daarna een nieuwe chat om het opnieuw te proberen.",
   "error.backend.mcpServerNoToolListInProvider":
     "{provider} heeft de MCP-server {name} bereikt, maar kreeg geen bruikbare lijst met tools. Controleer of de app die de server draait open, klaar en bijgewerkt is. Wacht een minuut en stuur dan een nieuw bericht.",
+  "error.backend.mcpServerAnswerRefusedByProvider":
+    "{provider} kan de MCP-server {name} niet gebruiken, omdat het een antwoord van de server niet accepteert. Een nieuwe chat helpt niet. Agents met andere providers kunnen dat mogelijk wel.",
+  "error.backend.mcpServerAnswerRefusedAtLastStart":
+    "Toen {provider} de MCP-server {name} de laatste keer startte, accepteerde het een antwoord van de server niet. Agents met andere providers kunnen hem mogelijk wel gebruiken.",
+  "error.backend.mcpServerToolRefusedByProvider":
+    "{provider} kan de MCP-server {name} niet gebruiken, omdat het de indeling van de tool {tool} niet accepteert. Een nieuwe chat helpt niet. Agents met andere providers kunnen dat mogelijk wel.",
   "error.backend.mcpServerProgramNotFoundForProvider":
     "{provider} kon de MCP-server {name} niet starten, omdat OpenBot het programma ervan niet heeft gevonden. Start een nieuwe chat om het opnieuw te proberen. Start hij nog steeds niet, open dan {name} in Marktplaats, Apps, kies Bewerken en controleer de opdracht.",
   "error.backend.mcpServerNameConflictForProvider":
@@ -523,6 +533,8 @@ export const messages = {
     "{provider} kon de GitHub-tools niet ophalen, omdat GitHub niet antwoordde. Open GitHub in Marktplaats, Apps, en verbind het opnieuw als daarom wordt gevraagd. Begin daarna een nieuwe chat om het opnieuw te proberen.",
   "error.backend.computerUseNotStarted":
     "{provider} kon PC-besturing niet starten, dus agents kunnen nu geen andere apps gebruiken. Begin een nieuwe chat om het opnieuw te proberen. Als het weer mislukt, start OpenBot opnieuw en controleer de instelling in Instellingen, PC-besturing.",
+  "error.backend.codexAutoReviewRequired":
+    "Het Codex-beleid van je organisatie vereist automatische beoordeling. Codex keurt de acties van deze agent goed of af, dus OpenBot vraagt het je niet eerst.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot kon de lokale inlogverbinding voor deze server niet starten. Start OpenBot opnieuw en probeer het nog eens.",
   "error.backend.mcpOAuthSignInNeeded":
@@ -532,6 +544,8 @@ export const messages = {
   "error.backend.mcpOAuthScopeUnavailable":
     "De MCP-server heeft voor dit verzoek meer toegang nodig dan de Google-inlog van OpenBot kan geven. De inlog blijft behouden voor de andere tools, en een nieuwe inlog kan deze toegang niet geven. De gebruiker kan deze actie in de app zelf doen, bijvoorbeeld op de webpagina, of in OpenBot een eigen inlog-app voor deze server opslaan.",
   "error.backend.mcpServerUnreachable": "OpenBot kan de server niet bereiken. Controleer de URL en je netwerk.",
+  "error.backend.mcpServerUnreachableAt":
+    "De computer waarop OpenBot draait, kon geen verbinding maken met {host}. Controleer of een firewall, een VPN, een proxy of een DNS-filter op die computer dit adres niet blokkeert.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot vertrouwt het beveiligingscertificaat van deze server niet. Zorg dat de computer waarop OpenBot draait het vertrouwt. Heb je het vertrouwd nadat OpenBot was gestart, sluit OpenBot dan op die computer af en open het opnieuw.",
   "error.backend.mcpLocalServerOff":
@@ -579,6 +593,10 @@ export const messages = {
   "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
   "error.backend.dashboardRefresh":
     "De automatische update heeft een opdracht en een interval van 10 seconden tot 1 dag nodig.",
+  "error.backend.dashboardTabLimit": "Het dashboard kan maar {limit} tabbladen bevatten.",
+  "error.backend.dashboardTabGone": "Het tabblad bestaat niet of is al verwijderd.",
+  "error.backend.dashboardTabAccess":
+    "Dit tabblad heeft kaarten van agents die je niet kunt gebruiken. Vraag een beheerder om het te wijzigen.",
   "error.backend.dashboardPageLimit": "Het Dashboard kan maar {limit} pagina's bevatten.",
   "error.backend.dashboardPageGone": "De pagina bestaat niet of is al verwijderd.",
   "error.backend.dashboardPagePublishUnavailable": "Meld je aan bij OpenBot om een pagina te publiceren.",
@@ -763,6 +781,7 @@ export const messages = {
   "error.backend.taskOpenLimitReached":
     "Deze agent heeft {count} open taken. Sluit een taak en start of open dan een andere.",
   "error.backend.taskRemoteUnsupported": "Taken zijn alleen beschikbaar voor agents op deze computer.",
+  "error.backend.taskFollowUpFailed": "Het vervolgbericht van {time} UTC in ‘{title}’ is mislukt. {reason}",
   "error.backend.taskMessageFailed": "OpenBot kon het bericht niet naar de taak sturen. Probeer het later opnieuw.",
   "error.backend.taskStartFailed": "OpenBot kon de taak niet starten. Doe het werk in plaats daarvan in deze beurt.",
   "error.backend.uiBlockActionRunning": "OpenBot is hier nog mee bezig. Wacht tot het klaar is.",

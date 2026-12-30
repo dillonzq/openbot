@@ -1,5 +1,6 @@
 import { browserAddressUrl, LOOPBACK_HOST } from "@openbot/contracts/browser-address";
 import type { BrowserElementNotesChange, BrowserPreview, BrowserTab, BrowserTeachStep } from "@openbot/contracts/ipc";
+import { BROWSER_SIGN_IN_SITE_CAPABILITY } from "@openbot/contracts/team-protocol/browser-sign-in-site-v1";
 import { BROWSER_TEACH_CAPABILITY } from "@openbot/contracts/team-protocol/browser-teach-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "@openbot/contracts/team-protocol/browser-user-control-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
@@ -25,6 +26,28 @@ import { conversationRuntime } from "../conversation-runtime";
 import type { ConversationProps, ConversationTarget, RightPanelMode } from "../conversation-types";
 import { createBrowserPressHold } from "./browser-press-hold";
 
+type GetDomain = typeof import("tldts").getDomain;
+
+const [loadedGetDomain, setLoadedGetDomain] = createSignal<GetDomain | null>(null);
+let domainParserPromise: Promise<GetDomain | null> | null = null;
+
+function loadDomainParser(): Promise<GetDomain | null> {
+  const existing = untrack(loadedGetDomain);
+  if (existing) return Promise.resolve(existing);
+  if (!domainParserPromise) {
+    domainParserPromise = import("tldts")
+      .then(({ getDomain }) => {
+        setLoadedGetDomain(() => getDomain);
+        return getDomain;
+      })
+      .catch(() => null)
+      .finally(() => {
+        domainParserPromise = null;
+      });
+  }
+  return domainParserPromise;
+}
+
 export interface BrowserTakeoverPreviewState {
   status: "idle" | "loading" | "ready" | "failed";
   preview: BrowserPreview | null;
@@ -38,7 +61,7 @@ export interface BrowserTakeoverResolutionState {
   preview: BrowserPreview | null;
   previewStatus: BrowserTakeoverPreviewState["status"];
   messageMarker: string | null;
-  signInBlocked?: { server: string; signingIn: boolean } | undefined;
+  signInBlocked?: { server: string; signingIn: boolean; site: string } | undefined;
 }
 
 export interface LocalSignIn {
@@ -404,11 +427,26 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     deps.props.browserTakeover?.reason === "sign-in-blocked" &&
     !browserTakeoverTab()?.httpSignIn;
 
+  const signInSite = (host: string) => {
+    if (!serverSupportsCapability(deps.props.server, BROWSER_SIGN_IN_SITE_CAPABILITY)) return host;
+    const getDomain = loadedGetDomain();
+    if (!getDomain) {
+      void loadDomainParser();
+      return host;
+    }
+    return getDomain(host, { allowPrivateDomains: true }) ?? host;
+  };
+
   function blockedTakeoverSignIn() {
     const tab = browserTakeoverTab();
-    if (deps.props.browserTakeover?.reason !== "sign-in-blocked" || !tab || !canSignInTakeoverLocally())
+    const host = webHost(tab?.url);
+    if (deps.props.browserTakeover?.reason !== "sign-in-blocked" || !tab || !host || !canSignInTakeoverLocally())
       return undefined;
-    return { server: deps.props.server?.name ?? "", signingIn: localSignIn()?.tabId === tab.id };
+    return {
+      server: deps.props.server?.name ?? "",
+      signingIn: localSignIn()?.tabId === tab.id,
+      site: signInSite(host),
+    };
   }
 
   createEffect(
@@ -462,10 +500,17 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
 
   function startLocalSignIn(tabId: string) {
     const tab = allBrowserTabs().find((entry) => entry.id === tabId);
-    const site = webHost(tab?.url);
-    if (!tab || !site) return;
-    setLocalSignIn({ tabId, url: tab.url, site, windowOpen: true, pending: false });
+    const host = webHost(tab?.url);
+    if (!tab || !host) return;
+    const needsSite = serverSupportsCapability(deps.props.server, BROWSER_SIGN_IN_SITE_CAPABILITY);
+    setLocalSignIn({ tabId, url: tab.url, site: signInSite(host), windowOpen: true, pending: false });
     openLocalSignInWindow(tabId, tab.url);
+    if (needsSite && !untrack(loadedGetDomain)) {
+      void loadDomainParser().then((getDomain) => {
+        if (!getDomain) return;
+        updateLocalSignIn(tabId, { site: getDomain(host, { allowPrivateDomains: true }) ?? host });
+      });
+    }
   }
 
   function signInTakeoverTabLocally() {

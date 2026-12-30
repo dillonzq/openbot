@@ -209,7 +209,15 @@ interface ToolAnswer {
   toolCount?: number;
   tools?: string[];
   server?: { signedIn?: boolean };
-  servers?: Array<{ name: string; headerNames?: string[]; builtIn?: boolean; serverLink?: string; forYou?: boolean }>;
+  servers?: Array<{
+    name: string;
+    headerNames?: string[];
+    builtIn?: boolean;
+    serverLink?: string;
+    forYou?: boolean;
+    signedIn?: boolean;
+    usesSavedKey?: boolean;
+  }>;
   enabled?: boolean;
   removed?: boolean;
   setupSteps?: string[];
@@ -619,6 +627,7 @@ const servers: Record<Mode, { url: string; close: () => Promise<void> }> = {
 const calls: Call[] = [];
 let refreshes = 0;
 let keysFromPerson = true;
+let whileApprovalWaits = () => {};
 const report: {
   passed: boolean;
   calls: Call[];
@@ -684,6 +693,7 @@ try {
         approve: (reason) =>
           Effect.sync(() => {
             approvals.push(reason);
+            whileApprovalWaits();
             return approved;
           }),
         keysFromPerson: () => Effect.succeed(keysFromPerson),
@@ -920,6 +930,11 @@ try {
   const listed = await call("list shows no secret", "list_mcp_servers", {});
   const crmListed = listed.result.servers?.find((entry) => entry.name === "crm");
   assert.deepEqual(crmListed?.headerNames, ["Authorization"]);
+  assert.equal(crmListed?.usesSavedKey, true, "A server with a saved key shows that it uses the key.");
+  assert.equal(crmListed?.signedIn, undefined, "A server with a saved key does not show that it is signed out.");
+  const docsListed = listed.result.servers?.find((entry) => entry.name === "docs");
+  assert.equal(docsListed?.signedIn, false, "A server with no key header and no sign-in shows that it is signed out.");
+  assert.equal(docsListed?.usesSavedKey, undefined);
   assert.equal(crmListed?.forYou, true, "A server with no selected agents goes to every agent.");
 
   const linkUrls = ["http://127.0.0.1:28418/link/host-peer/mcp", "https://example.com/link/host-peer/mcp"];
@@ -1008,6 +1023,31 @@ try {
     nullDescriptionTest,
     codexHeaders,
   };
+
+  const switched = await runCauseEffect(
+    gateway.save({ config: mcpServerConfig({ name: "switched", url: servers.open.url, enabled: false }) }),
+  ).then(() => row("switched"));
+  assert.ok(switched);
+  for (const turnedOn of [true, false]) {
+    whileApprovalWaits = () => store.setEnabled(switched.id, turnedOn);
+    const changed = await call(
+      `the user turns a server ${turnedOn ? "on" : "off"} while the approval waits`,
+      "save_mcp_server",
+      { name: "switched", url: `${servers.open.url}?on=${turnedOn}` },
+    );
+    whileApprovalWaits = () => {};
+    assert.equal(changed.success, true);
+    assert.equal(row("switched")?.url, `${servers.open.url}?on=${turnedOn}`);
+    assert.equal(row("switched")?.enabled, turnedOn, "a change to a server keeps the switch of the user");
+    assert.equal(changed.result.status, turnedOn ? "ready" : "disabled");
+  }
+  const asked = await call("the agent turns a server on with a change when the user asks", "save_mcp_server", {
+    name: "switched",
+    enabled: true,
+  });
+  assert.equal(asked.result.status, "ready");
+  assert.equal(row("switched")?.enabled, true);
+  store.remove(switched.id);
 
   const off = await call("turn a server off", "set_mcp_server_enabled", { name: "docs", enabled: false });
   assert.equal(off.success, true);
@@ -1240,6 +1280,42 @@ try {
   });
   assert.match(signedInAndMissing.result.next ?? "", nextTurn);
 
+  const leavesOut = (refused: string[], appOnly: string[], missing: MissingChatTools | null = null) => ({
+    ...lacking(missing),
+    leftOutTools: () => ({ refused, appOnly, othersWork: refused.length + appOnly.length < 3 }),
+  });
+  const refusedTool = await testWiki("a chat whose provider refuses one tool", leavesOut(["create_page"], []));
+  assert.equal(refusedTool.result.inThisChat, "tools_left_out");
+  assert.match(refusedTool.result.next ?? "", /input format of these tools of wiki: create_page\./u);
+  assert.doesNotMatch(refusedTool.result.next ?? "", /come with the next message|reason is not known/u);
+  assert.ok(refusedTool.chatNote && namesMissingTool(refusedTool.chatNote, "mcp__openbot_wiki__create_page"));
+
+  const blockedTask = await call(
+    "a task that has no apps",
+    "test_mcp_server",
+    { name: "wiki" },
+    true,
+    leavesOut(["create_page"], []),
+    true,
+    true,
+  );
+  assert.equal(blockedTask.result.inThisChat, undefined);
+  assert.doesNotMatch(blockedTask.result.next ?? "", /input format/u);
+
+  const appTool = await testWiki("a server with a tool for its app view", leavesOut([], ["create_page"]));
+  assert.equal(appTool.result.inThisChat, undefined);
+  assert.match(
+    appTool.result.next ?? "",
+    /^wiki keeps these tools for its own app view, not for agents: create_page\./u,
+  );
+
+  const refusedAndNext = await testWiki(
+    "a chat that gets one tool with the next message and never another",
+    leavesOut(["create_page"], [], { state: "next_message", tools: ["search"], allTools: false }),
+  );
+  assert.equal(refusedAndNext.result.inThisChat, "next_message");
+  assert.match(refusedAndNext.result.next ?? "", /wiki: search\..*come with the next message.*wiki: create_page\./u);
+
   const { chatNote } = comesNext;
   assert.ok(chatNote);
   for (const name of ["search", "wiki.search", "openbot_wiki.search", "mcp__openbot_wiki__search"])
@@ -1316,6 +1392,7 @@ try {
   });
   const pendingChats = new Map<string, number>();
   let lastCallFailed = false;
+  let refusedKeyServer: string | null = "notebook";
   const accountGateway = new McpGateway({
     servers: store,
     credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
@@ -1335,6 +1412,7 @@ try {
       pendingSince: (_agentId, threadId) => pendingChats.get(threadId) ?? null,
       waitsForBackground: () => Effect.succeed(false),
       callsFailUntilReload: () => Effect.succeed(lastCallFailed),
+      savedKeyRefused: (_agentId, config) => config.name === refusedKeyServer,
     });
     const pasted = runCauseEffect(accountGateway.signIn({ config: accountApp }));
     const signInPage = await openedPage.promise;
@@ -1369,6 +1447,21 @@ try {
     const testedAfterFailedCall = await testAccounts("a passed test after a call that failed");
     assert.equal(testedAfterFailedCall.result.status, "ready");
     assert.match(testedAfterFailedCall.result.next ?? "", /new connection from your next turn/u);
+
+    store.save({
+      ...calendar,
+      id: "",
+      name: "notebook",
+      url: servers.open.url,
+      headers: [{ key: "Authorization", value: `Bearer ${HEADER_SECRET}` }],
+    });
+    const testNotebook = (name: string) => call(name, "test_mcp_server", { name: "notebook" }, true, accountTools);
+    const testedWithRefusedKey = await testNotebook("a passed test after a call that refused the saved key");
+    assert.equal(testedWithRefusedKey.result.status, "needs_key");
+    assert.match(testedWithRefusedKey.result.next ?? "", /Edit on the server's page in Marketplace, Apps/u);
+    refusedKeyServer = null;
+    const testedWithWorkingKey = await testNotebook("a passed test after the saved key worked");
+    assert.equal(testedWithWorkingKey.result.status, "ready");
   } finally {
     await runCauseEffect(accountGateway.close());
     await runCauseEffect(oauth.close());

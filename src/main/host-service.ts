@@ -686,6 +686,7 @@ export class HostService extends EventEmitter<HostEvents> {
           store: options.store,
           appVersion: options.appVersion,
           transferDirectory: join(options.logDirectory ?? ".openbot-remote", "transfers"),
+          readCompatibility: (protocol) => this.#api.readCompatibility(protocol),
           renewSignal: (hostId, failedSignalUrl) =>
             Effect.gen(function* () {
               const issueTicket = options.issueRemoteHostTicket;
@@ -900,6 +901,14 @@ export class HostService extends EventEmitter<HostEvents> {
     return reasons;
   }
 
+  hasRequestRunningFor(milliseconds: number): boolean {
+    return this.#webrtcGateway?.hasRequestRunningFor(milliseconds) ?? false;
+  }
+
+  hasWebRtcDevices(): boolean {
+    return this.#webrtcGateway?.hasWebRtcDevices() ?? false;
+  }
+
   unbindChangedAccount(user: CentralAuthUser | null): void {
     const nextAccountId = user?.id ?? null;
     if (this.#boundAccountId === undefined || this.#boundAccountId === nextAccountId) return;
@@ -952,7 +961,7 @@ export class HostService extends EventEmitter<HostEvents> {
     if (identity && identity.serverId === previousServerId) {
       this.#setStatus({
         configured: true,
-        serverName: identity.serverName,
+        serverName: identity.chosenServerName,
         logoUrl: identity.logoVersion ? serverLogoUrl(identity.logoVersion) : null,
         appearance: identity.appearance,
         enabledOnLaunch: identity.enabledOnLaunch,
@@ -988,6 +997,7 @@ export class HostService extends EventEmitter<HostEvents> {
       const account = yield* remoteDecode(() => this.#options.getSignedInUser());
       const identity = yield* this.#options.store.configureWithAccount(input.serverName, account, input.logo, {
         enabledOnLaunch,
+        automaticName: background,
       });
       if (this.#signedInAccountId() !== account.id) {
         this.#options.store.unbindActiveHost();
@@ -1002,7 +1012,7 @@ export class HostService extends EventEmitter<HostEvents> {
         phase: "idle",
         configured: true,
         serverId: identity.serverId,
-        serverName: identity.serverName,
+        serverName: identity.chosenServerName,
         logoUrl: identity.logoVersion ? serverLogoUrl(identity.logoVersion) : null,
         appearance: identity.appearance,
         enabledOnLaunch: identity.enabledOnLaunch,
@@ -1051,7 +1061,7 @@ export class HostService extends EventEmitter<HostEvents> {
       const identity = yield* this.#options.store.updateIdentity(input);
       if (!this.#isActiveHost(identity.serverId)) return this.getStatus();
       this.#setStatus({
-        serverName: identity.serverName,
+        serverName: identity.chosenServerName,
         logoUrl: identity.logoVersion ? serverLogoUrl(identity.logoVersion) : null,
         appearance: identity.appearance,
         message: sourceText("status.host.identityUpdated"),
@@ -1415,7 +1425,11 @@ export class HostService extends EventEmitter<HostEvents> {
       if (yield* this.#cancelSupersededStartEffect(generation)) return this.getStatus();
       yield* this.#options.store.setEnabledOnLaunch(identity.serverId, true);
       if (yield* this.#cancelSupersededStartEffect(generation)) return this.getStatus();
-      this.#setStatus({ phase: "online", enabledOnLaunch: true });
+      this.#setStatus({
+        phase: "online",
+        enabledOnLaunch: true,
+        serverName: this.#options.store.getIdentity()?.chosenServerName ?? null,
+      });
       this.#noteStarted();
     }).pipe(Effect.result);
     if (Result.isFailure(attempt1)) {
@@ -1477,7 +1491,7 @@ export class HostService extends EventEmitter<HostEvents> {
       const apiPort = yield* HostApiRuntime.use((api) => api.start());
       this.#setStatus({
         phase: "online",
-        apiUrl: `http://localhost:${apiPort}`,
+        apiUrl: `http://127.0.0.1:${apiPort}`,
         apiOnline: true,
         message: "Local development host is ready.",
       });
@@ -2593,7 +2607,7 @@ function initialHostStatus(identity: TeamIdentity | null): HostStatus {
     configured: Boolean(identity),
     enabledOnLaunch: identity?.enabledOnLaunch ?? false,
     serverId: identity?.serverId ?? null,
-    serverName: identity?.serverName ?? null,
+    serverName: identity?.chosenServerName ?? null,
     logoUrl: identity?.logoVersion ? serverLogoUrl(identity.logoVersion) : null,
     appearance: identity?.appearance ?? null,
     apiUrl: null,

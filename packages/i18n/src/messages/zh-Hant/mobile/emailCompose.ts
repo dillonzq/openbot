@@ -38,6 +38,13 @@ export const messages = {
   "mobile.emailCompose.senderReplaced": "已從 {address} 傳送",
   "mobile.emailCompose.senderReplacedHint":
     "Gmail 沒有使用 {alias}。請在 Gmail 的「設定 > 帳號 > 用這個地址傳送郵件」中檢查它是否已新增並通過驗證。",
+  "mobile.emailCompose.notInSent": "未儲存到已傳送",
+  "mobile.emailCompose.notInSentHint":
+    "您發給 {recipient} 的郵件已傳送。請勿再次傳送。OpenBot 無法在已傳送中儲存副本。",
+  "mobile.emailCompose.notInSentCopyHint":
+    "您發給 {recipient} 的郵件已傳送。請勿再次傳送。OpenBot 無法在已傳送中儲存副本。歸檔中有一份副本。",
+  "mobile.emailCompose.notInSentDraftHint":
+    "您發給 {recipient} 的郵件已傳送。請勿再次傳送。OpenBot 無法在已傳送中儲存副本。最後儲存的草稿在歸檔中。",
   "mobile.emailCompose.failed": "無法傳送郵件。",
   "mobile.emailCompose.saving": "正在儲存…",
   "mobile.emailCompose.saved": "草稿已儲存",

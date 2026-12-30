@@ -97,6 +97,8 @@ export const messages = {
     '{provider} bu sohbeti sıkıştırmayı reddetti. Sohbet değişmedi. Bekleyen mesajlar şimdi ajana gidiyor. Yeniden denemek için "Şimdi sıkıştır"ı seçin veya yeni bir sohbet başlatın.',
   "error.backend.contextCompactionRefusedStopped":
     '{provider} bu sohbeti sıkıştırmayı reddetti. Bu sohbetin art arda iki sıkıştırması başarısız oldu, bu yüzden OpenBot onu otomatik olarak sıkıştırmayı bırakıyor. Yeniden denemek için "Şimdi sıkıştır"ı seçin veya yeni bir sohbet başlatın.',
+  "error.backend.contextCompactionCancelled":
+    "Bir Pi uzantısı bu sıkıştırmayı iptal etti, bu yüzden sohbet değişmedi. Uzantı sohbeti kendisi küçültebilir. OpenBot'un sohbeti sıkıştırabilmesi için uzantının ayarlarını değiştirin veya uzantıyı kapatın.",
   "error.backend.contextCompactionTimedOut":
     "Bu sohbetin sıkıştırılması çok uzun sürdü, bu yüzden OpenBot onu durdurdu. Sohbet değişmedi. Bekleyen mesajlar şimdi ajana gidiyor.",
   "error.backend.providerModelAtCapacity":
@@ -218,6 +220,8 @@ export const messages = {
   "error.backend.routineRunFailedNoReason":
     "Çalıştırma bir hatayla durdu, ancak bir neden gelmedi. Ajanın ne yaptığını görmek için çalıştırmayı açın.",
   "error.backend.routineRunNotStarted": "OpenBot ajanın klasörünü açamadı, bu yüzden bu çalıştırma başlamadı.",
+  "error.backend.scheduledRunFolderUnavailable":
+    "OpenBot ajanın klasörünü açamadı, bu yüzden bu çalıştırma başlamadı. Klasör yeniden kullanılabilir olduğunda rutini açın ve bir test çalıştırması başlatın.",
   "error.backend.turnNotStarted": "Sağlayıcı bu turu başlatmadı.",
   "error.backend.turnStartUnconfirmed":
     "{provider} bu mesajı başlattığını zamanında onaylamadı. İş iki kez çalışmasın diye OpenBot mesajı yeniden göndermez. OpenBot, ajanın başlaması için en fazla 5 dakika bekler.",
@@ -480,6 +484,12 @@ export const messages = {
     "{provider}, {name} MCP sunucusuna ulaşamadı. Pazaryeri, Uygulamalar bölümünde {name} öğesini açın ve adresin doğru olduğunu ve sunucunun çalıştığını kontrol edin. Ardından yeniden denemek için yeni bir sohbet başlatın.",
   "error.backend.mcpServerNoToolListInProvider":
     "{provider}, {name} MCP sunucusuna ulaştı ancak kullanabileceği bir araç listesi alamadı. Sunucuyu çalıştıran uygulamanın açık, hazır ve güncel olduğunu kontrol edin. Bir dakika bekleyin, ardından yeni bir mesaj gönderin.",
+  "error.backend.mcpServerAnswerRefusedByProvider":
+    "{provider}, sunucunun bir yanıtını kabul etmediği için {name} MCP sunucusunu kullanamıyor. Yeni bir sohbet işe yaramaz. Diğer sağlayıcıları kullanan ajanlar onu kullanabilir.",
+  "error.backend.mcpServerAnswerRefusedAtLastStart":
+    "{provider}, {name} MCP sunucusunu son başlattığında sunucunun bir yanıtını kabul etmedi. Diğer sağlayıcıları kullanan ajanlar onu kullanabilir.",
+  "error.backend.mcpServerToolRefusedByProvider":
+    "{provider}, {tool} aracının biçimini kabul etmediği için {name} MCP sunucusunu kullanamıyor. Yeni bir sohbet işe yaramaz. Diğer sağlayıcıları kullanan ajanlar onu kullanabilir.",
   "error.backend.mcpServerProgramNotFoundForProvider":
     "{provider}, {name} MCP sunucusunu başlatamadı, çünkü OpenBot sunucunun programını bulamadı. Tekrar denemek için yeni bir sohbet başlatın. Yine başlamazsa Pazaryeri, Uygulamalar bölümünde {name} öğesini açın, Düzenle'yi seçin ve komutunu kontrol edin.",
   "error.backend.mcpServerNameConflictForProvider":
@@ -496,6 +506,8 @@ export const messages = {
     "{provider}, GitHub yanıt vermediği için GitHub araçlarını alamadı. Pazaryeri, Uygulamalar bölümünde GitHub öğesini açın ve isterse yeniden bağlayın. Ardından yeniden denemek için yeni bir sohbet başlatın.",
   "error.backend.computerUseNotStarted":
     "{provider}, Bilgisayar Kullanımı'nı başlatamadı, bu yüzden ajanlar şu anda başka uygulamaları kullanamıyor. Yeniden denemek için yeni bir sohbet başlatın. Yine başarısız olursa OpenBot'u yeniden başlatın ve Ayarlar, Bilgisayar Kullanımı bölümünde kurulumu kontrol edin.",
+  "error.backend.codexAutoReviewRequired":
+    "Kuruluşunun Codex ilkesi otomatik incelemeyi zorunlu kılıyor. Bu ajanın işlemlerini Codex onaylar veya reddeder, bu yüzden OpenBot önce sana sormaz.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot bu sunucu için yerel oturum açma bağlantısını başlatamadı. OpenBot'u yeniden başlatın ve tekrar deneyin.",
   "error.backend.mcpOAuthSignInNeeded":
@@ -505,6 +517,8 @@ export const messages = {
   "error.backend.mcpOAuthScopeUnavailable":
     "MCP sunucusu bu istek için OpenBot Google oturum açmasının verebileceğinden daha fazla erişime ihtiyaç duyuyor. Oturum diğer araçlar için korunur ve yeni bir oturum açma bu erişimi veremez. Kullanıcı bu işlemi uygulamanın kendisinde, örneğin web sayfasında yapabilir veya OpenBot'ta bu sunucu için kendi oturum açma uygulamasını kaydedebilir.",
   "error.backend.mcpServerUnreachable": "OpenBot sunucuya ulaşamadı. URL'yi ve ağınızı kontrol edin.",
+  "error.backend.mcpServerUnreachableAt":
+    "OpenBot'u çalıştıran bilgisayar {host} adresine bağlanamadı. O bilgisayardaki bir güvenlik duvarının, VPN'in, proxy'nin veya DNS filtresinin bu adresi engellemediğinden emin olun.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot bu sunucunun güvenlik sertifikasına güvenmiyor. OpenBot'u çalıştıran bilgisayarın bu sertifikaya güvendiğinden emin olun. Sertifikaya OpenBot başladıktan sonra güvendiyseniz, o bilgisayarda OpenBot'tan çıkın ve yeniden açın.",
   "error.backend.mcpLocalServerOff":
@@ -551,6 +565,10 @@ export const messages = {
   "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",
   "error.backend.dashboardRefresh":
     "Otomatik güncelleme için bir komut ve 10 saniye ile 1 gün arasında bir aralık gerekir.",
+  "error.backend.dashboardTabLimit": "Pano yalnızca {limit} sekme içerebilir.",
+  "error.backend.dashboardTabGone": "Sekme yok veya zaten silinmiş.",
+  "error.backend.dashboardTabAccess":
+    "Bu sekmede kullanamadığınız ajanların kartları var. Değiştirmesi için bir yöneticiye sorun.",
   "error.backend.dashboardPageLimit": "Pano yalnızca {limit} sayfa tutabilir.",
   "error.backend.dashboardPageGone": "Sayfa yok veya zaten kaldırılmış.",
   "error.backend.dashboardPagePublishUnavailable": "Sayfa yayımlamak için OpenBot'ta oturum açın.",
@@ -725,6 +743,7 @@ export const messages = {
   "error.backend.taskOpenLimitReached":
     "Bu ajanın {count} açık görevi var. Bir görevi kapatın, ardından başka bir görev başlatın veya açın.",
   "error.backend.taskRemoteUnsupported": "Görevler yalnızca bu bilgisayardaki ajanlar için kullanılabilir.",
+  "error.backend.taskFollowUpFailed": "“{title}” içindeki {time} UTC tarihli takip mesajı işlenemedi. {reason}",
   "error.backend.taskMessageFailed": "OpenBot mesajı göreve gönderemedi. Daha sonra yeniden deneyin.",
   "error.backend.taskStartFailed": "OpenBot görevi başlatamadı. Bunun yerine işi bu turda yapın.",
   "error.backend.uiBlockActionRunning": "OpenBot bunu hâlâ yapıyor. Bitmesini bekle.",

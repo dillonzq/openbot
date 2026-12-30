@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.apps": "Usar apps conectados dos agentes",
+  "server.mcp.appsShort": "Apps",
   "server.mcp.place": "Onde o app é executado",
   "server.mcp.placeLocal": "No computador deste servidor",
   "server.mcp.placeLocalHint": "Usa um endereço local. Outros computadores não podem se conectar.",
@@ -42,7 +44,7 @@ export const messages = {
   "server.connection.offlineMemberStep": "Se ele continuar offline, peça ao proprietário para ligá-lo.",
   "server.connection.lastOnline": "Última vez online: {time}",
   "server.connection.computerOffline":
-    "{name} está offline. Verifique se o computador dele está ligado, se o OpenBot está aberto e se Publicar este servidor está ativado em Configurações do servidor > Membros.",
+    "{name} está offline. Verifique se o computador dele está ligado, se o OpenBot está aberto e se “Tornar este servidor público” está ativado em Configurações de servidor > Membros.",
   "server.connection.conversationFailed": "A conversa não pôde ser carregada. Tente de novo.",
   "server.connection.panelsFailed": "Alguns painéis do espaço de trabalho não puderam ser carregados. Tente de novo.",
   "server.connection.retry": "Repetir",
@@ -484,7 +486,7 @@ export const messages = {
   "server.settings.turnLimitsLoadFailed": "Não foi possível carregar os limites de tópicos deste servidor.",
   "server.settings.agentTaskLimit": "Tópicos em paralelo por agente",
   "server.settings.agentTaskLimitDescription":
-    "Quantos tópicos cada agente sem limite próprio pode executar ao mesmo tempo.",
+    "Quantos tópicos cada agente sem limite próprio pode executar ao mesmo tempo. Acima de 8, um agente também pode iniciar mais tópicos sozinho.",
   "server.settings.agentTaskLimitDefault": "Padrão ({count})",
   "server.settings.agentLimit": "Agentes neste servidor",
   "server.settings.agentLimitDescription": {
@@ -970,7 +972,7 @@ export const messages = {
   "server.computer.approve.computerUse": "Usar o mouse, o teclado e a tela deste computador: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Recusar",
   "server.computer.approve.allow": "Permitir",
-  "server.computer.approve.always": "Permitir este agente sempre",
+  "server.computer.approve.always": "Permitir este agente até desativar o compartilhamento",
   "server.settings.computerName": "Nome do computador",
   "server.settings.computerNameDescription":
     "Os agentes usam este nome para este computador. Todos os servidores com os quais você o compartilha veem o mesmo nome. Deixe vazio para usar o nome do sistema.",

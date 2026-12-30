@@ -93,6 +93,7 @@ export const messages = {
   "mobile.server.incomingMcp.action.tasks": "傳送任務並讀取回復",
   "mobile.server.incomingMcp.action.control": "停止、關閉和重新開啟任務",
   "mobile.server.incomingMcp.action.files": "任務檔案",
+  "mobile.server.incomingMcp.action.apps": "使用代理已連線的應用",
   "mobile.server.incomingMcp.action.publish": "發布具名工具",
   "mobile.server.incomingMcp.action.delegate": "將工作再委派給一個伺服器",
   "mobile.server.incomingMcp.action.routines": "自動化任務",
@@ -108,6 +109,7 @@ export const messages = {
   "mobile.server.incomingMcp.action.crm": "CRM",
   "mobile.server.incomingMcp.short.tasks": "任務",
   "mobile.server.incomingMcp.short.control": "任務控制",
+  "mobile.server.incomingMcp.short.apps": "應用",
   "mobile.server.incomingMcp.short.publish": "具名工具",
   "mobile.server.incomingMcp.short.delegate": "委派",
   "mobile.server.incomingMcp.short.admin": "管理",
@@ -116,7 +118,6 @@ export const messages = {
   "mobile.server.remoteDesktop.unlockPrompt": "解鎖以控制電腦",
   "mobile.server.remoteDesktop.connecting": "正在連線電腦…",
   "mobile.server.remoteDesktop.unsupported": "該伺服器無法共享螢幕。請在電腦上更新 OpenBot。",
-  "mobile.server.remoteDesktop.notReady": "這台電腦尚未設定遠端桌面。請在電腦上開啟 OpenBot，在「設定」中進行設定。",
   "mobile.server.remoteDesktop.offline": "伺服器未連線。請在伺服器上線後重試。",
   "mobile.server.remoteDesktop.appUpdate": "請更新應用以控制電腦。",
   "mobile.server.remoteDesktop.streamNotReady": "電腦沒有傳送螢幕畫面。請重試。",
@@ -464,6 +465,7 @@ export const messages = {
   "mobile.server.threads.archiveFinished.undo": "撤銷",
   "mobile.server.threads.reopen": "恢復",
   "mobile.server.threads.queued": "在此討論串中等待的訊息",
+  "mobile.server.threads.queuedCount": { other: "{count} 條訊息等待中" },
   "mobile.server.threads.failedTitle": "討論串失敗",
   "mobile.server.threads.failedBody": "供應商沒有給出原因，發一條訊息可以重試。",
   "mobile.server.threads.messagePlaceholder": "給討論串發訊息",
@@ -747,7 +749,8 @@ export const messages = {
   "mobile.server.settings.turnLimitsSaveFailed": "無法儲存討論串數限制，請重試。",
   "mobile.server.settings.turnLimitsUnsupported": "請更新該伺服器上的 OpenBot，才能在此更改其討論串數限制。",
   "mobile.server.settings.agentTaskLimit": "每個助手的並行討論串數",
-  "mobile.server.settings.agentTaskLimitDescription": "沒有自身限制的每個助手可以同時執行的討論串數。",
+  "mobile.server.settings.agentTaskLimitDescription":
+    "沒有自身限制的每個助手可以同時執行的討論串數。大於 8 時，助手還可以自行啟動更多討論串。",
   "mobile.server.settings.agentTaskLimitDefault": "預設（{count}）",
   "mobile.server.settings.agentLimit": "此伺服器上的助手",
   "mobile.server.settings.agentLimitDescription": {
@@ -904,7 +907,8 @@ export const messages = {
   "mobile.server.vault.loading": "正在載入保險庫…",
   "mobile.server.vault.loadFailed": "無法讀取該伺服器的保險庫。",
   "mobile.server.vault.statusUnavailable": "{host} 沒有金鑰儲存，因此其保險庫無法儲存項目。",
-  "mobile.server.vault.statusUnreadable": "{host} 上的保險庫檔案無法讀取。請在 {host} 上的 OpenBot 中重置保險庫。",
+  "mobile.server.vault.statusUnreadable":
+    "{host} 上的 OpenBot 無法讀取保險庫檔案。請在 {host} 上解鎖系統金鑰環，然後退出 OpenBot 並重新開啟。只有在這樣做無效時才在那裡重置保險庫。",
   "mobile.server.vault.description":
     "{host} 上的助手會用這些項目登入、付款和填寫表單。密碼、卡號和安全碼儲存在 {host} 上，這部手機無法顯示它們。",
   "mobile.server.vault.logins": "登入資訊",

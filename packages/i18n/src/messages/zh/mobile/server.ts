@@ -92,6 +92,7 @@ export const messages = {
   "mobile.server.incomingMcp.action.tasks": "发送任务并读取回复",
   "mobile.server.incomingMcp.action.control": "停止、关闭和重新打开任务",
   "mobile.server.incomingMcp.action.files": "任务文件",
+  "mobile.server.incomingMcp.action.apps": "使用代理已连接的应用",
   "mobile.server.incomingMcp.action.publish": "发布具名工具",
   "mobile.server.incomingMcp.action.delegate": "将工作再委派给一个服务器",
   "mobile.server.incomingMcp.action.routines": "自动化任务",
@@ -107,6 +108,7 @@ export const messages = {
   "mobile.server.incomingMcp.action.crm": "CRM",
   "mobile.server.incomingMcp.short.tasks": "任务",
   "mobile.server.incomingMcp.short.control": "任务控制",
+  "mobile.server.incomingMcp.short.apps": "应用",
   "mobile.server.incomingMcp.short.publish": "具名工具",
   "mobile.server.incomingMcp.short.delegate": "委派",
   "mobile.server.incomingMcp.short.admin": "管理",
@@ -115,7 +117,6 @@ export const messages = {
   "mobile.server.remoteDesktop.unlockPrompt": "解锁以控制电脑",
   "mobile.server.remoteDesktop.connecting": "正在连接电脑…",
   "mobile.server.remoteDesktop.unsupported": "该服务器无法共享屏幕。请在电脑上更新 OpenBot。",
-  "mobile.server.remoteDesktop.notReady": "这台电脑尚未设置远程桌面。请在电脑上打开 OpenBot，在“设置”中进行设置。",
   "mobile.server.remoteDesktop.offline": "服务器未连接。请在服务器上线后重试。",
   "mobile.server.remoteDesktop.appUpdate": "请更新应用以控制电脑。",
   "mobile.server.remoteDesktop.streamNotReady": "电脑没有发送屏幕画面。请重试。",
@@ -463,6 +464,7 @@ export const messages = {
   "mobile.server.threads.archiveFinished.undo": "撤销",
   "mobile.server.threads.reopen": "恢复",
   "mobile.server.threads.queued": "在此话题中等待的消息",
+  "mobile.server.threads.queuedCount": { other: "{count} 条消息等待中" },
   "mobile.server.threads.failedTitle": "话题失败",
   "mobile.server.threads.failedBody": "服务商没有给出原因，发一条消息可以重试。",
   "mobile.server.threads.messagePlaceholder": "给话题发消息",
@@ -746,7 +748,8 @@ export const messages = {
   "mobile.server.settings.turnLimitsSaveFailed": "无法保存话题数限制，请重试。",
   "mobile.server.settings.turnLimitsUnsupported": "请更新该服务器上的 OpenBot，才能在此更改其话题数限制。",
   "mobile.server.settings.agentTaskLimit": "每个助手的并行话题数",
-  "mobile.server.settings.agentTaskLimitDescription": "没有自身限制的每个助手可以同时运行的话题数。",
+  "mobile.server.settings.agentTaskLimitDescription":
+    "没有自身限制的每个助手可以同时运行的话题数。大于 8 时，助手还可以自行启动更多话题。",
   "mobile.server.settings.agentTaskLimitDefault": "默认（{count}）",
   "mobile.server.settings.agentLimit": "此服务器上的助手",
   "mobile.server.settings.agentLimitDescription": {
@@ -903,7 +906,8 @@ export const messages = {
   "mobile.server.vault.loading": "正在加载保险库…",
   "mobile.server.vault.loadFailed": "无法读取该服务器的保险库。",
   "mobile.server.vault.statusUnavailable": "{host} 没有密钥存储，因此其保险库无法保存项目。",
-  "mobile.server.vault.statusUnreadable": "{host} 上的保险库文件无法读取。请在 {host} 上的 OpenBot 中重置保险库。",
+  "mobile.server.vault.statusUnreadable":
+    "{host} 上的 OpenBot 无法读取保险库文件。请在 {host} 上解锁系统密钥环，然后退出 OpenBot 并重新打开。只有在这样做无效时才在那里重置保险库。",
   "mobile.server.vault.description":
     "{host} 上的助手会用这些项目登录、付款和填写表单。密码、卡号和安全码保存在 {host} 上，这部手机无法显示它们。",
   "mobile.server.vault.logins": "登录信息",

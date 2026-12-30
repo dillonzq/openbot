@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Effect } from "effect";
 import { isTurnContextBlock } from "./agent/developer-instructions";
 import { claudeBridgedToolName } from "./agent/tool-catalog";
+import { shownMessageText } from "./claude-show-message";
 import {
   isClaudeCompactionSummary,
   isClaudeInterruptMarker,
@@ -22,7 +23,7 @@ import {
   requiredStringColumn,
 } from "./database/database-rows";
 import { withTransaction, withTransactionAsync } from "./database/sqlite-transaction";
-import { LineTooLongError } from "./jsonl";
+import { LineTooLongError, PROVIDER_LINE_LIMIT_BYTES } from "./jsonl";
 import { getString, isRecord, type ThreadItem } from "./protocol";
 import { providerFailure } from "./provider-client-effects";
 import type { ProviderHistoryConsumer, ProviderHistoryRequest, ReadProviderHistory } from "./provider-history";
@@ -123,7 +124,7 @@ const SCHEMA = `
   END;
 `;
 const DERIVED_TABLES_VERSION = 2;
-const MAX_TRANSCRIPT_RECORD_BYTES = 256 * 1024 * 1024;
+const MAX_TRANSCRIPT_RECORD_BYTES = PROVIDER_LINE_LIMIT_BYTES;
 const MAX_TURN_FRAGMENT_ITEMS = 50;
 
 export function claudeHistoryReader(options: ClaudeHistoryOptions = {}): ReadProviderHistory {
@@ -851,6 +852,7 @@ async function emitTurnFragments(
   let items: ThreadItem[] = [];
   let itemOffset = 0;
   let stopped = false;
+  const shownMessages = new Set<string>();
   let liveTurnId: string | null = null;
   let wakeWithoutRun = false;
   let ended: boolean | undefined;
@@ -896,6 +898,7 @@ async function emitTurnFragments(
       if (message.type === "user") {
         const toolResults = messageToolResults(message.message);
         for (const result of toolResults) {
+          if (shownMessages.delete(result.id)) continue;
           if (
             !(await addItem({
               id: result.id,
@@ -965,7 +968,12 @@ async function emitTurnFragments(
           break;
       }
       for (const toolCall of messageToolCalls(message.message)) {
-        if (!(await addItem({ id: toolCall.id, type: "toolCall", name: toolCall.name, status: "in_progress" }))) break;
+        const shownMessage = shownMessageText(toolCall);
+        if (shownMessage) shownMessages.add(toolCall.id);
+        const item: ThreadItem = shownMessage
+          ? { id: toolCall.id, type: "agentMessage", phase: "commentary", text: shownMessage }
+          : { id: toolCall.id, type: "toolCall", name: toolCall.name, status: "in_progress" };
+        if (!(await addItem(item))) break;
       }
       if (stopped) break;
     }
@@ -1160,12 +1168,14 @@ function messageThinking(message: unknown): string {
     .join("\n");
 }
 
-function messageToolCalls(message: unknown): Array<{ id: string; name: string }> {
+function messageToolCalls(message: unknown): Array<{ id: string; name: string; input: unknown }> {
   if (!isRecord(message) || !Array.isArray(message.content)) return [];
   return message.content.filter(isRecord).flatMap((block) => {
     const id = getString(block, "id");
     const name = getString(block, "name");
-    return block.type === "tool_use" && id && name ? [{ id, name: claudeBridgedToolName(name, block.input) }] : [];
+    return block.type === "tool_use" && id && name
+      ? [{ id, name: claudeBridgedToolName(name, block.input), input: block.input }]
+      : [];
   });
 }
 
