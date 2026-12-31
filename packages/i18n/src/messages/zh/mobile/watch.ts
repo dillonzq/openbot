@@ -50,7 +50,7 @@ export const messages = {
   "mobile.watch.offline.network": "手表无法连接网络。请检查手表的 Wi-Fi 或移动数据。",
   "mobile.watch.offline.phoneUpdate": "请在手表附近的 iPhone 上打开 OpenBot，以更新内容。",
   "mobile.watch.disconnected.title": "服务器已离线",
-  "mobile.watch.disconnected.detail": "iPhone 上的 OpenBot 目前无法连接你的服务器。",
+  "mobile.watch.disconnected.detail": "OpenBot 目前无法连接你的服务器。",
   "mobile.watch.locked.title": "OpenBot 已锁定",
   "mobile.watch.locked.detail": "请在 iPhone 上打开并解锁 OpenBot，即可在这里查看你的助手。",
   "mobile.watch.empty": "还没有助手。请在 iPhone 上的 OpenBot 中添加助手。",

@@ -51,7 +51,7 @@ export const messages = {
   "mobile.watch.offline.network": "手錶無法連線網路。請檢查手錶的 Wi-Fi 或行動資料。",
   "mobile.watch.offline.phoneUpdate": "請在手錶附近的 iPhone 上開啟 OpenBot，以更新內容。",
   "mobile.watch.disconnected.title": "伺服器已離線",
-  "mobile.watch.disconnected.detail": "iPhone 上的 OpenBot 目前無法連線你的伺服器。",
+  "mobile.watch.disconnected.detail": "OpenBot 目前無法連線你的伺服器。",
   "mobile.watch.locked.title": "OpenBot 已鎖定",
   "mobile.watch.locked.detail": "請在 iPhone 上開啟並解鎖 OpenBot，即可在這裡檢視你的助手。",
   "mobile.watch.empty": "還沒有助手。請在 iPhone 上的 OpenBot 中新增助手。",
