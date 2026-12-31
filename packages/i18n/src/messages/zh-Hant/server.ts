@@ -776,7 +776,7 @@ export const messages = {
   "server.organization.guest": "訪客",
   "server.organization.guestLicense": "來自其他組織的許可證",
   "server.organization.noLicense": "無許可證",
-  "server.organization.unlicensed": "沒有許可證的人會保留存取權限。請在設定的帳單中為他們分配許可證。",
+  "server.organization.unlicensed": "沒有許可證的人會保留存取權限。請在「設定 > 帳單與付款」中為他們分配許可證。",
   "server.organization.unlicensedAdmin": "沒有許可證的人會保留存取權限。該組織的管理者可以為他們分配許可證。",
   "server.invite.email": "電子郵件",
   "server.invite.link": "連結邀請",

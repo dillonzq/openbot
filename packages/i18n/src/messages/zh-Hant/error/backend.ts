@@ -460,7 +460,7 @@ export const messages = {
   "error.backend.computerUseNotStartedInMainChat":
     "{agent} 在主聊天中未能啟動 Computer Use，所以該智慧體無法在那裡使用其他應用。請與該智慧體開始新的聊天再試一次。如果再次失敗，請重新啟動 OpenBot，並檢查 設定、Computer Use。",
   "error.backend.computerUseNotStartedInThread":
-    "{agent} 在「{thread}」中未能啟動 Computer Use，所以該智慧體無法在那裡使用其他應用。請開始新的聊天再試一次。如果再次失敗，請重新啟動 OpenBot，並檢查 設定、Computer Use。",
+    "{agent} 在「{thread}」中未能啟動 Computer Use，所以該智慧體無法在那裡使用其他應用。請開始新的聊天或討論串再試一次。如果再次失敗，請重新啟動 OpenBot，並檢查 設定、Computer Use。",
   "error.backend.mcpAppReconnect":
     "ChatGPT 上的 {name} 要求你重新登入。請在 ChatGPT 上重新連線 {name}，然後再次詢問助手。",
   "error.backend.mcpAppNeedsAccess":

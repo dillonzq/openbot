@@ -775,7 +775,7 @@ export const messages = {
   "server.organization.guest": "访客",
   "server.organization.guestLicense": "来自其他组织的许可证",
   "server.organization.noLicense": "无许可证",
-  "server.organization.unlicensed": "没有许可证的人会保留访问权限。请在设置的账单中为他们分配许可证。",
+  "server.organization.unlicensed": "没有许可证的人会保留访问权限。请在“设置 > 账单与付款”中为他们分配许可证。",
   "server.organization.unlicensedAdmin": "没有许可证的人会保留访问权限。该组织的管理者可以为他们分配许可证。",
   "server.invite.email": "电子邮件",
   "server.invite.link": "链接邀请",
