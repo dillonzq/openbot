@@ -21,3 +21,5 @@
   Retry button now use the names that OpenBot shows on the screen.
 - In Simplified and Traditional Chinese, the message about a refused Google Meet guest now names the
   Reconnect button as OpenBot shows it on the screen.
+- In Simplified Chinese, the text about app hosting on the credit prices page now uses the same word
+  for credits as the rest of the page.
