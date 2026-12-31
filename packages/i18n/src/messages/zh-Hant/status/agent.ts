@@ -279,6 +279,7 @@ export const messages = {
   "status.agent.meetSwitching": "正在切換到 {target}…",
   "status.agent.meetUpdating": "我會採用你的更正…",
   "status.agent.meetCancelled": "我已取消該請求。",
+  "status.agent.meetMentionNeeded": "我已連續回覆了多條訊息。如需我再次回覆，請在訊息開頭寫上 @{name}。",
   "status.agent.meetReviewing": "正在閱讀會議筆記…",
   "status.agent.meetThinking": "我正在處理你的問題…",
   "status.agent.meetSending": "正在把回覆傳送到 Meet…",
