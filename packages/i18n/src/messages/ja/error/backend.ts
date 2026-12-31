@@ -127,6 +127,8 @@ export const messages = {
   "error.backend.channelUnconfirmedStart":
     "チャンネルに開始が未確認の割り当てがあります。削除する前に結果を確認してください。",
   "error.backend.channelNotFound": "チャンネルが見つかりません。",
+  "error.backend.channelIdNear":
+    "ID {id} のチャンネルはありません。チャンネル {name} の ID {nearId} がほぼ同じです。このチャンネルのことなら、その ID でもう一度お試しください。",
   "error.backend.channelMemberUnavailable": "チャンネルのメンバーを使用できません。",
   "error.backend.channelInstructionsTooLong":
     "指示を2,000文字以内に短くしてください。これより長い指示は保存されません。",
@@ -473,6 +475,8 @@ export const messages = {
     "サーバーは終了コード {code} で、応答する前に停止し、エラーテキストを出力しませんでした。OpenBot はターミナルより少ない環境変数でサーバーを起動し、ターミナルのフォルダーでは起動しません。API キーなどの変数が必要な場合は、「引き継ぐ環境変数」にその名前を追加してください。サーバーは OpenBot を実行しているコンピューターから値を受け取ります。フォルダーのファイルを読む場合は、「作業ディレクトリ」をそのフォルダーに設定してください。その場合、このサーバーを使えるのは Claude と Codex のエージェントだけです。",
   "error.backend.mcpServerDownloadFailed":
     "ダウンロードに失敗したため、サーバーが起動しませんでした。インターネット接続を確認してから、もう一度お試しください。",
+  "error.backend.mcpServerDownloadUnfinished":
+    "ダウンロードが {seconds} 秒以内に終わらなかったため、サーバーが起動しませんでした。キーはまだ確認されていません。もう一度お試しください。ダウンロード済みの部分は保持されます。",
   "error.backend.mcpServerCaFileUnusable":
     "証明書ファイル {path} が見つからないか無効なため、サーバーが起動しませんでした。OpenBot を実行しているコンピューターのホームフォルダーにある .npmrc または .bunfig.toml ファイルの cafile 行を修正するか削除してから、もう一度お試しください。",
   "error.backend.mcpServerFailedToStart": "サーバーが起動しませんでした: {reason}",
@@ -533,6 +537,10 @@ export const messages = {
     "GitHub が応答しなかったため、{provider} は GitHub のツールを取得できませんでした。マーケットプレイス、アプリで GitHub を開き、求められた場合はもう一度接続してください。その後、新しいチャットを開始して、もう一度お試しください。",
   "error.backend.computerUseNotStarted":
     "{provider} が Computer Use を開始できなかったため、エージェントは今ほかのアプリを使えません。新しいチャットを開始してもう一度試してください。再び失敗した場合は、OpenBot を再起動し、設定、Computer Use でセットアップを確認してください。",
+  "error.backend.computerUseNotStartedInMainChat":
+    "{agent} のメインチャットで Computer Use を開始できなかったため、このエージェントはそこでほかのアプリを使えません。このエージェントと新しいチャットを開始して、もう一度試してください。再び失敗した場合は、OpenBot を再起動し、設定、Computer Use を確認してください。",
+  "error.backend.computerUseNotStartedInThread":
+    "「{thread}」で {agent} の Computer Use を開始できなかったため、このエージェントはそこでほかのアプリを使えません。新しいチャットまたはスレッドを開始して、もう一度試してください。再び失敗した場合は、OpenBot を再起動し、設定、Computer Use を確認してください。",
   "error.backend.codexAutoReviewRequired":
     "組織の Codex ポリシーでは、自動レビューが必須です。このエージェントの操作は Codex が承認または拒否するため、OpenBot は事前に確認しません。",
   "error.backend.mcpOAuthProxyUnavailable":
@@ -542,7 +550,7 @@ export const messages = {
   "error.backend.mcpOAuthRenewalFailed":
     "OpenBot は今この MCP サーバーのサインインを更新できませんでした。サインインは保持され、次のリクエストで再試行します。このエラーが続く場合、ユーザーは OpenBot でこのサーバーからサインアウトし、もう一度サインインできます。",
   "error.backend.mcpOAuthScopeUnavailable":
-    "このリクエストには、OpenBot の Google サインインで付与できる範囲を超えるアクセスが MCP サーバーに必要です。サインインはほかのツールのために維持されます。新しくサインインしても、このアクセスは付与できません。ユーザーはこの操作をアプリ自体（たとえばその Web ページ）で行うか、OpenBot でこのサーバー用の独自のサインインアプリを保存できます。",
+    "このリクエストには、OpenBot のサインインで付与できる範囲を超えるアクセスが MCP サーバーに必要です。サインインはほかのツールのために維持されます。新しくサインインしても、このアクセスは付与できません。ユーザーはこの操作をアプリ自体（たとえばその Web ページ）で行うか、OpenBot でこのサーバー用の独自のサインインアプリを保存できます。",
   "error.backend.mcpServerUnreachable":
     "OpenBot はサーバーに接続できませんでした。URL とネットワークを確認してください。",
   "error.backend.mcpServerUnreachableAt":
@@ -641,6 +649,9 @@ export const messages = {
   "error.backend.promptAnswerMismatch": "回答が有効な質問と一致しません。",
   "error.backend.promptChoiceOnly":
     "この質問には、表示されている選択肢でのみ回答できます。いずれか1つで回答してください。",
+  "error.backend.promptTooManyChoices": {
+    other: "この質問で選択できるのは {count} 個までです。選択を減らしてから、もう一度送信してください。",
+  },
   "error.backend.approvalInactive": "この承認はもう有効ではありません。",
   "error.backend.feedbackNeedsPhone":
     "このレポートを送信できるのは OpenBot のスマートフォンアプリだけです。スマートフォンのバージョンとサポートログを追加するためです。スマートフォンでこのチャットを開いてください。そこでもこのメッセージが表示される場合は、スマートフォンアプリを更新してください。",
@@ -725,6 +736,8 @@ export const messages = {
   "error.backend.browserInputProtected": "認証中はブラウザーへの入力が保護されています。",
   "error.backend.browserScreenshotViewportCut":
     "キャプチャ中にブラウザービューのサイズが変わったため、スクリーンショットにエミュレートしたビューポート全体を表示できませんでした。もう一度スクリーンショットを撮ってください。",
+  "error.backend.browserAppNotDrawing":
+    "OpenBot がウィンドウを描画しなくなったため、ブラウザーでスクリーンショットを撮れません。コンピューターのロックが解除され、使用中のときに、OpenBot が修復を試みます。1 分後にもう一度試してください。それでも OpenBot のウィンドウが固まったままの場合は、OpenBot を終了して開き直してください。",
   "error.backend.browserTypingValueRefused":
     "フィールドはテキストを受け付けず、値は変わっていません。{format} の形式を使ってください。",
   "error.backend.browserTypingReadOnly": "フィールドは読み取り専用で、値は変わっていません。",

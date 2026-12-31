@@ -68,7 +68,6 @@ export const messages = {
   "mobile.watch.android.offline.title": "无法连接手机",
   "mobile.watch.android.offline.detail": "请让手机留在身边，并开启蓝牙或 Wi-Fi。",
   "mobile.watch.android.offline.unlock": "手机已重新启动。请解锁一次，手表才能连接它。",
-  "mobile.watch.android.disconnected.detail": "手机上的 OpenBot 目前无法连接你的服务器。",
   "mobile.watch.android.locked.detail": "请在手机上打开并解锁 OpenBot，即可在这里查看你的助手。",
   "mobile.watch.android.empty": "还没有助手。请在手机上的 OpenBot 中添加助手。",
   "mobile.watch.android.error.timeout": "手机没有响应。请重试。",

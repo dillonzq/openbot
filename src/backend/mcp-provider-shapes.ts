@@ -84,7 +84,16 @@ export interface McpServerDrop {
   signIn?: boolean;
 }
 
-export type McpDropReporter = (provider: AgentProviderId, drops: readonly McpServerDrop[]) => void;
+export interface McpSessionChat {
+  agentId: string;
+  threadId: string;
+}
+
+export type McpDropReporter = (
+  provider: AgentProviderId,
+  drops: readonly McpServerDrop[],
+  chat?: McpSessionChat | null,
+) => void;
 
 export interface McpToolFilter {
   server: string;
@@ -154,6 +163,14 @@ export function mcpAgentParam(params: unknown): string | null {
   return isDynamicRecord(params) && typeof params.openbotAgentId === "string" ? params.openbotAgentId : null;
 }
 
+export function chatThreadParam(params: unknown): string | null {
+  return isDynamicRecord(params) && typeof params.openbotThreadId === "string" ? params.openbotThreadId : null;
+}
+
+export function mcpSessionChat(scope: Pick<SessionMcpScope, "agentId" | "chatThreadId">): McpSessionChat | null {
+  return scope.agentId && scope.chatThreadId ? { agentId: scope.agentId, threadId: scope.chatThreadId } : null;
+}
+
 export function withoutMcpServersParam(params: unknown): boolean {
   return isDynamicRecord(params) && params.withoutMcpServers === true;
 }
@@ -164,6 +181,7 @@ export function withoutPeerMcpServersParam(params: unknown): boolean {
 
 export interface SessionMcpScope {
   agentId: string | null;
+  chatThreadId: string | null;
   computerUse: boolean;
   withoutMcpServers: boolean;
   withoutPeerMcpServers: boolean;
@@ -172,6 +190,7 @@ export interface SessionMcpScope {
 export function sessionMcpScope(params: unknown): SessionMcpScope {
   return {
     agentId: mcpAgentParam(params),
+    chatThreadId: chatThreadParam(params),
     computerUse: computerUseParam(params),
     withoutMcpServers: withoutMcpServersParam(params),
     withoutPeerMcpServers: withoutPeerMcpServersParam(params),
@@ -180,7 +199,7 @@ export function sessionMcpScope(params: unknown): SessionMcpScope {
 
 export function sessionMcpServers(
   source: McpServerSource | undefined,
-  { agentId, computerUse, withoutMcpServers, withoutPeerMcpServers }: SessionMcpScope,
+  { agentId, computerUse, withoutMcpServers, withoutPeerMcpServers }: Omit<SessionMcpScope, "chatThreadId">,
 ): readonly McpServerConfig[] {
   if (withoutMcpServers) return [];
   const servers = agentMcpServers(source?.(agentId) ?? [], computerUse);
@@ -522,6 +541,29 @@ export function grokMcpServerName(name: string): string {
 function ownMcpConnectionUrl(url: string, owner: readonly string[]): string {
   const id = createHash("sha256").update(JSON.stringify(owner)).digest("hex").slice(0, 16);
   return `${url}${url.includes("#") ? "-" : "#"}connection-${id}`;
+}
+
+export interface McpForwarder {
+  command: string;
+  args: readonly string[];
+}
+
+export type McpForwarderSource = () => Effect.Effect<McpForwarder | null>;
+
+export function forwardedMcpServer(server: AcpMcpServer, { command, args }: McpForwarder): AcpMcpServer {
+  if (!("type" in server)) return server;
+  return {
+    name: server.name,
+    command,
+    args: [...args],
+    env: [
+      { name: "OPENBOT_MCP_URL", value: server.url },
+      {
+        name: "OPENBOT_MCP_HEADERS",
+        value: JSON.stringify(Object.fromEntries(server.headers.map(({ name, value }) => [name, value]))),
+      },
+    ],
+  };
 }
 
 export type AcpStdioRelay = "all" | "non-computer-use" | "working-directory" | "none" | "confined";

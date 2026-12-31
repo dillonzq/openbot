@@ -158,6 +158,9 @@ export const messages = {
   "error.import.transferWorkflowPaused": "导入的工作流已暂停。请检查每个工作流，然后恢复它。",
   "error.import.transferHistorySkipped": "{name}：文件中的对话记录无效，未导入。",
   "error.import.transferChatsSkipped": { other: "{name}：有 {count} 个对话未导入。" },
+  "error.import.transferMessagesMissing":
+    "{name}：文件中缺少部分消息，或部分消息无法读取。其他消息会导入。请先不要删除原始内容。",
+  "error.import.transferMessagesTooLarge": "{name}：部分消息太大，无法传输，因此不在文件中。",
   "error.import.transferLocalScripts":
     "{name}：该助手的“本地脚本”原本是开启的。如果你信任该文件，请在其设置中重新开启。",
   "error.import.transferAgentNewChats":

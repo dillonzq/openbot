@@ -158,6 +158,9 @@ export const messages = {
   "error.import.transferWorkflowPaused": "匯入的工作流已暫停。請檢查每個工作流，然後恢復它。",
   "error.import.transferHistorySkipped": "{name}：檔案中的對話記錄無效，未匯入。",
   "error.import.transferChatsSkipped": { other: "{name}：有 {count} 個對話未匯入。" },
+  "error.import.transferMessagesMissing":
+    "{name}：檔案中缺少部分訊息，或部分訊息無法讀取。其他訊息會匯入。請先不要刪除原始內容。",
+  "error.import.transferMessagesTooLarge": "{name}：部分訊息太大，無法傳輸，因此不在檔案中。",
   "error.import.transferLocalScripts":
     "{name}：該助手的「本機指令碼」原本是開啟的。如果你信任該檔案，請在其設定中重新開啟。",
   "error.import.transferAgentNewChats":

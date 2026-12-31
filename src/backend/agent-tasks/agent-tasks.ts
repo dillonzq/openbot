@@ -958,6 +958,7 @@ export class AgentTasks implements TaskLanes {
       throw new Error(sourceText("error.backend.threadTitleRequired"));
     this.#naming.delete(task.taskId);
     this.#store.rename(task.threadId, trimmed);
+    this.#mailbox.threadChanged(task.agentId, task.taskId);
     this.changed(task.agentId);
   }
 
@@ -995,6 +996,7 @@ export class AgentTasks implements TaskLanes {
     this.#turnEndWaiters.delete(task.taskId);
     this.#closedWithWork.delete(task.threadId);
     this.#store.delete(task.taskId);
+    this.#mailbox.threadChanged(task.agentId, task.taskId);
     this.changed(task.agentId);
   }
 
@@ -1137,6 +1139,11 @@ export class AgentTasks implements TaskLanes {
   isStartedTaskThread(agentId: string, threadId: string): boolean {
     const task = this.#store.taskForThread(threadId);
     return Boolean(task && task.agentId === agentId && this.#startedItself(task));
+  }
+
+  threadTitle(threadId: string): string | null {
+    const task = this.#store.taskForThread(threadId);
+    return task ? redactText(task.title) : null;
   }
 
   isBranchThread(threadId: string): boolean {

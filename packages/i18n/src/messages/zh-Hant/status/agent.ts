@@ -19,6 +19,7 @@ export const messages = {
   "status.agent.mcpSignInPageDeclineDetail": "請求將停止。",
   "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
   "status.agent.elicitationMoreOptions": "更多選項：{options}。要選擇其中一個，請將其作為你的回答輸入。",
+  "status.agent.choiceLimit": { other: "最多選擇 {count} 項。" },
   "status.agent.mcpConsentAllowOnce": "允許一次",
   "status.agent.mcpConsentAllowOnceDetail": "允許 {name} 的這次請求。",
   "status.agent.mcpConsentAllowAlways": "始終允許",
@@ -119,6 +120,8 @@ export const messages = {
   "status.agent.creditMediaLateFile": "其檔案為 {file}",
   "status.agent.creditMediaLateFailed": "你啟動的影片或圖片未能生成。{reason}",
   "status.agent.creditsHoldBalance": "這將使用 {credits} 點數，目前餘額為 {balance} 點數。",
+  "status.agent.creditsHoldPaidOnly":
+    "這將使用 {credits} 點數，目前餘額為 {balance} 點數。免費點數（{free}）不能用於 {model}。",
   "status.agent.creditsHoldAgentsOff": "此伺服器上的助手無法使用點數。",
   "status.agent.screenCapturePermissionNext": "之後 macOS 可能會請你允許 OpenBot 進行螢幕錄製。",
   "status.agent.screenCaptureDisplay": "擷取顯示器 {name}，並把圖片傳送給該助手的模型。",
@@ -177,6 +180,8 @@ export const messages = {
   "status.agent.newAgentFolders": "建立代理 {agent}，並允許它更改 {folders} 中的檔案。",
   "status.agent.feedbackPreparing": "正在準備你的回饋…",
   "status.agent.feedbackSending": "正在將你的回饋傳送給 OpenBot 團隊…",
+  "status.agent.workflowCreate": "使用列出的步驟建立工作流 {title}。",
+  "status.agent.workflowChange": "按列出的內容更改工作流 {title}。",
   "status.agent.workflowDelete": "刪除工作流 {title} 及其執行記錄和版本。其未完成的步驟會停止。",
   "status.agent.deleteAgents": "刪除 {agents} 及其聊天和檔案。此操作無法撤銷。",
   "status.agent.deleteAgentsWithProviderHistory":
@@ -252,6 +257,7 @@ export const messages = {
   "status.agent.meetRequestTimeout": "Google Meet 沒有確認 {guest} 的加入請求。",
   "status.agent.meetGap": "部分語音無法轉錄。",
   "status.agent.meetGuestBlocked": "Google Meet 不允許 {guest} 請求加入。Google 可能會阻止它認為是自動程式的訪客。",
+  "status.agent.meetRefused": "Google Meet 拒絕了訪客，且未說明原因。請選擇「Reconnect」重試。",
   "status.agent.meetAdmitTimeout": "3 分鐘內沒有人准許 {guest} 加入。",
   "status.agent.meetModel": "Google Meet 轉錄模型 — {modelId}",
   "status.agent.meetModelFallback": "所選的語音模型不可用。本次通話現在使用本機 Parakeet。",

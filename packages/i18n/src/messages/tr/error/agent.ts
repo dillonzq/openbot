@@ -113,9 +113,14 @@ export const messages = {
   "error.agent.waitBeforeClearContext": "Yeni sohbet başlatmadan önce etkin turun ve kuyruğun bitmesini bekleyin.",
   "error.agent.stopBeforeClearContext":
     "Ajan çalışıyor veya kuyruğunda bekleyen mesajlar var. Ajanı durdurup bekleyen mesajları kaldırın ya da bitmesini bekleyin. Ardından yeni bir sohbet başlatın.",
+  "error.agent.compactWhileWorking": "Ajan çalışıyor. Bağlamı sıkıştırmak için bitmesini bekleyin veya ajanı durdurun.",
+  "error.agent.stopBeforeCompactContext":
+    "Ajan çalışıyor veya bağlamını sıkıştırıyor ya da kuyruğunda bekleyen mesajlar var. Ajanı durdurup bekleyen mesajları kaldırın ya da bitmesini bekleyin. Ardından bağlamı sıkıştırın.",
   "error.agent.waitBeforeCompactContext": "Bağlamı sıkıştırmadan önce etkin turun ve kuyruğun bitmesini bekleyin.",
   "error.agent.waitBeforeDeleteHistory": "Geçmişi silmeden önce etkin turun ve kuyruğun bitmesini bekleyin.",
   "error.agent.compactContextUnavailable": "Bu ajan bağlamını şu anda sıkıştıramaz.",
+  "error.agent.compactProviderUnavailable":
+    "Bu ajanın sağlayıcısı şu anda çalışmıyor. Sağlayıcıları yenileyin, ardından bağlamı yeniden sıkıştırın.",
   "error.agent.unknown": "Tanınmayan ajan: {id}",
   "error.agent.onlyUserWidensSettings":
     "Bir ajana Tam erişim vermeyi veya Bilgisayar Kullanımı'nı açmayı yalnızca kullanıcı yapabilir. Kullanıcıdan bunu ajanın ayarlarında değiştirmesini isteyin.",
@@ -244,6 +249,8 @@ export const messages = {
     "{detail}\n\nHiçbir yedek model devralmadı: şu anda hiçbiri kullanılamıyor. Ajan ayarlarında Yedek modeller bölümünü kontrol edin.",
   "error.agent.taskLimitLocalOnly": "Görev limiti yalnızca ajanı çalıştıran bilgisayarda ayarlanabilir.",
   "error.agent.localScriptsOff": "Bu ajan yerel betiklere izin vermiyor.",
+  "error.agent.localScriptsViewOnly":
+    "Bu ajan yerel komut dosyalarının yalnızca adını, avatarını ve durumunu görmesine izin verir.",
   "error.agent.localScriptsRateLimited":
     "Yerel betikler son bir saatte bu ajana {limit} mesaj veya rutin isteği gönderdi. Daha sonra tekrar deneyin.",
   "error.agent.automationOff": "Bu ajan, rutinlerini çalıştırması için yerel betiklere izin vermiyor.",

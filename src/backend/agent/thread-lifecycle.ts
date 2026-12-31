@@ -159,6 +159,10 @@ const NO_CODEX_OWN_SERVERS: CodexOwnServers = { disabled: {}, transports: {}, re
 
 const RUNTIME_RELOADED_ON_RESUME: ReadonlySet<AgentProvider> = new Set(["claude"]);
 
+function lastCodexSession(sessions: readonly ProviderSession[]): ProviderSession | undefined {
+  return sessions.findLast((session) => session.provider === "codex");
+}
+
 function hasComputerUse(mcpServers: readonly McpServerConfig[]): boolean {
   return mcpServers.some((config) => config.id === COMPUTER_USE_MCP_SERVER_ID);
 }
@@ -1273,7 +1277,10 @@ export class ThreadLifecycle {
     agentClient: AgentClient | null,
   ) {
     const session = yield* threadStep(() => this.#store.database.activeProviderSession(publicThreadId, "codex"));
-    if (!session) return;
+    if (!session) {
+      const sessions = yield* threadStep(() => this.#store.database.listProviderSessions(publicThreadId));
+      return yield* this.archiveLastCodexSession(sessions, agentClient);
+    }
     const externalThreadId = session.externalSessionId;
     yield* this.#archiveRetries.archiveLater(externalThreadId);
     const releasing = this.#idleReleases.get(externalThreadId);
@@ -1291,25 +1298,27 @@ export class ThreadLifecycle {
     yield* this.#releaseOpenSession(externalThreadId, client, true);
   }, Effect.uninterruptible).bind(this);
 
-  readonly archiveDeletedChat = Effect.fn("ThreadLifecycle.archiveDeletedChat")(function* (
+  readonly archiveLastCodexSession = Effect.fn("ThreadLifecycle.archiveLastCodexSession")(function* (
     this: ThreadLifecycle,
     sessions: readonly ProviderSession[],
     client: AgentClient | null,
   ) {
-    const session = sessions.findLast((candidate) => candidate.provider === "codex");
+    const session = lastCodexSession(sessions);
     if (!session) return;
     yield* this.#archiveRetries.archiveUnlessContinued(
       session.externalSessionId,
       this.#store.database.readLastSessionTurnId(session.id),
     );
-    if (client?.running) yield* this.#archiveRetries.retry(client);
+    if (client?.running) yield* this.#archiveRetries.retry(client, session.externalSessionId);
   }, Effect.uninterruptible).bind(this);
 
   readonly keepCodexSession = Effect.fn("ThreadLifecycle.keepCodexSession")(function* (
     this: ThreadLifecycle,
     publicThreadId: string,
   ) {
-    const session = yield* threadStep(() => this.#store.database.activeProviderSession(publicThreadId, "codex"));
+    const session = yield* threadStep(() =>
+      lastCodexSession(this.#store.database.listProviderSessions(publicThreadId)),
+    );
     if (session) yield* this.#archiveRetries.forget(session.externalSessionId);
   }, Effect.uninterruptible).bind(this);
 
@@ -1431,6 +1440,7 @@ export class ThreadLifecycle {
   #routineParams(agentId: string, params: DynamicRecord): DynamicRecord {
     return {
       ...waitingForMcpStartup(params),
+      openbotThreadId: undefined,
       ...(this.#hooks.shortRoutineCache(agentId) ? { shortPromptCache: true } : {}),
     };
   }
@@ -1558,7 +1568,7 @@ export class ThreadLifecycle {
       sandbox: codexSandboxMode(agent),
       ...this.#workspaceOnlyParam(agent, client),
       ...this.#computerUseParam(agent, client, mcpTask),
-      ...this.#mcpAgentParam(agent, client),
+      ...this.#mcpAgentParam(agent, client, publicThreadId),
       ...this.#withoutMcpServersParam(client, mcpTask, mcpTaskApps),
       ...this.#channelToolsParam(client, publicThreadId),
       ...this.#excludedInstructionFilesParam(instructionsFile),
@@ -2077,6 +2087,7 @@ export class ThreadLifecycle {
           agent.excludedFolders,
           agent.computerUse,
           agent.allowAutomation,
+          agent.automationLevel,
           agent.quickAcknowledgement,
           agentMemoryChoice(agent),
           this.#agentContextUpdates(client) ? null : agent.model,
@@ -2183,8 +2194,12 @@ export class ThreadLifecycle {
     return client.provider === "codex" || (!mcpTask && agentComputerUseEnabled(agent)) ? {} : { computerUse: false };
   }
 
-  #mcpAgentParam(agent: AgentSummary, client: AgentClient): { openbotAgentId?: string } {
-    return client.provider === "codex" ? {} : { openbotAgentId: agent.id };
+  #mcpAgentParam(
+    agent: AgentSummary,
+    client: AgentClient,
+    publicThreadId: string,
+  ): { openbotAgentId?: string; openbotThreadId?: string } {
+    return client.provider === "codex" ? {} : { openbotAgentId: agent.id, openbotThreadId: publicThreadId };
   }
 
   #withoutMcpServersParam(
@@ -2560,7 +2575,7 @@ export class ThreadLifecycle {
       sandbox: codexSandboxMode(agent),
       ...this.#workspaceOnlyParam(agent, client),
       ...this.#computerUseParam(agent, client, mcpTask),
-      ...this.#mcpAgentParam(agent, client),
+      ...this.#mcpAgentParam(agent, client, publicThreadId),
       ...this.#withoutMcpServersParam(client, mcpTask, mcpTaskApps),
       ...this.#channelToolsParam(client, publicThreadId),
       ...this.#excludedInstructionFilesParam(instructionsFile),

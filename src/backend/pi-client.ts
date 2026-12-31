@@ -23,7 +23,7 @@ import { chineseAcceptedEfforts, contextOverflowText, endpointConnectionFailure 
 import { CONTEXT_COMPACTION_THRESHOLD } from "./agent/context-compaction";
 import { withoutTurnContext } from "./agent/developer-instructions";
 import { secretElicitationField } from "./agent/prompts";
-import { isContextTooSmallFailure, isPiCompactionNoOp } from "./agent/provider-diagnostics";
+import { isContextTooSmallFailure, isModelServerContextFull, isPiCompactionNoOp } from "./agent/provider-diagnostics";
 import { waitForSuccessfulProcess } from "./agent/provider-status";
 import { RunawayRepetitionWatch } from "./agent/runaway-repetition";
 import { holdsPicture, toolActivity, toolProgressText } from "./agent/thread-items";
@@ -47,8 +47,10 @@ import {
   type McpDropReporter,
   type McpEndpointSource,
   type McpServerSource,
+  type McpSessionChat,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  mcpSessionChat,
   sessionMcpScope,
   sessionMcpServers,
   usableMcpServers,
@@ -65,6 +67,7 @@ import {
   sameMcpServerConfigList,
   type WatchedMcpEnvironment,
   watchedMcpEnvironment,
+  withJsonForms,
 } from "./mcp-redaction";
 import type { CustomProviderSource } from "./opencode-config";
 import type { ModelServiceTiers } from "./openrouter-service-tiers";
@@ -511,6 +514,13 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         : sourceText("error.provider.modelServiceRefused");
     }
     if (message && isContextTooSmallFailure(message)) return this.#contextTooSmall(message, endpointId);
+    if (message && isModelServerContextFull(message)) {
+      logger.warn("A model server had no free context for a Pi request.", {
+        provider: this.provider,
+        reason: this.#redact(message),
+      });
+      return sourceText("error.provider.modelServerContextFull");
+    }
     if (message && isPiNetworkFailure(message)) return this.#networkFailure(message, endpointId);
     const effortRefusal = message && this.#effortRefusal(message, endpointId);
     if (effortRefusal) return effortRefusal;
@@ -519,7 +529,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   }
 
   #serviceFailure(message: string | null, endpointId: string | null): string | null {
-    if (!message || !PI_SERVER_ERROR.test(message) || isContextTooSmallFailure(message)) return null;
+    if (!message || !PI_SERVER_ERROR.test(message)) return null;
+    if (isContextTooSmallFailure(message) || isModelServerContextFull(message)) return null;
     const provider =
       this.provider === "pi"
         ? this.options.customEndpoints?.().find((candidate) => candidate.id === endpointId)?.name
@@ -1235,10 +1246,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       keyExtension = yield* this.#keyExtension();
       const mcpServerKeys = piMcpServerKeys(handoff.servers);
       const refusedMcpServers = new Set<string>();
+      const chat = mcpSessionChat(sessionMcpScope(params));
       rpc.on("diagnostic", (text) => this.emit("diagnostic", text, { duringStop: thread?.closed ?? false }));
       rpc.on("record", (record) => {
         if (record.type === "extension_ui_request" && record.method === "notify")
-          for (const name of this.#reportMcpStartFailures(mcpServerKeys, getString(record, "message") ?? ""))
+          for (const name of this.#reportMcpStartFailures(mcpServerKeys, getString(record, "message") ?? "", chat))
             refusedMcpServers.add(name);
         if (thread && !thread.closed) this.#record(thread, record);
         else cancelPiDialog(rpc, record);
@@ -1890,12 +1902,12 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     ).catch(() => undefined);
   }
 
-  #reportMcpStartFailures(keys: ReadonlyMap<string, string>, message: string): string[] {
+  #reportMcpStartFailures(keys: ReadonlyMap<string, string>, message: string, chat: McpSessionChat | null): string[] {
     const failures = piMcpStartFailures(message, keys);
     for (const failure of failures)
       this.emit("notification", {
         method: "mcpServer/startupStatus/updated",
-        params: { ...failure, error: this.#redact(failure.error) },
+        params: { ...failure, error: this.#redact(failure.error), chat },
       });
     return failures.flatMap(({ name, failureReason }) => (failureReason === "reauthenticationRequired" ? [name] : []));
   }
@@ -2554,10 +2566,6 @@ const piInstructionArguments = Effect.fn("PiAgentClient.instructionArguments")(f
   yield* providerCall(() => writeFile(file, content, { mode: 0o600 }));
   return ["--append-system-prompt", file];
 });
-
-function withJsonForms(values: readonly string[]): string[] {
-  return values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]);
-}
 
 const MODEL_TEXT_ITEMS = new Set(["agentMessage", "reasoning"]);
 const MODEL_TEXT_DELTAS = new Set(["item/agentMessage/delta", "item/reasoning/summaryTextDelta"]);

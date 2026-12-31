@@ -212,6 +212,10 @@ export class TurnContext {
     if (this.#reminded.delete(threadId)) this.#compacted.add(threadId);
   }
 
+  forgetUserLanguage(threadId: string): void {
+    this.#userLanguageSamples.delete(threadId);
+  }
+
   noteCompaction(threadId: string): void {
     const restored = this.#restored.get(threadId);
     this.#restored.delete(threadId);

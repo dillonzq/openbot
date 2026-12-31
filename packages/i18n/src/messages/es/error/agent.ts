@@ -118,11 +118,17 @@ export const messages = {
     "Espera a que terminen el turno activo y la cola antes de iniciar un nuevo chat.",
   "error.agent.stopBeforeClearContext":
     "El agente está trabajando o hay mensajes esperando en su cola. Detén el agente y quita los mensajes en espera, o espera a que termine. Luego inicia un nuevo chat.",
+  "error.agent.compactWhileWorking":
+    "El agente está trabajando. Para compactar el contexto, espera a que termine o detenlo.",
+  "error.agent.stopBeforeCompactContext":
+    "El agente está trabajando o compactando su contexto, o hay mensajes esperando en su cola. Detén el agente y quita los mensajes en espera, o espera a que termine. Luego compacta el contexto.",
   "error.agent.waitBeforeCompactContext":
     "Espera a que terminen el turno activo y la cola antes de compactar el contexto.",
   "error.agent.waitBeforeDeleteHistory":
     "Espera a que terminen el turno activo y la cola antes de eliminar el historial.",
   "error.agent.compactContextUnavailable": "Este agente no puede compactar su contexto ahora.",
+  "error.agent.compactProviderUnavailable":
+    "El proveedor de este agente no funciona ahora. Actualiza los proveedores y vuelve a compactar el contexto.",
   "error.agent.unknown": "Agente desconocido: {id}",
   "error.agent.onlyUserWidensSettings":
     "Solo el usuario puede dar acceso completo a un agente o activar el uso del equipo. Pide al usuario que lo cambie en los ajustes del agente.",
@@ -256,6 +262,8 @@ export const messages = {
     "{detail}\n\nNingún modelo de respaldo tomó el relevo: ninguno está disponible ahora. Revisa Modelos de respaldo en los ajustes del agente.",
   "error.agent.taskLimitLocalOnly": "El límite de tareas solo se puede configurar en el equipo que ejecuta el agente.",
   "error.agent.localScriptsOff": "Este agente no permite scripts locales.",
+  "error.agent.localScriptsViewOnly":
+    "Este agente solo permite que los scripts locales vean su nombre, avatar y estado.",
   "error.agent.localScriptsRateLimited":
     "Los scripts locales enviaron {limit} solicitudes de mensajes o rutinas a este agente en la última hora. Inténtalo más tarde.",
   "error.agent.automationOff": "Este agente no permite que los scripts locales ejecuten sus rutinas.",

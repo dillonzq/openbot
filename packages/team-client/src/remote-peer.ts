@@ -107,7 +107,19 @@ import {
 } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { errorReference, referenceFrom } from "@openbot/user-errors/reference";
-import { Context, Deferred, Effect, Exit, Layer, ManagedRuntime, Result, Schema, Scope, Semaphore } from "effect";
+import {
+  Cause,
+  Context,
+  Deferred,
+  Effect,
+  Exit,
+  Layer,
+  ManagedRuntime,
+  Result,
+  Schema,
+  Scope,
+  Semaphore,
+} from "effect";
 import { type AgentTaskConversationRead, AgentTaskConversations } from "./agent-task-conversations";
 import { base64ToBytes, base64UrlToBytes, bytesToBase64Url } from "./base64";
 import { type ClientTimer, clientRuntime } from "./client-runtime";
@@ -212,7 +224,9 @@ import {
   PATH_WATCH_INTERVAL_MS,
   type PathReading,
   type PathWatch,
+  RESTARTS_KEPT_FOR_RECOVERY,
   TRANSPORT_PROGRESS_MIN_BYTES,
+  toPathReading,
 } from "./remote-path-watch";
 import { createLegacyDownloadQueue, startRemoteRequestDeadline } from "./remote-recovery";
 import { createTeamRequestId } from "./request-id";
@@ -507,7 +521,11 @@ interface PeerState {
   decoders: Partial<Record<ChannelKind, TeamWebRtcPayloadDecoder>>;
   filesSender: PacedChannelSender | null;
   bulkPool: BulkWebRtcPool | null;
-  filesIncomingChain: Promise<void>;
+  incomingQueues: Record<
+    ChannelKind,
+    Array<{ data: string | ArrayBuffer | EncodedFileChunk; isCurrent: () => boolean }>
+  >;
+  incomingDraining: Record<ChannelKind, boolean>;
   identity: Ed25519Identity;
   clientPublicKey: string;
   clientNonce: string;
@@ -619,7 +637,6 @@ function peerLostAfterMs(state: PeerState): number {
   return SIGNAL_IDLE_CLOSE_MS + state.reconnectGraceMs + SUSPEND_MARGIN_MS;
 }
 const HOST_ICE_RESTART_LIMIT = 10;
-const RESTARTS_KEPT_FOR_RECOVERY = 3;
 const ICE_SERVERS_REUSE_MS = (SIGNAL_TURN_CREDENTIAL_TTL_SECONDS * 1_000) / 2;
 const PREPARED_CONNECTION_LIFETIME_MS = 5 * 60_000;
 
@@ -1485,7 +1502,8 @@ export function createRemoteTeamPeer(
         decoders: {},
         filesSender: null,
         bulkPool: null,
-        filesIncomingChain: Promise.resolve(),
+        incomingQueues: { rpc: [], events: [], files: [], desktop: [] },
+        incomingDraining: { rpc: false, events: false, files: false, desktop: false },
         identity,
         clientPublicKey: identity.publicKeyPem,
         clientNonce: randomBase64Url(32),
@@ -2229,18 +2247,7 @@ export function createRemoteTeamPeer(
       getIceTransportPolicy: () => "all",
       onBinaryData: (data) => {
         if (state.closed || state.bulkPool !== pool) return;
-        state.filesIncomingChain = state.filesIncomingChain
-          .then(() =>
-            runPeerEffect(
-              Effect.gen(function* () {
-                if (state.closed || state.bulkPool !== pool) return;
-                yield* handleChannelData(state, "files", data);
-              }),
-            ),
-          )
-          .catch((error) => {
-            if (!state.closed && state.bulkPool === pool) failPeer(state, error);
-          });
+        enqueueChannelData(state, "files", data, () => !state.closed && state.bulkPool === pool);
       },
       onFallbackSend: async (data) => {
         if (state.closed) return;
@@ -2280,7 +2287,6 @@ export function createRemoteTeamPeer(
   }
 
   function startRelay(state: PeerState, message: Extract<SignalServerMessage, { type: "team-relay-grant" }>) {
-    const handled: Partial<Record<ChannelKind, Promise<void>>> = {};
     const current = () => peer === state && !state.closed && state.connectionId === message.connectionId;
     try {
       state.relay = new TeamRelay({
@@ -2332,11 +2338,8 @@ export function createRemoteTeamPeer(
         },
         data: (kind, data) => {
           if (kind === "egress") throw new Error("Unexpected browser channel");
-          handled[kind] = (handled[kind] ?? Promise.resolve())
-            .then(async () => {
-              if (current() && state.relay?.open) await runPeerEffect(handleChannelData(state, kind, data));
-            })
-            .catch((error) => failPeer(state, error));
+          if (!current() || !state.relay?.open) return;
+          enqueueChannelData(state, kind, data, () => current() && state.relay?.open === true);
         },
         progress: (bytes) => {
           if (bytes - (state.receivedOnPath?.bytes ?? 0) >= TRANSPORT_PROGRESS_MIN_BYTES) {
@@ -2432,6 +2435,62 @@ export function createRemoteTeamPeer(
     return connection;
   }
 
+  function drainChannelQueue(state: PeerState, kind: ChannelKind): void {
+    if (state.incomingDraining[kind] || state.closed || peer !== state) return;
+    const queue = state.incomingQueues[kind];
+    if (queue.length === 0) return;
+    state.incomingDraining[kind] = true;
+    void runPeerEffect(
+      Effect.gen(function* () {
+        while (queue.length > 0) {
+          const item = queue.shift();
+          if (!item?.isCurrent() || state.closed || peer !== state) continue;
+          const outcome = yield* Effect.exit(handleChannelData(state, kind, item.data));
+          if (Exit.isFailure(outcome)) {
+            if (!item.isCurrent() || state.closed || peer !== state) continue;
+            queue.length = 0;
+            failPeer(state, Cause.squash(outcome.cause));
+            return;
+          }
+        }
+      }).pipe(
+        Effect.onExit(() =>
+          Effect.sync(() => {
+            state.incomingDraining[kind] = false;
+            if (queue.length > 0 && !state.closed && peer === state) drainChannelQueue(state, kind);
+          }),
+        ),
+      ),
+    ).catch((error) => {
+      if (!state.closed && peer === state) failPeer(state, error);
+    });
+  }
+
+  function enqueueChannelData(
+    state: PeerState,
+    kind: ChannelKind,
+    data: string | ArrayBuffer | EncodedFileChunk,
+    isCurrent: () => boolean,
+  ): void {
+    if (state.closed || peer !== state || !isCurrent()) return;
+    if (kind === "desktop" && !state.incomingDraining.desktop && state.incomingQueues.desktop.length === 0) {
+      if (!state.authenticated) {
+        failPeer(state, new RemotePeerError({ message: "The host sent stream data before authentication." }));
+        return;
+      }
+      if (!(data instanceof EncodedFileChunk)) {
+        try {
+          actions.current.onHostStreamData?.(data);
+        } catch (error) {
+          if (isCurrent() && !state.closed && peer === state) failPeer(state, peerError(error));
+        }
+      }
+      return;
+    }
+    state.incomingQueues[kind].push({ data, isCurrent });
+    drainChannelQueue(state, kind);
+  }
+
   function bindChannel(state: PeerState, kind: ChannelKind, channel: RTCDataChannel): void {
     channel.binaryType = "arraybuffer";
     channel.bufferedAmountLowThreshold = kind === "files" ? FILES_CHANNEL_LOW_BYTES : 1024 * 1024;
@@ -2444,7 +2503,6 @@ export function createRemoteTeamPeer(
         () => !active || Date.now() - resumedAt < CHANNEL_DRAIN_IDLE_MS,
       );
     }
-    let handled = Promise.resolve();
     let opened = false;
     const onOpen = () => {
       if (opened || state.channels[kind] !== channel || state.closed || channel.readyState !== "open") return;
@@ -2461,46 +2519,31 @@ export function createRemoteTeamPeer(
     channel.onopen = onOpen;
     if (channel.readyState === "open") onOpen();
     channel.onmessage = (event: MessageEvent<unknown>) => {
-      if (state.channels[kind] !== channel) return;
+      if (state.channels[kind] !== channel || state.closed) return;
       const data = event.data;
-      const next = (kind === "files" ? state.filesIncomingChain : handled)
-        .then(() =>
-          runPeerEffect(
-            Effect.gen(function* () {
-              if (state.channels[kind] !== channel || state.closed) return;
-              const decoded = yield* Effect.try({
-                try: () => {
-                  if (data instanceof WebRtcPacketText)
-                    return (
-                      (kind === "files" ? readFileChunkText(data) : null) ?? state.decoders[kind]?.push(data.bytes())
-                    );
-                  if (!isString(data) && !(data instanceof ArrayBuffer)) {
-                    throw new Error("The host sent unsupported binary data.");
-                  }
-                  return state.decoders[kind]?.push(data);
-                },
-                catch: peerError,
-              });
-              if (decoded !== undefined) {
-                if (kind === "files" && typeof decoded === "string") {
-                  const control = readFileControlFrame(decoded);
-                  if (control?.type === "file-ack" && control.receivedThrough !== undefined) {
-                    state.bulkPool?.acknowledgeTransfer(control.transferId, control.receivedThrough);
-                  } else if (control?.type === "file-cancel") {
-                    state.bulkPool?.dropTransfer(control.transferId);
-                  }
-                }
-                yield* handleChannelData(state, kind, decoded);
-              }
-            }),
-          ),
-        )
-        .catch((error) => {
-          if (state.channels[kind] !== channel) return;
-          failPeer(state, error);
-        });
-      if (kind === "files") state.filesIncomingChain = next;
-      else handled = next;
+      let decoded: string | ArrayBuffer | EncodedFileChunk | undefined;
+      try {
+        if (data instanceof WebRtcPacketText) {
+          decoded = (kind === "files" ? readFileChunkText(data) : null) ?? state.decoders[kind]?.push(data.bytes());
+        } else if (!isString(data) && !(data instanceof ArrayBuffer)) {
+          throw new Error("The host sent unsupported binary data.");
+        } else {
+          decoded = state.decoders[kind]?.push(data);
+        }
+      } catch (error) {
+        if (state.channels[kind] === channel && !state.closed) failPeer(state, peerError(error));
+        return;
+      }
+      if (decoded === undefined) return;
+      if (kind === "files" && typeof decoded === "string") {
+        const control = readFileControlFrame(decoded);
+        if (control?.type === "file-ack" && control.receivedThrough !== undefined) {
+          state.bulkPool?.acknowledgeTransfer(control.transferId, control.receivedThrough);
+        } else if (control?.type === "file-cancel") {
+          state.bulkPool?.dropTransfer(control.transferId);
+        }
+      }
+      enqueueChannelData(state, kind, decoded, () => state.channels[kind] === channel && !state.closed);
     };
     channel.onerror = () => {
       if (state.channels[kind] !== channel || tryRelayAfterRtcError(state)) return;
@@ -2942,7 +2985,7 @@ export function createRemoteTeamPeer(
           lostAfterMs: peerLostAfterMs(state),
         }),
       );
-      yield* replayEarlyEvents(state);
+      replayEarlyEvents(state);
     })();
   }
 
@@ -3001,15 +3044,15 @@ export function createRemoteTeamPeer(
     })();
   }
 
-  function replayEarlyEvents(state: PeerState): Effect.Effect<void, RemotePeerError, RemotePeerIO> {
-    return Effect.fn("RemotePeer.replayEarlyEvents")(function* () {
-      for (let data = takeEarlyEvent(state); data !== undefined; data = takeEarlyEvent(state)) {
-        if (state.closed || peer !== state) return;
-        yield* handleEventFrame(state, data).pipe(Effect.mapError(peerError));
-      }
-      state.earlyEvents = null;
-      state.earlyEventCharacters = 0;
-    })();
+  function replayEarlyEvents(state: PeerState): void {
+    const early = state.earlyEvents;
+    state.earlyEvents = null;
+    state.earlyEventCharacters = 0;
+    if (!early || early.length === 0 || state.closed || peer !== state) return;
+    const isCurrent = () => !state.closed && peer === state;
+    const replayed = early.map((data) => ({ data, isCurrent }));
+    state.incomingQueues.events.unshift(...replayed);
+    drainChannelQueue(state, "events");
   }
 
   function takeInlineCompatibility(state: PeerState) {
@@ -3314,15 +3357,7 @@ export function createRemoteTeamPeer(
       Effect.map((stats): PathReading | null => {
         const pair = selectedPair(stats);
         if (!pair) return null;
-        const local = readStats(stats, pair.localCandidateId);
-        const remote = readStats(stats, pair.remoteCandidateId);
-        const bytesReceived = Number(pair.bytesReceived) || 0;
-        return {
-          pairId: String(pair.id),
-          received: bytesReceived + (Number(pair.responsesReceived) || 0),
-          bytesReceived,
-          relayed: local?.candidateType === "relay" || remote?.candidateType === "relay",
-        };
+        return toPathReading(pair, readStats(stats, pair.localCandidateId), readStats(stats, pair.remoteCandidateId));
       }),
       Effect.catch(() => Effect.succeed(null)),
     );
@@ -4032,12 +4067,6 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
     addRecipientThreads(decoded, wire);
   }
   return withWireAttachmentDimensions(decoded, wire);
-}
-
-function takeEarlyEvent(state: PeerState): string | undefined {
-  const data = state.earlyEvents?.shift();
-  if (data !== undefined) state.earlyEventCharacters -= data.length;
-  return data;
 }
 
 function holdEarlyEvent(state: PeerState, data: string): boolean {

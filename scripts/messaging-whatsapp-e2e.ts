@@ -3894,6 +3894,64 @@ async function run() {
             ?.text ?? "";
         assert.ok(prompt.includes("Every message of this group reaches you"), "The prompt does not say why it came.");
         assert.ok(prompt.includes("NO_REPLY"), "The prompt does not let the agent stay quiet.");
+        assert.ok(
+          prompt.includes("a message that only tests the group (test, testing) or asks if the bot works is a request"),
+          "A test message gets no answer (#46167).",
+        );
+        assert.ok(
+          prompt.includes(
+            'or a message addressed to another person, such as "Tom, can you...", whatever it asks) answer only NO_REPLY',
+          ),
+          "A message to another person can get an answer (#46167).",
+        );
+        assert.ok(
+          prompt.includes("A request that only mentions a person, such as a text for Anna, is for you."),
+          "A request that mentions a person gets no answer (#46167).",
+        );
+        const groupPlace = async () => {
+          const listed = await runCauseEffect(
+            agents.messaging.outboundTool(
+              "agent-whatsapp-e2e",
+              { threadId: "thread-whatsapp-e2e", turnId: "turn-whatsapp-e2e" },
+              "messaging_list_places",
+              { connection: id },
+              () => Effect.succeed([]),
+            ),
+          );
+          const value = JSON.parse(listed.contentItems[0]?.text ?? "{}");
+          assert.ok(isDynamicRecord(value) && Array.isArray(value.places), "The places were not listed.");
+          const place = value.places.find((entry) => isDynamicRecord(entry) && entry.id === GROUP);
+          return { everyMessage: place?.everyMessage, explained: String(value.note).includes("this is not a fault") };
+        };
+        assert.deepEqual(
+          await groupPlace(),
+          { everyMessage: true, explained: true },
+          "An agent cannot see why a message in the group got no answer (#46167).",
+        );
+        const agentName = agents.listAgents()[0]?.name ?? "";
+        assert.ok(!prompt.includes("OpenBot agents of this team"), "A message that names no agent lists agents.");
+        const toAgent = message({
+          chat: GROUP,
+          participant: "48600100905@s.whatsapp.net",
+          text: `${agentName}, when does the shop open?`,
+          pushName: "Jan",
+        });
+        phone.current().receive([toAgent]);
+        await until(() => received(agents, GROUP, toAgent.key.id ?? ""), "the message to an agent by name");
+        const toAgentRequest = mailbox
+          .unresolvedMessagingDeliveries(link.linkId)
+          .find((context) => mailbox.messagingOrigin(context.delivery.id)?.platformMessageId === toAgent.key.id);
+        assert.ok(toAgentRequest, "The message to an agent by name does not wait.");
+        const toAgentPrompt =
+          (
+            await runCauseEffect(
+              agents.messaging.prepare({ delivery: toAgentRequest.delivery, managedAttachments: [] }),
+            )
+          )?.text ?? "";
+        assert.ok(
+          toAgentPrompt.includes(`OpenBot agents of this team that this message names: ${agentName}`),
+          "The prompt does not say that the name in the message is an agent (#46167).",
+        );
         const toGroup = phone.sent.slice(from).filter((sent) => sent.jid === GROUP);
         assert.deepEqual(toGroup, [], "OpenBot reacted or posted in the group before an answer.");
         const stopChatter = message({
@@ -3935,6 +3993,11 @@ async function run() {
 
         await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, true));
         assert.equal(group()?.everyMessage, false, "A read-only group still answers every message.");
+        assert.deepEqual(
+          await groupPlace(),
+          { everyMessage: undefined, explained: false },
+          "A read-only group is listed as an every message group.",
+        );
         await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, false));
         await runCauseEffect(messaging.setWhatsAppGroupEveryMessage(OWNER, GROUP, true));
         await runCauseEffect(messaging.setWhatsAppGroupEveryMessage(OWNER, GROUP, false));
@@ -3958,7 +4021,7 @@ async function run() {
           false,
           "A group that needs a mention again started work without one.",
         );
-        for (const author of ["48600100901", "48600100902", "48600100904"])
+        for (const author of ["48600100901", "48600100902", "48600100904", "48600100905"])
           await runCauseEffect(agents.messaging.stop(link.linkId, author));
         await until(
           () => mailbox.unresolvedMessagingDeliveries(link.linkId).length === 0,

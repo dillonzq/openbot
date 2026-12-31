@@ -112,6 +112,8 @@ export const messages = {
   "error.backend.shuttingDown": "OpenBot 即將關閉。",
   "error.backend.channelUnconfirmedStart": "該頻道有一項尚未確認啟動的分配。請先確認其結果，再刪除頻道。",
   "error.backend.channelNotFound": "找不到該頻道。",
+  "error.backend.channelIdNear":
+    "沒有 ID 為 {id} 的頻道。頻道 {name} 的 ID {nearId} 幾乎相同。如果你指的是該頻道，請用它的 ID 重試。",
   "error.backend.channelMemberUnavailable": "頻道里有成員無法使用。",
   "error.backend.channelInstructionsTooLong": "請將說明縮短到 2,000 個字元以內。更長的說明不會被儲存。",
   "error.backend.channelWaitBeforeNewConversation": "請等此頻道中的工作停止後再開始新對話。",
@@ -394,6 +396,8 @@ export const messages = {
   "error.backend.mcpServerExitedSilentlyWithCode":
     "伺服器以退出程式碼 {code} 在響應之前就停止了，並且沒有輸出錯誤文字。OpenBot 啟動它時使用的環境變數比終端少，也不在終端所在的資料夾中啟動。如果它需要某個變數（例如 API 金鑰），請在「環境變數傳遞」中新增該變數名：伺服器會從執行 OpenBot 的電腦取得其值。如果它從某個資料夾讀取檔案，請將「工作資料夾」設為該資料夾：這樣只有 Claude 和 Codex 智慧體能使用此伺服器。",
   "error.backend.mcpServerDownloadFailed": "伺服器沒有啟動，因為下載失敗。請檢查網路連線，然後重試。",
+  "error.backend.mcpServerDownloadUnfinished":
+    "伺服器沒有啟動，因為下載沒有在 {seconds} 秒內完成。尚未檢查任何金鑰。請重試：已下載的部分會保留。",
   "error.backend.mcpServerCaFileUnusable":
     "伺服器沒有啟動，因為證書檔案 {path} 不存在或無效。請在執行 OpenBot 的電腦的主資料夾中，修改或刪除 .npmrc 或 .bunfig.toml 檔案裡的 cafile 行，然後重試。",
   "error.backend.mcpServerFailedToStart": "伺服器沒有啟動：{reason}",
@@ -453,6 +457,10 @@ export const messages = {
     "{provider} 無法取得 GitHub 工具，因為 GitHub 沒有響應。請在 市場、應用 中開啟 GitHub，如果它提示，請重新連線。然後開始新的聊天再試一次。",
   "error.backend.computerUseNotStarted":
     "{provider} 無法啟動 Computer Use，所以智慧體現在無法使用其他應用。請開始新的聊天再試一次。如果再次失敗，請重新啟動 OpenBot，並在 設定、Computer Use 中檢查設定。",
+  "error.backend.computerUseNotStartedInMainChat":
+    "{agent} 在主聊天中未能啟動 Computer Use，所以該智慧體無法在那裡使用其他應用。請與該智慧體開始新的聊天再試一次。如果再次失敗，請重新啟動 OpenBot，並檢查 設定、Computer Use。",
+  "error.backend.computerUseNotStartedInThread":
+    "{agent} 在「{thread}」中未能啟動 Computer Use，所以該智慧體無法在那裡使用其他應用。請開始新的聊天再試一次。如果再次失敗，請重新啟動 OpenBot，並檢查 設定、Computer Use。",
   "error.backend.mcpAppReconnect":
     "ChatGPT 上的 {name} 要求你重新登入。請在 ChatGPT 上重新連線 {name}，然後再次詢問助手。",
   "error.backend.mcpAppNeedsAccess":
@@ -486,7 +494,7 @@ export const messages = {
   "error.backend.googleItemsWithheld":
     "由於資料保護規則，Google 沒有在該結果中提供一個或多個項目，且沒有獲得可放行這些項目的批准。這並不表示沒有匹配的內容。請告訴使用者有項目缺失。除非使用者要求，否則不要再次嘗試。在 OpenBot 對話中，Google 可以請求使用者批准，但仍可能因使用者所在組織的規則而不提供某些項目。使用者可以在相應的 Google 應用中開啟這些項目。",
   "error.backend.mcpOAuthScopeUnavailable":
-    "該 MCP 伺服器處理這個請求需要的存取權限超出了 OpenBot Google 登入能提供的範圍。登入會為其他工具保留，重新登入也無法獲得該權限。使用者可以在該應用本身中完成這個操作，例如在其網頁上，或在 OpenBot 中為該伺服器儲存自己的登入應用。",
+    "該 MCP 伺服器處理這個請求需要的存取權限超出了 OpenBot 登入能提供的範圍。登入會為其他工具保留，重新登入也無法獲得該權限。使用者可以在該應用本身中完成這個操作，例如在其網頁上，或在 OpenBot 中為該伺服器儲存自己的登入應用。",
   "error.backend.mcpCallNoAnswer":
     "該伺服器在 {seconds} 秒內沒有響應。操作可能已經執行。再次呼叫該工具前，請先檢查結果。",
   "error.backend.mcpApprovalUnavailable":
@@ -578,6 +586,7 @@ export const messages = {
   "error.backend.promptInactive": "此提示已失效。",
   "error.backend.promptAnswerMismatch": "提示的回答與目前有效的問題不匹配。",
   "error.backend.promptChoiceOnly": "該問題只接受列出的選項。用其中一個選項來回答。",
+  "error.backend.promptTooManyChoices": { other: "該問題最多接受 {count} 個選項。請取消部分選項，然後重新發送回答。" },
   "error.backend.uiBlockAnswerInvalid": "該回答不適用於助手的這個區塊。",
   "error.backend.uiBlockActionNotAllowed": "只有伺服器所有者或管理員可以選擇此操作。",
   "error.backend.approvalInactive": "該批准已不再有效。",
@@ -659,6 +668,8 @@ export const messages = {
     "文字輸入完成前，頁面把焦點移開了。輸入框中只有文字的前半部分。請重新取得快照並檢查輸入框，然後再輸入。",
   "error.backend.browserScreenshotViewportCut":
     "截圖無法顯示完整的模擬視口，因為瀏覽器檢視在擷取時改變了大小。重新截圖。",
+  "error.backend.browserAppNotDrawing":
+    "OpenBot 停止繪製視窗，因此瀏覽器無法截圖。電腦解鎖並正在使用時，OpenBot 會嘗試修復此問題。請一分鐘後重試。如果 OpenBot 視窗仍然卡住，請退出 OpenBot，然後重新開啟。",
   "error.backend.browserTypingSubmitSkipped":
     "文字已在輸入框中，但頁面把焦點移開了，所以沒有傳送 Enter。不要再次輸入這段文字。請重新取得快照。",
   "error.backend.browserTypingTargetHidden":

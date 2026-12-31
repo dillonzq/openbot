@@ -335,7 +335,8 @@ const disabledChromiumFeatures = [
   "WebRtcAllowInputVolumeAdjustment",
   "WebRtcSuspendInhibition",
   ...(process.platform === "darwin" ? ["RWHVMacHasFocusReturnsFalseForNonKeyWindow"] : []),
-];
+  app.commandLine.getSwitchValue("disable-features"),
+].filter(Boolean);
 app.commandLine.appendSwitch("disable-features", disabledChromiumFeatures.join(","));
 if (developmentRemoteDebuggingPort) {
   app.commandLine.appendSwitch("remote-debugging-port", developmentRemoteDebuggingPort);
@@ -675,9 +676,9 @@ const {
   ownNotificationRules: () => services?.notificationRules.savedRules(OWNER_NOTIFICATION_KEY) ?? null,
 });
 
-function workingAgents(): AgentSummary[] {
+function quitWarningAgents(): AgentSummary[] {
   if (!services) return [];
-  return [...services.service.workingAgents(), ...(services.localServers?.workingAgents() ?? [])];
+  return [...services.service.quitWarningAgents(), ...(services.localServers?.quitWarningAgents() ?? [])];
 }
 
 function quitGuard(): QuitGuard {
@@ -714,7 +715,7 @@ const windows = createMainWindowController({
   },
   reportError: (message, error) => logger.error(message, toLogValue(error)),
   quitFromShortcut: () => quitFor("shortcut"),
-  workingAgents,
+  workingAgents: quitWarningAgents,
   quitGuard,
   onHiddenWhileWorking: (hidden) => backgroundTray?.setHiddenWhileWorking(hidden),
 });
@@ -864,6 +865,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
     closeDatabaseBeforeExit("The database did not close before Windows ended the session.");
+    Effect.runFork(flushMainLog());
   });
 }
 
@@ -1026,6 +1028,7 @@ async function registerIpcHandlers(
     agentDock,
     screenAsk,
     selectionSpeech,
+    wisper,
     agentTerminals,
     cuaDriver,
     computerUsePermissionHelp,
@@ -1044,6 +1047,7 @@ async function registerIpcHandlers(
     crm,
     email,
     routineResults,
+    analytics,
   }: ApplicationServices,
   ipcHandlersModule?: Promise<typeof import("./ipc/all-ipc-handlers")> | null,
 ): Promise<void> {
@@ -1060,6 +1064,7 @@ async function registerIpcHandlers(
     !agentDock ||
     !screenAsk ||
     !selectionSpeech ||
+    !wisper ||
     !computerUsePermissionHelp
   )
     return;
@@ -1125,6 +1130,7 @@ async function registerIpcHandlers(
     routineResultIpcHandlers,
     screenAskIpcHandlers,
     selectionSpeechIpcHandlers,
+    wisperIpcHandlers,
     sharedTableIpcHandlers,
     skillIpcHandlers,
     storageIpcHandlers,
@@ -1139,7 +1145,7 @@ async function registerIpcHandlers(
   const getDialogParent = () =>
     windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
-  setLocalServerAvailable(() => !localServers?.defaultServerDeleted);
+  setLocalServerAvailable(() => !remoteServers?.localServerGone);
   registerIpcGroups({
     ...appIpcHandlers({
       service,
@@ -1184,6 +1190,7 @@ async function registerIpcHandlers(
     }),
     ...gameStudioIpcHandlers({
       service,
+      centralAuth,
       engineStatus: gameStudio.engineStatus,
       saveApp: gameStudio.saveApp,
       exportWeb: gameStudio.exportWeb,
@@ -1208,6 +1215,10 @@ async function registerIpcHandlers(
       selectionSpeech,
       mainRendererIds: () => agentDock.mainRendererIds,
     }),
+    ...wisperIpcHandlers({
+      wisper,
+      mainRendererIds: () => agentDock.mainRendererIds,
+    }),
     ...screenAskIpcHandlers({
       screenAsk,
       mainRendererIds: () => agentDock.mainRendererIds,
@@ -1226,6 +1237,7 @@ async function registerIpcHandlers(
         process.platform === "darwin" && systemPreferences.getMediaAccessStatus("screen") === "granted",
       openExternal: (url) => shell.openExternal(url),
       permissionHelp: computerUsePermissionHelp,
+      onPermissionReset: (report) => analytics.handlePermissionReset(report),
     }),
     ...macAutomationIpcHandlers({ platform: process.platform }),
     ...backgroundProcessIpcHandlers({
@@ -1262,8 +1274,7 @@ async function registerIpcHandlers(
       savedAccounts,
       humanCheck,
       host,
-      selectedMobileHost: () =>
-        remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
+      selectedMobileHost: () => remoteServers.mobileConnectHost() ?? (remoteServers.localServerGone ? null : undefined),
       refreshServers: () => remoteServers.requestDirectoryRefresh(),
     }),
     ...skillIpcHandlers({ skills, pluginCatalog }),
@@ -2264,6 +2275,8 @@ if (!hasSingleInstanceLock) {
         onRequest: (report) => built.analytics.handleGlideRequest(report),
       });
       if (stopGlideAnalytics) teardown.push(0, "glide analytics listener", stopGlideAnalytics);
+      const stopWisperAnalytics = built.wisper?.onSession((report) => built.analytics.handleWisperSession(report));
+      if (stopWisperAnalytics) teardown.push(0, "wisper analytics listener", stopWisperAnalytics);
       host.on("changed", onHostChanged);
       if (!runsAsServer) {
         service.on("liveVoice", forwardVoiceLiveEvent);
@@ -2451,7 +2464,7 @@ if (!hasSingleInstanceLock) {
           interfaceSize,
           language.translate,
           () => windowHolder.current,
-          workingAgents,
+          quitWarningAgents,
           quitGuard,
           quitFor,
           askScreenMenu,
@@ -2608,10 +2621,22 @@ if (!hasSingleInstanceLock) {
       screen.on("display-metrics-changed", (_event, display, changed) =>
         built.screenAsk?.displayChanged(display.id, changed),
       );
-      powerMonitor.on("lock-screen", () => built.selectionSpeech?.suspend("lock"));
-      powerMonitor.on("suspend", () => built.selectionSpeech?.suspend("sleep"));
-      powerMonitor.on("unlock-screen", () => built.selectionSpeech?.resume("lock"));
-      powerMonitor.on("resume", () => built.selectionSpeech?.resume("sleep"));
+      powerMonitor.on("lock-screen", () => {
+        built.selectionSpeech?.suspend("lock");
+        built.wisper?.suspend("lock");
+      });
+      powerMonitor.on("suspend", () => {
+        built.selectionSpeech?.suspend("sleep");
+        built.wisper?.suspend("sleep");
+      });
+      powerMonitor.on("unlock-screen", () => {
+        built.selectionSpeech?.resume("lock");
+        built.wisper?.resume("lock");
+      });
+      powerMonitor.on("resume", () => {
+        built.selectionSpeech?.resume("sleep");
+        built.wisper?.resume("sleep");
+      });
       powerMonitor.on("lock-screen", interruptSelection);
       powerMonitor.on("suspend", interruptSelection);
       screen.on("display-added", reconcileAgentDock);
@@ -2811,6 +2836,7 @@ app.on("before-quit", (event) => {
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
     closeDatabaseBeforeExit("The database did not close before the session ended.");
+    Effect.runFork(flushMainLog());
     return;
   }
   if (shutdownDone) return;
@@ -2935,11 +2961,13 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       services?.agentDock?.destroy();
       services?.screenAsk?.destroy();
       services?.selectionSpeech?.destroy();
+      services?.wisper?.destroy();
       macHapticFeedback.destroy();
       await teardown.runAll();
       if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
       runMarker?.clean();
     } finally {
+      await Effect.runPromise(Effect.timeoutOption(flushMainLog(), "2 seconds")).catch(() => undefined);
       shutdownDone = true;
     }
   })();
