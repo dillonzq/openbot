@@ -24,6 +24,7 @@ export const messages = {
   "mobile.emailCompose.previewShow": "显示预览",
   "mobile.emailCompose.previewHide": "隐藏预览",
   "mobile.emailCompose.replyAll": "全部回复",
+  "mobile.emailCompose.replyOnly": "仅回复 {name}",
   "mobile.emailCompose.subject": "主题",
   "mobile.emailCompose.subjectPlaceholder": "周五的会议",
   "mobile.emailCompose.message": "正文",

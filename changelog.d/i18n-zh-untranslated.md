@@ -2,7 +2,8 @@
 
 - In Simplified and Traditional Chinese, the text that showed in English is now translated: credits,
   billing and referrals, the Vault API keys, custom providers and custom agents, company sign-in,
-  voice server settings, the WhatsApp agent connection, the browser extension and its X reply
+  voice server settings, the errors about agents that run on another computer, the WhatsApp agent
+  connection, the browser extension and its X reply
   notices, Your Year with OpenBot, the web page that adds an MCP server from a link, and the related
   error and status messages.
 - In Simplified and Traditional Chinese, the button that revokes the MCP access of an app or a

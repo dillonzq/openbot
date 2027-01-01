@@ -1347,24 +1347,7 @@
   "error.remote.localServerLimit": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.remote.localServerNotFound": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "error.remote.localServersReadOnly": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
-  "error.runner.chatBusy": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "error.runner.chatBusy": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "error.runner.choicesUnsupported": [
     "ar",
     "de",
@@ -1380,8 +1363,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.fileMissing": [
     "ar",
@@ -1398,8 +1380,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.fileNotCopied": [
     "ar",
@@ -1416,8 +1397,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.filesUnfinished": [
     "ar",
@@ -1434,8 +1414,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.installScript": [
     "ar",
@@ -1452,8 +1431,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.launchTooLarge": [
     "ar",
@@ -1470,64 +1448,12 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "error.runner.linkLost": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "error.runner.off": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "error.runner.offline": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "error.runner.ownerOnly": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "error.runner.linkLost": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.off": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.offline": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.ownerOnly": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "error.runner.processGone": [
     "ar",
     "de",
@@ -1543,8 +1469,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.providerMissing": [
     "ar",
@@ -1561,8 +1486,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.providerSignIn": [
     "ar",
@@ -1579,8 +1503,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.providerUnsupported": [
     "ar",
@@ -1597,27 +1520,9 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "error.runner.removed": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "error.runner.removed": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "error.runner.repositoriesIncomplete": [
     "ar",
     "de",
@@ -1633,8 +1538,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.signInExpired": [
     "ar",
@@ -1651,63 +1555,11 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "error.runner.sshAddress": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "error.runner.sshFailed": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "error.runner.sshHostKey": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "error.runner.sshAddress": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.sshFailed": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.sshHostKey": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "error.runner.sshHostKeyChanged": [
     "ar",
     "de",
@@ -1723,45 +1575,10 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "error.runner.sshInstall": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "error.runner.sshMissing": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "error.runner.sshInstall": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.sshMissing": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "error.runner.sshNoAnswer": [
     "ar",
     "de",
@@ -1777,8 +1594,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.sshNotOnline": [
     "ar",
@@ -1795,8 +1611,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.sshOtherAccount": [
     "ar",
@@ -1813,63 +1628,11 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "error.runner.sshSignIn": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "error.runner.sshSudo": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "error.runner.sshSystem": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "id",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "error.runner.sshSignIn": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.sshSudo": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "error.runner.sshSystem": ["ar", "de", "es", "fr", "he", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "error.runner.sshUnknownHost": [
     "ar",
     "de",
@@ -1885,8 +1648,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.sshUnreachable": [
     "ar",
@@ -1903,8 +1665,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.throughLink": [
     "ar",
@@ -1921,8 +1682,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.tooManyFiles": [
     "ar",
@@ -1939,8 +1699,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.tooManyLinks": [
     "ar",
@@ -1957,8 +1716,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.runner.unsupported": [
     "ar",
@@ -1975,8 +1733,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.team.agentAccessStale": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "error.team.agentAccessUnsupported": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
@@ -4275,7 +4032,7 @@
   "mobile.emailCompose.previewShow": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr"],
   "mobile.emailCompose.removeFile": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr"],
   "mobile.emailCompose.replyAll": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr"],
-  "mobile.emailCompose.replyOnly": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr", "zh"],
+  "mobile.emailCompose.replyOnly": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr"],
   "mobile.emailCompose.replyTitle": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr"],
   "mobile.emailCompose.rewrite.formal": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pt", "ru", "th", "tr"],
   "mobile.emailCompose.rewrite.friendlier": [
