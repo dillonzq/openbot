@@ -21,6 +21,9 @@ export const messages = {
     "Jangan tanya lagi untuk alat ini. Alat {name} lainnya masih dapat bertanya.",
   "status.agent.mcpConsentDecline": "Jangan izinkan",
   "status.agent.mcpConsentDeclineDetail": "Akses tetap diblokir.",
+  "status.agent.appConsentQuestion": "Izinkan {name} menggunakan aplikasi {app}?",
+  "status.agent.appConsentAllowOnceDetail": "Hanya kali ini.",
+  "status.agent.appConsentDeclineDetail": "Ini tidak akan dilakukan.",
   "status.agent.planApprovalHeader": "Persetujuan rencana",
   "status.agent.planApprovalEmpty": "Agen tidak menulis rencana.",
   "status.agent.planApprovalDetail":
@@ -283,6 +286,8 @@ export const messages = {
     "Google Meet tidak mengizinkan {guest} meminta untuk bergabung. Google dapat memblokir tamu yang dianggap otomatis.",
   "status.agent.meetRefused":
     "Google Meet menolak tamu tanpa memberikan alasan. Pilih Hubungkan kembali untuk mencoba lagi.",
+  "status.agent.meetRecorded":
+    "Google Meet sedang merekam atau mentranskripsikan panggilan ini, sehingga agen tidak dapat bergabung. Minta penyelenggara menghentikan rekaman atau transkripsi, lalu pilih Hubungkan kembali.",
   "status.agent.meetAdmitTimeout": "Tidak ada yang mengizinkan {guest} masuk dalam 3 menit.",
   "status.agent.meetModel": "Model transkripsi Google Meet — {modelId}",
   "status.agent.meetModelFallback":

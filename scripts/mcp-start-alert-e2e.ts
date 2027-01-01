@@ -18,7 +18,13 @@ import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
 import { ComputerUseStartAlerts } from "../src/backend/agent/computer-use-start-alerts";
 import { McpGateway } from "../src/backend/agent/mcp-gateway";
-import { codexMcpFailureKind, MCP_PROVIDER_FAILURE_TEXT } from "../src/backend/agent/provider-diagnostics";
+import { missingChatToolsNote } from "../src/backend/agent/missing-chat-tools";
+import {
+  codexMcpFailureKind,
+  codexMcpFailureText,
+  codexMcpStartReason,
+  MCP_PROVIDER_FAILURE_TEXT,
+} from "../src/backend/agent/provider-diagnostics";
 import type { AgentClient } from "../src/backend/agent-client";
 import { ClaudeAgentClient } from "../src/backend/claude-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -125,6 +131,8 @@ async function dropsOf(name: string): Promise<Record<string, McpServerDrop[]>> {
   };
 }
 
+const STOPPED_BEFORE_ANSWER = "connection closed: initialize response: connection closed: initialize response";
+
 const REFUSING_SERVER = `
 const { existsSync } = require("node:fs");
 const bad = !existsSync(process.argv[2] + "/corrected");
@@ -173,6 +181,21 @@ async function codexRefusal(opened: McpGateway, sent: { text: string }[]) {
   opened.recordCodexStart(saved);
   const started = await test();
   return { waiting, beforeAnyStart, refused, correctedList, goodList, goodAlert, lastStart, started, temporary };
+}
+
+async function codexStartReasons(opened: McpGateway) {
+  const [saved] = opened.list().filter(({ name }) => name === "Design");
+  assert.ok(saved);
+  const note = async () => (await runCauseEffect(opened.test({ config: saved }))).providerNote;
+  opened.recordFailedStart(saved, "access_refused");
+  const refused = await note();
+  opened.recordFailedStart(saved, "stopped");
+  const stopped = await note();
+  opened.recordFailedStart(saved, "timeout");
+  const slow = await note();
+  opened.recordFailedStart(saved, "address_unusable");
+  opened.recordCodexStart(saved);
+  return { refused, stopped, slow, started: await note() };
 }
 
 async function testWithoutToolList(opened: McpGateway): Promise<string | null> {
@@ -389,7 +412,7 @@ try {
     ["invalid initialize result: invalid type: null, expected struct InitializeResult", "failed"],
     [`expect initialized result, but received: ${closedApp}`, "failed"],
     [`${bothFailed}: ${bothFailed}`, "failed"],
-    ["connection closed: initialize response: connection closed: initialize response", "failed"],
+    [STOPPED_BEFORE_ANSWER, "stopped"],
     ["JSON-RPC error: -32000: App is not open: JSON-RPC error: -32000: App is not open", "failed"],
   ])
     assert.equal(codexMcpFailureKind(`${handshake}${cause}`), kind, `Codex says "${cause}".`);
@@ -430,6 +453,60 @@ try {
   );
   assert.deepEqual(refusal.temporary, { toolCount: 2, error: null }, "A temporary error of the server is no refusal.");
   assert.deepEqual(refusal.started, { toolCount: 2, error: null }, "A start of Codex ends the note.");
+
+  const transport = `${handshake}Send message error Transport [Worker] error: Client error:`;
+  const proxied = (text: string) => `Mcp error: -32001: ${text}`;
+  for (const [cause, kind] of [
+    [`${transport} unexpected server response: HTTP 403: , when send initialize request`, "access_refused"],
+    [`${transport} unexpected server response: HTTP 404: , when send initialize request`, "address_unusable"],
+    [`${transport} Unexpected content type: Some("text/html; body: secret page")`, "address_unusable"],
+    [`${transport} streamable HTTP session expired with 404 Not Found`, "failed"],
+    [`MCP startup failed: ${proxied(sourceText("error.backend.mcpOAuthSignInNeeded"))}`, "sign_in"],
+    [`MCP startup failed: ${proxied(sourceText("error.backend.mcpOAuthRenewalFailed"))}`, "sign_in_not_renewed"],
+    [`${handshake}${proxied(sourceText("error.backend.mcpOAuthRequestRefused"))}`, "access_refused"],
+    [`${handshake}${proxied(sourceText("error.backend.mcpOAuthScopeUnavailable"))}`, "failed"],
+    ["MCP startup failed: Transport closed", "failed"],
+    [`${handshake}${STOPPED_BEFORE_ANSWER}`, "stopped"],
+  ] as const) {
+    assert.equal(codexMcpFailureKind(cause), kind, `Codex says "${cause}".`);
+    const text = codexMcpFailureText(kind, LONGEST_NAME);
+    assert.doesNotMatch(text, /HTTP|secret page|Start a new chat/u, "The alert has no raw cause and no empty promise.");
+    if (kind === "sign_in") continue;
+    for (const locale of TRANSLATED_LOCALES) {
+      const shown = userErrorMessage(text, FALLBACK, locale);
+      assert.ok(shown.length <= NOTICE_LIMIT, `The ${locale} notice shows the full ${kind} alert (${shown.length}).`);
+    }
+  }
+  const withoutKey = server("Mail", { args: ["-e", 'console.error("Error: No API key."); process.exit(1)'] });
+  const stoppedAlert = codexMcpFailureText("stopped", withoutKey.name);
+  assert.match(stoppedAlert, /Test connection/u, "The alert sends the user to the test that shows the cause.");
+  assert.doesNotMatch(stoppedAlert, /another provider/u, "No provider can start a server that stops by itself.");
+  const stoppedTest = await runCauseEffect(opened.inspect(withoutKey));
+  assert.match(stoppedTest.error ?? "", /No API key/u, "The test shows what the server wrote before it stopped.");
+
+  const accessRefused = codexMcpFailureText("access_refused", "Design");
+  const lastStart = sourceText("error.backend.mcpServerLastStartFailed", {
+    provider: "ChatGPT",
+    reason: accessRefused,
+  });
+  const stoppedReason = codexMcpStartReason("stopped", "Design");
+  assert.doesNotMatch(
+    stoppedReason,
+    /Test connection/u,
+    "A test that passed does not send the user to the test again.",
+  );
+  assert.deepEqual(await codexStartReasons(opened), {
+    refused: lastStart,
+    stopped: sourceText("error.backend.mcpServerLastStartFailed", { provider: "ChatGPT", reason: stoppedReason }),
+    slow: undefined,
+    started: undefined,
+  });
+  const missing = { state: "missing" as const, tools: ["check"], allTools: true };
+  const reader = { person: true, waitsForBackground: false };
+  const told = missingChatToolsNote(server("Design"), { ...missing, startReason: accessRefused }, reader).text;
+  assert.ok(told.includes(accessRefused), "The agent gets the reason of the failed start.");
+  assert.doesNotMatch(told, /does not know the reason/u);
+  assert.match(missingChatToolsNote(server("Design"), missing, reader).text, /does not know the reason/u);
 
   const leftOut = Array.from({ length: 12 }, (_, index) => `UpdateIssueTemplate${index}`);
   const alertsBefore = sent.length;

@@ -84,6 +84,8 @@ export const messages = defineMessages("error.agent", {
     'The selected agent model "{model}" is unavailable: {provider} does not list it. Use one of these values that {provider} lists for this model: {models}.',
   "error.agent.modelProviderMismatch": "The selected model does not belong to that provider.",
   "error.agent.modelNotListed": 'Model "{model}" is not available. Available models: {models}.',
+  "error.agent.modelOnOtherAccounts":
+    "{reason} Connected accounts that can run it: {accounts}. To use one, call start_task again with its provider and providerAccountId.",
   "error.agent.modelEndpointLoading": 'Model "{model}" is not available yet. {reason} Then try again.',
   "error.agent.endpointLoading": "{runner} reads the last change of this endpoint after its current task stops.",
   "error.agent.endpointWaitsForAgents":
@@ -341,4 +343,5 @@ export const messages = defineMessages("error.agent", {
   "error.agent.subagentStartFailed": "Subagent thread failed to start.",
   "error.agent.subagentDisconnected": "Subagent provider disconnected.",
   "error.agent.subagentFailed": "Subagent failed.",
+  "error.agent.subagentNoAnswer": "The subagent ended without an answer. It may have done some of the work already.",
 });

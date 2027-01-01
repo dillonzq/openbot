@@ -158,12 +158,14 @@ export interface ChannelHooks {
   ): Effect.Effect<"accepted" | "rejected" | "uncertain", ChannelOperationError>;
   releaseQuestions?(agentId: string, threadId: string, turnId: string): void;
   changed(channelId: string, revision: number, messagesOnly?: boolean): void;
+  personMessage?(message: ChannelMessage): void;
   queueHoldChanged?(): void;
   memberFoldersChanged?(agentIds: readonly string[]): void;
   memoriesChanged?(channelId: string): void;
   personAgentLevel?(personId: string, agentId: string): AgentAccessLevel;
   remotePerson?(personId: string): boolean;
   routines?: ChannelRoutineToolPort;
+  outsideWork?(agentId: string, turnId: string): boolean;
   settleMissedRoutines?(channelId: string): void;
   routinesChanged?(channelId: string): void;
   error(error: unknown): void;
@@ -1091,17 +1093,20 @@ export class ChannelService {
       if (recipientAgentId) yield* channelSync(() => this.requireMember(channel, recipientAgentId));
       const id = randomUUID();
       if (fromChrome) this.#noteChromeMessage(id, actor.id, fromChrome);
-      const committed = command.attachmentDraftIds.length
-        ? yield* this.mailbox
-            .commitChannelAttachments({
-              channelId: channel.id,
-              messageId: id,
-              text: command.text,
-              draftIds: command.attachmentDraftIds,
-              assertOpen: () => this.#openChannel(channel.id),
-            })
-            .pipe(Effect.mapError(channelFailure))
-        : null;
+      const { voiceRecordingDraftId } = command;
+      const committed =
+        command.attachmentDraftIds.length || voiceRecordingDraftId !== undefined
+          ? yield* this.mailbox
+              .commitChannelAttachments({
+                channelId: channel.id,
+                messageId: id,
+                text: command.text,
+                draftIds: command.attachmentDraftIds,
+                voiceRecordingDraftId,
+                assertOpen: () => this.#openChannel(channel.id),
+              })
+              .pipe(Effect.mapError(channelFailure))
+          : null;
       const send = Effect.gen({ self: this }, function* () {
         const { replyToMessageId } = command;
         const { current, referenced, allTasks } = yield* channelSync(() => {
@@ -1144,7 +1149,7 @@ export class ChannelService {
           open.some((task) => task.id !== steerCandidate.id && sameRequest(task, steerCandidate));
         const steerTarget =
           !referenced &&
-          !committed &&
+          !committed?.attachments.length &&
           steerCandidate?.ownerAgentId &&
           !otherCandidates.length &&
           !ownQueued &&
@@ -1242,7 +1247,8 @@ export class ChannelService {
         ];
         const message = this.message(current.id, task.id, { kind: "member", id: actor.id, name: actor.name }, text, id);
         message.message.replyToMessageId = replyToMessageId;
-        if (committed !== null) message.message.attachments = committed.attachments;
+        if (committed?.attachments.length) message.message.attachments = committed.attachments;
+        if (committed?.voiceRecording) message.message.voiceRecording = committed.voiceRecording;
         const affected = continued.flatMap((item) => descendants(allTasks, item.id));
         const activeIds = new Set(continued.map(({ id }) => id));
         const tasks = [task, ...others];
@@ -1275,6 +1281,7 @@ export class ChannelService {
       for (const item of tasks) this.#tryTasks.add(item.id);
       if (current.leadAgentId && tasks.some((item) => !item.ownerAgentId)) this.hooks.retry?.(current.leadAgentId);
       this.publish(current.id);
+      this.hooks.personMessage?.(message);
       const queuedFor = new Set(
         tasks.flatMap((item) =>
           item.ownerAgentId && !continued.some((entry) => entry.id === item.id) ? [item.ownerAgentId] : [],
@@ -4091,7 +4098,14 @@ export class ChannelService {
         Effect.gen({ self: this }, function* () {
           yield* channelSync(open);
           const outcome = yield* channelSync(() =>
-            channelRoutineTool(routines, settingsId, tool, args, this.hooks.remotePerson?.(person.id) ?? false),
+            channelRoutineTool(
+              routines,
+              settingsId,
+              tool,
+              args,
+              this.hooks.remotePerson?.(person.id) ?? false,
+              () => this.hooks.outsideWork?.(agentId, turnId) ?? false,
+            ),
           );
           result = outcome.result;
           const changed = outcome.note;

@@ -58,6 +58,7 @@ import {
   type UsageReadFailure,
   usageReadFailure,
   usageReadRefused,
+  usageWindowHasReset,
   usageWindowResetSince,
 } from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
@@ -213,6 +214,8 @@ export class ProviderAccounts {
   readonly #clientModels = new WeakMap<AgentClient, AgentModelOption[]>();
   readonly #agentListedGenerations = new Map<string, number>();
   readonly #checkedModels = new Map<string, AgentModelOption[]>();
+  readonly #modelsListedAt = new Map<string, number>();
+  readonly #waitsForLateList = new Set<string>();
   readonly #checkedCliVersions = new Map<string, string>();
   readonly #checkPermits = Semaphore.makeUnsafe(ACCOUNT_CLI_CONCURRENCY);
   readonly #usage = new Map<string, { limit: AccountUsageLimit; resetCredits: number | null | undefined }>();
@@ -305,6 +308,7 @@ export class ProviderAccounts {
     defaultMessage: string | null,
     defaultRefusal: string | null = null,
     sharedModels?: ReadonlyMap<string, Readonly<AgentModelOption>>,
+    missingModels?: (accountId: string) => string[],
   ): ProviderAccountStatus[] | undefined {
     if (!this.#support(provider)) return undefined;
     const signedOut = this.#host.defaultSignedOut(provider);
@@ -321,6 +325,7 @@ export class ProviderAccounts {
       ...this.#listed(provider).map((account) => {
         const state = this.#states.get(account.id);
         const models = this.#models.get(account.id);
+        const missing = missingModels?.(account.id) ?? [];
         return {
           id: account.id,
           label: account.label,
@@ -331,6 +336,7 @@ export class ProviderAccounts {
             : (state?.message ?? null),
           ...(this.#usesKeyLogin(account) ? { usesApiKey: true } : {}),
           ...(models ? accountModelFields(models, sharedModels) : {}),
+          ...(missing.length ? { missingModels: missing } : {}),
         };
       }),
     ];
@@ -344,6 +350,17 @@ export class ProviderAccounts {
 
   models(provider: AgentProviderId, accountId: string | undefined): AgentModelOption[] {
     return this.listedModels(provider, accountId) ?? [];
+  }
+
+  completeList(
+    provider: AgentProviderId,
+    accountId: string | undefined,
+  ): { ids: ReadonlySet<string>; listedAt: number } | null {
+    if (!requireProviderDriver(provider).catalog?.accountListsComplete) return null;
+    const account = this.account(provider, accountId);
+    const models = account && !this.#waitsForLateList.has(account.id) ? this.#models.get(account.id) : undefined;
+    if (!account || !models?.length) return null;
+    return { ids: new Set(models.map((model) => model.id)), listedAt: this.#modelsListedAt.get(account.id) ?? 0 };
   }
 
   modelsRevision(): number {
@@ -1276,6 +1293,26 @@ export class ProviderAccounts {
     this.#usageForgets.set(accountId, (this.#usageForgets.get(accountId) ?? 0) + 1);
   }
 
+  applyPushedUsage(account: StoredProviderAccount, client: AgentClient, pushed: AccountUsageLimit): void {
+    if (
+      this.#planless(account) ||
+      this.#states.get(account.id)?.state !== "connected" ||
+      !this.#isCurrentAgent(account.id, client)
+    )
+      return;
+    const kept = this.#usage.get(account.id);
+    const limit = {
+      ...kept?.limit,
+      id: account.provider,
+      accountId: account.id,
+      primary: pushed.primary ?? kept?.limit.primary ?? null,
+      secondary: pushed.secondary ?? kept?.limit.secondary ?? null,
+    };
+    this.forgetModelUsage(account.id);
+    this.#usage.set(account.id, { limit, resetCredits: kept?.resetCredits });
+    this.#host.usageChanged(limit);
+  }
+
   forgetModelUsage(accountId: string): void {
     this.#modelUsage.forget(stoppedUsageKey(accountId, ""));
     this.#stoppedUsage.forget(stoppedUsageKey(accountId, ""));
@@ -1497,6 +1534,7 @@ export class ProviderAccounts {
           const listed = yield* this.#host.readModels(client);
           const models = accountListsFollowCli(provider) && !listed?.length ? null : listed;
           if (!models) this.#checkedCliVersions.delete(account.id);
+          if (client.lateModelsWaitMs?.()) this.#waitsForLateList.add(account.id);
           yield* this.#storeModels(account, models);
         }),
       ({ client }, exit) =>
@@ -1509,6 +1547,7 @@ export class ProviderAccounts {
   #storeModels(account: StoredProviderAccount, models: AgentModelOption[] | null): Effect.Effect<void> {
     if (!models || !this.#states.has(account.id)) return Effect.void;
     this.#checkedModels.set(account.id, models);
+    this.#modelsListedAt.set(account.id, Date.now());
     const known = this.#models.get(account.id);
     const shown = this.agentListedModels(account.id) ? combinedModels([known, models]) : models;
     if (!isDeepStrictEqual(known, shown)) this.#modelsRevision += 1;
@@ -1532,6 +1571,7 @@ export class ProviderAccounts {
           this.#host.stopClient(client).pipe(
             Effect.andThen(
               Effect.sync(() => {
+                if (this.#waitsForLateList.delete(account.id)) this.#host.changed(account.provider);
                 if (this.#modelRechecks.get(account.id) === fiber) this.#modelRechecks.delete(account.id);
               }),
             ),
@@ -1624,6 +1664,7 @@ export class ProviderAccounts {
     const models = yield* this.#checkPermits.withPermit(this.#host.readModels(client));
     if (!mayRead(client)) return true;
     if (!models?.length) return false;
+    this.#modelsListedAt.set(accountId, Date.now());
     if (isDeepStrictEqual(this.#models.get(accountId), models)) return true;
     this.#checkedModels.set(accountId, models);
     this.#modelsRevision += 1;
@@ -1707,6 +1748,10 @@ export class ProviderAccounts {
       const first = usage.limits[0];
       if (!first || !accountUsageHasReading(first)) {
         this.#usageFailures.delete(account.id);
+        const kept = this.#usage.get(account.id);
+        if (!kept || account.provider !== "claude") return null;
+        if (!usageWindowHasReset(kept.limit)) return kept.limit;
+        this.#usage.delete(account.id);
         return null;
       }
       const limit = { ...first, id: account.provider, accountId: account.id };
@@ -1969,6 +2014,8 @@ export class ProviderAccounts {
     this.#agentListedGenerations.delete(accountId);
     this.#plans.delete(accountId);
     this.#checkedModels.delete(accountId);
+    this.#modelsListedAt.delete(accountId);
+    this.#waitsForLateList.delete(accountId);
     if (this.#models.delete(accountId)) this.#modelsRevision += 1;
   }
 
@@ -2087,10 +2134,11 @@ function removalKey(provider: AgentProviderId, accountId: string): string {
 function accountModelFields(
   models: readonly AgentModelOption[],
   sharedModels: ReadonlyMap<string, Readonly<AgentModelOption>> | undefined,
-): Pick<ProviderAccountStatus, "models" | "modelSpeeds"> {
+): Pick<ProviderAccountStatus, "models" | "modelSpeeds" | "modelAccessPrograms"> {
   if (!sharedModels) return { models: structuredClone([...models]) };
   const ownModels: AgentModelOption[] = [];
   const modelSpeeds: NonNullable<ProviderAccountStatus["modelSpeeds"]> = [];
+  const modelAccessPrograms: NonNullable<ProviderAccountStatus["modelAccessPrograms"]> = [];
   for (const model of models) {
     const shared = sharedModels.get(model.id);
     if (!shared) {
@@ -2104,6 +2152,16 @@ function accountModelFields(
         ...(model.ultrafastServiceTier ? { ultrafastServiceTier: model.ultrafastServiceTier } : {}),
       });
     }
+    if (shared.cyberAccessPrograms?.length || model.cyberAccessPrograms?.length) {
+      modelAccessPrograms.push({
+        id: model.id,
+        ...(model.cyberAccessPrograms?.length ? { cyberAccessPrograms: [...model.cyberAccessPrograms] } : {}),
+      });
+    }
   }
-  return { models: ownModels, ...(modelSpeeds.length ? { modelSpeeds } : {}) };
+  return {
+    models: ownModels,
+    ...(modelSpeeds.length ? { modelSpeeds } : {}),
+    ...(modelAccessPrograms.length ? { modelAccessPrograms } : {}),
+  };
 }

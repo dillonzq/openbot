@@ -33,6 +33,7 @@ import { mergeReview, prompt, type ReviewInput, resolveReviewIds } from "./revie
 import {
   awaitsRetry,
   deferMailCheck,
+  isChatSignal,
   type MailCheck,
   recordReview,
   retryReview,
@@ -189,6 +190,7 @@ const runReview = Effect.fn("Assistance.review")(function* (
     key,
     body,
     investigation,
+    besideWork: input.besideWork,
     current: input.current,
     decode: (answer) => decodeAssistanceReview(answer, pair?.quotes ?? null),
   });
@@ -218,6 +220,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     );
     store.write(memberId, { ...record, issue });
     host.save(memberId, { ...latest, pending, reviewAt: reviewSchedule(pending, iso(host.now())).next }, false);
+    if (issue === "capacity") host.waitForTurnEnd(memberId, agent.id, retryAt);
   };
   if (!choice || choice.selection !== saved.settings.selection) return defer("model");
   const local = localChanges(assistance, task, saved);
@@ -227,9 +230,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
   const updatedChat = (state: FollowUpState) => {
     if (mail) return false;
     const ids = state.pending
-      .filter(
-        (signal) => signal.agentId === agent.id && !signal.mail && !signal.result && !known.has(signalKey(signal)),
-      )
+      .filter((signal) => signal.agentId === agent.id && isChatSignal(signal) && !known.has(signalKey(signal)))
       .map((signal) => signal.messageId);
     if (!ids.length) return false;
     if (opportunity?.kind !== "nextStep") return true;

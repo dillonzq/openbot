@@ -19,6 +19,9 @@ export const messages = {
   "status.agent.mcpConsentAllowAlwaysToolDetail": "ไม่ต้องถามอีกสำหรับเครื่องมือนี้ เครื่องมืออื่นของ {name} อาจยังถามอยู่",
   "status.agent.mcpConsentDecline": "ไม่อนุญาต",
   "status.agent.mcpConsentDeclineDetail": "การเข้าถึงยังถูกบล็อกอยู่",
+  "status.agent.appConsentQuestion": "อนุญาตให้ {name} ใช้แอป {app} หรือไม่",
+  "status.agent.appConsentAllowOnceDetail": "เฉพาะครั้งนี้",
+  "status.agent.appConsentDeclineDetail": "จะไม่มีการดำเนินการนี้",
   "status.agent.planApprovalHeader": "อนุมัติแผน",
   "status.agent.planApprovalEmpty": "เอเจนต์ไม่ได้เขียนแผน",
   "status.agent.planApprovalDetail": "อนุมัติแผนเพื่อให้เอเจนต์ลงมือทำ หากต้องการแก้ไข ให้เขียนสิ่งที่ต้องการเปลี่ยน",
@@ -198,6 +201,8 @@ export const messages = {
   "status.agent.meetStepName": "กำลังป้อนชื่อผู้เข้าร่วม {guest}",
   "status.agent.meetStepRequest": "กำลังขอเข้าร่วม Google Meet ในชื่อ {guest}",
   "status.agent.meetRefused": "Google Meet ปฏิเสธผู้เข้าร่วมโดยไม่ได้แจ้งเหตุผล เลือก “Reconnect” เพื่อลองอีกครั้ง",
+  "status.agent.meetRecorded":
+    "Google Meet กำลังบันทึกหรือถอดเสียงการโทรนี้ เอเจนต์จึงเข้าร่วมไม่ได้ ขอให้ผู้จัดหยุดการบันทึกหรือการถอดเสียง แล้วเลือก “Reconnect”",
   "status.agent.meetNotStarted": "การโทร Google Meet ไม่ได้เริ่มต้น ลองอีกครั้งในอีกไม่กี่นาที",
   "status.agent.meetStoppedAt": "Google Meet หยุดที่ขั้นตอนนี้: {detail}",
   "status.agent.meetStoppedWaiting": "Google Meet หยุดขณะที่ {guest} รอเข้าร่วม",

@@ -21,6 +21,9 @@ export const messages = {
   "status.agent.mcpConsentAllowAlwaysToolDetail": "لا تسأل مرة أخرى عن هذه الأداة. قد تسأل أدوات {name} الأخرى.",
   "status.agent.mcpConsentDecline": "عدم السماح",
   "status.agent.mcpConsentDeclineDetail": "يبقى الوصول محظورًا.",
+  "status.agent.appConsentQuestion": "هل تريد السماح لـ {name} باستخدام تطبيق {app}؟",
+  "status.agent.appConsentAllowOnceDetail": "هذه المرة فقط.",
+  "status.agent.appConsentDeclineDetail": "لن يحدث ذلك.",
   "status.agent.claudeWriteOutside": "الكتابة إلى {path}، خارج مساحة عمل الوكيل والمجلد المشترك والمجلدات المؤقتة.",
   "status.agent.contextCleared": "تم مسح السياق. تبدأ دردشة جديدة هنا.",
   "status.agent.instructionsChanged": "حدّث تعليماته",
@@ -200,6 +203,8 @@ export const messages = {
   "status.agent.meetStepName": "جارٍ إدخال اسم الضيف {guest}.",
   "status.agent.meetStepRequest": "جارٍ طلب الوصول إلى Google Meet باسم {guest}.",
   "status.agent.meetRefused": "رفض Google Meet الضيف ولم يذكر السبب. اختر “Reconnect” للمحاولة مرة أخرى.",
+  "status.agent.meetRecorded":
+    "يسجّل Google Meet هذه المكالمة أو يحوّلها إلى نص، لذا لا يمكن للوكيل الانضمام. اطلب من المضيف إيقاف التسجيل أو التحويل إلى نص، ثم اختر “Reconnect”.",
   "status.agent.meetNotStarted": "لم تبدأ مكالمة Google Meet. حاول مرة أخرى بعد بضع دقائق.",
   "status.agent.meetStoppedAt": "توقف Google Meet عند هذه الخطوة: {detail}",
   "status.agent.meetStoppedWaiting": "توقف Google Meet أثناء انتظار {guest} للانضمام.",

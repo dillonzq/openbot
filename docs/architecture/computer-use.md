@@ -16,17 +16,30 @@ and playback continues. You can change the shortcut, the voice model and its voi
 set the speed from 0.75× to 2×. A speed change takes effect immediately. A change of the model
 or the voice starts the current part again. A part can contain several short sentences.
 
-The reader uses the same model list as the spoken replies in Voice settings: Supertonic 3 on this
-computer, and the ElevenLabs and xAI models. Supertonic 3 is the default, also when the chat uses
-a cloud model. The reader and the chat share the saved API keys, but not the choice of the model.
+The reader uses the same model list as the spoken replies in Voice settings: Pokka Mini, Pokka and
+Supertonic 3 on this computer, and the ElevenLabs and xAI models. A local model is the default, also
+when the chat uses a cloud model. The reader and the chat share the saved API keys, but not the
+choice of the model.
 
-Supertonic 3 stays in memory for 60 seconds after a reading, or for 10 minutes after 3 readings
+`createSpeechDefaults` selects the default local model for the chat and the reader from the first
+three preferred languages:
+
+| Languages | Mac with Apple silicon | Other computers |
+| --- | --- | --- |
+| Pokka Mini reads all of them | Pokka Mini | Pokka Mini |
+| Polish or another language that only Pokka adds | Pokka | Supertonic 3, if it reads the language |
+| A first language that only Supertonic 3 reads | Supertonic 3 | Supertonic 3 |
+
+A saved model does not change. A computer that has only the Supertonic 3 files when OpenBot starts
+keeps Supertonic 3, so an update does not start a new download.
+
+The local model stays in memory for 60 seconds after a reading, or for 10 minutes after 3 readings
 in 10 minutes. Turn on **Keep the model loaded** to load it when OpenBot starts and to keep it in
 memory while the reader is on. The switch is not shown for a cloud model.
 
 While the reader is on, Settings > Keyboard also lists its shortcut.
 
-The reader starts with Supertonic 3 and the speed and voices in Voice settings. When you change
+The reader starts with the default local model and the speed and voices in Voice settings. When you change
 a value, OpenBot saves the model, voices and speed on this computer for selected text only.
 The controls do not change how OpenBot reads chat replies.
 
@@ -56,10 +69,10 @@ Only a click on Read aloud or the global shortcut starts a text request. For a c
 the main process checks that the selection still matches the pop-up. OpenBot does not
 simulate Copy or read the regular clipboard. You can select up to 100,000 characters
 (measured in UTF-16 code units). For a longer selection, OpenBot asks you to select less text.
-OpenBot masks secrets and detects the language. With Supertonic 3, the reader stops and shows a
-message if the language is unsupported. If the model is missing, OpenBot downloads and verifies it
+OpenBot masks secrets and detects the language. With a local model, the reader stops and shows a
+message if the model does not read the language. If the model is missing, OpenBot downloads and verifies it
 before it sends the text to the main window. With a cloud model, the provider can read languages
-that Supertonic 3 does not know. If the API key is missing, the reader stops and shows a message.
+that the local model does not know. If the API key is missing, the reader stops and shows a message.
 
 OpenBot starts playback as soon as the first part is ready. It groups short sentences
 and divides long ones at punctuation or spaces where possible. It prepares one part at
@@ -70,7 +83,7 @@ audio for each part after playback.
 
 Each `selectionSpeech.speak` request must have the active reading ID. The main process uses
 the selected model and voice and the detected language. `VoiceSpeechService.speakLocal` reads with
-Supertonic 3. For a cloud model, the main process masks secrets in each part again and
+the local model. For a cloud model, the main process masks secrets in each part again and
 `VoiceSpeechService.speakCloud` sends it to the provider. The API key stays in the main process:
 `selectionSpeech.keys` tells the main window only if a key is saved. A model or voice
 change cancels pending requests and assigns a new reading ID. The window discards
@@ -270,6 +283,7 @@ independent actions. If the next action depends on a change, Glide needs a new p
   client can discard the plan and ask for a new decision. It limits retries and stops after
   repeated inputs with no visible effect.
 - The client refuses password managers, terminals, System Settings and OpenBot as input targets.
+  It then tells the user that it cannot control these apps and that the user must do the step.
   It blocks system shortcuts and text that contains a secret. The `open` action accepts only
   HTTPS addresses without credentials. A system permission prompt requires the user to act.
 - On Mac, the client can read buttons through Accessibility. It ignores incomplete trees.
@@ -350,8 +364,10 @@ temporary thread for up to eight steps with the same `taskId`. Accounts do not s
 
 Automatic selection prefers available Claude, Codex and Gemini models in that order. The host can
 try one other provider after an eligible failure, such as a usage limit, before it streams a
-preview. An explicit model choice keeps the same provider. Fast mode applies only to Codex models
-that support that tier.
+preview. An explicit model choice keeps the same provider. The speed applies only to Codex models
+that support that tier. Ultrafast applies only to a model that the user chose and that has the tier.
+Otherwise Glide runs at Fast. The client sends `ultrafast` only to a host with `glide-speed-v1`,
+because an older host refuses the unknown field.
 
 `ScreenProviderHealth` gives preference to other providers during these delays.
 
@@ -1659,6 +1675,14 @@ connection (another agent) during the wake waits for the same wake. Later calls 
 do not wait again. `scripts/computer-use-display-wake-e2e.ts` drives the real tap with a fake
 daemon and a fake lock state for these cases.
 
+A screen saver also marks the session as locked, also when the Mac needs no password, and `caffeinate -u`
+does not end it (trycua/cua#5482). Driver 0.87.0 still sent a desktop `hover`, which ended it. From 0.88.0 the
+driver checks the lock before each input and state read, so nothing ended the screen saver (#46584). So
+`wakeMacScreen` also posts one small `MouseMoved` pair to the HID event tap: some points to the side and back.
+It posts only when the session is locked and OpenBot has the Accessibility permission, with no prompt, click or
+key. A Mac that asks for a password then shows its password field and stays locked. Control Computer uses the
+same wake. An unlocked Mac gets no pointer move.
+
 Every copy OpenBot starts gets `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` and
 `CUA_DRIVER_RS_UPDATE_CHECK=0`. OpenBot ships the driver, so its vendor analytics are not something
 a user chose, and OpenBot pins the version, so a release check could only offer an update OpenBot
@@ -1957,6 +1981,13 @@ resuming a thread with Computer Use, OpenBot registers `computer_use` in the Cod
 configuration through `config/batchWrite`. The new entry contains only a placeholder command
 (`openbot-mcp`) and `enabled = false`. The write uses the user layer's version, and an existing entry is left unchanged.
 OpenBot does not save the driver socket, environment, or credentials in that entry.
+
+All Codex chats of an account share this file, and Codex merges it again with the settings of each
+open chat before a model request. An entry with both a `command` and a `url` stops the chat with
+"failed to load workspace requirements: invalid data". So the form of an entry depends only on the
+saved type of the server, never on the agent: a local server is always a `command`, and Codex starts
+it without OpenBot's paging relay. The form still changes when the user changes the saved type. A
+chat does not carry OpenBot's turned-off entries of servers that it does not use.
 
 The thread configuration enables the running driver and supplies its current command, arguments,
 and environment. It also carries the saved per-tool settings, including `set_value.approval_mode`.

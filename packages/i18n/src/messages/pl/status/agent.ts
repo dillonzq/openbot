@@ -20,6 +20,9 @@ export const messages = {
     "Nie pytaj więcej o to narzędzie. Inne narzędzia {name} mogą nadal pytać.",
   "status.agent.mcpConsentDecline": "Nie zezwalaj",
   "status.agent.mcpConsentDeclineDetail": "Dostęp pozostaje zablokowany.",
+  "status.agent.appConsentQuestion": "Czy {name} może użyć aplikacji {app}?",
+  "status.agent.appConsentAllowOnceDetail": "Tylko tym razem.",
+  "status.agent.appConsentDeclineDetail": "To się nie wydarzy.",
   "status.agent.claudeWriteOutside":
     "Zapis {path} poza obszarem roboczym agenta, folderem współdzielonym i folderami tymczasowymi.",
   "status.agent.contextCleared": "Kontekst wyczyszczony. Tutaj zaczyna się nowy czat.",
@@ -228,6 +231,8 @@ export const messages = {
   "status.agent.meetStepRequest": "Wysyłanie prośby o dostęp do Google Meet jako {guest}.",
   "status.agent.meetRefused":
     "Google Meet odrzucił gościa i nie podał powodu. Wybierz „Reconnect”, aby spróbować ponownie.",
+  "status.agent.meetRecorded":
+    "Google Meet nagrywa lub transkrybuje tę rozmowę, więc agent nie może dołączyć. Poproś gospodarza o zatrzymanie nagrywania lub transkrypcji, a potem wybierz „Reconnect”.",
   "status.agent.meetNotStarted": "Rozmowa Google Meet się nie rozpoczęła. Spróbuj ponownie za kilka minut.",
   "status.agent.meetStoppedAt": "Połączenie z Google Meet zatrzymało się na tym etapie: {detail}",
   "status.agent.meetStoppedWaiting":

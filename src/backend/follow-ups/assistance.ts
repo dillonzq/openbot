@@ -32,7 +32,7 @@ import {
 } from "./assistance-store";
 import { editEntry, FollowUpChangeError, HOUR, iso, MINUTE } from "./policy";
 import type { FollowUpPost, FollowUpsOptions } from "./service";
-import { awaitsRetry, type ChatRow, PROACTIVE_TURN_PREFIX, reviewSchedule } from "./sources";
+import { awaitsRetry, type ChatRow, currentMail, PROACTIVE_TURN_PREFIX, reviewSchedule } from "./sources";
 import { type FollowUpState, readsMailbox } from "./store";
 
 const CHECK_TRIES = 3;
@@ -44,6 +44,7 @@ export interface AssistanceHost {
   allowed(memberId: string, id: string): boolean;
   reviewing(memberId: string): boolean;
   holding(memberId: string, id: string): boolean;
+  waitForTurnEnd(memberId: string, id: string, retryAt: string): void;
   messages(memberId: string, id: string, ids: string[]): ConversationMessage[];
   chatSince(memberId: string, agent: AgentSummary, messageId: string): ChatRow[];
   emit(memberId: string, state: FollowUpState, alert: boolean, posts: FollowUpPost[]): void;
@@ -98,6 +99,7 @@ interface Question<T> {
   key: string;
   body: string;
   investigation: boolean;
+  besideWork?: boolean | undefined;
   current(): boolean;
   decode(answer: string): Effect.Effect<T, unknown>;
 }
@@ -137,10 +139,11 @@ export class Assistance {
 
   readonly ask = Effect.fn("Assistance.ask")(function* <T>(this: Assistance, question: Question<T>) {
     const { options, store, host } = this;
-    const { memberId, revision, agent, saved, choice, key, body, investigation, current, decode } = question;
+    const { memberId, revision, agent, saved, choice, key, body, investigation, besideWork, current, decode } =
+      question;
     const model = options.assistance;
     if (!model?.available(agent, choice.model)) return "provider" as const;
-    if (!options.spare(agent.id)) return "capacity" as const;
+    if (!options.spare(agent.id, besideWork)) return "capacity" as const;
     if (reserveBlocksReview(choice.remainingPercent, saved.settings.reservePercent)) return "reserve" as const;
     if (Buffer.byteLength(body) > 32000) return "failed" as const;
     if (!current()) return null;
@@ -179,7 +182,7 @@ export class Assistance {
     );
     if (reservation === undefined) {
       if (!current()) return null;
-      return options.spare(agent.id) ? ("provider" as const) : ("capacity" as const);
+      return options.spare(agent.id, besideWork) ? ("provider" as const) : ("capacity" as const);
     }
     if (!reservation || typeof reservation === "string") return reservation;
     return Result.isSuccess(response) ? response.success : response.failure;
@@ -291,7 +294,9 @@ export class Assistance {
     const id = saved.settings.agentId;
     const blocked = new Set<string>();
     if (!id || !saved.offers.length || !state.pending.length) return blocked;
-    const pending = state.pending.filter((signal) => signal.agentId === id && !awaitsRetry(signal));
+    const pending = state.pending.filter(
+      (signal) => signal.agentId === id && !signal.channelId && !awaitsRetry(signal),
+    );
     const incoming = pending.some((signal) => signal.mail);
     const chat = pending.filter((signal) => !signal.mail && !signal.result);
     const texts = this.texts(
@@ -388,7 +393,9 @@ export class Assistance {
     const current = allowed && choice?.selection === settings.selection;
     const account =
       current && providerKey && this.options.sources?.owner?.(memberId) ? this.store.account(providerKey, now) : null;
-    const pending = state.pending.filter((signal) => signal.agentId === id && !signal.result).length;
+    const pending = state.pending.filter(
+      (signal) => signal.agentId === id && !signal.result && !signal.channelId,
+    ).length;
     const blocked = current ? this.#blocked(memberId, state, saved) : new Set<string>();
     const schedule = this.#schedule(memberId, state, saved, blocked);
     const redact = this.options.redact;
@@ -554,7 +561,7 @@ export class Assistance {
         ...(different ? { facts: [], offers: [], quietChat: 0, quietMail: 0, lastCheckedAt: null } : {}),
       };
       const pending = state.pending
-        .filter((signal) => !different || signal.agentId !== saved.settings.agentId)
+        .filter((signal) => !different || !!signal.channelId || signal.agentId !== saved.settings.agentId)
         .map((signal) => (signal.agentId === id ? { ...signal, retryAt: undefined, sharedHold: undefined } : signal));
       state = { ...state, revision: nextRevision(), pending, reviewAt: reviewSchedule(pending, iso(now)).next };
     } else if (change.kind === "account") {
@@ -674,8 +681,9 @@ export class Assistance {
     const keep =
       failed ||
       (checked.success.kind === "pending" && mailVersion(checked.success, redact) === offer.sources.at(-1)?.hash);
+    const mail = failed ? offer.mail : currentMail(offer.mail, checked.success);
     const offers = latest.offers.flatMap((row) =>
-      row.id !== offer.id ? [row] : keep ? [{ ...row, verifyAt: iso(now + HOUR), unavailable: failed }] : [],
+      row.id !== offer.id ? [row] : keep ? [{ ...row, mail, verifyAt: iso(now + HOUR), unavailable: failed }] : [],
     );
     this.store.write(memberId, {
       ...latest,

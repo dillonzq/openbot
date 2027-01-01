@@ -417,7 +417,9 @@ as `ssh.exe` need), with `OPENBOT_AGENT_ID`, `OPENBOT_ROUTINE_ID` and `OPENBOT_R
 `cmd.exe` (`cliSpawnTarget`) and a `.ps1` file through the Windows PowerShell of `SystemRoot`
 (`-NoProfile -NonInteractive -ExecutionPolicy Bypass -File`); an execution policy that Group Policy
 sets still applies. Windows cannot start other files that are not programs, such as `.py`, so they
-wake the agent. A workspace-only agent's script runs in the same macOS sandbox as its
+wake the agent. On macOS and Linux, OpenBot adds the owner run permission to the file before the start when
+it is missing (`restoreRunPermission`); when it cannot, the start fails and wakes the agent. A
+workspace-only agent's script runs in the same macOS sandbox as its
 provider (`confineSpawnTarget`), so the script has the agent's access, not the host's. When the last
 non-empty output line is the JSON object `{"wakeAgent": false}`, `RoutineScheduler` marks the run
 `succeeded` with no delivery, no model turn and no chat message. Any other output, an exit code other
@@ -495,8 +497,16 @@ threads. `ThreadModels` (`src/backend/agent/thread-models.ts`) owns the table. I
 (`src/backend/agent/lane-models.ts`) with `RoutineModels`, so [Routine models](#routine-models) also says
 how a thread's run resolves its model, waits at a limit, uses a backup and handles a removed account.
 
+The finish check, its related checks and the title request of a thread or routine use the model that ran it
+(`AgentService.#sideRequestAgent`, #46359), with the same rules as the agent's main chat: a cheaper known model when
+there is one. When that model takes no such request (Muse refuses it, and a custom endpoint saved in OpenBot gets
+none, #35206), or the provider no longer lists it, the agent's model answers. Before, they used the agent's model, so a local
+server with one loaded model changed the model or the check ended with no answer.
+
 A person makes the choice when the thread starts or later. An agent makes it with the optional
-model parameters of `openbot.start_task`. Follow-ups and restarts keep the choice. A routine's thread
+model parameters of `openbot.start_task`. `providerAccountId` names the account, an id from `list_models` (#46453).
+Without it, OpenBot uses the default account of another provider or an account of its pool, and a refusal names the
+connected accounts that have the model. OpenBot does not choose one of them by itself. Follow-ups and restarts keep the choice. A routine's thread
 refuses a choice, because the routine owns its model.
 
 Clients read the choice in `model` of the agent task and set it through `agent.setTaskModel`. A joined
@@ -613,7 +623,7 @@ in a different time zone can change the saved zone only once in 12 hours, so two
 switch it at each connection. A joined server
 starts automatic checks for a member after the first status request from a supported client.
 A direct, completed chat usually queues that person's new messages for review after one minute.
-A welcome message, a routine, a channel message and an agent reply do not start a review.
+A welcome message, a routine and an agent reply do not start a review.
 One exception: when a delivery from another agent starts a main chat turn, the host reviews the
 delivered result and the answer. This review can only close an open item as done, with an exact
 quote as evidence. It cannot add, change or dismiss an item. When the result arrives before the review of the
@@ -621,6 +631,23 @@ user's message on the same subject, it waits for that review (`waitsFor`), so it
 waiting result does not delay a reminder. The prompt (`resultPrompt`) says that each result is already in the
 user's chat, so a teammate's note that it did not forward the result does not keep the item open. Missing
 facts, blanks and open decisions do.
+
+A completed message that a person sends in a channel or a channel thread also starts a review
+(`FollowUps.channelMessage`, `src/backend/follow-ups/channels.ts`). One agent reviews it, so a channel with
+many agents makes one item for each commitment: the lead agent, or the first member agent that is a selected
+source and that the person can chat with. The item has `channel` with the channel or thread ID and the message
+ID, and `messageId` is null. An alert for it is always private. OpenBot does not post it in the channel or in
+the main chat of the agent, because other people can read a channel and the main chat does not have the
+source. The item opens the original message. The primary agent makes no suggestion from a channel.
+When a different agent becomes the reviewer, the waiting messages and items of the channel move to it. The
+earlier message of a changed item is in `channel.previous`, because released clients refuse `previous` on an
+item with no `messageId`. Every channel is a source by default, also a new one. The `channels` field of the
+`settings` change of `follow-ups-v1` includes or excludes channels, and a thread follows its channel. The host
+ignores the ID of a channel that the person cannot see. An excluded channel loses its waiting messages and its
+items. An archived channel stays in the list while it has items. The host keeps only the excluded IDs (`excludedChannels`), so there is no migration. The snapshot
+has `channels` only on a host that supports this, and a client shows the choice only then. This needs no
+capability.
+
 With each chat message, the review gets the agent message directly before it, redacted and then cut to
 500 characters (`chatContext` in `src/backend/follow-ups/sources.ts`). So "Yes, do these fixes" gets
 the correct task. It passes over the agent's work rows and system notes. The host sends none when a different
@@ -720,7 +747,14 @@ text or the draft. The host masks the answer, refuses an empty answer, a long an
 and adds it to the main chat as an assistant message with a `proactive-` turn ID. It does not
 start a turn, so routines, channels and chat apps do not see it. The host computer and the person's
 phones show it as a normal reply that opens the chat. If the agent has a running or queued turn,
-the host waits one minute and tries again until the deadline window ends. If the model is not
+the host waits one minute and tries again. It waits for at least half of the time between the due
+reminder and the last useful alert time, and for a longer lead until 30 minutes before that time
+(`workHoldEnd` in `src/backend/follow-ups/policy.ts`). Then it sends the private alert and does not
+write in the chat, so a long turn cannot hide a deadline (#46388). The host reads the message that the
+agent works on now only after its turn, so it compares the words of that message and of queued ones
+with the plan first. A message that names the plan delays the alert, at most until ten minutes before
+the last useful time, because the turn can finish or change the plan. No wording holds the alert
+longer, so one alert can come for a plan that such a message has just finished. If the model is not
 available or the answer is refused, the host sends the private alert instead. The host
 keeps the last 20 posts per person.
 For up to two days, a related message in that private chat can give the agent the latest
@@ -747,7 +781,14 @@ a promise if the next retry is too late or a spending limit blocks the review.
 The host can still review a message with several times. A promise to check in before
 a future event does not start another turn immediately.
 
-The host waits for a free model slot and gives foreground work priority. An explicit review
+The host waits for a free model slot and gives foreground work priority. A review that waits for the
+agent tries again each minute, and at once when a turn of that agent ends (`turnEnded` in
+`src/backend/follow-ups/service.ts`). In the last hour before a deadline, it runs beside the agent's
+work. The deadline is a time that the local date reader finds in any waiting message of that agent, or the time of an
+open item with no alert yet, so a correction from an earlier turn is read before the alert. When alerts
+are off, or the primary agent may not contact the person, no check runs beside the work. A message with
+a time that the reader does not find waits for the end of the turn. One of the three background slots always stays
+free, and budgets, the plan reserve and the retry times after a failure apply. An explicit review
 can include up to 12 of the person's last messages from the last week. That number applies to
 one request. All agents can review new work throughout the day. A pause keeps existing items.
 Deletion also stops the server from starting more reviews for that person.
@@ -884,6 +925,13 @@ a client keeps the agents that the client does not show, and refuses to add one.
 
 Only a person with server administration access can add mail or GitHub. Each connector is off
 by default. Mail cannot close a chat item. A matching reply in Sent closes a mail item.
+A reply matches only when the From or Reply-To address of the request is in its To, Cc or Bcc, so a
+forward to another person keeps the item open. A Sent copy with no recipients counts as a reply. When
+the request is not in its saved folder, the host finds it by its Message-ID and saves the new place.
+A request in Trash, Junk or Archive, or in a folder inside them, counts as removed. Gmail shows a move
+and an archive in the same way when the email already has the label, so there only a label that the
+email did not have on arrival counts as a move. A folder that the host cannot read makes the check
+fail, and the host tries again later (#46474).
 A closed pull request or a successful set of checks clears a failure. The host checks up to
 five linked pull requests each hour for seven days. It does not send the check results to a
 model. Each failure needs a current check of that same pull request before an alert.
@@ -1555,7 +1603,9 @@ a paused workflow.
   (`email-matching.ts`): folder, sender (addresses or `@domain`), a word of the subject, and only
   mail with files. The watcher finds the mail on its own connection, and a second connection reads it.
   When that read finds nothing or has a temporary error, `email-arrivals.ts` opens the folder again and
-  reads again, up to 7 times in 9 minutes. The watcher gives only mail of the last 24 hours and skips mail
+  reads again, up to 7 times in 9 minutes. When the watcher's own connection does not return a new email, the
+  watcher asks again at each check for about 10 minutes, and later emails do not wait.
+  The watcher gives only mail of the last 24 hours and skips mail
   from the mailbox's own addresses. It also skips automatic replies (`Auto-Submitted: auto-replied`,
   `Precedence: auto_reply`) and other automatic mail from a mailbox of the same server, so two
   workflows cannot answer each other without end. The folder choice shows only the inbox and the
@@ -2062,10 +2112,10 @@ used, because AltGr sends it and types characters on many keyboard layouts.
 
 ## Browser profile
 
-Agent settings > Advanced selects the browser profile of an agent: Shared or a named profile
+Agent settings > Browser selects the browser profile of an agent: Shared or a named profile
 that other agents can also use. For a joined server, an owner or admin sees the select when the host
 serves `browser-profiles-v1`; the agent summary does not carry the profile, so the panel reads it
-from the host. "Only this agent" shows only for an agent that already uses it. A change closes the agent's open tabs. "Manage" opens
+from the host. "Only this agent" shows only for an agent that already uses it. A change closes the agent's open tabs. "Manage" in Advanced opens
 the Browser profiles section of the settings of the agent's server (`ServerBrowserProfilesPanel`), which adds,
 renames, changes the color of, clears and deletes the named profiles. It lists Shared first, with
 its agent count and no actions. A joined server without the capability has no section. The select, the browser toolbar and the tabs show the color of a named profile. A delete moves
@@ -2073,6 +2123,9 @@ the profile's agents to Shared. The agent has no tool to change its profile, and
 name it. The phone shows the choice in Agent info > Advanced > Browser profile, with "New profile",
 which adds a profile and gives it to the agent, and "Manage profiles". The desktop, the web client and
 the phone read the profiles again on `browser-profiles-changed` (`browser-profiles-events-v1`). See [Browser sessions](browser.md#browser-sessions) for the storage and the partitions.
+
+On a joined server, the same group has the switch "Browse through my computer". It applies to all agents on
+the server, not only to the agent that is open. See [Computer for all profiles](browser.md#computer-for-all-profiles).
 
 ## Agent threads
 
@@ -2114,7 +2167,13 @@ does not change the thread. Archive is the task close; opening or sending to an 
 restores it. Rename sets a `user` title, which later messages do not change. Delete hides the thread
 at once and shows an Undo toast; when the toast ends, `AgentService.deleteTask` cancels the queued
 messages and deletes the thread with its conversation, attachments, event history and provider
-session. It refuses a thread with a running turn. The main thread has no archive, rename or delete.
+session. The provider's own copy goes last, in the background (`AgentRemoval.deleteChatHistory`, #46473),
+because a provider can need up to 15 seconds and a remote request stops at 15 seconds. A copy that the
+provider cannot delete stays, and the log gives the provider and the count. A Codex session is not in this
+step: the archive of the thread already archives it, and after the delete of the rows OpenBot cannot see
+its last own turn. Data retention also uses `deleteTask`, but keeps the provider's copy
+(`providerHistory: "keep"`). `deleteTask` refuses a thread with a running turn. The main thread has no
+archive, rename or delete.
 
 An agent reads its other conversations with `openbot.history_search` and `openbot.history_read`
 (`src/backend/agent/history-tools.ts`). Memory keeps facts, not a log of work, so these tools answer
@@ -2477,7 +2536,9 @@ The check gets the last answer and the tool steps, but not the progress messages
 with `show_message` is a progress message with no step, so the check gets it as a `<shown-message>` and gets the rule
 that the user already read it. Without it, the check told the agent to explain again after a card that the user had
 answered (#20111). An ordinary progress update is not in the check: it is a summary and does not prove that the user
-got the full text.
+got the full text. The exception is a turn with two or more Fast voice requests (`tellsNotes`): the agent gives the
+result of one request in a progress note and the voice tells it, so the check gets the notes as one `<shown-message>`.
+Without them, the check sent the agent back to work for a result that the user had heard.
 The text of a card or a question is a `<shown-message>` too (`shownCardText`), because the tool step gives only its
 result. Without it, the check asked again for a draft that the user had read on an approval card (#45249). The check
 gets the card as the user left it, so a draft that the user edited has the edited text, but no other typed answer. The
@@ -2724,6 +2785,15 @@ input, and says not to resume the work without a new request. The chat does not 
 memory only: a restart before the next prompt loses it, and the interrupted request does not run again.
 Before this change, the stop queued a message for the target. `INTERRUPT_NOTICE_END` in `mailbox-store.ts`
 still finds the messages that an older version stored.
+
+The main chat of an agent can continue a thread that the user opened, also a branch (#7481). The note of open
+threads in a main chat turn lists these threads with "opened by the user", and `message_task` accepts them
+(`AgentTasks.#openedByUser`). The thread keeps its owner: `close_task` refuses it, automatic archive does not
+change, and the agent closes it only when the user asks. Threads of a routine, a workflow, an MCP app or a
+teammate are not in the note and `message_task` refuses them. A turn in a thread of the user reports to the main
+chat only when it serves a `message_task` that expects a reply (`MailboxStore.turnServesTaskFollowUp`). A turn
+that the agent started itself follows the last request in the thread, so the answers to the user's own messages
+stay in the thread. A thread of the user counts as work of the main chat only while it serves such a message.
 
 An agent can start a side thread in a teammate: `openbot.send_message` with `newThreadTitle` and one
 recipient (#7559). `AgentTasks.startForTeammate` creates the thread in the recipient's task list, with the
@@ -3156,8 +3226,18 @@ in a turn of their own. For Codex, this is also a steer that the model took (`#u
 text or starts a step: reasoning and a compaction do not count. Codex and the ACP clients report them with
 `openbot/unread-steers` before `exit`, and an ACP session process reports them in `unreadSteers` of its failed turn.
 Antigravity and Devin steer with a second prompt. For them, `unansweredPromptSteers` holds a message until the earlier
-prompt ended and then text or a tool call came, or until its own prompt ended. OpenBot uses it only when the process ends.
+prompt ended and then text or a tool call came, or until its own prompt ended. OpenBot uses it when the process ends, and
+when Antigravity leaves a prompt open after a failed request (see below).
 `scripts/codex-lost-steer-e2e.ts` and `scripts/antigravity-steer-e2e.ts` check this.
+
+When a model request of Antigravity fails while a steer prompt is open, the CLI (1.5.31 to 1.6.7) writes the error
+text but does not answer that prompt (antigravity-cli#2794). OpenBot waits 5 seconds after the text
+(`ACP_FAILED_RUN_QUIET_MS`). When nothing follows, and no tool, question or background command is open, it cancels the
+prompt and ends the turn with that error. A cancel also stops subagents, and the CLI does not report their end. So a turn
+that started one keeps the old wait, and so do the next turns until one completes: since 1.5.15 the CLI keeps a prompt open
+until all subagents end (`promptOutlastsSelfWakesSince`). The CLI continues when the subagent ends. A message that the model did not read runs again as its own turn. The CLI
+keeps its copy, so the model can see that message twice. `scripts/antigravity-steer-e2e.ts` checks this.
+
 When OpenBot runs a turn again by itself (a refused
 session, a refused sign-in token, a usage limit or a backup model), `requeueRefused` saves the turn that each message shared
 (`retriedTurn`), and `retriedMessagesToStartWith` starts those messages in one turn again. So a steered
@@ -3225,6 +3305,13 @@ opens by itself has no message, so there the last request in the chat must be fr
 means that the turn still runs: restart recovery does not count it as an answer, and continues the
 request. At the end of the turn it becomes a `final_answer`. If the agent wrote a later note and no later
 answer, that note becomes the last answer, so a short text before the wake cannot hide the report after it.
+
+Codex can also send a message while it works, for example in the Persistent effort (`send_message_to_user_async`). It
+reports this message as a `final_answer` with `delivery: "async"`, but the turn stays open. `TurnLifecycle` saves it as
+`agentMessage` under the same conditions, so restart recovery continues the request. A completed Codex message with no
+`phase` is an answer, so `TurnLifecycle` saves it as a `final_answer`. The history import at boot can change an
+`agentMessage` back to a `final_answer`, but only after restart recovery made its decision.
+`scripts/codex-restart-stuck-turn-stop-e2e.ts` checks this.
 
 Antigravity can end its prompt while a command that it moved to the background still runs
 (`AcpFlavor.wakesAfterPromptEnds`), and OpenBot keeps the turn open. When the command ends, a current
@@ -3664,7 +3751,8 @@ error names the same short list. A provider
 that can hold more than one account also lists its accounts, with the provider's own sign-in
 (`default`) first: the id, the name the user gave it (or null), and the state. The `models` of an added
 account are only the ones that the provider's own list does not have; `accountsNote` says this in the answer, and
-`modelsNotRead` marks an account whose list OpenBot has not read yet. It never lists the
+`modelsNotRead` marks an account whose list OpenBot has not read yet. `missingModels` names
+the listed models that a Claude account does not have. It never lists the
 account email, credentials or account folders. The read-only `openbot.read_usage` returns the plan usage
 that the usage rail shows, from the same paced reads (`AgentService.getUsage`): for each account, the
 percent left and the reset time of each window. An account with no reading is `unavailable`, and a
@@ -3723,7 +3811,14 @@ key formats in the title and description, and keeps the other words, also after 
 `tokens:`. `update_profile` refuses a title or description that would save such a mask over the real
 value (#7919). When Computer Use is on but not
 ready, `computerUseProblem` gives the message of the driver state that Settings > Computer Use shows,
-and `computerUseMissingPermissions` names the missing macOS permissions. When Computer Use becomes ready
+and `computerUseMissingPermissions` names the missing macOS permissions. When macOS refuses an action
+although both are granted, that state has no message, because Settings has its own text for it, and
+`computerUseProblem` names what to restart: the extra server or OpenBot (#46841).
+Only a person can do these steps, so three places have the exact text: the instructions of a session that
+starts in this state, `computerUseNext` of `read_agent` for the caller itself, and the finish check. A part of the
+request that needs a desktop app then counts as blocked, and the check asks the agent for the first step when no
+answer gives it. They find that step by the words "In OpenBot on this Mac", so both texts keep them.
+When Computer Use becomes ready
 during a turn, the session of that thread keeps its tools and instructions until the refresh after the
 turn. Then `read_agent` for the caller itself adds `computerUseNext`: the tools arrive with the next
 turn, or after the background work of a Claude chat ends (#37386). `install_local_skill`,

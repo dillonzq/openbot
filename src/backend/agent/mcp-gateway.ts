@@ -29,7 +29,7 @@ import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contract
 import { matchingSourceKeys, type SourceMessages, sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { type Logger, redactSecrets, redactTextKeepingUnscanned, toLogValue } from "@openbot/logging";
 import { USER_ERROR_MESSAGE_LIMIT } from "@openbot/user-errors";
-import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
+import { Effect, Exit, Fiber, Option, Result, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import { codexLastStartText, codexMcpRefusalText } from "../codex-mcp-refusal";
 import { causeHelpers } from "../effect-boundary";
@@ -64,6 +64,9 @@ import {
 import {
   callMcpServerTool,
   inspectMcpServer,
+  type ListedMcpTool,
+  listMcpServerTools,
+  type McpAnswer,
   type McpProbeOutcome,
   type McpSignInPlace,
   type McpToolArguments,
@@ -90,11 +93,31 @@ import {
 } from "../mcp-redaction";
 import { McpServerError, type McpServerStore } from "../mcp-server-store";
 import type { ProviderClientContext } from "../provider-drivers";
-import type { CodexMcpFailureKind } from "./provider-diagnostics";
+import { type CodexMcpFailureKind, codexMcpStartReason } from "./provider-diagnostics";
 import type { RuntimeRefreshTiming } from "./thread-lifecycle";
 
 const SIGN_IN_FAILURE_CHECK_MS = 5_000;
+const TOOL_LIST_WAIT_MS = 10_000;
+const TOOL_LIST_KEPT_MS = 5 * 60_000;
+const FAILED_TOOL_LIST_KEPT_MS = 15_000;
+
+interface KeptToolList {
+  readonly config: McpServerConfig;
+  readonly tools: Fiber.Fiber<McpAnswer<readonly ListedMcpTool[]>>;
+  until: number;
+}
 const REFUSED_LIST_CHECK_MS = 15_000;
+const CODEX_START_REASONS: ReadonlySet<CodexMcpFailureKind> = new Set([
+  "access_refused",
+  "sign_in_not_renewed",
+  "address_unusable",
+  "stopped",
+]);
+const LASTING_CODEX_FAILURES: ReadonlySet<CodexMcpFailureKind> = new Set([
+  ...CODEX_START_REASONS,
+  "refused_list",
+  "refused_answer",
+]);
 
 export interface TestMcpServerOptions {
   interactive?: boolean;
@@ -204,6 +227,7 @@ export class McpGateway {
   readonly #hooks: McpGatewayHooks;
   readonly #scope = Scope.makeUnsafe();
   readonly #toolSessions = new McpToolSessions();
+  readonly #toolLists = new Map<string, KeptToolList>();
 
   constructor(options: McpGatewayOptions) {
     const { credentials } = options;
@@ -335,8 +359,23 @@ export class McpGateway {
 
   recordFailedStart(config: McpServerConfig, codexKind?: CodexMcpFailureKind): void {
     this.#providerFailedStarts.add(config.id);
-    if (codexKind === "refused_list" || codexKind === "refused_answer")
+    if (codexKind === undefined) return;
+    if (LASTING_CODEX_FAILURES.has(codexKind))
       this.#codexRefusals.set(config.id, { config: savedFingerprint(config), kind: codexKind });
+    else this.#forgetStartReason(config.id);
+  }
+
+  #forgetStartReason(mcpServerId: string): void {
+    if (CODEX_START_REASONS.has(this.#codexRefusals.get(mcpServerId)?.kind ?? "failed"))
+      this.#codexRefusals.delete(mcpServerId);
+  }
+
+  #startNote(config: McpServerConfig): { providerNote?: string } {
+    const start = this.#codexRefusals.get(config.id);
+    if (!start || !CODEX_START_REASONS.has(start.kind) || start.config !== savedFingerprint(config)) return {};
+    const reason = codexMcpStartReason(start.kind, config.name);
+    const provider = agentProviderName("codex");
+    return { providerNote: this.redact(sourceText("error.backend.mcpServerLastStartFailed", { provider, reason })) };
   }
 
   recordCodexStart(config: McpServerConfig): void {
@@ -651,7 +690,7 @@ export class McpGateway {
     return {
       toolCount: outcome.toolCount,
       error,
-      ...(error === null ? this.#providerNote(config, outcome) : {}),
+      ...(error === null ? { ...this.#startNote(config), ...this.#providerNote(config, outcome) } : {}),
     };
   });
 
@@ -731,6 +770,54 @@ export class McpGateway {
     return { ...outcome, ...this.#providerNote(normalized, outcome) };
   });
 
+  readonly listTools = Effect.fnUntraced(function* (
+    this: McpGateway,
+    config: McpServerConfig,
+    owner: string,
+  ): Effect.fn.Return<McpAnswer<readonly ListedMcpTool[]>> {
+    if (this.#withheld(config)) return { error: sourceText("error.backend.mcpSignInRequired") };
+    const kept = this.#toolLists.get(config.id);
+    const fresh = kept && kept.until > Date.now() && isDeepStrictEqual(kept.config, config) ? kept : null;
+    const list = fresh ?? {
+      config,
+      until: Date.now() + TOOL_LIST_KEPT_MS,
+      tools: yield* this.#readTools(config, owner),
+    };
+    if (!fresh) this.#toolLists.set(config.id, list);
+    const listed = yield* Fiber.join(list.tools).pipe(Effect.timeoutOption(TOOL_LIST_WAIT_MS));
+    if (Option.isNone(listed)) return { error: "The app still starts. Search again in a moment." };
+    if ("error" in listed.value) list.until = Math.min(list.until, Date.now() + FAILED_TOOL_LIST_KEPT_MS);
+    return listed.value;
+  });
+
+  #readTools(config: McpServerConfig, owner: string) {
+    return this.#callAccess(config).pipe(
+      Effect.flatMap((access) =>
+        listMcpServerTools(config, this.#toolRuntimes(), access, { sessions: this.#toolSessions, owner }),
+      ),
+      Effect.catch(({ cause }) =>
+        Effect.succeed({ error: this.redact(cause instanceof Error ? cause.message : String(cause)) }),
+      ),
+      Effect.forkIn(this.#scope),
+    );
+  }
+
+  readonly #callAccess = Effect.fnUntraced(function* (
+    this: McpGateway,
+    config: McpServerConfig,
+    sent: (token: string | null) => void = () => undefined,
+  ) {
+    if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID) {
+      const github = yield* this.#githubAuthorization();
+      return { accessToken: () => Effect.succeed(github) };
+    }
+    const stored = this.#oauth;
+    if (!stored) return undefined;
+    return {
+      accessToken: (url: string) => stored.accessToken(url).pipe(Effect.tap((token) => Effect.sync(() => sent(token)))),
+    };
+  });
+
   readonly callTool = Effect.fnUntraced(function* (
     this: McpGateway,
     config: McpServerConfig,
@@ -748,28 +835,17 @@ export class McpGateway {
       if (overLimit.stop && agentId) this.#hooks.googleAppsStopped?.(agentId, overLimit.stop);
       return { error: overLimit.message };
     }
-    const github = config.id === GITHUB_CONNECTOR_MCP_SERVER_ID ? yield* this.#githubAuthorization() : null;
     const stored = this.#oauth;
     const sent: { token: string | null } = { token: null };
+    const access = yield* this.#callAccess(config, (token) => {
+      sent.token = token;
+    });
     const outcome = yield* callMcpServerTool(
       config,
       name,
       args,
       this.#toolRuntimes(),
-      config.id === GITHUB_CONNECTOR_MCP_SERVER_ID
-        ? { accessToken: () => Effect.succeed(github) }
-        : stored
-          ? {
-              accessToken: (url) =>
-                stored.accessToken(url).pipe(
-                  Effect.tap((token) =>
-                    Effect.sync(() => {
-                      sent.token = token;
-                    }),
-                  ),
-                ),
-            }
-          : undefined,
+      access,
       owner === undefined ? undefined : { sessions: this.#toolSessions, owner },
     ).pipe(
       Effect.tapError(() => (meter ? meter.give([name]) : Effect.void)),
@@ -853,7 +929,10 @@ export class McpGateway {
             .listEnabled()
             .filter((config) => config.transport === "http" && mcpOAuthAccountKey(config.url) === resource);
     if (result.error === null && signedIn.length > 0) {
-      for (const config of signedIn) this.#reconnect(config.id);
+      for (const config of signedIn) {
+        this.#reconnect(config.id);
+        this.#forgetStartReason(config.id);
+      }
       yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");
       const signedInAt = performance.now();
       for (const config of signedIn) this.#signedInAt.set(config.id, signedInAt);

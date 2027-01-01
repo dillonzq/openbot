@@ -26,6 +26,9 @@ export const messages = {
   "status.agent.mcpConsentAllowAlwaysToolDetail": "不再为此工具询问。{name} 的其他工具仍可能询问。",
   "status.agent.mcpConsentDecline": "不允许",
   "status.agent.mcpConsentDeclineDetail": "继续阻止访问。",
+  "status.agent.appConsentQuestion": "允许 {name} 使用 {app} 应用吗？",
+  "status.agent.appConsentAllowOnceDetail": "仅这一次。",
+  "status.agent.appConsentDeclineDetail": "不会执行此操作。",
   "status.agent.planApprovalHeader": "计划审批",
   "status.agent.planApprovalEmpty": "助手没有写计划。",
   "status.agent.planApprovalDetail": "批准该计划，让助手开始执行。如需修改，请写出要改的内容。",
@@ -257,6 +260,8 @@ export const messages = {
   "status.agent.meetGap": "部分语音无法转录。",
   "status.agent.meetGuestBlocked": "Google Meet 不允许 {guest} 请求加入。Google 可能会阻止它认为是自动程序的访客。",
   "status.agent.meetRefused": "Google Meet 拒绝了访客，且未说明原因。请选择“重新连接”重试。",
+  "status.agent.meetRecorded":
+    "Google Meet 正在录制或转写此通话，因此助手无法加入。请让主持人停止录制或转写，然后选择“Reconnect”。",
   "status.agent.meetAdmitTimeout": "3 分钟内没有人准许 {guest} 加入。",
   "status.agent.meetModel": "Google Meet 转录模型 — {modelId}",
   "status.agent.meetModelFallback": "所选的语音模型不可用。本次通话现在使用本地 Parakeet。",

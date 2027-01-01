@@ -48,11 +48,12 @@ import {
   codexHomeUsesApiKey,
   readCodexApiModels,
 } from "./agent/codex-api-models";
-import { CODEX_VARIABLE_PROVIDER, readCodexModelSource } from "./agent/codex-model-source";
+import { readCodexModelSource } from "./agent/codex-model-source";
 import type { ImageFitter } from "./agent/image-reader";
 import { readMuseAccount } from "./agent/muse-login";
 import {
   claudeModelName,
+  codexModelFields,
   modelsAfterOpenCodeDiscoveryFailure,
   opencodeModelRank,
   serviceTierFields,
@@ -78,6 +79,7 @@ import {
   type AgentCliInfo,
   ANTIGRAVITY_UPDATE_ENV,
   antigravityTakesStateFolders,
+  claudeCommandEnvironment,
   cliPathEnvironment,
   copilotEnvironment,
   hermesEnvironment,
@@ -99,6 +101,7 @@ import {
   savedHermesHomeEnvironment,
 } from "./cli";
 import { clineFreeModels, clineRetiredFreeModels } from "./cline-free-models";
+import { CODEX_ADDRESS_VARIABLE, codexVariableOverrides } from "./codex-provider-variables";
 import { checkCursorApiKey, readCursorUsage } from "./cursor-usage";
 import { CustomAcpAgentsClient, type CustomAgentConfig, type CustomAgentSource } from "./custom-acp-agents-client";
 import { discoveryFolder } from "./discovery-folder";
@@ -216,6 +219,7 @@ import {
 } from "./protocol";
 import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
+import type { RunnerLaunch, RunnerService } from "./runners/runner-service";
 import { windowsPowerShellPathEnv } from "./windows-powershell-path";
 
 interface ProviderCliCommand {
@@ -305,12 +309,9 @@ interface ProviderAccountKeys {
   ): Effect.Effect<void, { readonly cause: unknown }>;
 }
 
-const CLAUDE_COMMAND_ENV = (cli: AgentCliInfo): Record<string, string> =>
-  cli.source === "managed" ? { DISABLE_AUTOUPDATER: "1" } : {};
-
 const CLAUDE_CODE_SIGN_IN: ProviderCliCommand = {
   argv: ["auth", "login", "--claudeai"],
-  env: CLAUDE_COMMAND_ENV,
+  env: claudeCommandEnvironment,
   timeoutMs: CLI_LOGIN_TIMEOUT_MS,
 };
 const GROK_CODE_SIGN_IN: ProviderCliCommand = {
@@ -320,7 +321,7 @@ const GROK_CODE_SIGN_IN: ProviderCliCommand = {
 };
 const CLAUDE_SIGN_IN: ProviderCliCommand = {
   argv: ["auth", "login", "--claudeai"],
-  env: CLAUDE_COMMAND_ENV,
+  env: claudeCommandEnvironment,
   timeoutMs: CLI_LOGIN_TIMEOUT_MS,
   pageByOpenBotOn: ["win32", "darwin"],
   failureText: claudeSignInFailure,
@@ -454,14 +455,14 @@ const antigravityArgv = (env: Readonly<Record<string, string | undefined>>): rea
 
 const ANTIGRAVITY_SHARED_PROCESS_VARIABLE = "OPENBOT_GEMINI_SHARED_PROCESS";
 const ANTIGRAVITY_SHARED_PROCESS_SINCE = "1.6.1";
-const SWITCHED_OFF = new Set(["0", "false", "no", "off"]);
+const SWITCHED_ON = new Set(["1", "true", "yes", "on"]);
 
 function antigravitySharesProcess(version: string, context: ProviderClientContext): boolean {
   const variables = { ...process.env, ...context.providerEnvironment?.("antigravity") };
   const setting = variables[ANTIGRAVITY_SHARED_PROCESS_VARIABLE]?.trim().toLowerCase() ?? "";
   return (
     process.platform !== "win32" &&
-    !SWITCHED_OFF.has(setting) &&
+    SWITCHED_ON.has(setting) &&
     isVersion(version) &&
     compareReleases(version, ANTIGRAVITY_SHARED_PROCESS_SINCE) >= 0
   );
@@ -647,6 +648,7 @@ export interface ProviderClientContext {
   readonly claudeUserSetup?: () => boolean;
   readonly promptSuggestions?: () => boolean;
   readonly launchProcess?: ProcessLaunch;
+  readonly runners?: Pick<RunnerService, "launch">;
   readonly hostedPlan?: boolean;
   readonly waitsForPerson?: (threadId: string, turnId: string) => boolean;
   readonly endsQuietWithCallText?: (threadId: string, turnId: string, answer: string) => boolean;
@@ -691,20 +693,6 @@ export function confinedProcessContext(
         : { ...environment, [XCODE_SETTINGS_VARIABLE]: settingsFile };
     },
   };
-}
-
-const CODEX_ADDRESS_VARIABLE = "OPENAI_BASE_URL";
-
-function codexVariableOverrides(variables: Readonly<Record<string, string>>): string[] {
-  const baseUrl = variables[CODEX_ADDRESS_VARIABLE]?.trim().replace(/\/+$/, "");
-  if (!baseUrl || !/^https?:\/\/[^/\s]+/.test(baseUrl) || /\s/.test(baseUrl)) return [];
-  return [
-    `model_provider=${CODEX_VARIABLE_PROVIDER}`,
-    `model_providers.${CODEX_VARIABLE_PROVIDER}.name=OpenBot`,
-    `model_providers.${CODEX_VARIABLE_PROVIDER}.base_url=${baseUrl}`,
-    `model_providers.${CODEX_VARIABLE_PROVIDER}.wire_api=responses`,
-    ...("OPENAI_API_KEY" in variables ? [`model_providers.${CODEX_VARIABLE_PROVIDER}.env_key=OPENAI_API_KEY`] : []),
-  ];
 }
 
 function withAccountEnvironment(context: ProviderClientContext): ProviderClientContext["agentEnvironment"] {
@@ -761,6 +749,23 @@ export const NO_PROVIDER_CREDENTIALS: ProviderClientContext = {
   mcpServers: () => [],
 };
 
+export function runnerClientContext(context: ProviderClientContext, runner: RunnerLaunch): ProviderClientContext {
+  return {
+    ...NO_PROVIDER_CREDENTIALS,
+    launchProcess: runner.launchProcess,
+    providerEnvironment: (provider): Readonly<Record<string, string>> =>
+      provider === "claude" ? { CLAUDE_CONFIG_DIR: runner.configDirectory } : {},
+    ...(context.providerStateDirectory ? { providerStateDirectory: context.providerStateDirectory } : {}),
+    ...(context.promptCacheTtl ? { promptCacheTtl: context.promptCacheTtl } : {}),
+    ...(context.promptSuggestions ? { promptSuggestions: context.promptSuggestions } : {}),
+    ...(context.waitsForPerson ? { waitsForPerson: context.waitsForPerson } : {}),
+    ...(context.openBotAgents ? { openBotAgents: context.openBotAgents } : {}),
+    ...(context.claudeCompactWindow ? { claudeCompactWindow: context.claudeCompactWindow } : {}),
+    ...(context.codexTurnContext ? { codexTurnContext: context.codexTurnContext } : {}),
+    ...(context.claudeTurnContext ? { claudeTurnContext: context.claudeTurnContext } : {}),
+  };
+}
+
 interface ProviderModelCatalog {
   readonly paged?: true;
   readonly slowList?: true;
@@ -772,13 +777,14 @@ interface ProviderModelCatalog {
   readonly relistWhileRunning?: true;
   readonly listFixedAtStart?: true;
   readonly accountListsFollowCli?: true;
+  readonly accountListsComplete?: true;
   readonly listFollowsProgram?: true;
   readonly emptyEffortsAreFixed?: true;
   modelName?(id: string): string | null;
   modelRank?(model: AgentModelOption): number;
   modelFields?(
     model: ModelListResponse["data"][number],
-  ): Pick<AgentModelOption, "fastServiceTier" | "ultrafastServiceTier" | "steersTurns">;
+  ): Pick<AgentModelOption, "fastServiceTier" | "ultrafastServiceTier" | "cyberAccessPrograms" | "steersTurns">;
   fallback?(previous: AgentModelOption[]): AgentModelOption[];
   source?(
     client: AgentClient,
@@ -873,6 +879,7 @@ function piKeyProvider(provider: "pi" | KeyOnlyProviderId, context: ProviderClie
     customEndpoints,
     hostedEndpoint: (endpointId: string) =>
       customEndpoints().some((endpoint) => endpoint.id === endpointId && !isLocalModelServer(endpoint.baseUrl)),
+    localModel: localModelCheck(customEndpoints, LOCAL_SERVER_MODEL),
   };
 }
 
@@ -901,6 +908,15 @@ function isLocalModelServer(baseUrl: string): boolean {
 
 const LOCAL_SERVER_MODEL = /(?:^|[/:])(?:lmstudio|lm-studio|ollama)[/:]/iu;
 const LOCAL_SERVER_CLOUD_MODEL = /[:-]cloud$/iu;
+
+function localModelCheck(endpoints: CustomProviderSource, localServerModel: RegExp) {
+  return (modelId: string | null): boolean => {
+    const model = modelId ?? "";
+    if (LOCAL_SERVER_CLOUD_MODEL.test(model)) return false;
+    const endpoint = customProviderOfModel(model, endpoints());
+    return endpoint ? isLocalModelServer(endpoint.baseUrl) : localServerModel.test(model);
+  };
+}
 
 export function mayWorkOffline(
   context: Pick<ProviderClientContext, "customProviders" | "providerEnvironment">,
@@ -1085,7 +1101,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signInFiles: () => [join(codexHomeDirectory(), CODEX_LOGIN_FILE)],
     catalog: {
       paged: true,
-      modelFields: serviceTierFields,
+      modelFields: codexModelFields,
       source: readCodexModelSource,
       keyModels: readCodexApiModels,
       relistWhileRunning: true,
@@ -1130,7 +1146,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       homeVariable: "CLAUDE_CONFIG_DIR",
       signIn: CLAUDE_SIGN_IN,
       codeSignIn: { flow: "paste", command: CLAUDE_CODE_SIGN_IN },
-      signOut: { argv: ["auth", "logout"], env: CLAUDE_COMMAND_ENV, timeoutMs: 30_000 },
+      signOut: { argv: ["auth", "logout"], env: claudeCommandEnvironment, timeoutMs: 30_000 },
       keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
       modelHasOwnUsageWindow: claudeHasOwnWeeklyLimit,
     },
@@ -1139,6 +1155,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       modelFields: serviceTierFields,
       relistWhileRunning: true,
       accountListsFollowCli: true,
+      accountListsComplete: true,
       listFollowsProgram: true,
     },
     resolveCli: resolveClaudeCli,
@@ -1288,7 +1305,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
             ...openCodeWindowsDirectCommandsEnv(cli.executable, processEnv),
             ...openCodeAgentDefaultsEnv(
               context.providerStateDirectory,
-              { ...process.env, ...agentEnvironment },
+              processEnv,
               cli.version,
               confinement ? "confined" : "provider-asks",
             ),
@@ -1337,10 +1354,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
               }
             : null;
         },
-        localModel: (modelId) => {
-          const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
-          return endpoint ? isLocalModelServer(endpoint.baseUrl) : OPENCODE_LOCAL_SERVER_MODEL.test(modelId ?? "");
-        },
+        localModel: localModelCheck(openCodeEndpoints(context), OPENCODE_LOCAL_SERVER_MODEL),
         modelReadsOnlyText: (modelId, cwd) => {
           const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
           if (endpoint) {

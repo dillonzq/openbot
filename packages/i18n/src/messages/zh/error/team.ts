@@ -129,6 +129,7 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "此连接不支持顺带提问。",
   "error.team.liveVoiceUnsupported": "该服务器不支持 Codex 实时语音，请更新运行它的电脑上的 OpenBot。",
   "error.team.geminiLiveVoiceUnsupported": "该服务器不支持 Gemini 实时语音，请更新运行它的电脑上的 OpenBot。",
+  "error.team.layeredVoiceUnsupported": "该服务器不支持快速语音，请更新运行它的电脑上的 OpenBot。",
   "error.team.voiceTranscriptionUnsupported": "该服务器不支持听写。请在运行它的电脑上更新 OpenBot。",
   "error.team.clientBrowserUnsupported": "该服务器不支持共享 Chrome 标签页。请在运行它的电脑上更新 OpenBot。",
   "error.team.clientBrowserCommandUnknown": "助手不再等待这个 Chrome 操作。",

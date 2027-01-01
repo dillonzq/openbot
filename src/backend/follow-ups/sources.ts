@@ -36,6 +36,7 @@ export interface MailArrival {
   messageId: string | null;
   at: string;
   automatic: string | null;
+  labels?: readonly string[];
 }
 
 export type MailCheck =
@@ -48,6 +49,7 @@ export type MailCheck =
       sentSubject?: string;
       receivedAt?: string;
       truncated?: boolean;
+      movedTo?: { folderPath: string; uid: number };
     }
   | { kind: "answered" | "missing" };
 export type PullCheck = { kind: "closed" | "clear" | "pending" } | { kind: "failed"; sha: string };
@@ -70,6 +72,10 @@ export interface FollowUpSources {
   calendars?(): { id: string; name: string; ready: boolean }[] | null;
   readCalendar?(calendarId: string, from: number, to: number): Effect.Effect<CalendarCheck, unknown>;
   allowsCalendar?(calendarId: string, agentId: string): boolean;
+}
+
+export function currentMail<T extends FollowUpMail | null>(mail: T, check: MailCheck): T {
+  return mail && check.kind === "pending" && check.movedTo ? { ...mail, ...check.movedTo } : mail;
 }
 
 export function mailboxLabels(boxes: readonly FollowUpMailbox[], redact: (text: string) => string) {
@@ -344,6 +350,7 @@ export function mailSignal(agent: AgentSummary, arrival: MailArrival): FollowUpS
     folderPath: arrival.folderPath,
     uid: arrival.uid,
     messageId: arrival.messageId,
+    ...(arrival.labels ? { labels: arrival.labels } : {}),
   };
   return {
     agentId: agent.id,
@@ -356,18 +363,28 @@ export function mailSignal(agent: AgentSummary, arrival: MailArrival): FollowUpS
 
 export function signalKey(signal: FollowUpSignal): string {
   return createHash("sha256")
-    .update(JSON.stringify([signal.agentId, signal.mail?.mailboxId, signal.messageId]))
+    .update(
+      JSON.stringify(
+        signal.channelId
+          ? ["channel", signal.channelId, signal.messageId]
+          : [signal.agentId, signal.mail?.mailboxId, signal.messageId],
+      ),
+    )
     .digest("base64url");
 }
+
+const RECENT_LIMIT = 12;
 
 export function recentSignals(
   database: Pick<OpenBotDatabase, "readLatestConversation">,
   senders: readonly string[],
   agents: readonly AgentSummary[],
   now: number,
+  inChannels: readonly FollowUpSignal[] = [],
 ) {
-  return agents
-    .flatMap((agent) => {
+  const byTime = (signals: readonly FollowUpSignal[]) => [...signals].sort((a, b) => a.at.localeCompare(b.at));
+  const direct = byTime(
+    agents.flatMap((agent) => {
       if (!agent.threadId) return [];
       return database
         .readLatestConversation(agent.id, agent.threadId, 30)
@@ -379,9 +396,9 @@ export function recentSignals(
             Date.parse(message.createdAt) >= now - 7 * DAY,
         )
         .map((message) => chatSignal(agent, message));
-    })
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-12);
+    }),
+  ).slice(-Math.max(RECENT_LIMIT / 2, RECENT_LIMIT - inChannels.length));
+  return byTime([...direct, ...byTime(inChannels).slice(-(RECENT_LIMIT - direct.length))]);
 }
 
 export function selected(state: FollowUpState, settings: FollowUpSettings): FollowUpState {
@@ -463,7 +480,9 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
 }
 
 function sourceKey(signal: FollowUpSignal) {
-  return fingerprint(signal.agentId, signal.providerKey, signal.mail?.mailboxId);
+  return signal.channelId
+    ? fingerprint("channel", signal.channelId, signal.providerKey)
+    : fingerprint(signal.agentId, signal.providerKey, signal.mail?.mailboxId);
 }
 
 function quietReviews(state: FollowUpState, key: string, now: number) {
@@ -489,7 +508,7 @@ export function recordReview(state: FollowUpState, signal: FollowUpSignal, now: 
 
 export const awaitsRetry = (signal: FollowUpSignal) => !!signal.tries;
 
-export const isChatSignal = (signal: FollowUpSignal) => !signal.mail && !signal.result;
+export const isChatSignal = (signal: FollowUpSignal) => !signal.mail && !signal.result && !signal.channelId;
 
 export function waitsForChat(signal: FollowUpSignal, pending: readonly FollowUpSignal[]) {
   const { agentId, waitsFor } = signal;
@@ -503,7 +522,8 @@ export function reviewSchedule(signals: readonly FollowUpSignal[], at: string) {
   const pending = signals.filter((signal) => !waitsForChat(signal, signals));
   const collect = new Map<string, string>();
   const retry = new Map<string, string>();
-  const batchKey = ({ agentId, result }: FollowUpSignal) => JSON.stringify([agentId, result === true]);
+  const batchKey = ({ agentId, result, channelId }: FollowUpSignal) =>
+    JSON.stringify([agentId, result === true, channelId]);
   const alone = (signal: FollowUpSignal) => !!signal.mail || awaitsRetry(signal);
   for (const signal of pending) {
     if (alone(signal)) continue;
@@ -616,7 +636,8 @@ export function watchLinks(
   now: number,
   redact: (text: string) => string,
 ): FollowUpState {
-  if (!state.settings.github || !state.settings.topics.includes("waiting") || signal.mail) return state;
+  if (!state.settings.github || !state.settings.topics.includes("waiting") || signal.mail || signal.channelId)
+    return state;
   const watches = [...state.watches];
   for (const match of text.matchAll(pullLinks)) {
     const repo = match[1]?.toLowerCase();

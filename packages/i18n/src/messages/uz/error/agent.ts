@@ -86,6 +86,8 @@ export const messages = {
     "Tanlangan “{model}” agent modeli mavjud emas: {provider} roʻyxatida u yoʻq. Ushbu model uchun {provider} roʻyxatida keltirilgan quyidagi qiymatlardan birini ishlating: {models}.",
   "error.agent.modelProviderMismatch": "Tanlangan model ushbu provayderga tegishli emas.",
   "error.agent.modelNotListed": "“{model}” modeli mavjud emas. Mavjud modellar: {models}.",
+  "error.agent.modelOnOtherAccounts":
+    "{reason} Uni ishga tushira oladigan ulangan hisoblar: {accounts}. Birini ishlatish uchun start_task’ni o‘sha hisobning provider va providerAccountId qiymatlari bilan qayta chaqiring.",
   "error.agent.modelEndpointLoading": "“{model}” modeli hali mavjud emas. {reason} Soʻng qayta urinib koʻring.",
   "error.agent.endpointLoading": "{runner} joriy vazifasi toʻxtagach ushbu nuqtaning oxirgi oʻzgarishini oʻqiydi.",
   "error.agent.endpointWaitsForAgents":
@@ -356,4 +358,6 @@ export const messages = {
   "error.agent.subagentStartFailed": "Yordamchi agent tarmogʻini boshlab boʻlmadi.",
   "error.agent.subagentDisconnected": "Yordamchi agent provayderi uzilib qoldi.",
   "error.agent.subagentFailed": "Yordamchi agent bajarilmadi.",
+  "error.agent.subagentNoAnswer":
+    "Yordamchi agent javobsiz yakunladi. Ishning bir qismi allaqachon bajarilgan boʻlishi mumkin.",
 } as const satisfies PartialTranslation<typeof source>;

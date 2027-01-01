@@ -271,6 +271,7 @@ interface UpdateServiceOptions {
   handoverPath?: string | undefined;
   installRecordPath?: string | undefined;
   notInstalledUpdate?: NotInstalledUpdate | null | undefined;
+  serverInstaller?: boolean;
   openDownloadPage?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   updaterCacheDirectory?: string | undefined;
   installedAutomatically?: boolean;
@@ -363,6 +364,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #activeInstall: number | null = null;
   #checkRequest: Deferred.Deferred<UpdateCheckOutcome | null, UpdateOperationFailure> | null = null;
   #staging: { version: string; result: Deferred.Deferred<void, UpdateOperationFailure> } | null = null;
+  #stageFailures: { readonly version: string; readonly count: number } | null = null;
   #downloadInFlight = false;
   #transferComplete = false;
   #retryCachesCleared: Deferred.Deferred<void> | null = null;
@@ -432,7 +434,11 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         const early = this.#earlyAccess && percentage !== null && percentage > 0;
         const within = early || (percentage !== 0 && (await stagedRollout(info)));
         this.#offer = { version: info.version, releasedAt: releaseTime(info.releaseDate), inRollout: within };
-        const skipsStage = info.version === this.#requestedVersion || Boolean(this.#options.notInstalledUpdate);
+        const failed = this.#options.notInstalledUpdate;
+        const skipsStage =
+          info.version === this.#requestedVersion ||
+          info.version === failed?.version ||
+          (Boolean(failed) && !this.#options.serverInstaller);
         if (percentage !== 0 && skipsStage) return true;
         if (!within && percentage !== null && percentage > 0) this.#rolloutMiss = info.version;
         return within;
@@ -959,9 +965,14 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
             /\bcode signature\b.*\bdid not pass validation\b/i.test(cause.message);
           if (rejected && this.#downloadedVersion === version && (this.#canInstall() || this.#isInstallLive()))
             this.#setError("install_failed", MAC_SIGNATURE_REJECTED);
-          const message = rejected ? MAC_SIGNATURE_REJECTED : sourceText("error.update.restartFailed");
+          if (rejected) return new UpdateOperationFailure({ cause: new Error(MAC_SIGNATURE_REJECTED) });
+          this.#setStageFailures(version, this.#failedStages(version) + 1);
+          const message = this.#keepsFailing(version)
+            ? NOT_INSTALLED_AGAIN_MESSAGE
+            : sourceText("error.update.restartFailed");
           return new UpdateOperationFailure({ cause: new Error(message) });
         }),
+        Effect.tap(() => Effect.sync(() => this.#setStageFailures(version, 0))),
         Effect.onExit((exit) =>
           Effect.gen({ self: this }, function* () {
             yield* Deferred.done(result, exit);
@@ -1048,8 +1059,9 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
               ),
             );
           }
-          const { installRecordPath } = this.#options;
-          if (recordsInstallAttempts(this.#options.platform) && installRecordPath && this.#downloadedVersion) {
+          const { installRecordPath, serverInstaller } = this.#options;
+          const recordsInstall = serverInstaller || recordsInstallAttempts(this.#options.platform);
+          if (recordsInstall && installRecordPath && this.#downloadedVersion) {
             yield* writeUpdateInstallRecord(
               installRecordPath,
               this.#options.currentVersion,
@@ -1082,22 +1094,38 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     }).pipe(Effect.uninterruptible);
   }
 
-  #notInstalledMessage(version: string | null): string | null {
+  #failedStages(version: string): number {
+    return this.#stageFailures?.version === version ? this.#stageFailures.count : 0;
+  }
+
+  #setStageFailures(version: string, count: number): void {
+    if (this.#failedStages(version) === count) return;
+    this.#stageFailures = { version, count };
+    if (this.#status.phase !== "ready" || this.#downloadedVersion !== version) return;
+    const message = this.#notInstalledMessage(version);
+    if (message === NOT_INSTALLED_AGAIN_MESSAGE || this.#status.message === NOT_INSTALLED_AGAIN_MESSAGE)
+      this.#setStatus({ message });
+  }
+
+  #failedInstalls(version: string): number {
     const failed = this.#options.notInstalledUpdate;
-    if (!failed || version !== failed.version) return null;
-    return failed.attempts >= MAX_IN_PLACE_INSTALL_ATTEMPTS && this.#options.openDownloadPage
-      ? NOT_INSTALLED_AGAIN_MESSAGE
-      : NOT_INSTALLED_MESSAGE;
+    return (failed?.version === version ? failed.attempts : 0) + this.#failedStages(version);
+  }
+
+  #keepsFailing(version: string): boolean {
+    return (
+      this.#options.openDownloadPage !== undefined && this.#failedInstalls(version) >= MAX_IN_PLACE_INSTALL_ATTEMPTS
+    );
+  }
+
+  #notInstalledMessage(version: string | null): string | null {
+    if (version === null) return null;
+    if (this.#keepsFailing(version)) return NOT_INSTALLED_AGAIN_MESSAGE;
+    return this.#options.notInstalledUpdate?.version === version ? NOT_INSTALLED_MESSAGE : null;
   }
 
   #installKeepsFailing(): boolean {
-    const failed = this.#options.notInstalledUpdate;
-    return (
-      failed !== null &&
-      failed !== undefined &&
-      failed.version === this.#downloadedVersion &&
-      failed.attempts >= MAX_IN_PLACE_INSTALL_ATTEMPTS
-    );
+    return this.#downloadedVersion !== null && this.#keepsFailing(this.#downloadedVersion);
   }
 
   #installAttempt(version: string): number {

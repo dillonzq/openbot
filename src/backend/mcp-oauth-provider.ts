@@ -36,6 +36,7 @@ import { KNOWN_APPS_ONLY_MCP_SERVERS } from "@openbot/contracts/known-apps-only-
 import { mcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { isMcpSignInReturnUrl, MCP_OAUTH_RELAY_URL, META_ADS_MCP_URL } from "@openbot/contracts/mcp-sign-in-return";
 import { isOutlookMcpUrl } from "@openbot/contracts/outlook-mcp";
+import { isSearchConsoleMcpUrl } from "@openbot/contracts/search-console-mcp";
 import { sourceText } from "@openbot/i18n/source";
 import type { Logger } from "@openbot/logging";
 import { Deferred, Effect, Exit, Fiber, Result, Scope } from "effect";
@@ -45,6 +46,7 @@ import { runCauseEffect } from "./effect-boundary";
 
 import {
   GoogleBrokerRefused,
+  GoogleRenewalUnavailable,
   type GoogleSignIn,
   grantableScope,
   isGoogleSignInApp,
@@ -52,8 +54,8 @@ import {
   withGoogleDiscoveryFallback,
   withGoogleTokenBroker,
 } from "./google-mcp-sign-in";
-
 import type { GoogleMcpUsage } from "./google-mcp-usage";
+import { withSearchConsoleMcp } from "./google-search-console-mcp";
 import { readLimitedBody } from "./limited-body";
 import {
   McpOperationError,
@@ -210,7 +212,15 @@ export const mcpOAuthRecordSchema = z.object({
 
 export type McpOAuthRecord = z.infer<typeof mcpOAuthRecordSchema>;
 type McpOAuthApp = NonNullable<McpOAuthRecord["app"]>;
-type McpRefreshOutcome = "refreshed" | "lost" | "kept" | "answered" | "unusable" | "unreached" | "pending";
+type McpRefreshOutcome =
+  | "refreshed"
+  | "lost"
+  | "kept"
+  | "answered"
+  | "unusable"
+  | "unreached"
+  | "unavailable"
+  | "pending";
 const KEPT: McpRefreshOutcome = "kept";
 const UNREACHED: McpRefreshOutcome = "unreached";
 const PENDING: McpRefreshOutcome = "pending";
@@ -385,7 +395,7 @@ export class McpOAuth implements McpOAuthAuthority {
       origin: URL.parse(mcpOAuthServerUrl(key))?.origin ?? "unknown",
       outcome,
     });
-    if (outcome === "unreached") return null;
+    if (outcome === "unreached" || outcome === "unavailable") return null;
     if (outcome === "pending")
       yield* Effect.forkIn(this.#recordUnlessUnreached(key, rejected, exchange, generation), this.#scope);
     else yield* this.#recordRenewalFailure(key, rejected);
@@ -400,7 +410,7 @@ export class McpOAuth implements McpOAuthAuthority {
     generation: number,
   ) {
     const outcome = yield* Fiber.join(exchange);
-    if (outcome === "unreached" || outcome === "refreshed") return;
+    if (outcome === "unreached" || outcome === "unavailable" || outcome === "refreshed") return;
     if ((this.#generations.get(key) ?? 0) !== generation) {
       this.#options.logger?.warn("A failed MCP token renewal was not saved, because the sign-in changed.");
       return;
@@ -520,10 +530,11 @@ export class McpOAuth implements McpOAuthAuthority {
     const running = this.#refreshing.get(key);
     if (running && running.refreshToken === refreshToken) return running.exchange;
     const controller = new AbortController();
+    const unanswered = this.#usesOwnGoogleApp(key) ? UNREACHED : KEPT;
     const operation = this.#provider(key, null)
       .refresh(failsFastWhenUnreached(this.#fetch(key, controller.signal)))
       .pipe(
-        Effect.timeoutOrElse({ duration: MCP_TOKEN_EXCHANGE_TIMEOUT_MS, orElse: () => Effect.succeed(KEPT) }),
+        Effect.timeoutOrElse({ duration: MCP_TOKEN_EXCHANGE_TIMEOUT_MS, orElse: () => Effect.succeed(unanswered) }),
         Effect.catch((error) => Effect.succeed(signInServerUnreached(error) ? UNREACHED : KEPT)),
         Effect.ensuring(Effect.sync(() => controller.abort())),
       );
@@ -539,8 +550,11 @@ export class McpOAuth implements McpOAuthAuthority {
     const { lookup, googleSignIn } = this.#options;
     const resource = mcpOAuthServerUrl(key);
     const base = withHostSignInMetadata(
-      withMicrosoftProtectedResourceMetadata(
-        secureOAuthFetch({ signal, resource, requestTimeoutMs, ...(lookup ? { lookup } : {}) }),
+      withSearchConsoleMcp(
+        withMicrosoftProtectedResourceMetadata(
+          secureOAuthFetch({ signal, resource, requestTimeoutMs, ...(lookup ? { lookup } : {}) }),
+          resource,
+        ),
         resource,
       ),
       resource,
@@ -953,6 +967,11 @@ export class McpOAuth implements McpOAuthAuthority {
     yield* this.#storedRecords.clear(key);
   }).bind(this);
 
+  #usesOwnGoogleApp(key: string): boolean {
+    const app = this.#options.storage.read(key)?.app;
+    return app !== undefined && this.#isOwnGoogleApp(mcpOAuthServerUrl(key), app);
+  }
+
   #isOwnGoogleApp(server: string, app: McpOAuthApp): boolean {
     return isGoogleSignInApp(server, app) && app.clientId === this.#options.googleSignIn?.clientId;
   }
@@ -1186,7 +1205,8 @@ class McpOAuthClientProvider implements OAuthClientProvider {
 
   constructor(options: ClientProviderOptions) {
     this.#options = options;
-    if (isOutlookMcpUrl(options.resource)) this.validateResourceURL = async () => undefined;
+    if (isOutlookMcpUrl(options.resource) || isSearchConsoleMcpUrl(options.resource))
+      this.validateResourceURL = async () => undefined;
     this.#localhostRedirectUrl = localhostRedirectUrl(options.redirectUrl);
     const { unansweredRedirectUrl: unanswered } = options;
     const localhostNames = [this.#localhostRedirectUrl, localhostRedirectUrl(options.firstRedirectUrl)];
@@ -1777,6 +1797,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     const cause = result.failure.cause;
     const clientRefused = cause instanceof InvalidClientError || cause instanceof UnauthorizedClientError;
     if (!clientRefused && !(cause instanceof InvalidGrantError)) {
+      if (cause instanceof GoogleRenewalUnavailable) return cause.repeats ? "unreached" : "unavailable";
       if (signInServerUnreached(cause)) return "unreached";
       if (!refreshCanPass(cause)) return "unusable";
       const refused = answerStatus >= 400 && answerStatus < 500;
@@ -1929,7 +1950,8 @@ class McpOAuthClientProvider implements OAuthClientProvider {
   }
 
   #syncResourceValidation(issuer: string | undefined): void {
-    if (isOutlookMcpUrl(this.#options.resource) || isMicrosoftEntraIssuer(issuer)) {
+    const { resource } = this.#options;
+    if (isOutlookMcpUrl(resource) || isSearchConsoleMcpUrl(resource) || isMicrosoftEntraIssuer(issuer)) {
       this.validateResourceURL = async () => undefined;
     } else {
       delete this.validateResourceURL;

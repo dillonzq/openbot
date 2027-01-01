@@ -71,7 +71,7 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    renews on the same day as the server ([Commercial license](architecture/servers.md#commercial-license)).
    While the license promotion (`LICENSE_TRIAL_END`) runs, the page has the server line only, and the
    license starts with a free trial until the promotion ends.
-   Refunds are by email only (Terms: Consumer Right of Withdrawal): email hello@openbot.run within
+   Refunds are by email only (Terms: Consumer Right of Withdrawal): email refund@openbot.run within
    2 hours of the purchase for a 90% refund, or use the statutory withdrawal. An operator makes the
    refund in the Stripe Dashboard and cancels the subscription now. A refunded and cancelled server plan
    deletes the server and its data at once (step 7).
@@ -696,6 +696,13 @@ On a server, root runs `openbot-hosted-update`:
    start was 5 minutes ago. Reading is not use. Server Settings shows this wait as "other work",
    because `host-update-v1` has no reason for it. The automatic update switch of a hosted server
    is always on.
+   OpenBot tries each version automatically one time. Before it stops for an install, it writes
+   `update-install.json` in its data folder. When the next start still has the old version, the
+   automatic install skips that version, also when it is a required update. Without this, a server
+   where root does not take the request stops for up to 5 minutes after each start (#46410). A member
+   can start the update again in Server Settings > Updates, and a newer version installs
+   automatically. A reboot of a server with systemd also installs the staged release; a container has
+   no such step. The file goes away when a different version starts.
    "When idle" also waits while an agent has background work after its turn, such as a background
    subagent or a background command (`background-work`). The app on that computer shows it as
    background agent work; Server Settings of a joined server and the phone app show it as an agent

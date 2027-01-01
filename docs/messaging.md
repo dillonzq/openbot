@@ -260,7 +260,9 @@ this change deletes the agent with the last number, and the dialog says so.
 - Files up to 64 MB go both ways. A voice message arrives as an audio file with its
   [text](#voice-messages-as-text). When an agent sends a mono
   Opus file in an Ogg container (`.ogg`, `.oga` or `.opus`), WhatsApp shows it as a voice message. The
-  text of the post is then a message of its own. All other audio goes as a document.
+  text of the post is then a message of its own. All other audio goes as a document. A voice message
+  shows bars that follow the sound. A recording longer than 10 minutes or larger than 4 MB, and one that
+  OpenBot cannot decode, shows a flat line.
 - A message that arrives while OpenBot is off waits on WhatsApp's servers and arrives when the number
   connects again. OpenBot answers messages up to one day old. It saves an older message and its
   files in the chat history, but does not answer it.
@@ -499,7 +501,10 @@ while this computer has no Signal connection is lost, except for a hosted server
 - WhatsApp is an unofficial client. WhatsApp can restrict or block a number that it sees as automated,
   and a protocol change of WhatsApp can stop the connection until OpenBot updates. Use a number only
   for OpenBot when you can.
-- WhatsApp removes a linked device after about 14 days without a connection. Link the number again.
+- WhatsApp removes a linked device that is not used for about 30 days, and a connection alone does not
+  count as use. One time a day, OpenBot shows the device as online for 5 seconds, so a number that is
+  connected stays linked. When OpenBot is off for that long, link the number again. WhatsApp also removes
+  the linked devices when the phone is not used for about 14 days.
 - WhatsApp gives a new linked device no history, so the agent sees only what this computer saw after
   the link, for 90 days. Disconnect deletes the saved messages and their files. A hosted server does not start for a WhatsApp message: WhatsApp keeps it until the
   server connects. A message older than one day gets no answer, but it goes into the saved history.
@@ -507,7 +512,7 @@ while this computer has no Signal connection is lost, except for a hosted server
   stops with "locked"; link it as its own device.
 - An owner or admin of a joined server links and manages the host's numbers from their own computer
   or the browser client (`whatsapp-connector-v1`). The host's session gets the QR code or the pairing
-  code, and the client shows it. The phone app shows no WhatsApp page.
+  code, and the client shows it. The phone app links with a pairing code only.
 
 ## Adding a platform
 

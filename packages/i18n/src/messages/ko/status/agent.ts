@@ -15,6 +15,9 @@ export const messages = {
     "이 도구는 다시 묻지 않아요. 다른 {name} 도구는 계속 물어볼 수 있어요.",
   "status.agent.mcpConsentDecline": "허용 안 함",
   "status.agent.mcpConsentDeclineDetail": "액세스는 계속 차단돼요.",
+  "status.agent.appConsentQuestion": "{name}이(가) {app} 앱을 사용하도록 허용할까요?",
+  "status.agent.appConsentAllowOnceDetail": "이번 한 번만요.",
+  "status.agent.appConsentDeclineDetail": "실행되지 않아요.",
   "status.agent.claudeWriteOutside": "에이전트의 워크스페이스, 공유 폴더, 임시 폴더 밖에 있는 {path}에 써요.",
   "status.agent.contextCleared": "컨텍스트를 지웠어요. 여기서 새 채팅이 시작돼요.",
   "status.agent.instructionsChanged": "지침을 업데이트했어요",
@@ -196,6 +199,8 @@ export const messages = {
   "status.agent.meetStepRequest": "{guest}(으)로 Google Meet 참여를 요청하는 중입니다.",
   "status.agent.meetRefused":
     "Google Meet에서 이유를 알리지 않고 게스트의 참여를 거부했습니다. 다시 시도하려면 ‘Reconnect’를 선택하세요.",
+  "status.agent.meetRecorded":
+    "Google Meet에서 이 통화를 녹화하거나 텍스트로 변환하고 있어 에이전트가 참여할 수 없습니다. 호스트에게 녹화 또는 텍스트 변환을 중지해 달라고 요청한 다음 ‘Reconnect’를 선택하세요.",
   "status.agent.meetNotStarted": "Google Meet 통화가 시작되지 않았습니다. 몇 분 후에 다시 시도하세요.",
   "status.agent.meetStoppedAt": "Google Meet이 이 단계에서 중지되었습니다: {detail}",
   "status.agent.meetStoppedWaiting": "{guest}이(가) 참여를 기다리는 동안 Google Meet이 중지되었습니다.",

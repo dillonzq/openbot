@@ -38,6 +38,7 @@ import {
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentContextCategoryUsage,
+  agentProviderDescriptor,
   agentProviderName,
   COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
@@ -114,6 +115,7 @@ import {
 } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
+import { latestInstructionsFile } from "./agent/workspace-instructions";
 import {
   type AgentProvider,
   type AppliedCompaction,
@@ -194,6 +196,7 @@ import {
 } from "./claude-workspace-sandbox";
 import {
   type AgentCliInfo,
+  claudeCommandEnvironment,
   claudeLeavesOutRefusedTools,
   claudeRestoresUsageTotals,
   claudeTakesNullToolFields,
@@ -202,7 +205,7 @@ import {
   cliPathEnvironment,
   cliSpawnTarget,
 } from "./cli";
-import { LOST_BACKGROUND_WORK_TAG } from "./conversation-snapshots";
+import { claudeUpdateText, LOST_BACKGROUND_WORK_TAG } from "./conversation-snapshots";
 import { runCauseEffect } from "./effect-boundary";
 import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { skillFolderNames } from "./home-skills";
@@ -233,6 +236,7 @@ import { MAX_RUNS, untakenRunId } from "./message-run-ids";
 import { isQuietLine } from "./messaging/messaging-prompt";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { ProcessLaunch } from "./process-launch";
+import { launchedProcessOutput } from "./process-launch-output";
 import { type ProcessLimitStartError, processLimitStart } from "./process-limit-start";
 import {
   type AccountRateLimitGroupResult,
@@ -1387,8 +1391,16 @@ function claudeSignInSettings(parsed: DynamicRecord): Settings {
   return settings;
 }
 
+export const claudeMachineSignIn = Effect.fn("claudeMachineSignIn")(function* (
+  environment: Readonly<Record<string, string>>,
+) {
+  const directory = environment.CLAUDE_CONFIG_DIR ?? process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+  const file = yield* readClaudeSettingsFile(join(directory, "settings.json"));
+  return withoutReplacedGateway(claudeSignInSettings(file), environment);
+});
+
 const CLAUDE_LISTED_MODELS = new Set<string>();
-const CLAUDE_PRO_PLAN = "Claude Pro";
+const CLAUDE_PLANS_WITH_OPUS = ["Claude Pro", "Claude Max", "Claude Ultra"] as const;
 
 export type ClaudeEnvironmentSource = (
   inherited?: NodeJS.ProcessEnv,
@@ -1425,6 +1437,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #userSetup: () => boolean;
   readonly #userSetupDirectory: (() => string | null) | undefined;
   readonly #launchProcess: ProcessLaunch | undefined;
+  readonly onRunner: boolean;
+  readonly commandPlatform: NodeJS.Platform;
+  readonly runnerId: string | undefined;
   readonly #waitsForPerson: (threadId: string, turnId: string) => boolean;
   readonly #promptSuggestions: () => boolean;
   readonly #compactWindow: (agentId?: string) => number | null;
@@ -1506,6 +1521,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#userSetup = userSetup;
     this.#userSetupDirectory = userSetupDirectory;
     this.#launchProcess = launchProcess;
+    this.onRunner = launchProcess?.remote === true;
+    this.commandPlatform = launchProcess?.platform ?? process.platform;
+    this.runnerId = launchProcess?.runnerId;
     this.#waitsForPerson = waitsForPerson;
     this.#promptSuggestions = promptSuggestions;
     this.#savedApiKey = savedApiKey;
@@ -1532,24 +1550,32 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return new McpToolCheck(claudeTakesNullToolFields(this.#cli.version) ? "claude" : "claude-strict", this.#scope);
   }
 
-  #contextAfterCompaction(threadId: string): HookCallbackMatcher {
+  #contextAfterCompaction(threadId: string, config: ThreadConfig): HookCallbackMatcher {
+    let parts = Promise.resolve<string[]>([]);
+    const waiting = new Set<number>();
     return {
       matcher: "compact",
-      hooks: Array.from({ length: COMPACTION_CONTEXT_HOOKS }, (_, part) => this.#compactionContextHook(threadId, part)),
+      hooks: Array.from({ length: COMPACTION_CONTEXT_HOOKS }, (_, part) => async (input) => {
+        if (input.hook_event_name !== "SessionStart" || input.source !== "compact" || input.agent_id) return {};
+        if (!waiting.delete(part)) {
+          parts = this.#compactionContextParts(threadId, config);
+          for (let other = 0; other < COMPACTION_CONTEXT_HOOKS; other += 1) if (other !== part) waiting.add(other);
+        }
+        const additionalContext = (await parts)[part];
+        if (additionalContext === undefined) return {};
+        return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } };
+      }),
     };
   }
 
-  #compactionContextHook(threadId: string, part: number): HookCallbackMatcher["hooks"][number] {
-    return async (input) => {
-      if (input.hook_event_name !== "SessionStart" || input.source !== "compact" || input.agent_id) return {};
-      const text =
-        part === 0
-          ? this.#turnContext.restoreAfterCompaction(threadId)
-          : this.#turnContext.contextAfterCompaction(threadId);
-      const additionalContext = claudeHookContextParts(text)[part];
-      if (additionalContext === undefined) return {};
-      return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } };
-    };
+  async #compactionContextParts(threadId: string, config: ThreadConfig): Promise<string[]> {
+    const lastRead = this.#turnContext.lastInstructionsFile(threadId);
+    const cliReads = config.workspaceOnly ? [] : agentProviderDescriptor("claude").workspaceInstructionFiles;
+    const latest =
+      lastRead === undefined
+        ? undefined
+        : await Effect.runPromise(latestInstructionsFile(config.cwd, cliReads, lastRead));
+    return claudeHookContextParts(this.#turnContext.restoreAfterCompaction(threadId, latest));
   }
 
   #queryHooks(
@@ -1579,7 +1605,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ...(config.profileGeneration
         ? {}
         : {
-            SessionStart: [this.#contextAfterCompaction(threadId), lostSkillsAfterCompaction()],
+            SessionStart: [this.#contextAfterCompaction(threadId, config), lostSkillsAfterCompaction()],
             UserPromptSubmit: [backgroundTaskLanguage(config.channelTools)],
             PostToolUse: [currentSkillAfterReload(), noteAfterQuietCall(config.channelTools), ...teammateSend],
             PostToolBatch: [
@@ -1593,7 +1619,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #claudeProcessSpawner(stderr: ClaudeStderrTail): ClaudeProcessSpawner {
     if (this.#sdkLaunch.throughWrapper)
       return { spawnClaudeCodeProcess: (options: SpawnOptions) => launchClaudeBatch(options, stderr) };
-    if (PROVIDER_PROCESS_GROUP)
+    if (PROVIDER_PROCESS_GROUP && !this.onRunner)
       return { spawnClaudeCodeProcess: (options: SpawnOptions) => spawnClaudeProcessGroup(options, stderr) };
     const launchProcess = this.#launchProcess;
     if (!launchProcess) return {};
@@ -2109,7 +2135,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     while (silentChecks < CLAUDE_START_SILENCE_CHECKS) {
       const lastOutputAt = runtime.lastOutputAt;
       yield* Effect.sleep(this.#requestTimeoutMs);
-      const works = runtime.lastOutputAt !== lastOutputAt || runtime.startHooks.size > 0;
+      const works =
+        runtime.lastOutputAt !== lastOutputAt ||
+        runtime.startHooks.size > 0 ||
+        this.#launchProcess?.outputDelayed?.() === true;
       silentChecks = works ? 0 : silentChecks + 1;
     }
   });
@@ -2133,7 +2162,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             latest: Math.min(now, turn.connectionRetry.latest + asleep),
           };
       }
-      if (turn.personRequests > 0 || this.#waitsForPerson(runtime.id, turn.id)) {
+      if (
+        turn.personRequests > 0 ||
+        this.#waitsForPerson(runtime.id, turn.id) ||
+        this.#launchProcess?.outputDelayed?.()
+      ) {
         turn.lastActivityAt = now;
         if (turn.connectionRetry) turn.connectionRetry = { since: now, latest: now };
         continue;
@@ -2442,18 +2475,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ) {
     const unlisted = unlistedClaudeOpus(listed.map(claudeModelKey));
     if (unlisted.length === 0) return [];
-    const onProPlan = yield* providerCall(() => claudeQuery.initializationResult?.()).pipe(
-      Effect.map(isClaudeProPlan),
+    const planHasOpus = yield* providerCall(() => claudeQuery.initializationResult?.()).pipe(
+      Effect.map(isClaudePlanWithOpus),
       Effect.orElseSucceed(() => false),
     );
-    if (!onProPlan) return [];
+    if (!planHasOpus) return [];
     const settings = yield* readClaudeSettingsFile(join(this.#configDirectory(), "settings.json"));
     const settingsAddress = isDynamicRecord(settings.env) ? settings.env.ANTHROPIC_BASE_URL : undefined;
     const customAddress = [environment?.ANTHROPIC_BASE_URL, settingsAddress].some(
       (address) => isString(address) && customClaudeApiHost(address) !== null,
     );
     if (customAddress || settings.availableModels !== undefined) return [];
-    queryLogger.info("Claude lists no Opus model for a Pro plan. OpenBot offers the versions that it knows.", {
+    queryLogger.info("Claude lists no Opus model for a personal plan. OpenBot offers the versions that it knows.", {
       models: unlisted.map(({ id }) => id),
     });
     return unlisted.map(
@@ -2761,7 +2794,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     withApiKey: boolean,
     timeoutMs: number,
   ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
-    if (!withApiKey) {
+    if (!withApiKey && !this.onRunner) {
       const environment = { ...claudeEnvironment(this.#cli), ...this.#environment(false) };
       const savedApiKey = this.#savedApiKey?.();
       const stored = yield* savedApiKey
@@ -2775,17 +2808,27 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     let stdout: unknown;
     let failure: unknown = null;
     const target = cliSpawnTarget(this.#cli.executable, ["auth", "status", "--json"]);
+    const env = { ...claudeEnvironment(this.#cli), ...this.#environment(withApiKey) };
+    const launchProcess = this.onRunner ? this.#launchProcess : undefined;
     try {
       ({ stdout } = providerResult(
         yield* Effect.result(
-          providerCall(() =>
-            execFileAsync(target.command, target.args, {
-              timeout: timeoutMs,
-              maxBuffer: 64 * 1024,
-              windowsVerbatimArguments: target.windowsVerbatimArguments,
-              env: { ...claudeEnvironment(this.#cli), ...this.#environment(withApiKey) },
-            }),
-          ),
+          launchProcess
+            ? launchedProcessOutput(launchProcess, {
+                command: target.command,
+                args: target.args,
+                env,
+                timeoutMs,
+                maxBuffer: 64 * 1024,
+              }).pipe(toProviderClientOperationError)
+            : providerCall(() =>
+                execFileAsync(target.command, target.args, {
+                  timeout: timeoutMs,
+                  maxBuffer: 64 * 1024,
+                  windowsVerbatimArguments: target.windowsVerbatimArguments,
+                  env,
+                }),
+              ),
         ),
       ));
     } catch (error) {
@@ -3143,11 +3186,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           this.#mcpEndpoint,
           config.agentId,
         ).pipe(toProviderClientOperationError);
-    const handoff = usable ? claudeMcpServers(usable, CLAUDE_MCP_USER_AGENT) : null;
+    const handoff = usable ? claudeMcpServers(usable, CLAUDE_MCP_USER_AGENT, true) : null;
     const stateDirectory = this.#stateDirectory;
     const userSetup = !config.profileGeneration && this.#userSetup();
     const skillPlugin =
-      config.workspaceOnly && stateDirectory
+      config.workspaceOnly && stateDirectory && !this.onRunner
         ? yield* claudeWorkspaceSkillPlugin(stateDirectory, config.cwd).pipe(
             Effect.catch((error) =>
               Effect.sync(() => {
@@ -4158,6 +4201,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ...stopped.map(({ cause, tasks }) => lostBackgroundWorkNote(tasks, cause)),
       ...this.#turnContext.take(threadId, params, dropsNotes),
     ];
+    if (this.#launchProcess?.continuesPrompt?.(turnId)) this.#turnContext.resend(threadId);
     takePrompt(runtime, turnId);
     const message: SDKUserMessage = {
       type: "user",
@@ -5935,7 +5979,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
     turn.heldUpdate = null;
     turn.updateBlocks.add(key);
-    this.#showMessage(runtime, turn, text.trim());
+    this.#showMessage(runtime, turn, claudeUpdateText(text));
   }
 
   #showMessage(runtime: ThreadRuntime, turn: ActiveTurn, text: string, shownByTool = false): void {
@@ -6218,7 +6262,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         runtime.customApiHost && (billing || CLAUDE_PAYMENT_REQUIRED.test(String(error)))
           ? customEndpointBillingText(runtime.customApiHost, runtime.accountSetsApiHost, String(error))
           : null;
-      const turnMessage =
+      const refusedMessage =
         endpointBilling?.full ??
         claudeTurnError(
           error,
@@ -6228,11 +6272,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           turn.authenticationFailed && !turn.accessDenied,
           billing,
         );
+      const signInExpired = sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") });
+      const turnMessage =
+        this.onRunner && refusedMessage === signInExpired
+          ? sourceText("error.runner.signInExpired", { provider: agentProviderName("claude") })
+          : refusedMessage;
       const configDirectory = this.#configDirectory();
       const folderProblem =
-        signInFailed &&
-        this.#agentEnvironment?.().CLAUDE_CONFIG_DIR === undefined &&
-        turnMessage === sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") })
+        signInFailed && this.#agentEnvironment?.().CLAUDE_CONFIG_DIR === undefined && turnMessage === signInExpired
           ? yield* findClaudeConfigFolderProblem(configDirectory)
           : null;
       const folderMessage = folderProblem ? claudeFolderMessage(folderProblem, configDirectory) : null;
@@ -6684,6 +6731,7 @@ const relayClaudeStdioMcpServers = Effect.fn("ClaudeAgentClient.relayStdioMcpSer
       cwd: server.cwd ?? defaultCwd,
       launchProcess,
       advertisePageTool: name === COMPUTER_USE_MCP_SERVER_NAME ? undefined : true,
+      claudeFiles: true,
       onRefreshFailed: () => lostServer(name, ""),
     }).pipe(
       Effect.uninterruptible,
@@ -6724,6 +6772,7 @@ const filterClaudeMcpTools = Effect.fn("ClaudeAgentClient.filterMcpTools")(funct
     const headers = Object.entries(server.headers).map(([header, value]) => ({ name: header, value }));
     const relay = yield* startMcpToolFilterRelay({ type: "http", name, url: server.url, headers }, accepts, {
       ownsPageTool,
+      claudeFiles: true,
       remembers: remembered,
     }).pipe(
       Effect.uninterruptible,
@@ -7196,10 +7245,11 @@ function claudeMcpStartupEnvironment(env: NodeJS.ProcessEnv, resume: boolean): R
 }
 
 function claudeEnvironment(cli: AgentCliInfo): NodeJS.ProcessEnv {
+  if (cli.onRunner) return {};
   return {
     ...process.env,
     ...cliPathEnvironment(cli),
-    ...(cli.source === "managed" ? { DISABLE_AUTOUPDATER: "1" } : {}),
+    ...claudeCommandEnvironment(cli),
   };
 }
 
@@ -7209,10 +7259,10 @@ function claudeSignedInEmail(initialization: unknown): string | undefined {
   return isString(email) && email.length > 0 ? email : undefined;
 }
 
-function isClaudeProPlan(initialization: unknown): boolean {
+function isClaudePlanWithOpus(initialization: unknown): boolean {
   if (!isDynamicRecord(initialization) || !isDynamicRecord(initialization.account)) return false;
   const { subscriptionType, apiProvider } = initialization.account;
-  return subscriptionType === CLAUDE_PRO_PLAN && apiProvider === "firstParty";
+  return isOneOf(CLAUDE_PLANS_WITH_OPUS, subscriptionType) && apiProvider === "firstParty";
 }
 
 function claudeRateLimits(value: unknown, model: string | null): AccountRateLimitsReadResult {

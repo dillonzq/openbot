@@ -75,6 +75,8 @@ export const messages = {
     "所选的助手模型“{model}”不可用：{provider} 未列出该模型。请使用 {provider} 为该模型列出的以下值之一：{models}。",
   "error.agent.modelProviderMismatch": "所选模型不属于该提供商。",
   "error.agent.modelNotListed": "模型“{model}”不可用。可用的模型：{models}。",
+  "error.agent.modelOnOtherAccounts":
+    "{reason} 可以运行该模型的已连接账户：{accounts}。要使用其中一个，请用它的 provider 和 providerAccountId 再次调用 start_task。",
   "error.agent.modelEndpointLoading": "模型“{model}”暂时不可用。{reason}之后请重试。",
   "error.agent.endpointLoading": "{runner} 会在当前任务结束后读取该端点的最新更改。",
   "error.agent.endpointWaitsForAgents":
@@ -304,4 +306,5 @@ export const messages = {
   "error.agent.subagentStartFailed": "子助手线程启动失败。",
   "error.agent.subagentDisconnected": "子助手提供方已断开连接。",
   "error.agent.subagentFailed": "子助手执行失败。",
+  "error.agent.subagentNoAnswer": "子助手结束时没有给出回答。它可能已经完成了部分工作。",
 } as const satisfies PartialTranslation<typeof source>;

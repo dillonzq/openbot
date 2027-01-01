@@ -130,6 +130,7 @@ export const messages = {
   "error.team.sideQuestionUnsupported": "此連線不支援順帶提問。",
   "error.team.liveVoiceUnsupported": "該伺服器不支援 Codex 即時語音，請更新執行它的電腦上的 OpenBot。",
   "error.team.geminiLiveVoiceUnsupported": "該伺服器不支援 Gemini 即時語音，請更新執行它的電腦上的 OpenBot。",
+  "error.team.layeredVoiceUnsupported": "該伺服器不支援快速語音，請更新執行它的電腦上的 OpenBot。",
   "error.team.voiceTranscriptionUnsupported": "該伺服器不支援聽寫。請在執行它的電腦上更新 OpenBot。",
   "error.team.clientBrowserUnsupported": "該伺服器不支援共享 Chrome 分頁。請在執行它的電腦上更新 OpenBot。",
   "error.team.clientBrowserCommandUnknown": "助手不再等待這個 Chrome 操作。",
