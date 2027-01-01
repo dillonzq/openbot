@@ -4,11 +4,13 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
 import type { ClientBrowserCommand, ClientTab } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { Effect } from "effect";
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import { readJsonLines } from "./complete-lines";
+import { ClaudeStandIn } from "./provider-fakes/agent-stand-in";
+import { claudeProgram } from "./provider-fakes/claude-program";
 import { fakeCodexProgram } from "./provider-fakes/codex-app-server";
 import { idleAgentBrowser } from "./provider-fakes/host";
 import { waitFor } from "./wait-for";
@@ -20,16 +22,23 @@ const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
 const commandFile = join(root, "commands.jsonl");
+const fakeClaude = join(root, "claude");
+const claudeLog = join(root, "claude.jsonl");
+const claudeCommands = join(root, "claude-commands.jsonl");
+const CLAUDE_MODEL = defaultProviderModel("claude");
 const TITLE = "Tangerine Page";
 const ANSWER_LEAVES = "its answer can go to a routine, another person or a chat app";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
+process.env.OPENBOT_CLAUDE_PATH = fakeClaude;
 mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { CodexAppServerClient } = await import("../src/backend/app-server-client");
+const { ClaudeAgentClient } = await import("../src/backend/claude-client");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -78,7 +87,10 @@ setInterval(() => {
     }
     case "turn/steer":
       log({ event: "steer", turnId: params.expectedTurnId, text: inputText(message) });
-      return reply(message, { turnId: params.expectedTurnId });
+      reply(message, { turnId: params.expectedTurnId });
+      const item = { type: "userMessage", id: "steer-" + params.clientUserMessageId, clientId: params.clientUserMessageId, content: params.input };
+      write({ method: "item/started", params: { threadId: params.threadId, turnId: params.expectedTurnId, item } });
+      return write({ method: "item/completed", params: { threadId: params.threadId, turnId: params.expectedTurnId, item } });
     case "turn/interrupt":
       log({ event: "interrupt", turnId: params.turnId });
       reply(message, {});
@@ -86,6 +98,76 @@ setInterval(() => {
   onMessage: `
     if (answers.has(message.id)) log({ event: "tool", id: answers.get(message.id), text: JSON.stringify(message.result ?? message.error) });`,
 });
+
+const FAKE_CLAUDE = claudeProgram({
+  version: "2.1.330",
+  body: `const sessionId = option("--resume") ?? option("--session-id") ?? randomUUID();
+const log = (entry) => fs.appendFileSync(${JSON.stringify(claudeLog)}, JSON.stringify({ pid: process.pid, ...entry }) + "\\n");
+const frame = (message) => write({ ...message, session_id: sessionId, uuid: randomUUID() });
+const say = (text) => frame({ type: "assistant", parent_tool_use_id: null, message: { id: "msg_" + randomUUID(), type: "message",
+  role: "assistant", model: ${JSON.stringify(CLAUDE_MODEL)}, content: [{ type: "text", text }], stop_reason: null,
+  usage: { input_tokens: 1, output_tokens: 1 } } });
+const finish = () => {
+  say("Done.");
+  frame({ type: "result", subtype: "success", is_error: false, result: "Done.", duration_ms: 1, duration_api_ms: 1, num_turns: 1,
+    total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 }, permission_denials: [] });
+};
+const tasks = (ids) => frame({ type: "system", subtype: "background_tasks_changed",
+  tasks: ids.map((id) => ({ task_id: id, task_type: "local_bash" })) });
+const run = (command) => {
+  if (command.start) {
+    frame({ type: "system", subtype: "task_started", task_id: command.start, task_type: "local_bash" });
+    tasks([command.start]);
+  } else if (command.wake) {
+    frame({ type: "system", subtype: "task_notification", task_id: command.wake, status: "completed", summary: "Done.", output_file: "" });
+    tasks([]);
+    say("Reading the result.");
+  } else if (command.finish) finish();
+  else write({ type: "control_request", request_id: command.id, request: { subtype: "mcp_message", server_name: "openbot",
+    message: { jsonrpc: "2.0", id: command.id, method: "tools/call", params: { name: "tool_call", arguments: command.call } } } });
+  log({ event: "ran", id: command.id });
+};
+let read = 0;
+setInterval(() => {
+  const lines = fs.existsSync(${JSON.stringify(claudeCommands)})
+    ? fs.readFileSync(${JSON.stringify(claudeCommands)}, "utf8").split("\\n").slice(0, -1) : [];
+  for (const line of lines.slice(read)) {
+    const command = JSON.parse(line);
+    if (command.pid === process.pid) run(command);
+  }
+  read = lines.length;
+}, 25).unref();
+const turn = (message) => {
+  const text = JSON.stringify(message.message);
+  log({ event: "user", text });
+  if (!text.includes("HOLD-")) finish();
+};`,
+  onMessage: `if (message.type === "control_request" && message.request?.subtype === "interrupt")
+      setTimeout(() => frame({ type: "result", subtype: "error_during_execution", is_error: true, errors: [], duration_ms: 1,
+        duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 }, permission_denials: [] }), 10);
+    if (message.type === "control_response" && message.response?.request_id)
+      log({ event: "answer", id: message.response.request_id, text: JSON.stringify(message.response) });`,
+});
+
+interface ClaudeBrowserArguments {
+  url?: string;
+  browser?: "chrome";
+  tabId?: string;
+}
+
+interface ClaudeOrder {
+  start?: string;
+  wake?: string;
+  finish?: true;
+  call?: { name: string; arguments: ClaudeBrowserArguments };
+}
+
+interface ClaudeEvent {
+  pid: number;
+  event: "user" | "ran" | "answer";
+  id?: string;
+  text?: string;
+}
 
 interface FakeEvent {
   event: "turn-start" | "turn-end" | "steer" | "interrupt" | "tool";
@@ -111,23 +193,35 @@ const report: { checks: { name: string; passed: boolean; detail: unknown }[]; pa
 };
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+await writeFile(fakeClaude, FAKE_CLAUDE, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const clientBrowser = new ClientBrowserHub();
 const ANN_TAB = { id: "7", url: "https://example.com/", title: TITLE, active: true };
 const AGENT_TAB = { id: "8", url: "https://example.org/", title: "Papaya Page", active: true };
-const annShares = (tabs: ClientTab[]) => clientBrowser.setPresence(ANN.id, "session-ann", { sharing: true, tabs });
+const OTHER_TAB = { id: "9", url: "https://example.net/", title: "Mango Page", active: true };
+const annShares = (tabs: ClientTab[], session = "session-ann") =>
+  clientBrowser.setPresence(ANN.id, session, { sharing: tabs.length > 0, tabs });
+const chromeOf = (session: string) => clientBrowser.sentFromChrome(session);
 annShares([ANN_TAB]);
 const chromeCommands: ClientBrowserCommand[] = [];
+const openedIn: string[] = [];
+let shownPage: { address: string; url: string; text?: string } | null = null;
 clientBrowser.subscribe((memberId, sessionId, event) => {
   chromeCommands.push(event.command);
-  const tab = event.command.kind === "open" ? AGENT_TAB : null;
+  if (event.command.kind === "open") openedIn.push(sessionId);
+  const shown = shownPage;
+  const tab = shown ? { ...AGENT_TAB, url: shown.address } : event.command.kind === "open" ? AGENT_TAB : null;
+  const text =
+    shown && event.command.kind === "snapshot"
+      ? `Title: Preview\nURL: ${shown.url}\nSnapshot revision: 1.\n\nPage text:\n${shown.text ?? "ERR_CONNECTION_REFUSED"}`
+      : `Ran ${event.command.kind}.`;
   queueMicrotask(() =>
     clientBrowser.resolve(memberId, sessionId, {
       id: event.id,
       ok: true,
-      result: { text: `Ran ${event.command.kind}.`, image: null, tab },
+      result: { text, image: null, tab },
     }),
   );
   return true;
@@ -142,10 +236,14 @@ const agents = new AgentService({
   clientBrowser,
   busyMessageMode: () => "queue",
   preferredProvider: "codex",
-  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex" && provider !== "claude"),
+  clientFactory: (provider, cli) =>
+    provider === "claude"
+      ? new ClaudeStandIn(new ClaudeAgentClient(cli), CLAUDE_MODEL)
+      : new CodexAppServerClient(cli.executable),
 });
 
-async function createAgent(name: string) {
+async function createAgent(name: string, provider: "codex" | "claude" = "codex") {
   const agent = await runCauseEffect(
     agents.createAgent({
       name,
@@ -153,6 +251,7 @@ async function createAgent(name: string) {
       avatarSeed: name.toLowerCase(),
       avatarHue: null,
       initialMessage: "Hello.",
+      ...(provider === "claude" ? { provider, model: CLAUDE_MODEL } : {}),
     }),
   );
   await waitFor(`${name}'s first turn`, () => {
@@ -209,7 +308,7 @@ async function openChannel(name: string, memberIds: string[]) {
         },
         person,
         undefined,
-        fromChrome,
+        fromChrome ? chromeOf("session-ann") : null,
       ),
     );
   const start = async (person: Person, fromChrome: boolean) => {
@@ -352,9 +451,14 @@ try {
       [lead.id, helper.id, scout.id].every((id) => mailbox.findDeliveriesByTurn(id, turnId).length === 0),
     );
   };
-  const startChat = async (name: string, person: Person | undefined, fromChrome = false) => {
+  const startChat = async (name: string, person: Person | undefined, session = "") => {
     await runCauseEffect(
-      agents.sendMessage({ agentId: lead.id, text: `HOLD-${name} read the page` }, person, undefined, fromChrome),
+      agents.sendMessage(
+        { agentId: lead.id, text: `HOLD-${name} read the page` },
+        person,
+        undefined,
+        chromeOf(session),
+      ),
     );
     return heldTurn(name);
   };
@@ -394,16 +498,74 @@ try {
     }
     await runCauseEffect(agents.steerQueuedMessage({ agentId, deliveryId, expectedTurnId }));
   };
-  const steerChat = async (agentId: string, turnId: string, person: Person, text = "Use my own Chrome for that.") => {
-    const [delivery] = (await runCauseEffect(agents.sendMessage({ agentId, text }, person))).deliveries;
+  const steerChat = async (
+    agentId: string,
+    turnId: string,
+    person: Person,
+    text = "Use my own Chrome for that.",
+    session = "",
+  ) => {
+    const { deliveries } = await runCauseEffect(
+      agents.sendMessage({ agentId, text }, person, undefined, chromeOf(session)),
+    );
+    const [delivery] = deliveries;
     assert.ok(delivery, `The message of ${person.name} has no delivery.`);
     await joinTurn(agentId, delivery.id, turnId);
   };
-  const panelTurn = await startChat("direct-panel", ANN, true);
+  const panelTurn = await startChat("direct-panel", ANN, "session-ann");
   const personTabId = chromeTabId(await listTabs(panelTurn));
   assert.ok(personTabId.endsWith(":7"), "The side panel turn did not list the person's tab.");
   assert.ok(!hasChromeNote(panelTurn), "The side panel turn got the note for the app.");
   await finishTurn(panelTurn);
+
+  annShares([OTHER_TAB], "session-other");
+  const listsFirst = (text: string, first: string, second: string) =>
+    text.includes(first) && text.indexOf(first) < text.indexOf(second);
+  const twoTurn = await startChat("direct-two", ANN, "session-ann");
+  const listedForSender = await listTabs(twoTurn);
+  await openInChrome(twoTurn);
+  check(
+    "with two Chromes, a side panel message opens the page and lists the tabs of the Chrome that sent it first",
+    listsFirst(listedForSender, TITLE, OTHER_TAB.title) && openedIn.at(-1) === "session-ann",
+    [listedForSender, openedIn],
+  );
+  await steerChat(lead.id, twoTurn, ANN, "Use this Chrome.", "session-other");
+  const listedForNewest = await listTabs(twoTurn);
+  await openInChrome(twoTurn);
+  check(
+    "a newer message from the other Chrome moves the work of the turn there",
+    listsFirst(listedForNewest, OTHER_TAB.title, TITLE) && openedIn.at(-1) === "session-other",
+    [listedForNewest, openedIn],
+  );
+  await finishTurn(twoTurn);
+  const twoChannel = await openChannel("two", [lead.id]);
+  const twoChannelTurn = await twoChannel.start(ANN, true);
+  await openInChrome(twoChannelTurn);
+  check(
+    "a channel message from the side panel opens the page in the Chrome that sent it",
+    openedIn.at(-1) === "session-ann",
+    openedIn,
+  );
+  await twoChannel.finish(twoChannelTurn);
+  const twoAppTurn = await startChat("direct-two-app", ANN);
+  await openInChrome(twoAppTurn);
+  check(
+    "a message from the app opens the page in the Chrome that connected last",
+    openedIn.at(-1) === "session-other",
+    openedIn,
+  );
+  await finishTurn(twoAppTurn);
+  const goneTurn = await startChat("direct-gone", ANN, "session-ann");
+  annShares([]);
+  await openInChrome(goneTurn);
+  check(
+    "when the Chrome that sent the message is gone, the page opens in the Chrome that is still connected",
+    openedIn.at(-1) === "session-other",
+    openedIn,
+  );
+  await finishTurn(goneTurn);
+  annShares([], "session-other");
+  annShares([ANN_TAB]);
 
   const appTurn = await startChat("direct-app", ANN);
   check(
@@ -433,6 +595,89 @@ try {
     refused,
   );
   const opened = await openInChrome(appTurn);
+  const LOCAL_REASON = "This local page did not open";
+  const ERROR_PAGE = "chrome-error://chromewebdata/";
+  const showsLocalReason = async (address: string, shown: NonNullable<typeof shownPage>, tool = "open") => {
+    shownPage = shown;
+    const args =
+      tool === "open"
+        ? { url: address, browser: "chrome" }
+        : tool === "navigate"
+          ? { tabId: chromeTabId(opened), direction: "reload" }
+          : {
+              tabId: chromeTabId(opened),
+              script: `await navigate(${JSON.stringify(address)});${tool === "read_script" ? " return await snapshot();" : ""}`,
+              ...(tool === "blind_script" ? { finalSnapshot: false } : {}),
+            };
+    const answer = await browserTool(appTurn, tool.endsWith("_script") ? "run_script" : tool, args);
+    shownPage = null;
+    return { answer, failed: answer.includes('"success":false'), explained: answer.includes(LOCAL_REASON) };
+  };
+  for (const [name, address, shown, tool, explained] of [
+    ["open of a refused 127.0.0.1 page", "http://127.0.0.1:4173/", ERROR_PAGE, "open", true],
+    ["open of a refused localhost page", "http://localhost:4173/a", ERROR_PAGE, "open", true],
+    ["open of a refused IPv6 page", "http://[::1]:4173/", ERROR_PAGE, "open", true],
+    ["reload of a refused local page", "http://127.0.0.1:4173/", ERROR_PAGE, "navigate", true],
+    ["script that ends on a refused local page", "http://127.0.0.1:4173/", ERROR_PAGE, "run_script", true],
+    ["script that returns a refused local page", "http://127.0.0.1:4173/", ERROR_PAGE, "read_script", true],
+    ["script that loads a local page", "http://127.0.0.1:4173/", "http://127.0.0.1:4173/", "run_script", false],
+    ["open of a local page that loads", "http://127.0.0.1:4173/", "http://127.0.0.1:4173/", "open", false],
+    ["open of a refused public page", "https://example.org/", ERROR_PAGE, "open", false],
+  ] as const) {
+    const result = await showsLocalReason(address, { address, url: shown }, tool);
+    check(
+      `${name} ${explained ? "fails with the reason and keeps the tab" : "gives no local reason"}`,
+      result.explained === explained &&
+        result.failed === explained &&
+        (tool.endsWith("_script") || chromeTabId(result.answer) !== ""),
+      result,
+    );
+  }
+  for (const [tool, pageRead] of [
+    ["run_script", true],
+    ["read_script", true],
+    ["blind_script", false],
+  ] as const) {
+    const before = chromeCommands.length;
+    const { answer } = await showsLocalReason(
+      "http://127.0.0.1:4173/",
+      { address: "http://127.0.0.1:4173/", url: "http://127.0.0.1:4173/" },
+      tool,
+    );
+    const start = `{"tabId":"${chromeTabId(opened)}","pageRead":${pageRead},"url":"http://127.0.0.1:4173/"`;
+    const reads = chromeCommands.slice(before).filter((command) => command.kind === "snapshot").length;
+    check(
+      `the result of a ${tool.replace("_", " ")} says if the page was read, and Chrome gets ${pageRead ? "one snapshot" : "no hidden snapshot"}`,
+      answer.includes(JSON.stringify(start).slice(1, -1)) && reads === (pageRead ? 1 : 0),
+      { answer, reads },
+    );
+  }
+  const redirected = await showsLocalReason("http://127.0.0.1:4173/", {
+    address: "https://example.org/",
+    url: ERROR_PAGE,
+  });
+  check("a local page that leads to a refused public page gives no local reason", !redirected.explained, redirected);
+  for (const [code, explained] of [
+    ["HTTP ERROR 500", false],
+    ["ERR_TOO_MANY_REDIRECTS", false],
+    ["ERR_SSL_PROTOCOL_ERROR", false],
+    ["ERR_UNSAFE_PORT", false],
+    ["ERR_CONNECTION_RESET", true],
+    ["ERR_CONNECTION_TIMED_OUT", true],
+    ["ERR_EMPTY_RESPONSE", true],
+  ] as const) {
+    const shown = {
+      address: "http://127.0.0.1:4173/",
+      url: ERROR_PAGE,
+      text: `This page isn't working\n\n${code}\nReload`,
+    };
+    const result = await showsLocalReason(shown.address, shown);
+    check(
+      `a local page with ${code} ${explained ? "fails and tells the agent why" : "gives no local reason"}`,
+      result.explained === explained && result.failed === explained,
+      result,
+    );
+  }
   const agentTabId = chromeTabId(opened);
   annShares([AGENT_TAB, ANN_TAB]);
   const withOwn = await listTabs(appTurn);
@@ -697,6 +942,183 @@ try {
   );
   await finishTurn(resultTurn);
   await finishTurn(messagingTurn);
+
+  const waker = await createAgent("Waker", "claude");
+  const claudeEvents = () => readJsonLines<ClaudeEvent>(claudeLog);
+  const tellClaude = async (pid: number, order: ClaudeOrder, event: "ran" | "answer" = "ran") => {
+    const id = randomUUID();
+    appendFileSync(claudeCommands, `${JSON.stringify({ id, pid, ...order })}\n`);
+    const done = await waitFor(`Claude's ${event}`, () =>
+      claudeEvents().find((entry) => entry.id === id && entry.event === event),
+    );
+    return done.text ?? "";
+  };
+  const claudeBrowser = (pid: number, tool: string, args: ClaudeBrowserArguments) =>
+    tellClaude(pid, { call: { name: `openbot_browser.${tool}`, arguments: args } }, "answer");
+  const claudeHeld = async (name: string) =>
+    (
+      await waitFor(`Claude's turn of ${name}`, () =>
+        claudeEvents().find((entry) => entry.event === "user" && entry.text?.includes(`HOLD-${name}`)),
+      )
+    ).pid;
+  const wakerRests = () =>
+    waitFor("Claude's turn to end", () =>
+      agents.listQueue(waker.id).deliveries.every((item) => !["queued", "starting", "running"].includes(item.status)),
+    );
+  const askClaude = async (name: string, session = "") => {
+    await runCauseEffect(
+      agents.sendMessage({ agentId: waker.id, text: `HOLD-${name} read the page` }, ANN, undefined, chromeOf(session)),
+    );
+    return claudeHeld(name);
+  };
+  const endWithWork = async (pid: number, task: string) => {
+    await tellClaude(pid, { start: task });
+    await tellClaude(pid, { finish: true });
+    await wakerRests();
+  };
+  const refusedInWake = async (pid: number, tabId: string, reason: string) => {
+    const before = chromeCommands.length;
+    const answers = [
+      await claudeBrowser(pid, "list_tabs", {}),
+      await claudeBrowser(pid, "open", { url: "https://example.org/", browser: "chrome" }),
+      await claudeBrowser(pid, "snapshot", { tabId }),
+    ];
+    const [listed = "", opened = "", read = ""] = answers;
+    return {
+      passed:
+        saysNothing(listed) && opened.includes(reason) && read.includes(reason) && chromeCommands.length === before,
+      answers,
+    };
+  };
+
+  annShares([ANN_TAB]);
+  annShares([OTHER_TAB], "session-other");
+  const claudePid = await askClaude("wake-panel", "session-ann");
+  await endWithWork(claudePid, "panel-work");
+  await tellClaude(claudePid, { wake: "panel-work" });
+  const wakeList = await claudeBrowser(claudePid, "list_tabs", {});
+  const beforeWakeRead = chromeCommands.length;
+  const wakeRead = await claudeBrowser(claudePid, "snapshot", { tabId: personTabId });
+  check(
+    "a turn after background work of a side panel message gives no tab that the person opened",
+    wakeList.includes("started by itself") &&
+      !seesTabs(wakeList) &&
+      !wakeList.includes(ANN_TAB.url) &&
+      wakeRead.includes("only the Chrome tabs that you opened") &&
+      chromeCommands.length === beforeWakeRead,
+    [wakeList, wakeRead],
+  );
+  const wakeOpened = await claudeBrowser(claudePid, "open", { url: "https://example.org/", browser: "chrome" });
+  const wakeTabId = chromeTabId(wakeOpened);
+  check(
+    "a turn after background work opens a page in the Chrome that sent the request",
+    wakeTabId.endsWith(":8") && openedIn.at(-1) === "session-ann",
+    [wakeOpened, openedIn],
+  );
+  annShares([], "session-other");
+  annShares([AGENT_TAB, ANN_TAB]);
+  await endWithWork(claudePid, "chained-work");
+  await tellClaude(claudePid, { wake: "chained-work" });
+  const chainedList = await claudeBrowser(claudePid, "list_tabs", {});
+  const chainedRead = await claudeBrowser(claudePid, "snapshot", { tabId: wakeTabId });
+  check(
+    "work that such a turn starts continues in the tab that the agent opened",
+    chainedList.includes(wakeTabId) && !seesTabs(chainedList) && chainedRead.includes("Ran snapshot."),
+    [chainedList, chainedRead],
+  );
+  await tellClaude(claudePid, { finish: true });
+
+  await askClaude("wake-app");
+  await endWithWork(claudePid, "app-work");
+  await tellClaude(claudePid, { wake: "app-work" });
+  const appWakeRead = await claudeBrowser(claudePid, "snapshot", { tabId: wakeTabId });
+  check(
+    "a turn after background work of an app message continues in the tab that the agent opened",
+    appWakeRead.includes("Ran snapshot."),
+    appWakeRead,
+  );
+  await tellClaude(claudePid, { finish: true });
+
+  await askClaude("wake-stopped", "session-ann");
+  await endWithWork(claudePid, "stopped-work");
+  annShares([]);
+  await tellClaude(claudePid, { wake: "stopped-work" });
+  const stoppedWake = await refusedInWake(claudePid, personTabId, "Share browser tabs");
+  check("when sharing stops during background work, the next turn reaches no Chrome", stoppedWake.passed, stoppedWake);
+  await tellClaude(claudePid, { finish: true });
+
+  annShares([AGENT_TAB, ANN_TAB]);
+  await askClaude("wake-unknown", "session-ann");
+  await tellClaude(claudePid, { finish: true });
+  await wakerRests();
+  await tellClaude(claudePid, { wake: "work-of-nobody" });
+  const unknownWake = await refusedInWake(claudePid, wakeTabId, "the turn started by itself");
+  check("a turn after background work with no known request reaches no Chrome", unknownWake.passed, unknownWake);
+  await tellClaude(claudePid, { finish: true });
+
+  const wakerTurn = () =>
+    agents.getRuntimeSnapshot().activeTurns.find(({ agentId }) => agentId === waker.id)?.turnId ?? null;
+  const leadsToNoChrome = async (title: string, name: string, reason: string, during: () => Promise<unknown>) => {
+    await askClaude(name, "session-ann");
+    await endWithWork(claudePid, `${name}-first`);
+    await tellClaude(claudePid, { wake: `${name}-first` });
+    await tellClaude(claudePid, { start: `${name}-second` });
+    await during();
+    await wakerRests();
+    await waitFor("the chat to rest", () => wakerTurn() === null);
+    await tellClaude(claudePid, { wake: `${name}-second` });
+    const answer = await refusedInWake(claudePid, wakeTabId, reason);
+    check(title, answer.passed && !answer.answers.some((text) => text.includes(wakeTabId)), answer);
+    await tellClaude(claudePid, { finish: true });
+  };
+  await leadsToNoChrome(
+    "work of a turn that another task with no known request joined reaches no Chrome",
+    "mixed",
+    "the turn started by itself",
+    async () => {
+      await tellClaude(claudePid, { wake: "another-work-of-nobody" });
+      await tellClaude(claudePid, { finish: true });
+    },
+  );
+  await leadsToNoChrome(
+    "work of a turn that another person joined reaches no Chrome",
+    "joined",
+    "messages from more than one person",
+    async () => {
+      const { deliveries } = await runCauseEffect(
+        agents.sendMessage({ agentId: waker.id, text: "HOLD-by-bob also read the footer" }, BOB, undefined, null),
+      );
+      await joinTurn(waker.id, deliveries[0]?.id ?? "", wakerTurn() ?? "");
+      await claudeHeld("by-bob");
+      await tellClaude(claudePid, { finish: true });
+    },
+  );
+  await leadsToNoChrome(
+    "work of a turn that the person stopped reaches no Chrome",
+    "stopped",
+    "the turn started by itself",
+    async () => {
+      await runCauseEffect(agents.interrupt(waker.id, wakerTurn() ?? ""));
+    },
+  );
+
+  const wakeRoutine = agents.createRoutine({
+    agentId: waker.id,
+    name: "Wake",
+    instruction: "HOLD-wake-routine read the page",
+    active: true,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+  });
+  await runCauseEffect(agents.testRoutine({ agentId: waker.id, routineId: wakeRoutine.id }));
+  const routinePid = await claudeHeld("wake-routine");
+  await tellClaude(routinePid, { start: "routine-work" });
+  await tellClaude(routinePid, { finish: true });
+  await wakerRests();
+  await tellClaude(routinePid, { wake: "routine-work" });
+  const routineWake = await refusedInWake(routinePid, wakeTabId, "the turn started by itself");
+  check("a turn after background work of a routine run reaches no Chrome", routineWake.passed, routineWake);
+  await tellClaude(routinePid, { finish: true });
 
   report.passed = report.checks.every((entry) => entry.passed);
 } catch (error) {

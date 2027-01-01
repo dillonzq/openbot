@@ -12,6 +12,7 @@ export const messages = {
   "status.agent.mcpToolApproval": "Gunakan aplikasi {app}: {tool}",
   "status.agent.elicitationMoreOptions":
     "Pilihan lain: {options}. Untuk memilih salah satunya, ketik pilihan itu sebagai jawaban.",
+  "status.agent.choiceLimit": { other: "Pilih maksimal {count}." },
   "status.agent.mcpConsentAllowOnce": "Izinkan sekali",
   "status.agent.mcpConsentAllowOnceDetail": "Izinkan permintaan {name} ini.",
   "status.agent.mcpConsentAllowAlways": "Selalu izinkan",
@@ -20,6 +21,9 @@ export const messages = {
     "Jangan tanya lagi untuk alat ini. Alat {name} lainnya masih dapat bertanya.",
   "status.agent.mcpConsentDecline": "Jangan izinkan",
   "status.agent.mcpConsentDeclineDetail": "Akses tetap diblokir.",
+  "status.agent.appConsentQuestion": "Izinkan {name} menggunakan aplikasi {app}?",
+  "status.agent.appConsentAllowOnceDetail": "Hanya kali ini.",
+  "status.agent.appConsentDeclineDetail": "Ini tidak akan dilakukan.",
   "status.agent.planApprovalHeader": "Persetujuan rencana",
   "status.agent.planApprovalEmpty": "Agen tidak menulis rencana.",
   "status.agent.planApprovalDetail":
@@ -126,6 +130,8 @@ export const messages = {
   "status.agent.creditMediaLateFile": "Filenya adalah {file}",
   "status.agent.creditMediaLateFailed": "Video atau gambar yang Anda minta gagal dibuat. {reason}",
   "status.agent.creditsHoldBalance": "Tindakan ini menggunakan {credits} kredit. Saldo saat ini {balance} kredit.",
+  "status.agent.creditsHoldPaidOnly":
+    "Tindakan ini menggunakan {credits} kredit. Saldo saat ini {balance} kredit. Kredit gratis ({free}) tidak berlaku untuk {model}.",
   "status.agent.creditsHoldAgentsOff": "Agen di server ini tidak dapat menggunakan kredit.",
   "status.agent.screenCapturePermissionNext":
     "Setelah itu, macOS dapat meminta Anda mengizinkan Perekaman Layar untuk OpenBot.",
@@ -188,6 +194,8 @@ export const messages = {
   "status.agent.newAgentFolders": "Buat agen {agent} dan izinkan agen mengubah file di {folders}.",
   "status.agent.feedbackPreparing": "Menyiapkan masukan Anda…",
   "status.agent.feedbackSending": "Mengirim masukan Anda ke tim OpenBot…",
+  "status.agent.workflowCreate": "Buat alur kerja {title} dengan langkah yang tercantum.",
+  "status.agent.workflowChange": "Ubah alur kerja {title} sesuai daftar.",
   "status.agent.workflowDelete":
     "Hapus alur kerja {title} beserta riwayat pelaksanaan dan versinya. Langkah yang masih berjalan akan berhenti.",
   "status.agent.deleteAgents": "Hapus {agents} beserta obrolan dan filenya. Tindakan ini tidak dapat dibatalkan.",
@@ -267,6 +275,7 @@ export const messages = {
   "status.agent.meetJoining": "Bergabung ke Google Meet sebagai {guest}. Gunakan /meet leave untuk membatalkan.",
   "status.agent.meetStepCamera": "Menyiapkan kamera avatar.",
   "status.agent.meetStepOpen": "Membuka rapat.",
+  "status.agent.meetStepComputer": "Mencoba lagi lewat komputer anggota karena Google Meet menolak tamu.",
   "status.agent.meetStepName": "Memasukkan nama tamu {guest}.",
   "status.agent.meetStepRequest": "Meminta akses ke Google Meet sebagai {guest}.",
   "status.agent.meetStepAdmit": "Permintaan bergabung sudah dikirim. Izinkan {guest} masuk di Google Meet.",
@@ -276,6 +285,10 @@ export const messages = {
   "status.agent.meetGap": "Sebagian ucapan gagal ditranskripsikan.",
   "status.agent.meetGuestBlocked":
     "Google Meet tidak mengizinkan {guest} meminta untuk bergabung. Google dapat memblokir tamu yang dianggap otomatis.",
+  "status.agent.meetRefused":
+    "Google Meet menolak tamu tanpa memberikan alasan. Pilih Hubungkan kembali untuk mencoba lagi.",
+  "status.agent.meetRecorded":
+    "Google Meet sedang merekam atau mentranskripsikan panggilan ini, sehingga agen tidak dapat bergabung. Minta penyelenggara menghentikan rekaman atau transkripsi, lalu pilih Hubungkan kembali.",
   "status.agent.meetAdmitTimeout": "Tidak ada yang mengizinkan {guest} masuk dalam 3 menit.",
   "status.agent.meetModel": "Model transkripsi Google Meet — {modelId}",
   "status.agent.meetModelFallback":
@@ -300,6 +313,8 @@ export const messages = {
   "status.agent.meetSwitching": "Beralih ke {target}…",
   "status.agent.meetUpdating": "Saya akan menggunakan koreksi Anda…",
   "status.agent.meetCancelled": "Saya telah membatalkan permintaan itu.",
+  "status.agent.meetMentionNeeded":
+    "Saya sudah menjawab beberapa pesan berturut-turut. Untuk jawaban berikutnya, awali pesan Anda dengan @{name}.",
   "status.agent.meetReviewing": "Membaca catatan rapat…",
   "status.agent.meetThinking": "Saya sedang menyiapkan jawaban untuk pertanyaan Anda…",
   "status.agent.meetSending": "Mengirim balasan ke Meet…",
@@ -376,6 +391,7 @@ export const messages = {
   "status.agent.teammateAnswered": "{name} menjawab pertanyaan ini.",
   "status.agent.uiBlockClosedByMessage": "Ditutup oleh pesan baru",
   "status.agent.emailClosedByMessage": "Email tidak dikirim. Ditutup oleh pesan baru.",
+  "status.agent.emailNotSent": "OpenBot tidak mengirim email ini. {reason}",
   "status.agent.vaultAdded": "Disimpan ke Brankas: {name}",
   "status.agent.vaultUpdated": "Diubah di Brankas: {name}",
   "status.agent.vaultDeleted": "Dihapus dari Brankas: {name}",
@@ -394,6 +410,9 @@ export const messages = {
   "status.agent.health.submit": "Kirim",
   "status.agent.health.shared": "Data kesehatan dibagikan",
   "status.agent.health.saved": "Disimpan ke Apple Health",
+  "status.agent.health.lateDenied": "Tidak diizinkan di Apple Health: {entries}",
+  "status.agent.health.lateFailed": "Tidak disimpan ke Apple Health: {entries}",
+  "status.agent.health.lateTyped": "Saya mengetik jawaban di kartu. Tanyakan kepada saya di obrolan ini.",
   "status.agent.vaultExpiryHint": "MM/YY",
   "status.agent.vaultField.website": "Situs web",
   "status.agent.vaultField.username": "Nama pengguna atau email",
@@ -457,6 +476,12 @@ export const messages = {
   "status.agent.gmailSend.cancel": "Jangan kirim",
   "status.agent.gmailSend.sendAlways": "Kirim dan jangan tanya lagi",
   "status.agent.gmailSend.automaticTitle": "Mengirim email ini",
+  "status.agent.emailSend.signature": "Tanda tangan",
+  "status.agent.emailSend.noSignature": "Tidak ada. Kotak surat ini tidak punya tanda tangan bawaan.",
+  "status.agent.emailSend.signatureUnread": "Tidak ada. OpenBot tidak dapat membaca tanda tangan.",
+  "status.agent.emailSend.original": "Pesan asli",
+  "status.agent.emailSend.originalNewPeople": "Tidak disertakan. Ada penerima yang tidak ada di email asli.",
+  "status.agent.emailSend.originalTooLong": "Tidak disertakan. Ruangnya tidak cukup.",
   "status.agent.importedChatTitle": "Obrolan yang diimpor",
   "status.agent.takeoverLateCompleted":
     "Saya sudah selesai mengambil alih browser di tab {tabId}. Ambil snapshot baru dan lanjutkan.",

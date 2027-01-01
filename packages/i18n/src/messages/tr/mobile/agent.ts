@@ -25,6 +25,7 @@ export const messages = {
   "mobile.agent.appearance.style": "Avatar stili",
   "mobile.agent.appearance.stylePlush": "Peluş",
   "mobile.agent.appearance.styleFlat": "Düz",
+  "mobile.agent.appearance.look": "Görünüm",
   "mobile.agent.appearance.styleHeading": "Stil",
   "mobile.agent.appearance.shape": "Şekil",
   "mobile.agent.appearance.shapeOption": "Şekil {number}",
@@ -81,6 +82,10 @@ export const messages = {
     one: "{count} adet dosya",
     other: "{count} adet dosya",
   },
+  "mobile.agent.files.fileCountMore": {
+    one: "{count}+ adet dosya",
+    other: "{count}+ adet dosya",
+  },
   "mobile.agent.files.messageCount": {
     one: "{count} adet mesaj",
     other: "{count} adet mesaj",
@@ -103,7 +108,6 @@ export const messages = {
   "mobile.agent.photo.openFailed": "Bu fotoğraf açılamıyor. Yeniden deneyin.",
   "mobile.agent.photo.change": "Başka fotoğraf seç",
   "mobile.agent.photo.add": "Fotoğraf seç",
-  "mobile.agent.photo.remove": "Fotoğrafı sil",
   "mobile.agent.usage.oneYear": "Bir yıl",
   "mobile.agent.usage.custom": "Özel",
   "mobile.agent.usage.days": {
@@ -272,6 +276,16 @@ export const messages = {
   "mobile.agent.webhook.giveConfirm": "Ver",
   "mobile.agent.webhook.giveFailed": "İmzalama gizli anahtarı ajana verilemedi. Tekrar deneyin.",
   "mobile.agent.webhook.given": "{name} yeni imzalama gizli anahtarını aldı.",
+  "mobile.agent.webhook.verifyNotion": "Notion webhook doğrula",
+  "mobile.agent.webhook.notionWaiting":
+    "Notion bekleniyor… Yukarıdaki uç noktayla Notion içinde webhook aboneliğini oluşturun.",
+  "mobile.agent.webhook.notionReady":
+    "Doğrulamak için bu belirteci Notion’a yapıştırın. OpenBot bunu imzalama sırrı olarak kaydetti.",
+  "mobile.agent.webhook.notionToken": "Notion doğrulama belirteci",
+  "mobile.agent.webhook.copyNotionToken": "Doğrulama belirtecini kopyala",
+  "mobile.agent.webhook.notionFailed": "Notion doğrulaması başlatılamadı.",
+  "mobile.agent.webhook.notionExpired": "Doğrulama zaman aşımına uğradı. Notion’ı beklemek için tekrar başlatın.",
+  "mobile.agent.webhook.notionCancel": "Doğrulamayı iptal et",
   "mobile.agent.webhook.activity": "Etkinlik",
   "mobile.agent.webhook.activityFailed": "Etkinlik yüklenemedi. Tekrar deneyin.",
   "mobile.agent.webhook.activity.ignored": "Yok sayıldı",
@@ -375,7 +389,10 @@ export const messages = {
   "mobile.agent.advanced.title": "Gelişmiş",
   "mobile.agent.runtime.unavailable": "Mevcut değil",
   "mobile.agent.runtime.updateToUse": "{name} kullanmak için OpenBot'u güncelleyin",
-  "mobile.agent.runtime.hostDefault": "Ana makine varsayılanı",
+  "mobile.agent.runtime.hostDefault": "Sunucu varsayılanı",
+  "mobile.agent.runtime.useHostDefault": "Sunucu varsayılanını kullan",
+  "mobile.agent.runtime.hostDefaultUnknown":
+    "Sunucunun varsayılanını burada görmek için sunucudaki OpenBot'u güncelleyin.",
   "mobile.agent.runtime.provider": "Sağlayıcı",
   "mobile.agent.runtime.customProvider": "Kendi ayarım",
   "mobile.agent.runtime.account": "Hesap",
@@ -436,6 +453,12 @@ export const messages = {
   "mobile.agent.host.automation": "Yerel betikler",
   "mobile.agent.host.automationFooter":
     "Ana makinedeki betiklerin mesaj göndermesine, rutinleri çalıştırmasına, soruları yanıtlamasına ve onay isteklerini kabul etmesine veya reddetmesine izin verin",
+  "mobile.agent.host.automationOff": "Kapalı",
+  "mobile.agent.host.automationView": "Salt okunur",
+  "mobile.agent.host.automationFull": "Tam",
+  "mobile.agent.host.automationFooterOff": "Yerel komut dosyaları bu ajanı göremez veya kontrol edemez.",
+  "mobile.agent.host.automationFooterView":
+    "Yerel komut dosyaları bu ajanın adını, avatarını ve durumunu okuyabilir. Mesaj gönderemez, rutin çalıştıramaz veya onay veremez.",
   "mobile.agent.host.failed": "Bu ayar değiştirilemedi.",
   "mobile.agent.host.unsupported": "Bu ana makine bu ayarları uzak bir cihazdan değiştiremez.",
   "mobile.agent.backupModels.title": "Yedek modeller",
@@ -493,6 +516,14 @@ export const messages = {
   "mobile.agent.taskLimit.default": "Varsayılan ({count})",
   "mobile.agent.taskLimit.oneTurn":
     "{provider} aynı anda tek tur çalıştırır. Bu ajanın mesaj dizileri birbirini bekler.",
+  "mobile.agent.browserComputer.label": "Bilgisayarım üzerinden gezin",
+  "mobile.agent.browserComputer.memberLabel": "Bir üyenin bilgisayarı üzerinden gezin",
+  "mobile.agent.browserComputer.online": "{computer} çevrim içi. Bu sunucudaki tüm ajanlar onun üzerinden gezinir.",
+  "mobile.agent.browserComputer.offline":
+    "{computer} çevrim dışı. Yeniden çevrim içi olana kadar ajanlar web'de sunucudan gezinir.",
+  "mobile.agent.browserComputer.desktopOnly":
+    "Ajanlar web'de sunucudan gezinir. Bunun yerine bilgisayarınızı kullanmak için bu ayarı OpenBot masaüstü uygulamasında açın.",
+  "mobile.agent.browserComputer.failed": "Tarayıcı bağlantısı değiştirilemedi.",
   "mobile.agent.browserProfile.label": "Tarayıcı profili",
   "mobile.agent.browserProfile.shared": "Ortak",
   "mobile.agent.browserProfile.own": "Yalnızca bu ajan",
@@ -733,7 +764,7 @@ export const messages = {
   "mobile.agent.add.create": "Ajanı oluştur",
   "mobile.agent.add.creating": "Oluşturma sürüyor…",
   "mobile.agent.form.name": "İsim",
-  "mobile.agent.add.namePlaceholder": "Ajanınıza bir ad verin",
+  "mobile.agent.add.namePlaceholder": "Seyahat planlayıcı",
   "mobile.agent.add.descriptionLabel": "Bu ajan ne konuda yardım etmeli?",
   "mobile.agent.add.descriptionPlaceholder":
     "Gezi planlasın, seçenekleri karşılaştırsın veya günlük işlerde yardım etsin.",
@@ -889,6 +920,12 @@ export const messages = {
   "mobile.agent.fastMode.confirmBody":
     "Claude daha hızlı yanıt verir, ancak her token daha pahalıdır. Claude aboneliğinde hızlı mod, planınızda kullanım kalsa bile her zaman kullanım kredisi harcar.",
   "mobile.agent.fastMode.confirm": "Aç",
+  "mobile.agent.daybreak.title": "Daybreak",
+  "mobile.agent.daybreak.footer":
+    "Bu hesap için desteklenen modellerde OpenAI Daybreak kullanır. Değişiklik sonraki turdan itibaren geçerli olur.",
+  "mobile.agent.daybreak.standard": "Standart",
+  "mobile.agent.daybreak.daybreakBlue": "Daybreak Blue",
+  "mobile.agent.daybreak.daybreakRed": "Daybreak Red",
   "mobile.agent.compact.title": "Bağlamı sıkıştır",
   "mobile.agent.compact.compacting": "Sıkıştırma başlatılıyor…",
   "mobile.agent.compact.footer": "Sağlayıcı bu sohbetin bağlamını kısaltır. Mesajlar kalır.",

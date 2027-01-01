@@ -25,6 +25,7 @@ export const messages = {
   "mobile.agent.appearance.style": "Estilo do avatar",
   "mobile.agent.appearance.stylePlush": "Pelúcia",
   "mobile.agent.appearance.styleFlat": "Plano",
+  "mobile.agent.appearance.look": "Aparência",
   "mobile.agent.appearance.styleHeading": "Estilo",
   "mobile.agent.appearance.shape": "Forma",
   "mobile.agent.appearance.shapeOption": "Forma {number}",
@@ -81,6 +82,10 @@ export const messages = {
     one: "{count} arquivo",
     other: "{count} arquivos",
   },
+  "mobile.agent.files.fileCountMore": {
+    one: "{count}+ arquivo",
+    other: "{count}+ arquivos",
+  },
   "mobile.agent.files.messageCount": {
     one: "{count} mensagem",
     other: "{count} mensagens",
@@ -104,7 +109,6 @@ export const messages = {
   "mobile.agent.photo.openFailed": "Não foi possível abrir esta foto. Tente de novo.",
   "mobile.agent.photo.change": "Trocar foto",
   "mobile.agent.photo.add": "Incluir foto",
-  "mobile.agent.photo.remove": "Apagar foto",
   "mobile.agent.usage.oneYear": "Um ano",
   "mobile.agent.usage.custom": "Datas",
   "mobile.agent.usage.days": {
@@ -273,6 +277,16 @@ export const messages = {
   "mobile.agent.webhook.giveConfirm": "Dar segredo",
   "mobile.agent.webhook.giveFailed": "Não foi possível dar o segredo de assinatura ao agente. Tente de novo.",
   "mobile.agent.webhook.given": "{name} tem o novo segredo de assinatura.",
+  "mobile.agent.webhook.verifyNotion": "Verificar webhook do Notion",
+  "mobile.agent.webhook.notionWaiting":
+    "Aguardando o Notion… Crie a assinatura de webhook no Notion com o endpoint acima.",
+  "mobile.agent.webhook.notionReady":
+    "Cole este token no Notion para verificar. O OpenBot o salvou como segredo de assinatura.",
+  "mobile.agent.webhook.notionToken": "Token de verificação do Notion",
+  "mobile.agent.webhook.copyNotionToken": "Copiar token de verificação",
+  "mobile.agent.webhook.notionFailed": "Não foi possível iniciar a verificação do Notion.",
+  "mobile.agent.webhook.notionExpired": "A verificação expirou. Inicie novamente para aguardar o Notion.",
+  "mobile.agent.webhook.notionCancel": "Cancelar verificação",
   "mobile.agent.webhook.activity": "Atividade",
   "mobile.agent.webhook.activityFailed": "Não foi possível carregar a atividade. Tente de novo.",
   "mobile.agent.webhook.activity.ignored": "Ignorada",
@@ -376,7 +390,9 @@ export const messages = {
   "mobile.agent.advanced.title": "Avançado",
   "mobile.agent.runtime.unavailable": "Não disponível",
   "mobile.agent.runtime.updateToUse": "Atualize o OpenBot para usar {name}",
-  "mobile.agent.runtime.hostDefault": "Padrão do anfitrião",
+  "mobile.agent.runtime.hostDefault": "Padrão do servidor",
+  "mobile.agent.runtime.useHostDefault": "Usar o padrão do servidor",
+  "mobile.agent.runtime.hostDefaultUnknown": "Atualize o OpenBot no servidor para ver o padrão dele aqui.",
   "mobile.agent.runtime.provider": "Provedor",
   "mobile.agent.runtime.customProvider": "Customizado",
   "mobile.agent.runtime.account": "Conta",
@@ -441,6 +457,12 @@ export const messages = {
   "mobile.agent.host.automation": "Scripts locais",
   "mobile.agent.host.automationFooter":
     "Permitir que scripts no computador anfitrião enviem mensagens, executem rotinas, respondam a perguntas e aceitem ou recusem pedidos de aprovação",
+  "mobile.agent.host.automationOff": "Desligado",
+  "mobile.agent.host.automationView": "Somente ver",
+  "mobile.agent.host.automationFull": "Completo",
+  "mobile.agent.host.automationFooterOff": "Scripts locais não podem ver nem controlar este agente.",
+  "mobile.agent.host.automationFooterView":
+    "Scripts locais podem ler o nome, o avatar e o status deste agente. Não podem enviar mensagens, executar rotinas nem aceitar aprovações.",
   "mobile.agent.host.failed": "Não foi possível alterar esta configuração.",
   "mobile.agent.host.unsupported":
     "Este computador anfitrião não pode alterar estas configurações a partir de um dispositivo remoto.",
@@ -500,6 +522,14 @@ export const messages = {
   "mobile.agent.taskLimit.default": "Padrão ({count})",
   "mobile.agent.taskLimit.oneTurn":
     "{provider} executa um turno por vez. Os tópicos deste agente esperam uns pelos outros.",
+  "mobile.agent.browserComputer.label": "Navegar pelo meu computador",
+  "mobile.agent.browserComputer.memberLabel": "Navegar pelo computador de um membro",
+  "mobile.agent.browserComputer.online": "{computer} está online. Todos os agentes deste servidor navegam por ele.",
+  "mobile.agent.browserComputer.offline":
+    "{computer} está offline. Os agentes navegam a partir do servidor até ele ficar online de novo.",
+  "mobile.agent.browserComputer.desktopOnly":
+    "Os agentes navegam a partir do servidor. Para usar seu computador, ative esta opção no app OpenBot para desktop.",
+  "mobile.agent.browserComputer.failed": "Falha ao alterar a conexão do navegador.",
   "mobile.agent.browserProfile.label": "Perfil do navegador",
   "mobile.agent.browserProfile.shared": "Compartilhado",
   "mobile.agent.browserProfile.own": "Só este agente",
@@ -740,7 +770,7 @@ export const messages = {
   "mobile.agent.add.create": "Criar o agente",
   "mobile.agent.add.creating": "Criando o agente…",
   "mobile.agent.form.name": "Nome",
-  "mobile.agent.add.namePlaceholder": "Escolha um nome para o agente",
+  "mobile.agent.add.namePlaceholder": "Planejador de viagens",
   "mobile.agent.add.descriptionLabel": "Com o que este agente deve ajudar?",
   "mobile.agent.add.descriptionPlaceholder":
     "Planejar viagens, comparar alternativas ou ajudar nas tarefas do dia a dia.",
@@ -900,6 +930,12 @@ export const messages = {
   "mobile.agent.fastMode.confirmBody":
     "O Claude responde mais rápido, mas cada token custa mais. Com uma assinatura do Claude, o modo rápido sempre usa créditos de uso, mesmo quando o seu plano ainda tem uso disponível.",
   "mobile.agent.fastMode.confirm": "Ativar",
+  "mobile.agent.daybreak.title": "Daybreak",
+  "mobile.agent.daybreak.footer":
+    "Usa o OpenAI Daybreak nos modelos compatíveis desta conta. A alteração vale a partir do próximo turno.",
+  "mobile.agent.daybreak.standard": "Padrão",
+  "mobile.agent.daybreak.daybreakBlue": "Daybreak Blue",
+  "mobile.agent.daybreak.daybreakRed": "Daybreak Red",
   "mobile.agent.compact.title": "Compactar contexto",
   "mobile.agent.compact.compacting": "Iniciando a compactação…",
   "mobile.agent.compact.footer": "O provedor encurta o contexto deste chat. As mensagens continuam.",

@@ -6,6 +6,12 @@ export const messages = {
   "status.agent.followUpsFailedReason": "Kontrola GitHub ostatniego commitu nie powiodła się.",
   "status.agent.followUpsMeetingReason": "Uczestnicy: {people}",
   "status.agent.mcpToolApproval": "Użyj aplikacji {app}: {tool}",
+  "status.agent.choiceLimit": {
+    one: "Wybierz tylko {count}.",
+    few: "Wybierz maksymalnie {count}.",
+    many: "Wybierz maksymalnie {count}.",
+    other: "Wybierz maksymalnie {count}.",
+  },
   "status.agent.mcpConsentAllowOnce": "Zezwól raz",
   "status.agent.mcpConsentAllowOnceDetail": "Zezwól na to żądanie {name}.",
   "status.agent.mcpConsentAllowAlways": "Zawsze zezwalaj",
@@ -14,6 +20,9 @@ export const messages = {
     "Nie pytaj więcej o to narzędzie. Inne narzędzia {name} mogą nadal pytać.",
   "status.agent.mcpConsentDecline": "Nie zezwalaj",
   "status.agent.mcpConsentDeclineDetail": "Dostęp pozostaje zablokowany.",
+  "status.agent.appConsentQuestion": "Czy {name} może użyć aplikacji {app}?",
+  "status.agent.appConsentAllowOnceDetail": "Tylko tym razem.",
+  "status.agent.appConsentDeclineDetail": "To się nie wydarzy.",
   "status.agent.claudeWriteOutside":
     "Zapis {path} poza obszarem roboczym agenta, folderem współdzielonym i folderami tymczasowymi.",
   "status.agent.contextCleared": "Kontekst wyczyszczony. Tutaj zaczyna się nowy czat.",
@@ -112,6 +121,8 @@ export const messages = {
   "status.agent.creditMediaChannel":
     "Wynik pojawi się na kanale {channel} i każdy członek tego serwera, który czyta kanał, może go zobaczyć.",
   "status.agent.creditsHoldBalance": "Zużyje to {credits} kredytów, a saldo wynosi {balance} kredytów.",
+  "status.agent.creditsHoldPaidOnly":
+    "Zużyje to {credits} kredytów, a saldo wynosi {balance} kredytów. Darmowe kredyty ({free}) nie obejmują modelu {model}.",
   "status.agent.creditsHoldAgentsOff": "Agenci na tym serwerze nie mogą używać kredytów.",
   "status.agent.screenCapturePermissionNext":
     "Potem macOS może poprosić cię o zezwolenie OpenBot na nagrywanie ekranu.",
@@ -174,6 +185,8 @@ export const messages = {
   "status.agent.newAgentFolders": "Utwórz agenta {agent} i pozwól mu zmieniać pliki w {folders}.",
   "status.agent.feedbackPreparing": "Przygotowywanie zgłoszenia…",
   "status.agent.feedbackSending": "Wysyłanie opinii do zespołu OpenBot…",
+  "status.agent.workflowCreate": "Utwórz przepływ pracy {title} z podanymi krokami.",
+  "status.agent.workflowChange": "Zmień przepływ pracy {title} zgodnie z listą.",
   "status.agent.workflowDelete":
     "Usuń przepływ pracy {title} razem z jego uruchomieniami i wersjami. Jego otwarte kroki zostaną zatrzymane.",
   "status.agent.deleteAgents": "Usuń {agents} razem z ich czatami i plikami. Tej operacji nie można cofnąć.",
@@ -214,8 +227,13 @@ export const messages = {
     "Wyszukiwanie w sieci nie zostało ukończone. Poproś mnie ponownie. Jeśli znów się nie uda, sprawdź ChatGPT w Ustawienia serwera → Dostawcy.",
   "status.agent.meetStepCamera": "Przygotowywanie kamery awatara.",
   "status.agent.meetStepOpen": "Otwieranie spotkania.",
+  "status.agent.meetStepComputer": "Kolejna próba przez komputer członka, ponieważ Google Meet odrzucił gościa.",
   "status.agent.meetStepName": "Wpisywanie nazwy gościa {guest}.",
   "status.agent.meetStepRequest": "Wysyłanie prośby o dostęp do Google Meet jako {guest}.",
+  "status.agent.meetRefused":
+    "Google Meet odrzucił gościa i nie podał powodu. Wybierz „Reconnect”, aby spróbować ponownie.",
+  "status.agent.meetRecorded":
+    "Google Meet nagrywa lub transkrybuje tę rozmowę, więc agent nie może dołączyć. Poproś gospodarza o zatrzymanie nagrywania lub transkrypcji, a potem wybierz „Reconnect”.",
   "status.agent.meetNotStarted": "Rozmowa Google Meet się nie rozpoczęła. Spróbuj ponownie za kilka minut.",
   "status.agent.meetStoppedAt": "Połączenie z Google Meet zatrzymało się na tym etapie: {detail}",
   "status.agent.meetStoppedWaiting":
@@ -289,6 +307,7 @@ export const messages = {
   "status.agent.teammateAnswered": "Na to pytanie odpowiada {name}.",
   "status.agent.uiBlockClosedByMessage": "Zamknięto po nowej wiadomości",
   "status.agent.emailClosedByMessage": "E-mail nie został wysłany. Zamknięto po nowej wiadomości.",
+  "status.agent.emailNotSent": "OpenBot nie wysłał tego e-maila. {reason}",
   "status.agent.vaultPasswordNotSaved": "Nie zapisano hasła w Sejfie: {name}",
   "status.agent.apiKeyScope.label": "Zapisz dla",
   "status.agent.apiKeyScope.vault": "Wszyscy agenci (Sejf)",
@@ -303,6 +322,9 @@ export const messages = {
   "status.agent.health.submit": "Wyślij",
   "status.agent.health.shared": "Dane zdrowotne udostępnione",
   "status.agent.health.saved": "Zapisano w aplikacji Zdrowie",
+  "status.agent.health.lateDenied": "Brak zgody w aplikacji Zdrowie: {entries}",
+  "status.agent.health.lateFailed": "Nie zapisano w aplikacji Zdrowie: {entries}",
+  "status.agent.health.lateTyped": "Odpowiedź jest wpisana na karcie. Zapytaj mnie o nią w tym czacie.",
   "status.agent.nextStepContinues": "Agent zatrzymał się przed następnym krokiem. Kontynuuje ({current} z {limit}).",
   "status.agent.planContinues": "Plan ma otwarte kroki. Agent kontynuuje ({current} z {limit}).",
   "status.agent.planStopped": "Agent zatrzymał się z otwartymi krokami w planie. Wyślij wiadomość, aby kontynuować.",
@@ -351,6 +373,12 @@ export const messages = {
   "status.agent.gmailSend.cancel": "Nie wysyłaj",
   "status.agent.gmailSend.sendAlways": "Wyślij i nie pytaj więcej",
   "status.agent.gmailSend.automaticTitle": "Wysyłanie tego e-maila",
+  "status.agent.emailSend.signature": "Podpis",
+  "status.agent.emailSend.noSignature": "Brak. Ta skrzynka nie ma domyślnego podpisu.",
+  "status.agent.emailSend.signatureUnread": "Brak. OpenBot nie mógł odczytać podpisów.",
+  "status.agent.emailSend.original": "Oryginalna wiadomość",
+  "status.agent.emailSend.originalNewPeople": "Nie dołączono. Jednego z odbiorców nie ma w oryginalnym e-mailu.",
+  "status.agent.emailSend.originalTooLong": "Nie dołączono. Brakuje na nią miejsca.",
   "status.agent.questionLateSkipped": "Pomijam to pytanie.",
   "status.agent.channelAssignedTo": "Przypisano do: {name}.",
   "status.agent.channelContinuedWith": "{name} kontynuuje istniejącą pracę.",

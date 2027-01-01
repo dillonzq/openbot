@@ -58,6 +58,8 @@ export const messages = {
     many: "{count} nieudanych",
     other: "{count} nieudanego",
   },
+  "chat.steps.appsFailed": "Błąd: {names}",
+  "chat.steps.chatGptApp": "Aplikacja ChatGPT",
   "chat.steps.memory": "Wspomnienia: {changes}",
   "chat.steps.memorySaved": {
     one: "{count} zapisane",
@@ -154,6 +156,7 @@ export const messages = {
   "chat.trace.toolCalls": "Wywołania narzędzi",
   "chat.trace.errors": "Błędy",
   "chat.trace.slowest": "Najwolniejszy",
+  "chat.trace.unknownDuration": "Nieznany czas trwania",
   "chat.trace.legend": "Rodzaje kroków",
   "chat.trace.replay": "Odtwórz ponownie",
   "chat.trace.pauseReplay": "Wstrzymaj odtwarzanie",

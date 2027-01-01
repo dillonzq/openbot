@@ -7,8 +7,9 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import type { Effect } from "effect";
+import type { Deferred, Effect } from "effect";
 import { hasZeroRealtimeLimit } from "./agent/realtime-limit";
+import type { CodexLeftOutTools } from "./codex-mcp-tools";
 import type { McpToolArguments } from "./mcp-probe";
 import type { RelayedMcpToolOutcome } from "./mcp-stdio-relay";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder, RpcError } from "./protocol";
@@ -90,8 +91,21 @@ export interface UnfinishedBackgroundWork {
   readonly note: string;
 }
 
+export interface ScriptOutput {
+  readonly turnId: string;
+  readonly runsOnlyCommands: boolean;
+  text: string | null;
+  state: "completed" | "failed" | "running";
+  picture: boolean;
+}
+
+export const LOCAL_MODEL_COMPACTION_TIMEOUT_MS = 30 * 60_000;
+
 export interface AgentClient {
   readonly provider: AgentProvider;
+  readonly onRunner?: boolean;
+  readonly commandPlatform?: NodeJS.Platform;
+  readonly runnerId?: string | undefined;
   readonly cliVersion?: string;
   readonly contextCompaction?: "events" | "request" | "native" | "handoff" | "unsupported";
   readonly compactsOnDemand?: boolean;
@@ -99,6 +113,7 @@ export interface AgentClient {
   promptCacheTtlMs?(externalThreadId: string): number | null;
   contextWindow?(externalThreadId: string): number | null;
   autoCompactTokenLimit?(externalThreadId: string): number | null | undefined;
+  audioTrimLimit?(externalThreadId: string): number | null | undefined;
   servesLocalModel?(externalThreadId: string): boolean;
   modelResponseSignal?(externalThreadId: string): ModelResponseSignal | undefined;
   readsOnlyText?(externalThreadId: string): Effect.Effect<boolean>;
@@ -107,6 +122,11 @@ export interface AgentClient {
   readonly provisionalAnswers?: boolean;
   readonly turnContext?: boolean;
   readonly userInputNote?: boolean;
+  accountPlan?(): string | null;
+  pictureToolNeedsPaidPlan?(): boolean;
+  lateModelsWaitMs?(): number;
+  savedModelsRefresh?(): Effect.Effect<boolean> | null;
+  scriptOutputs?(externalThreadId: string, turnIds: ReadonlySet<string>): Effect.Effect<readonly ScriptOutput[]>;
   readonly modelAddressVariable?: string;
   commandProxyVariables?(codexConfig: DynamicRecord | null): Readonly<Record<string, string>>;
   readonly running: boolean;
@@ -128,6 +148,7 @@ export interface AgentClient {
   readonly structuredOutput?: boolean;
   readonly mcpToolCallLimitMs?: (externalThreadId: string) => number | undefined;
   readonly canReleaseProcess?: () => boolean;
+  readonly outgrewProcess?: () => boolean;
   readonly handOverCutAnswers?: () => void;
   readonly runsBackgroundWork?: () => boolean;
   readonly backgroundWorkThreads?: () => readonly string[];
@@ -150,6 +171,7 @@ export interface AgentClient {
     requested: boolean,
   ): Effect.Effect<AppliedCompaction | null, ProviderClientOperationError>;
   holdsPreparedCompaction?(externalThreadId: string): boolean;
+  prepareStart?(): Effect.Effect<void>;
   start(): void;
   stop(): Effect.Effect<void, ProviderClientOperationError>;
   markTurnsStoppedForShutdown?(): void;
@@ -157,11 +179,13 @@ export interface AgentClient {
   forgetBackgroundStop?(externalThreadId: string): void;
   refreshAppTools?(externalThreadId: string): Effect.Effect<void>;
   connectMcpServers?(externalThreadId: string): Effect.Effect<void>;
+  endToolWaitWith?(agentId: string, threadId: string | null, ended: Deferred.Deferred<void>): () => void;
   callRelayedMcpTool?(
     externalThreadId: string,
     config: McpServerConfig,
     tool: string,
     args: McpToolArguments,
+    startedAt?: number,
   ): Effect.Effect<RelayedMcpToolOutcome | null>;
   relaysMcpServer?(externalThreadId: string, config: McpServerConfig): boolean;
   holdsBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
@@ -188,6 +212,8 @@ export interface AgentClient {
   releaseExtraIdleThreads?(): Effect.Effect<void, ProviderClientOperationError>;
   reloadMcpServers?(): Effect.Effect<void>;
   threadMcpTools?(externalThreadId: string, serverKey: string): Effect.Effect<ThreadMcpTools>;
+  leftOutMcpTools?(externalThreadId: string, serverKey: string): Effect.Effect<CodexLeftOutTools | null>;
+  mcpStartError?(externalThreadId: string, serverKey: string): string | null;
   releaseFolderProcesses?(folder: string): Effect.Effect<boolean | null>;
   startsWorkspaceSandbox?(): Effect.Effect<boolean>;
   releaseQuietBackgroundThreads?(options?: QuietBackgroundRelease): Effect.Effect<void, ProviderClientOperationError>;
@@ -259,6 +285,8 @@ export class MuseSessionInUseError extends Error {
 export class ProviderSessionOpenTimedOutError extends Error {}
 
 export class ProviderSavedSessionOpenTimedOutError extends Error {}
+
+export class ProviderToolsNotLoadedError extends Error {}
 
 export class RetryableSessionSetupError extends RequestError {
   constructor(

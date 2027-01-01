@@ -1,12 +1,14 @@
 import { ownChannelTurns, type RespondToPromptInput } from "@openbot/contracts/ipc";
 import * as Crypto from "expo-crypto";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Typography } from "heroui-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DRAFT_THREAD_ID, MAIN_THREAD_ID } from "@/features/chat/components/chat-thread-menu";
 import { ChatView, keptTurnIds, NO_TURN_IDS, turnIdsOf } from "@/features/chat/components/chat-view";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
 import { useQuestionPrompt } from "@/features/chat/components/use-question-prompt";
-import { progressUpdateIds, projectChannelMessages } from "@/features/chat/model/chat-messages";
+import { channelProgressUpdateIds, keptIdSet, projectChannelMessages } from "@/features/chat/model/chat-messages";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
 import { channelTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { useProgressUpdates } from "@/features/chat/model/use-progress-updates";
@@ -27,6 +29,9 @@ import { questionPromptMessageId } from "@/features/workspace/model/thread-waits
 import { useText } from "@/shared/lib/text";
 import { ChannelStoppedTaskCards } from "../components/channel-stopped-task-cards";
 import { useChannelTaskCommand } from "../components/use-channel-task-command";
+import { useChannelThreadActions } from "../components/use-channel-thread-actions";
+import { useChannelThreadMenu } from "../components/use-channel-thread-menu";
+import { useThreadParentId } from "../components/use-channel-threads";
 import { useChannelWaitSummary, useChannelWaits } from "../components/use-channel-waits";
 import { useChannel } from "../components/use-channels";
 import { withoutReplacedNoteCopies } from "../model/channel-notes";
@@ -38,18 +43,60 @@ import {
 } from "../model/channel-task-actions";
 import { firstUnreadChannelMessageId } from "../model/channel-unread";
 
+const MESSAGE_SEARCH_PAGES = 40;
+const MESSAGE_SEARCH_WAIT_MS = 5_000;
+
 export function ChannelChatScreen() {
-  const { channelId, serverId, questionAgentId } = useLocalSearchParams<{
+  const { channelId, serverId, questionAgentId, messageId, focusAt } = useLocalSearchParams<{
     channelId: string;
     serverId: string;
     questionAgentId?: string;
+    messageId?: string;
+    focusAt?: string;
   }>();
+  const parentId = useThreadParentId(serverId, channelId);
+  if (parentId)
+    return (
+      <Redirect
+        href={{
+          pathname: "/channel-thread/[threadId]",
+          params: {
+            threadId: channelId,
+            channelId: parentId,
+            serverId,
+            ...(questionAgentId ? { questionAgentId } : {}),
+            ...(messageId ? { messageId } : {}),
+            ...(focusAt ? { focusAt } : {}),
+          },
+        }}
+      />
+    );
   return (
     <ChannelChat
-      key={`${serverId}:${channelId}`}
+      key={`${serverId}:${channelId}:${focusAt ?? ""}`}
       channelId={channelId}
       serverId={serverId}
       questionAgentId={questionAgentId || null}
+      messageId={messageId || null}
+    />
+  );
+}
+
+export function ChannelThreadScreen() {
+  const { threadId, serverId, questionAgentId, messageId, focusAt } = useLocalSearchParams<{
+    threadId: string;
+    serverId: string;
+    questionAgentId?: string;
+    messageId?: string;
+    focusAt?: string;
+  }>();
+  return (
+    <ChannelChat
+      key={`${serverId}:${threadId}:${focusAt ?? ""}`}
+      channelId={threadId}
+      serverId={serverId}
+      questionAgentId={questionAgentId || null}
+      messageId={messageId || null}
     />
   );
 }
@@ -58,10 +105,12 @@ function ChannelChat({
   channelId,
   serverId,
   questionAgentId,
+  messageId,
 }: {
   channelId: string;
   serverId: string;
   questionAgentId: string | null;
+  messageId: string | null;
 }) {
   const { t, sourceText } = useText();
   const leaveChat = useLeaveChat();
@@ -71,6 +120,26 @@ function ChannelChat({
   const page = state.page;
   const summary = state.summary;
   const channel = summary ?? page?.channel;
+  const { parent, thread, draft } = state;
+  const parentId = parent?.id ?? channelId;
+  const threadMenu = useChannelThreadMenu({
+    store: state.store,
+    serverId,
+    channelId: parentId,
+    activeId: draft ? DRAFT_THREAD_ID : parent ? channelId : MAIN_THREAD_ID,
+    closed: Boolean((parent ?? channel)?.archived),
+  });
+  const threadCommands = useChannelThreadActions(serverId, leaveChat);
+  const threadActions = useMemo(
+    () =>
+      thread && !parent?.archived
+        ? {
+            actions: threadCommands.menu(thread),
+            onPressAction: (id: string) => threadCommands.run(thread, id),
+          }
+        : undefined,
+    [thread, parent?.archived, threadCommands],
+  );
   const online = server?.state === "online";
   const archived = Boolean(channel?.archived);
   const serverAgents = useMemo(() => agents.filter((agent) => agent.serverId === serverId), [agents, serverId]);
@@ -277,14 +346,10 @@ function ChannelChat({
     return lastTurnIds.current;
   }, [page?.messages]);
   const turnLines = useTurnStepLinesOf(serverId, turnIds);
-  const bubbleIds = useMemo(() => {
-    const authors = new Map(shownEntries.map((entry) => [entry.message.id, entry.author.id]));
-    return progressUpdateIds(
-      shownEntries.map((entry) => entry.message),
-      progressUpdates,
-      (message) => authors.get(message.id),
-    );
-  }, [shownEntries, progressUpdates]);
+  const bubbleIds = useMemo(
+    () => channelProgressUpdateIds(shownEntries, progressUpdates),
+    [shownEntries, progressUpdates],
+  );
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const turnSummaries = useMemo(() => {
     const latestTurns = new Map<string, string>();
@@ -333,16 +398,47 @@ function ChannelChat({
           : firstUnreadChannelMessageId(page.messages, summary.unreadCount, server?.membershipId ?? null),
     });
   const unreadLineMessageId = unreadLine?.messageId ?? null;
+  const lastUnreadLineIds = useRef<ReadonlySet<string> | null>(null);
   const unreadLineMessageIds = useMemo(() => {
     const entries = page?.messages ?? [];
     const start = unreadLineMessageId ? entries.findIndex((entry) => entry.id === unreadLineMessageId) : -1;
-    return start < 0 ? null : new Set(entries.slice(start).map((entry) => entry.id));
+    lastUnreadLineIds.current =
+      start < 0
+        ? null
+        : keptIdSet(
+            lastUnreadLineIds.current,
+            entries.slice(start).map((entry) => entry.id),
+          );
+    return lastUnreadLineIds.current;
   }, [unreadLineMessageId, page?.messages]);
   const [opening, setOpening] = useState<"pending" | "done">("pending");
   const placeOpening = useCallback(() => setOpening("done"), []);
   const opensAtUnread = opening === "pending" && online && (readsPage || unreadLineMessageIds !== null);
   const [olderLoading, setOlderLoading] = useState(false);
   const [olderError, setOlderError] = useState(false);
+  const [soughtMessageId, setSoughtMessageId] = useState(messageId);
+  const searchedPages = useRef(0);
+  const soughtMessageFound = Boolean(
+    soughtMessageId && page?.messages.some((message) => message.id === soughtMessageId),
+  );
+  const seeksMessage = online && soughtMessageId !== null && !soughtMessageFound;
+  const pageLoaded = Boolean(page);
+  const searchCursor = page?.olderCursor ?? null;
+  useEffect(() => {
+    if (!seeksMessage || !pageLoaded) return;
+    if (searchCursor === null || searchedPages.current >= MESSAGE_SEARCH_PAGES) {
+      setSoughtMessageId(null);
+      return;
+    }
+    searchedPages.current += 1;
+    const timer = setTimeout(() => setSoughtMessageId(null), MESSAGE_SEARCH_WAIT_MS);
+    void store.older(serverId, channelId).catch(() => setSoughtMessageId(null));
+    return () => clearTimeout(timer);
+  }, [seeksMessage, pageLoaded, searchCursor, store, serverId, channelId]);
+  const placeSought = useCallback(() => {
+    setSoughtMessageId(null);
+    setOpening("done");
+  }, []);
   const readThrough = useRef(0);
   const throughSequence = page?.throughSequence ?? 0;
   const markRead = useCallback(() => {
@@ -415,24 +511,39 @@ function ChannelChat({
     () => ({ messages: page?.messages ?? [], tasks: page?.tasks ?? [], leadAgentId: channel?.leadAgentId ?? null }),
     [page?.messages, page?.tasks, channel?.leadAgentId],
   );
-  const name = channel?.name ?? t("mobile.channel.chat.fallbackName");
+  const name = (parent ?? channel)?.name ?? t("mobile.channel.chat.fallbackName");
   const target = useMemo(
     () => ({
       kind: "channel" as const,
       id: channelId,
+      parentId,
       serverId,
       name,
       members,
       icon: channel?.icon,
       imageUrl: channel?.imageUrl,
     }),
-    [channelId, serverId, name, members, channel?.icon, channel?.imageUrl],
+    [channelId, parentId, serverId, name, members, channel?.icon, channel?.imageUrl],
   );
   const pullOn = useChatPullPreference((state) => state.enabled);
   const openInfo = useCallback(
-    () => router.push({ pathname: "/channel-info/[channelId]", params: { channelId, serverId } }),
-    [channelId, serverId],
+    () => router.push({ pathname: "/channel-info/[channelId]", params: { channelId: parentId, serverId } }),
+    [parentId, serverId],
   );
+  const accessory = useMemo(
+    () =>
+      draft ? (
+        <Typography.Paragraph type="body-xs" align="center" className="px-6 pb-3 text-text-secondary">
+          {t("mobile.channel.threads.draftNote", { name })}
+        </Typography.Paragraph>
+      ) : (
+        stoppedTaskCards
+      ),
+    [draft, name, stoppedTaskCards, t],
+  );
+  const archivedNotice = archived
+    ? t(thread && !parent?.archived ? "mobile.channel.threads.archivedNotice" : "mobile.channel.chat.deletedNotice")
+    : null;
   return (
     <ChatView
       target={target}
@@ -440,13 +551,13 @@ function ChannelChat({
       mentionAgents={members}
       projectedMessages={shownMessages}
       referenceMessages={messages}
-      ready={Boolean(page)}
-      historyLoadFailed={Boolean(state.error) || (!state.loading && !channel)}
+      ready={Boolean(page) && !seeksMessage}
+      historyLoadFailed={(!draft && Boolean(state.error)) || (!state.loading && !channel)}
       canSend={canSend}
       readOnly={archived}
       deleteMessage={messageDelete.deleteMessage}
       deletesAnyMessage={messageDelete.deletesAny}
-      notice={archived ? t("mobile.channel.chat.deletedNotice") : null}
+      notice={archivedNotice}
       statusNotes={statusNotes}
       statusSummary={statusSummary}
       activities={activities}
@@ -459,14 +570,16 @@ function ChannelChat({
       channelThreadIds={threadIds}
       unreadLineMessageIds={unreadLineMessageIds}
       focusMessageId={
-        opensAtQuestion
-          ? (questionMessageId ?? waitingQuestionId)
-          : opensAtUnread && unreadLineMessageIds
-            ? unreadLineMessageId
-            : null
+        soughtMessageFound
+          ? soughtMessageId
+          : opensAtQuestion
+            ? (questionMessageId ?? waitingQuestionId)
+            : opensAtUnread && unreadLineMessageIds
+              ? unreadLineMessageId
+              : null
       }
-      focusUnread={!opensAtQuestion}
-      onFocusPlaced={placeOpening}
+      focusUnread={!soughtMessageFound && !opensAtQuestion}
+      onFocusPlaced={soughtMessageFound ? placeSought : placeOpening}
       readBoundary={throughSequence ? String(throughSequence) : null}
       markRead={markRead}
       fetchHistory={fetchHistory}
@@ -477,7 +590,11 @@ function ChannelChat({
       olderError={olderError}
       loadOlder={loadOlder}
       needsAction={channelTasksNeedingAction(page?.tasks ?? [], state.canRetryTasks).length > 0}
-      activityAccessory={stoppedTaskCards}
+      activityAccessory={accessory}
+      threadMenu={threadMenu}
+      threadActions={threadActions}
+      threadTitle={parent ? channel?.name : undefined}
+      starter={!draft}
       channelLeadAgentId={channel?.leadAgentId ?? null}
       channelTurnSummaries={turnSummaries}
       onLeave={leaveChat}

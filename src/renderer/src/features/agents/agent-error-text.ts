@@ -3,12 +3,14 @@ import {
   type AgentTasksSnapshot,
   agentProviderName,
   isAgentProvider,
+  type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { matchingSourceKeys } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { currentText } from "@openbot/ui/text";
 import { userErrorKeepsDetails } from "@openbot/user-errors";
+import { serverCanAdminister } from "../servers/server-capabilities";
 
 const COMPACTION_RETRY_NOTICE_KEY = "error.backend.contextCompactionRetrying";
 
@@ -64,7 +66,10 @@ export function isCompactionRefusal(message: string): boolean {
   return matchingSourceKeys(message.trim()).some((sourceKey) => COMPACTION_REFUSAL_KEYS.has(sourceKey));
 }
 
-const ERRORS_KEPT_THROUGH_NEXT_TURN: ReadonlySet<string> = new Set(["pending_runtime_switch_failed"]);
+const ERRORS_KEPT_THROUGH_NEXT_TURN: ReadonlySet<string> = new Set([
+  "pending_runtime_switch_failed",
+  "codex_tool_host_missing",
+]);
 
 function isRetryNotice(message: string): boolean {
   return matchingSourceKeys(message.trim()).some((sourceKey) => RETRY_NOTICE_KEYS.has(sourceKey));
@@ -242,9 +247,22 @@ function withoutBanner<T>(banners: Record<string, T>, key: string): Record<strin
 const ERROR_DESCRIPTION_LIMIT = 300;
 const ERROR_DETAILS_LIMIT = 2_000;
 const ERROR_TOAST_DEDUPE_MS = 30_000;
+const ERROR_TOAST_CACHE_LIMIT = 200;
 const lastErrorToastAt = new Map<string, number>();
 
-export function remoteAgentError(message: string): string {
+function canSetMaxOutput(server: ServerSummary | undefined): boolean {
+  return (
+    serverCanAdminister(server, "custom-provider-edit-v1") &&
+    serverCanAdminister(server, "custom-provider-model-settings-v1")
+  );
+}
+
+export function desktopAgentError(message: string, server: ServerSummary | undefined): string {
+  return server ? agentErrorForServer(message, server) : message;
+}
+
+export function agentErrorForServer(message: string, server: ServerSummary | undefined): string {
+  if (canSetMaxOutput(server)) return message;
   const keys = matchingSourceKeys(message.trim());
   if (keys.includes("error.provider.opencodeOutputLimitEndpoint"))
     return sourceText("error.provider.opencodeOutputLimit");
@@ -278,7 +296,17 @@ export function providerErrorTitle(code: string): string {
 
 export function claimErrorToast(text: string): boolean {
   const now = Date.now();
+  for (const [key, timestamp] of lastErrorToastAt) {
+    if (timestamp + ERROR_TOAST_DEDUPE_MS < now) lastErrorToastAt.delete(key);
+    else break;
+  }
   if ((lastErrorToastAt.get(text) ?? 0) + ERROR_TOAST_DEDUPE_MS >= now) return false;
+  lastErrorToastAt.delete(text);
   lastErrorToastAt.set(text, now);
+  while (lastErrorToastAt.size > ERROR_TOAST_CACHE_LIMIT) {
+    const oldest = lastErrorToastAt.keys().next().value;
+    if (oldest === undefined) break;
+    lastErrorToastAt.delete(oldest);
+  }
   return true;
 }

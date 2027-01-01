@@ -28,6 +28,7 @@ import {
 import { addPromptAnsweringAgents } from "@openbot/contracts/team-protocol/prompt-answered-by-v1";
 import { addPromptCloseReasons } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import { addPromptQuestionDetails } from "@openbot/contracts/team-protocol/prompt-detail-v1";
+import { addPromptTeammateMarks } from "@openbot/contracts/team-protocol/prompt-teammate-asked-v1";
 import { supportsQueueWelcome, withQueueEventWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import { addReplySteps } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import {
@@ -302,6 +303,7 @@ class TeamClientBridge extends Context.Service<
     connect(...args: Parameters<TeamWebRtcBridge["connect"]>): Effect.Effect<void, RemoteWorkflowError>;
     moveSignal(...args: Parameters<TeamWebRtcBridge["moveSignal"]>): Effect.Effect<void, RemoteWorkflowError>;
     disconnect(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
+    confirmSignIn(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
     readLink(hostId: string): Effect.Effect<TeamWebRtcLinkReading | null, RemoteWorkflowError>;
   }
 >()("openbot/main/TeamClientBridge") {}
@@ -341,6 +343,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       resolve: (value: TeamProtocolV2Json) => void;
       reject: (error: Error) => void;
       timer: ReturnType<typeof setTimeout>;
+      startedAt: number;
       profile: RemoteRequestProfile | null;
     }
   >();
@@ -377,6 +380,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         connect: (...args) => options.bridge.connect(...args),
         moveSignal: (...args) => options.bridge.moveSignal(...args),
         disconnect: (hostId) => options.bridge.disconnect(hostId),
+        confirmSignIn: (hostId) => options.bridge.confirmSignIn(hostId),
         readLink: (hostId) => options.bridge.readLink(hostId),
       }),
     );
@@ -916,13 +920,13 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         );
         if (!isDynamicRecord(envelope) || !isNumber(envelope.status) || !Object.hasOwn(envelope, "body")) {
           return yield* new RemoteWorkflowError({
-            cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid response."),
+            cause: new TeamWebRtcAnswerInvalid(502, "protocol_error", "The host returned an invalid response."),
           });
         }
         const wire = conditionalWire(conditional, envelope.status, envelope.body ?? null, envelope.revision);
         if (!wire) {
           return yield* new RemoteWorkflowError({
-            cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid response."),
+            cause: new TeamWebRtcAnswerInvalid(502, "protocol_error", "The host returned an invalid response."),
           });
         }
         const fileRecord = isDynamicRecord(envelope.file) ? envelope.file : null;
@@ -931,7 +935,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           Effect.mapError(
             () =>
               new RemoteWorkflowError({
-                cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid file."),
+                cause: new TeamWebRtcAnswerInvalid(502, "protocol_error", "The host returned an invalid file."),
               }),
           ),
         );
@@ -961,7 +965,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
               Effect.mapError(
                 () =>
                   new RemoteWorkflowError({
-                    cause: new TeamWebRtcRequestError(
+                    cause: new TeamWebRtcAnswerInvalid(
                       502,
                       "protocol_error",
                       "The host returned an invalid response body.",
@@ -974,6 +978,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
           addPromptQuestionDetails(body, wire.body);
           addPromptCloseReasons(body, wire.body);
           addPromptAnsweringAgents(body, wire.body);
+          addPromptTeammateMarks(body, wire.body);
           addRecipientThreads(body, wire.body);
           addUiBlockAdminActions(body, wire.body);
           addUiBlockArchiveThreads(body, wire.body);
@@ -1081,6 +1086,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         resolve,
         reject,
         profile,
+        startedAt: Date.now(),
         timer: startRemoteRequestDeadline(
           timeoutMs,
           () => this.#lastAnswerAt.get(hostId) ?? 0,
@@ -1242,6 +1248,11 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
 
   hasActiveTransfers(): boolean {
     return this.#files.hasActiveTransfers();
+  }
+
+  hasRequestRunningFor(milliseconds: number): boolean {
+    const startedBefore = Date.now() - milliseconds;
+    return [...this.#pending.values()].some((request) => request.startedAt <= startedBefore);
   }
 
   #inMemorySession(hostId: string): ActiveHost | RetainedSession | undefined {
@@ -1924,16 +1935,26 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.catch(() => Effect.void));
       return;
     }
-    const authentication = active.authentication;
     if (!binding) {
       this.#failProtocol(hostId, "The WebRTC channel binding is unavailable.");
       return;
     }
-    if (!authentication || authentication.started) return;
+    const authentication = active.authentication;
+    if (!authentication || active.connected) return;
+    if (authentication.started) {
+      if (authentication.binding?.localFingerprint === binding.localFingerprint) return;
+      authentication.clientNonce = yield* remoteDecode(() => randomBytes(32).toString("base64url"));
+      authentication.completed = false;
+      authentication.hostNonce = null;
+      authentication.inline = false;
+      authentication.earlyEvents = [];
+      authentication.earlyEventCharacters = 0;
+    }
     authentication.started = true;
     authentication.binding = binding;
     const ticketRefresh = active.ticketRefresh;
     if (ticketRefresh) yield* Deferred.await(ticketRefresh);
+    if (authentication.binding !== binding) return;
     const transcript = teamProtocolV2AuthenticationTranscript({
       hostId,
       sessionId: active.sessionId,
@@ -1987,6 +2008,9 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     active.connecting = null;
     active.capabilityListAcknowledged = acknowledgedCapabilities;
     this.#mark(hostId, "auth");
+    void Effect.runPromise(
+      this.#owned(TeamClientBridge.use((bridge) => bridge.confirmSignIn(hostId)).pipe(Effect.ignore)),
+    ).catch(() => undefined);
     this.#sendEventAck(hostId);
     this.emit("connected", hostId, initialSyncAccepted);
   }
@@ -2226,6 +2250,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
             addPromptQuestionDetails(decoded.event, frame.payload);
             addPromptCloseReasons(decoded.event, frame.payload);
             addPromptAnsweringAgents(decoded.event, frame.payload);
+            addPromptTeammateMarks(decoded.event, frame.payload);
             addRecipientThreads(decoded.event, frame.payload);
             addUiBlockAdminActions(decoded.event, frame.payload);
             addUiBlockArchiveThreads(decoded.event, frame.payload);
@@ -2323,6 +2348,8 @@ export class TeamWebRtcRequestError extends Schema.TaggedError<TeamWebRtcRequest
     super({ status, code, message });
   }
 }
+
+export class TeamWebRtcAnswerInvalid extends TeamWebRtcRequestError {}
 
 class TeamWebRtcConnectError extends Schema.TaggedError<TeamWebRtcConnectError>()("TeamWebRtcConnectError", {
   code: Schema.String,

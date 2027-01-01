@@ -152,6 +152,13 @@ export class CustomEndpoints {
     return (configRevision ?? this.#committedRevision) >= releasedAt;
   }
 
+  clientAwaitsReload(modelId: string, provider: AgentProvider, configRevision: number): boolean {
+    return (
+      !this.servesClient(modelId, provider, configRevision) &&
+      this.#hooks.endpointHarness(modelId.slice(0, modelId.indexOf("/"))) !== null
+    );
+  }
+
   #releasedAt(modelId: string, provider: AgentProvider): number | null {
     if (!isCustomProviderHarness(provider)) return null;
     const separator = modelId.indexOf("/");
@@ -498,6 +505,12 @@ export class CustomEndpoints {
 
   #missingModel(agent: AgentSummary, provider: AgentProvider, models: readonly AgentModelOption[]): boolean {
     if (agent.provider !== provider) return false;
+    const accountId = agent.providerAccountId ?? "";
+    if (
+      this.#providers.accountWaitsForSavedList(accountId) &&
+      !this.#hooks.offersNoMoreTo({ provider, accountId, model: agent.model }, agent.id)
+    )
+      return false;
     const listed = this.#agentModels(provider, agent, models);
     if (listed === null || listed.some(({ id }) => id === agent.model)) return false;
     return this.#pendingMove(agent) === null;
@@ -596,9 +609,9 @@ export class CustomEndpoints {
       .list()
       .filter((agent) => (!agentIds || agentIds.has(agent.id)) && this.#missingModel(agent, provider, models));
     for (const agent of candidates) {
-      const offered = models.filter((model) => this.#offered(provider, agent, model));
+      const offered = models.filter((model) => model.listing !== "kept" && this.#offered(provider, agent, model));
       const providerFallback = offered.find((model) => model.id === defaultProviderModel(provider)) ?? offered[0];
-      const listed = this.#agentModels(provider, agent, models) ?? offered;
+      const listed = this.#agentModels(provider, agent, models)?.filter((model) => model.listing !== "kept") ?? offered;
       const variant = provider === "acp" ? null : effortVariant(listed, agent.model);
       const family = provider === "acp" || variant ? null : newestOfFamily(listed, agent.model);
       const nearest =
@@ -610,9 +623,9 @@ export class CustomEndpoints {
       const backup = nearest || provider === "acp" ? null : this.#hooks.removedModelBackup(agent);
       const fallback = nearest ?? (provider === "acp" ? undefined : providerFallback);
       const keptEffort =
-        family && family.reasoningEffortConfigurable !== false
-          ? ([effortInModelId(agent.model), agent.reasoningEffort].find(
-              (effort) => effort !== null && family.supportedReasoningEfforts.includes(effort),
+        fallback && fallback.reasoningEffortConfigurable !== false
+          ? ([family ? effortInModelId(agent.model) : null, agent.reasoningEffort].find(
+              (effort) => effort !== null && fallback.supportedReasoningEfforts.includes(effort),
             ) ?? null)
           : null;
       const moves = [
@@ -641,6 +654,7 @@ export class CustomEndpoints {
               cause: MODEL_REMOVED_RETURN_CAUSE,
               ...(agent.fastMode ? { fastMode: true } : {}),
               ...(agent.fastMode && agent.ultrafast ? { ultrafast: true } : {}),
+              ...(agent.cyberAccessProgram ? { cyberAccessProgram: agent.cyberAccessProgram } : {}),
             }
           : null;
       const apply = (move: UpdateAgentInput) =>

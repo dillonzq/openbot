@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chmod, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -74,6 +75,9 @@ const { OpenBotMcpServer } = await import("../src/main/openbot-mcp-server");
 const { mcpServerConfig } = await import("./mcp-e2e-support");
 const { actionFixture, mcpTables } = await import("./openbot-mcp-actions-e2e");
 
+const ORGANIZATION = "00000000-0000-4000-8000-000000047176";
+const ACCOUNT = "00000000-0000-4000-9000-000000047176";
+const SAVED_LIST = `${ORGANIZATION}-${createHash("sha256").update(ACCOUNT).digest("hex").slice(0, 12)}-cc.json`;
 const FAKE_CLAUDE = `#!${process.execPath}
 const fs = require("node:fs");
 const { join } = require("node:path");
@@ -124,6 +128,18 @@ const option = (name) => { const index = args.indexOf(name); return index < 0 ? 
 const sessionId = option("--resume") ?? option("--session-id") ?? randomUUID();
 const models = [{ value: ${JSON.stringify(MODEL)}, resolvedModel: ${JSON.stringify(MODEL)}, displayName: "Claude", description: "" }];
 const served = () => readJson(${JSON.stringify(servedFile)});
+const savedListPath = join(folder, "cache", "model-catalog", ${JSON.stringify(SAVED_LIST)});
+const savedList = readJson(savedListPath);
+let refreshStarted = false;
+const refreshSavedList = () => {
+  const refresh = served().refresh;
+  if (refreshStarted || !refresh || !savedList.models || savedList.staleAt > Date.now()) return;
+  refreshStarted = true;
+  setTimeout(() => {
+    fs.writeFileSync(savedListPath + ".next", JSON.stringify({ staleAt: Date.now() + 3600000, models: folder === ${JSON.stringify(claudeHome)} ? refresh.models : refresh.added }));
+    fs.renameSync(savedListPath + ".next", savedListPath);
+  }, folder === ${JSON.stringify(claudeHome)} ? refresh.afterMs : refresh.addedAfterMs);
+};
 let model = option("--model") ?? args.find((arg) => arg.startsWith("--model="))?.slice("--model=".length) ?? null;
 let buffer = "";
 let afterToolCall = () => {};
@@ -142,9 +158,10 @@ process.stdin.on("data", (chunk) => {
       afterToolCall();
     } else if (message.type === "control_request") {
       if (message.request?.subtype === "set_model") model = message.request.model ?? model;
-      write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { models, commands: [], agents: [], ...served().answer, ...served().answers?.[VERSION]?.[folder === ${JSON.stringify(claudeHome)} ? "own" : "added"] } } });
+      write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { models, commands: [], agents: [], ...served().answer, ...served().answers?.[VERSION]?.[folder === ${JSON.stringify(claudeHome)} ? "own" : "added"], ...(savedList.models ? { models: savedList.models } : {}) } } });
+      refreshSavedList();
     } else if (message.type === "user") {
-      fs.appendFileSync(${JSON.stringify(startLog)}, JSON.stringify({ text: JSON.stringify(message.message), key: key === undefined ? "absent" : key === ${JSON.stringify(KEY)} ? "saved" : "other", model, process: process.pid }) + NL);
+      fs.appendFileSync(${JSON.stringify(startLog)}, JSON.stringify({ text: JSON.stringify(message.message), key: key === undefined ? "absent" : key === ${JSON.stringify(KEY)} ? "saved" : "other", model, account: folder === ${JSON.stringify(claudeHome)} ? "own" : "added", process: process.pid }) + NL);
       const answer = () => {
       const missing = served().refused === model ? "There's an issue with the selected model (" + model + "). It may not exist or you may not have access to it." : null;
       const local = JSON.stringify(message.message).includes("LOCAL-COMMAND");
@@ -184,6 +201,7 @@ interface TurnLog {
   readonly text: string;
   readonly key: "absent" | "saved" | "other";
   readonly model: string | null;
+  readonly account: "own" | "added";
   readonly process: number;
 }
 
@@ -253,7 +271,7 @@ async function callKeyRoute(
         token: "",
         sessionId: "",
         sessionExpiresAt: "",
-        fromChrome: false,
+        fromChrome: null,
         sentMessage: () => {},
         agentLevel: notUsed,
         json: reply,
@@ -520,6 +538,41 @@ async function endedPlan() {
       back,
     );
   } finally {
+    await service.close();
+  }
+}
+
+async function localCommandKeepsSignInNotice() {
+  writeSignIn("rt-local-command");
+  let service = await openService("local-command", null);
+  try {
+    await runCauseEffect(service.agents.initialize());
+    const agent = await service.create("Local", "LOCAL-FIRST");
+    const signInNotices = async () =>
+      (await runCauseEffect(service.agents.readConversation(agent))).messages.filter(({ itemType }) =>
+        itemType?.startsWith(SIGN_IN_FAILURE_ITEM_TYPE_PREFIX),
+      ).length;
+    writeFileSync(refusalFile, "Failed to authenticate. API Error: 401 OAuth access token is invalid.");
+    const refused = await service.send(agent, "LOCAL-REFUSED");
+    await runCauseEffect(service.agents.cancelQueuedMessage(agent, refused.deliveryId));
+    await service.close();
+    service = await openService("local-command", null);
+    await runCauseEffect(service.agents.initialize());
+    const local = await service.send(agent, "LOCAL-COMMAND");
+    const noticesAfterCommand = await signInNotices();
+    await rm(refusalFile);
+    const works = await service.send(agent, "LOCAL-WORKS");
+    const noticesAfterWork = await signInNotices();
+    pass(
+      "After a restart, a command that Claude Code answers itself keeps the sign-in notice, and an answer removes it",
+      local.status === "completed" &&
+        noticesAfterCommand === 1 &&
+        works.status === "completed" &&
+        noticesAfterWork === 0,
+      { local, noticesAfterCommand, works, noticesAfterWork },
+    );
+  } finally {
+    await rm(refusalFile, { force: true });
     await service.close();
   }
 }
@@ -829,6 +882,10 @@ async function refusedPlan() {
   try {
     await runCauseEffect(service.agents.initialize());
     const agent = await service.create("Refused", "REFUSED-FIRST");
+    const signInNotices = async () =>
+      (await runCauseEffect(service.agents.readConversation(agent))).messages.filter(({ itemType }) =>
+        itemType?.startsWith(SIGN_IN_FAILURE_ITEM_TYPE_PREFIX),
+      ).length;
     pass("Before a refusal, the default account is connected", ownRow(service).state === "connected", ownRow(service));
 
     writeFileSync(refusalFile, TOKEN_REFUSED);
@@ -879,6 +936,7 @@ async function refusedPlan() {
       local.status === "completed" && showsRefusal(service, EXPIRED),
       { local, row: ownRow(service) },
     );
+    const noticesWhileRefused = await signInNotices();
     await rm(refusalFile);
     const works = await service.send(agent, "REFUSED-WORKS");
     pass(
@@ -886,11 +944,18 @@ async function refusedPlan() {
       works.status === "completed" && ownRow(service).state === "connected",
       { works, row: ownRow(service) },
     );
+    const noticesAfterWork = await signInNotices();
+    pass(
+      "The chat keeps its sign-in notices while Claude refuses the sign-in, and loses them after a turn that works",
+      noticesWhileRefused > 0 && noticesAfterWork === 0,
+      { noticesWhileRefused, noticesAfterWork },
+    );
 
     writeFileSync(refusalFile, TOKEN_REFUSED);
     const waitsBefore = service.signInWaits.length;
     const beforeLogin = await service.send(agent, "REFUSED-LOGIN");
     assert.ok(showsRefusal(service, EXPIRED));
+    const noticesBeforeLogin = await signInNotices();
     await restart(service);
     pass(
       "A refused sign-in keeps its wait open, also after a restart of Claude Code",
@@ -918,6 +983,12 @@ async function refusedPlan() {
       "After the sign-in, the message that waited runs one time",
       beforeLogin.status === "waiting" && turnsWith("REFUSED-LOGIN").length === beforeLogin.turns.length + 1,
       { beforeLogin, turns: turnsWith("REFUSED-LOGIN") },
+    );
+    const noticesAfterLogin = await signInNotices();
+    pass(
+      "A new refusal shows one new sign-in notice, and the answer after the sign-in removes it",
+      noticesBeforeLogin === 1 && noticesAfterLogin === 0,
+      { noticesBeforeLogin, noticesAfterLogin },
     );
 
     writeFileSync(refusalFile, TOKEN_REFUSED);
@@ -1232,52 +1303,55 @@ async function listsModels(label: string, service: Service, expected: readonly s
   pass(label, claudeModels(service).join() === wanted, claudeModels(service));
 }
 
-async function opusOnProPlan() {
-  writeSignIn("rt-pro");
-  serve(PRO_ACCOUNT, [SONNET, OLDER_SONNET, HAIKU]);
-  let service = await openService("pro-plan", null);
+async function opusOnPlan(plan: "Pro" | "Max" | "Ultra") {
+  const account = { ...FIRST_PARTY_ACCOUNT, subscriptionType: `Claude ${plan}` };
+  const mark = plan.toUpperCase();
+  const profile = `${plan.toLowerCase()}-plan`;
+  writeSignIn(`rt-${profile}`);
+  serve(account, [SONNET, OLDER_SONNET, HAIKU]);
+  let service = await openService(profile, null);
   try {
     await runCauseEffect(service.agents.initialize());
-    await listsModels("A Pro plan with no Opus in Claude's list still offers Opus", service, [
+    await listsModels(`A ${plan} plan with no Opus in Claude's list still offers Opus`, service, [
       SONNET,
       OLDER_SONNET,
       HAIKU,
       OPUS,
       OLDER_OPUS,
     ]);
-    const agentId = await service.create("Opus", "PRO-OPUS-FIRST", OPUS);
-    const other = await service.create("Older", "PRO-OLDER-FIRST", OLDER_OPUS);
-    const turns = [turnsWith("PRO-OPUS-FIRST"), turnsWith("PRO-OLDER-FIRST")].map((own) =>
+    const agentId = await service.create("Opus", `${mark}-OPUS-FIRST`, OPUS);
+    const other = await service.create("Older", `${mark}-OLDER-FIRST`, OLDER_OPUS);
+    const turns = [turnsWith(`${mark}-OPUS-FIRST`), turnsWith(`${mark}-OLDER-FIRST`)].map((own) =>
       own.map((turn) => turn.model),
     );
-    pass("An agent on an offered Opus runs on it", turns.flat().join() === [OPUS, OLDER_OPUS].join(), turns);
+    pass(`${plan}: an agent on an offered Opus runs on it`, turns.flat().join() === [OPUS, OLDER_OPUS].join(), turns);
 
     await service.close();
-    service = await openService("pro-plan", null);
+    service = await openService(profile, null);
     await runCauseEffect(service.agents.initialize());
     await runCauseEffect(service.agents.restartProvider("claude"));
-    const afterRestart = await service.send(agentId, "PRO-OPUS-RESTART");
+    const afterRestart = await service.send(agentId, `${mark}-OPUS-RESTART`);
     const saved = () => [agentId, other].map((id) => service.store.get(id)?.model);
     pass(
-      "The agents stay on Opus after a restart",
+      `${plan}: the agents stay on Opus after a restart`,
       afterRestart.turns.map((turn) => turn.model).join() === OPUS && saved().join() === [OPUS, OLDER_OPUS].join(),
       { turns: afterRestart.turns, saved: saved() },
     );
 
-    serve(PRO_ACCOUNT, [SONNET, OLDER_SONNET, HAIKU], OPUS);
+    serve(account, [SONNET, OLDER_SONNET, HAIKU], OPUS);
     const refusals = [
-      await service.send(agentId, "PRO-OPUS-REFUSED-ONE"),
-      await service.send(agentId, "PRO-OPUS-REFUSED-TWO"),
-      await service.send(agentId, "PRO-OPUS-REFUSED-THREE"),
+      await service.send(agentId, `${mark}-OPUS-REFUSED-ONE`),
+      await service.send(agentId, `${mark}-OPUS-REFUSED-TWO`),
+      await service.send(agentId, `${mark}-OPUS-REFUSED-THREE`),
     ];
     pass(
-      "When Claude refuses Opus, the message shows the reason and the agent does not go to another model",
+      `${plan}: when Claude refuses Opus, the message shows the reason and the agent does not go to another model`,
       refusals.every(({ status }) => status === "failed") &&
         refusals.some(({ error }) => error?.includes("may not have access")) &&
         saved().join() === [OPUS, OLDER_OPUS].join(),
       { refusals, saved: saved() },
     );
-    serve(PRO_ACCOUNT, [SONNET, OLDER_SONNET, HAIKU]);
+    serve(account, [SONNET, OLDER_SONNET, HAIKU]);
   } finally {
     await service.close();
     await rm(servedFile, { force: true });
@@ -1288,7 +1362,12 @@ async function plansWithTheirOwnList() {
   writeSignIn("rt-own-list");
   const settingsFile = join(claudeHome, "settings.json");
   const cases: { name: string; account: ServedAccount; ids: string[]; settings?: object; address?: string }[] = [
-    { name: "a Max plan", account: { ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Max" }, ids: [SONNET, HAIKU] },
+    { name: "a Team plan", account: { ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Team" }, ids: [SONNET, HAIKU] },
+    {
+      name: "an Enterprise plan",
+      account: { ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Enterprise" },
+      ids: [SONNET, HAIKU],
+    },
     { name: "an account with no plan", account: FIRST_PARTY_ACCOUNT, ids: [SONNET, HAIKU] },
     { name: "Bedrock", account: { ...PRO_ACCOUNT, apiProvider: "bedrock" }, ids: [SONNET, HAIKU] },
     { name: "a Pro plan whose list has an Opus model", account: PRO_ACCOUNT, ids: [SONNET, OLDER_OPUS] },
@@ -1431,6 +1510,96 @@ async function addedAccountModels() {
     await rowBecomes("The timed read shows an account that has only older models", OLDER_OPUS);
     const { model } = service.store.get(agentId) ?? {};
     pass("A timed read without the model of an agent does not move the agent", model === OPUS, model);
+    const missing = () => service.account(added)?.missingModels?.toSorted().join();
+    pass(
+      "The account names the provider's models that it does not list",
+      missing() === [OPUS, SONNET].toSorted().join(),
+      {
+        account: service.account(added)?.missingModels,
+        tool: rowOf()?.missingModels,
+      },
+    );
+    const refused = (chosen: string) =>
+      choose(chosen).then(
+        () => false,
+        (error) => String(error).includes(chosen),
+      );
+    pass("The account refuses a new choice of a model that it does not list", await refused(SONNET), "accepted");
+    await choose(OPUS);
+    const kept = service.store.get(agentId);
+    pass("The agent can keep its model", kept?.model === OPUS && kept.providerAccountId === added, kept?.model);
+    const ownId = await service.create("Own", "ADDED-OWN", SONNET);
+    await runCauseEffect(service.agents.updateAgent({ agentId: ownId, providerAccountId: added }));
+    const moved = service.store.get(ownId);
+    pass(
+      "A move of only the account gives the agent a model that the account lists",
+      moved?.providerAccountId === added && older.includes(moved.model),
+      moved?.model,
+    );
+    const start = (model: string) =>
+      runCauseEffect(
+        service.agents.startTask({ agentId, text: "ADDED-THREAD", model: { provider: "claude", model } }),
+      ).then(
+        () => "accepted",
+        (error) => String(error),
+      );
+    const thread = await start(SONNET);
+    pass(
+      "A thread on the account refuses a model that it does not list",
+      thread.includes(sourceText("error.agent.modelUnavailable")),
+      thread,
+    );
+    const ownThread = await start(OPUS);
+    pass("A thread can use the model that the agent has already", ownThread === "accepted", ownThread);
+    await runCauseEffect(service.agents.setProviderAccountPool("claude", true, [DEFAULT_PROVIDER_ACCOUNT_ID]));
+    const { model: beforePool } = service.store.get(ownId) ?? {};
+    const pooled = await runCauseEffect(
+      service.agents.updateAgent({ agentId: ownId, provider: "claude", model: SONNET }),
+    ).then(
+      () => "accepted",
+      (error) => String(error),
+    );
+    pass(
+      "A pool in which no account lists the model refuses it",
+      pooled.includes(SONNET) && service.store.get(ownId)?.model === beforePool,
+      pooled,
+    );
+    await runCauseEffect(service.agents.setProviderAccountPool("claude", false, []));
+    const releasedSave = (input: { model?: string; providerAccountId?: string }) =>
+      runCauseEffect(service.agents.updateAgent({ agentId: ownId, ...input }, undefined, false));
+    await releasedSave({ model: SONNET });
+    await releasedSave({ providerAccountId: DEFAULT_PROVIDER_ACCOUNT_ID });
+    const saved = service.store.get(ownId);
+    pass(
+      "A released phone can save a model of the first account and then the account",
+      saved?.model === SONNET &&
+        (saved.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === DEFAULT_PROVIDER_ACCOUNT_ID,
+      saved,
+    );
+    const spentId = await service.create("Spent", "ADDED-SPENT-FIRST", OPUS);
+    const servedLists = readFileSync(servedFile, "utf8");
+    writeFileSync(servedFile, JSON.stringify({ ...JSON.parse(servedLists), refusalError: "rate_limit" }));
+    writeFileSync(refusalFile, "You've hit your session limit · resets 5pm (UTC)");
+    await runCauseEffect(service.agents.sendMessage({ agentId: spentId, text: "ADDED-SPENT" }));
+    const spent = () =>
+      service.agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === spentId) === true;
+    await waitFor("the first account to reach its limit", spent);
+    await rm(refusalFile, { force: true });
+    writeFileSync(servedFile, servedLists);
+    await runCauseEffect(service.agents.updateAgent({ agentId: ownId, providerAccountId: added }));
+    await runCauseEffect(service.agents.setProviderAccountPool("claude", true, []));
+    const waiting = await runCauseEffect(
+      service.agents.updateAgent({ agentId: ownId, provider: "claude", model: OPUS }),
+    ).then(
+      ({ model, providerAccountId }) => `${model} on ${providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}`,
+      (error) => String(error),
+    );
+    pass(
+      "A pool gives a model of the first account to that account also at its usage limit",
+      waiting === `${OPUS} on ${DEFAULT_PROVIDER_ACCOUNT_ID}`,
+      waiting,
+    );
+    await runCauseEffect(service.agents.setProviderAccountPool("claude", false, []));
 
     const newestLists = { [newestVersion]: { own: newer, added: newer } };
     serveAccounts(newestLists, newestVersion);
@@ -1444,6 +1613,92 @@ async function addedAccountModels() {
     process.env.OPENBOT_CLAUDE_PATH = executable;
     await service.close();
     await rm(servedFile, { force: true });
+  }
+}
+
+async function threadModelOnPoolAccount() {
+  const newer = [OPUS, HAIKU];
+  const cases = [
+    { name: "pool-signed-out", state: "is signed out", own: newer, signsOut: true },
+    { name: "pool-older-list", state: "does not list the model", own: [OLDER_OPUS, HAIKU], signsOut: false },
+  ];
+  for (const { name, state, own, signsOut } of cases) {
+    writeSignIn(`rt-${name}`);
+    serveAccounts({ "2.1.354": { own, added: newer } });
+    const service = await openService(name, null, {}, { afterMs: Number.MAX_SAFE_INTEGER, checkMs: 100 });
+    const { agents } = service;
+    try {
+      const added = await service.addPlanAccount();
+      await runCauseEffect(agents.initialize());
+      await waitFor("the added account to connect", () => service.account(added)?.state === "connected");
+      const agentId = await service.create("Pool", `POOL-FIRST-${name}`, HAIKU);
+      const { id: taskId } = await runCauseEffect(agents.startTask({ agentId, text: `POOL-THREAD-${name}` }));
+      await waitFor("the thread to start", () => turnsWith(`POOL-THREAD-${name}`).length > 0);
+      if (signsOut) {
+        await rm(join(claudeHome, ".credentials.json"), { force: true });
+        await restart(service);
+        await waitFor(
+          "only the added account to be connected",
+          () =>
+            service.account(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "signed-out" &&
+            service.account(added)?.state === "connected",
+        );
+      }
+      const picked = { provider: "claude" as const, model: OPUS, providerAccountId: DEFAULT_PROVIDER_ACCOUNT_ID };
+      const choose = (model: string) => {
+        try {
+          return agents.setTaskModel({ agentId, taskId, model: { ...picked, model } })?.providerAccountId;
+        } catch (error) {
+          return userErrorMessage(error, "no reason");
+        }
+      };
+      const refused = sourceText("error.agent.modelUnavailable");
+      const withoutPool = choose(OPUS);
+      pass(`With no pool, a thread refuses a model when its account ${state}`, withoutPool === refused, withoutPool);
+      await runCauseEffect(agents.setProviderAccountPool("claude", true, [added]));
+      const leftOut = choose(OPUS);
+      pass(`A thread uses no account that the pool leaves out when the first ${state}`, leftOut === refused, leftOut);
+      await runCauseEffect(agents.setProviderAccountPool("claude", true, []));
+      const unlisted = choose("claude-opus-0-0");
+      pass(`A thread refuses a model of no pool account when the first ${state}`, unlisted === refused, unlisted);
+      const pooled = choose(OPUS);
+      pass(`A thread takes a pool account that has the model when the first ${state}`, pooled === added, pooled);
+      const { id: routineId } = agents.createRoutine({
+        agentId,
+        name: "Pool",
+        instruction: "Check for changes.",
+        active: true,
+        timezone: "UTC",
+        schedule: { kind: "daily", time: "03:00" },
+      });
+      const routine = agents.setRoutineModel({ agentId, routineId, model: picked })?.providerAccountId;
+      pass(`A routine takes a pool account that has the model when the first ${state}`, routine === added, routine);
+      const turnInThread = async (text: string) => {
+        await waitFor(
+          "the thread to be idle",
+          () => agents.listTasks(agentId).tasks.find(({ id }) => id === taskId)?.state === "idle",
+        );
+        await runCauseEffect(agents.sendMessage({ agentId, taskId, text }));
+        const { model, account } = await waitFor(`"${text}" to run`, () => turnsWith(text).at(-1));
+        return { model, account };
+      };
+      const inPool = await turnInThread(`POOL-ON-${name}`);
+      pass(
+        `The thread runs the model on that account when the first ${state}`,
+        inPool.model === OPUS && inPool.account === "added",
+        inPool,
+      );
+      await runCauseEffect(agents.setProviderAccountPool("claude", false, []));
+      const afterPool = await turnInThread(`POOL-OFF-${name}`);
+      pass(
+        `The thread keeps the model and the account with the pool off when the first ${state}`,
+        afterPool.model === OPUS && afterPool.account === "added",
+        afterPool,
+      );
+    } finally {
+      await service.close();
+      await rm(servedFile, { force: true });
+    }
   }
 }
 
@@ -1463,6 +1718,159 @@ async function callAgentTool(service: Service, agentId: string, name: string, ar
 }
 
 const CODEX_MODEL = "gpt-6-luna";
+
+async function startTaskFromCodex(service: Service, agentId: string, brief: string, args: DynamicRecord) {
+  const answers = () =>
+    readJsonLines<unknown>(codexLog)
+      .map((entry) => JSON.stringify(entry))
+      .filter((line) => line.includes("contentItems"));
+  const answered = answers().length;
+  const call = JSON.stringify({ __tool: "start_task", title: brief, brief, ...args });
+  await runCauseEffect(service.agents.sendMessage({ agentId, text: `CODEX-CALL <<ARGS${call}ARGS>>` }));
+  return waitFor("the answer of start_task", () => answers()[answered]);
+}
+
+async function codexCaller(service: Service, firstMessage: string) {
+  await waitFor("Codex to list its model", () => service.agents.listModels().some(({ id }) => id === CODEX_MODEL));
+  const caller = await runCauseEffect(
+    service.agents.createAgent({
+      name: "Caller",
+      description: "Caller",
+      avatarSeed: "caller",
+      avatarHue: null,
+      initialMessage: firstMessage,
+      provider: "codex",
+      model: CODEX_MODEL,
+    }),
+  );
+  return caller.id;
+}
+
+async function startTaskOnNamedAccount() {
+  const version = "2.1.354";
+  const newer = [OPUS, HAIKU];
+  const cases = [
+    { name: "task-older-list", state: "does not list the model", own: [OLDER_OPUS, HAIKU], signsOut: false },
+    { name: "task-signed-out", state: "is signed out", own: newer, signsOut: true },
+  ];
+  await writeFile(
+    codexExecutable,
+    fakeCodexProgram({
+      logPath: codexLog,
+      callMark: "CODEX-CALL",
+      models: [{ model: CODEX_MODEL, displayName: "Luna" }],
+    }),
+    { mode: 0o755 },
+  );
+  for (const { name, state, own, signsOut } of cases) {
+    writeSignIn(`rt-${name}`);
+    serveAccounts({ [version]: { own, added: newer } });
+    const idleRelease = { afterMs: Number.MAX_SAFE_INTEGER, checkMs: 100 };
+    const service = await openService(name, null, {}, idleRelease, ["claude", "codex"]);
+    const { agents } = service;
+    try {
+      const added = await service.addPlanAccount();
+      await runCauseEffect(agents.initialize());
+      await waitFor("the added account to connect", () => service.account(added)?.state === "connected");
+      if (!own.includes(OPUS))
+        await waitFor("the added account to list the model", () =>
+          service.account(added)?.models?.some(({ id }) => id === OPUS),
+        );
+      const agentId = await codexCaller(service, `CODEX-FIRST-${name}`);
+      if (signsOut) {
+        await rm(join(claudeHome, ".credentials.json"), { force: true });
+        await restart(service);
+        await waitFor(
+          "only the added account to be connected",
+          () =>
+            service.account(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "signed-out" &&
+            service.account(added)?.state === "connected",
+        );
+      }
+      const startTask = (brief: string, args: DynamicRecord) => startTaskFromCodex(service, agentId, brief, args);
+      const request = { provider: "claude", model: OPUS, reasoningEffort: "high" };
+      const unnamed = await startTask(`TASK-UNNAMED-${name}`, request);
+      pass(
+        `start_task names the connected account that has the model when the default account ${state}`,
+        unnamed.includes(`claude (${added})`) && agents.listTasks(agentId).tasks.length === 0,
+        unnamed,
+      );
+      const unlisted = await startTask(`TASK-UNLISTED-${name}`, { ...request, model: "claude-opus-0-0" });
+      pass(
+        `start_task names no account for a model that no account has when the default account ${state}`,
+        unlisted.includes("claude-opus-0-0") && !unlisted.includes(added),
+        unlisted,
+      );
+      const unknown = await startTask(`TASK-UNKNOWN-${name}`, { ...request, providerAccountId: "a0000000000000000" });
+      pass(
+        `start_task refuses an account that is not there when the default account ${state}`,
+        unknown.includes(sourceText("error.provider.accountNotFound", { provider: "Claude" })),
+        unknown,
+      );
+      const malformed = await startTask(`TASK-MALFORMED-${name}`, { ...request, providerAccountId: "not an id" });
+      pass(
+        `start_task says how to get an account id when the default account ${state}`,
+        malformed.includes("Use an account id from list_models."),
+        malformed,
+      );
+      const refused = await startTask(`TASK-DEFAULT-${name}`, {
+        ...request,
+        providerAccountId: DEFAULT_PROVIDER_ACCOUNT_ID,
+      });
+      pass(
+        `start_task keeps to the named default account and names the other one when it ${state}`,
+        refused.includes(`claude (${added})`) && agents.listTasks(agentId).tasks.length === 0,
+        refused,
+      );
+      await runCauseEffect(agents.setProviderAccountPool("claude", true, [added]));
+      const leftOut = await startTask(`TASK-LEFT-OUT-${name}`, request);
+      pass(
+        `start_task does not name an account that the pool leaves out when the default account ${state}`,
+        leftOut.includes('"success":false') && !leftOut.includes(added),
+        leftOut,
+      );
+      await runCauseEffect(agents.setProviderAccountPool("claude", false, []));
+      const brief = `TASK-NAMED-${name}`;
+      const named = await startTask(brief, { ...request, providerAccountId: added });
+      const turn = await waitFor("the task to run", () => turnsWith(brief).at(-1)).catch(() => null);
+      pass(
+        `start_task runs the task on the named account when the default account ${state}`,
+        turn?.model === OPUS && turn.account === "added",
+        { named, turn },
+      );
+    } finally {
+      await service.close();
+      await rm(servedFile, { force: true });
+    }
+  }
+  writeSignIn("");
+  serveAccounts({ [version]: { own: newer, added: newer } });
+  const idleRelease = { afterMs: Number.MAX_SAFE_INTEGER, checkMs: 100 };
+  const service = await openService("task-key-account", KEY, {}, idleRelease, ["claude", "codex"]);
+  try {
+    const added = await service.addPlanAccount();
+    await runCauseEffect(service.agents.initialize());
+    await runCauseEffect(service.agents.signOutProvider("claude"));
+    await waitFor(
+      "the default account to use the key and the added account to connect",
+      () =>
+        service.account(DEFAULT_PROVIDER_ACCOUNT_ID)?.usesApiKey === true &&
+        service.account(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "connected" &&
+        service.account(added)?.state === "connected",
+    );
+    const agentId = await codexCaller(service, "CODEX-FIRST-task-key-account");
+    const request = { provider: "claude", model: OPUS, reasoningEffort: "ultra" };
+    const refused = await startTaskFromCodex(service, agentId, "TASK-EFFORT", request);
+    pass(
+      "start_task names no other account for an effort that the model of an API key account does not have",
+      refused.includes("ultra") && !refused.includes(added),
+      refused,
+    );
+  } finally {
+    await service.close();
+    await rm(servedFile, { force: true });
+  }
+}
 
 async function programReplacedOutsideOpenBot() {
   const version = "2.1.354";
@@ -1616,6 +2024,277 @@ async function programReplacedOutsideOpenBot() {
     await service.close();
     await writeFile(executable, FAKE_CLAUDE, { mode: 0o755 });
     await rm(servedFile, { force: true });
+  }
+}
+
+function saveModelList(ids: readonly string[], folder = claudeHome) {
+  const settingsPath = join(folder, ".claude.json");
+  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+  const oauthAccount = { ...settings.oauthAccount, organizationUuid: ORGANIZATION, accountUuid: ACCOUNT };
+  writeFileSync(settingsPath, JSON.stringify({ ...settings, oauthAccount }));
+  const saved = join(folder, "cache", "model-catalog");
+  mkdirSync(saved, { recursive: true });
+  writeFileSync(join(saved, SAVED_LIST), JSON.stringify({ staleAt: Date.now() - 60_000, models: servedModels(ids) }));
+}
+
+async function oldSavedModelList() {
+  const older = [OLDER_OPUS, OLDER_SONNET, HAIKU];
+  const newer = [OPUS, SONNET, ...older];
+  const accountModel = "claude-opus-5-8";
+  const account = { ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Max" };
+  const refreshTo = (ids: readonly string[] | null, afterMs = 400, answer: ServedAccount = account) =>
+    writeFileSync(
+      servedFile,
+      JSON.stringify({
+        answer: { account: answer },
+        refresh: ids && {
+          afterMs,
+          addedAfterMs: afterMs * 4,
+          models: servedModels(ids),
+          added: servedModels([...ids, accountModel]),
+        },
+      }),
+    );
+  const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = (name: string) =>
+    openService(name, null, {}, { afterMs: Number.MAX_SAFE_INTEGER, checkMs: 100 }, ["claude"]);
+  const realNow = Date.now;
+  writeSignIn("rt-saved-list");
+  refreshTo(newer);
+  saveModelList(newer);
+  let service = await open("saved-list");
+  try {
+    const added = await service.addPlanAccount();
+    const accountFolder = new ProviderAccountStore(
+      join(root, "saved-list", "openbot-provider-accounts-v1.json"),
+      join(root, "saved-list", "provider-accounts"),
+    );
+    await runCauseEffect(accountFolder.load());
+    const addedRow = accountFolder.list("claude").find(({ id }) => id === added);
+    assert.ok(addedRow);
+    const addedHome = accountFolder.home(addedRow);
+    saveModelList([...newer, accountModel], addedHome);
+    await runCauseEffect(service.agents.initialize());
+    const accountListed = () => service.account(added)?.models?.some(({ id }) => id === accountModel) === true;
+    await waitFor("the added account to list its models", accountListed);
+    const own = await service.create("Own", "SAVED-OWN", OPUS);
+    const other = await service.create("Other", "SAVED-OTHER", OPUS);
+    await runCauseEffect(
+      service.agents.updateAgent({ agentId: other, providerAccountId: added, provider: "claude", model: accountModel }),
+    );
+    const models = () => [own, other].map((id) => service.store.get(id)?.model);
+    await service.close();
+
+    saveModelList(older);
+    saveModelList(older, addedHome);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await listsModels("After a start with an old saved list, the new models appear without an action", service, newer);
+    await waitFor("the added account to list its new model", accountListed).catch(() => {});
+    pass("An added account with an old saved list gets its new models", accountListed(), service.account(added));
+    await pause(1_500);
+    const chosen = [OPUS, accountModel].join();
+    pass("An old saved list moves no agent to another model", models().join() === chosen, models());
+    const starts = service.starts();
+    await pause(1_500);
+    pass("The list is not read again and again", service.starts() === starts, { starts, now: service.starts() });
+
+    saveModelList(older);
+    refreshTo([...newer, "claude-opus-5-7"]);
+    Date.now = () => realNow() + 11 * 60_000;
+    await listsModels("The 10-minute read also follows an old saved list", service, [...newer, "claude-opus-5-7"]);
+    Date.now = realNow;
+    await service.close();
+
+    saveModelList(older);
+    saveModelList(older, addedHome);
+    refreshTo(null);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await listsModels("Without a connection, the old list stays", service, older);
+    await pause(11_500);
+    pass(
+      "Without a connection, no agent moves and no error shows",
+      models().join() === chosen && !service.claude()?.lastError,
+      { models: models(), row: service.claude() },
+    );
+    refreshTo(older);
+    Date.now = () => realNow() + 11 * 60_000;
+    await waitFor("the agent to leave its removed model", () => models()[0] === OLDER_OPUS).catch(() => {});
+    await pause(1_000);
+    pass(
+      "When the connection is back, only the agent on a removed model moves",
+      models().join() === [OLDER_OPUS, accountModel].join(),
+      models(),
+    );
+    Date.now = realNow;
+    await service.close();
+
+    saveModelList(older);
+    saveModelList(older, addedHome);
+    refreshTo(null);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await service.send(other, "SAVED-HELD");
+    await pause(11_500);
+    pass("An added account keeps its agent after a failed refresh", models()[1] === accountModel, models());
+    writeFileSync(
+      servedFile,
+      JSON.stringify({
+        answer: { account },
+        refresh: { afterMs: 400, addedAfterMs: 400, models: servedModels(older), added: servedModels(older) },
+      }),
+    );
+    Date.now = () => realNow() + 11 * 60_000;
+    await waitFor("the added agent to leave its removed model", () => models()[1] === OLDER_OPUS).catch(() => {});
+    pass("The agent of an added account then leaves a removed model", models()[1] === OLDER_OPUS, models());
+    Date.now = realNow;
+    await service.close();
+
+    saveModelList([OPUS, SONNET, HAIKU]);
+    refreshTo(null, 400, FIRST_PARTY_ACCOUNT);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await waitFor("the agent to follow the list", () => models()[0] === OPUS).catch(() => {});
+    pass("With an API key, a saved list of an earlier plan holds nothing back", models()[0] === OPUS, models());
+    await service.close();
+
+    saveModelList(older);
+    refreshTo(newer, 5_000);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await listsModels("The old list shows while Claude refreshes it", service, older);
+    const closing = performance.now();
+    await service.close();
+    const closedMs = Math.round(performance.now() - closing);
+    pass("A quit does not wait for the refresh", closedMs < 3_000, { closedMs });
+  } finally {
+    Date.now = realNow;
+    await service.close();
+    await rm(join(claudeHome, "cache"), { recursive: true, force: true });
+    await rm(servedFile, { force: true });
+  }
+}
+
+async function signInChangesWhileStopped() {
+  const cases = [
+    { name: "stopped-plan", key: null, addsAccount: false },
+    { name: "stopped-added", key: null, addsAccount: true },
+    { name: "stopped-key", key: KEY, addsAccount: false },
+  ];
+  await writeFile(
+    codexExecutable,
+    fakeCodexProgram({
+      logPath: codexLog,
+      callMark: "CODEX-CALL",
+      models: [{ model: CODEX_MODEL, displayName: "Luna" }],
+    }),
+    { mode: 0o755 },
+  );
+  for (const { name, key, addsAccount } of cases) {
+    writeSignIn(`rt-${name}`);
+    serve({ ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Max" }, [SONNET, OLDER_SONNET]);
+    const idleRelease = { afterMs: Number.MAX_SAFE_INTEGER, checkMs: 100 };
+    const service = await openService(name, key, {}, idleRelease, ["claude", "codex"]);
+    try {
+      const added = addsAccount ? await service.addPlanAccount() : key ? CLAUDE_API_KEY_ACCOUNT_ID : null;
+      await runCauseEffect(service.agents.initialize());
+      const own = await service.create("Own", `OWN-${name}`, OLDER_SONNET);
+      await waitFor("Codex to list its model", () => service.agents.listModels().some(({ id }) => id === CODEX_MODEL));
+      const createCaller = (callerName: string) =>
+        runCauseEffect(
+          service.agents.createAgent({
+            name: callerName,
+            description: callerName,
+            avatarSeed: callerName.toLowerCase(),
+            avatarHue: null,
+            initialMessage: "CODEX-FIRST",
+            provider: "codex",
+            model: CODEX_MODEL,
+          }),
+        );
+      const callers = [await createCaller("Caller"), await createCaller("Second")];
+      const answers = () => readJsonLines<unknown>(codexLog).map((entry) => JSON.stringify(entry));
+      const callFromCodex = async (tool: string, args: DynamicRecord, from = callers.slice(0, 1)) => {
+        const answered = answers().length;
+        const call = JSON.stringify({ __tool: tool, ...args });
+        await Promise.all(
+          from.map(({ id }) =>
+            runCauseEffect(service.agents.sendMessage({ agentId: id, text: `CODEX-CALL <<ARGS${call}ARGS>>` })),
+          ),
+        );
+        await waitFor(`the answers of ${tool}`, () => answers().length >= answered + from.length);
+        return answers().slice(answered);
+      };
+      const ownState = () => service.account(DEFAULT_PROVIDER_ACCOUNT_ID)?.state;
+      const listModels = () => callFromCodex("list_models", { provider: "claude" }, callers);
+      const stopClaude = async () => {
+        let stopped = false;
+        const stopTee = teeLogLines(["provider-runtime"], (line) => {
+          stopped ||= line.includes("Stopped an idle provider CLI.") && line.includes("claude");
+        });
+        idleRelease.afterMs = 0;
+        await waitFor("the idle Claude to stop", () => stopped);
+        idleRelease.afterMs = Number.MAX_SAFE_INTEGER;
+        stopTee();
+      };
+
+      await stopClaude();
+      const sessions = service.starts();
+      await listModels();
+      pass(
+        `${name}: list_models keeps a signed-in Claude stopped and connected`,
+        ownState() === "connected" && service.starts() === sessions,
+        { state: ownState(), sessions, now: service.starts() },
+      );
+
+      writeSignIn("");
+      await callFromCodex("list_models", { provider: "codex" });
+      pass(`${name}: list_models for Codex does not check Claude`, ownState() === "connected", ownState());
+      const signedOut = await listModels();
+      const update = await callFromCodex("update_agents", { agentIds: [own], model: SONNET });
+      if (added) {
+        pass(
+          `${name}: list_models shows the own sign-in as ended and keeps the other account`,
+          ownState() === "signed-out" && service.account(added)?.state === "connected" && service.starts() === sessions,
+          { signedOut, accounts: service.claude()?.accounts },
+        );
+      } else {
+        pass(
+          `${name}: list_models says that Claude needs a sign-in`,
+          signedOut.length === 2 && signedOut.every((answer) => answer.includes("sign-in-required")),
+          signedOut,
+        );
+        pass(
+          `${name}: update_agents refuses the switch and keeps the model`,
+          service.store.get(own)?.model === OLDER_SONNET,
+          update,
+        );
+      }
+
+      writeSignIn(`rt-back-${name}`);
+      const back = await listModels();
+      pass(
+        `${name}: list_models shows Claude as connected after the sign-in returns`,
+        ownState() === "connected" && back.every((answer) => answer.includes(SONNET)),
+        { state: ownState(), back },
+      );
+      if (added) continue;
+
+      writeSignIn("");
+      await runCauseEffect(service.agents.restartProvider("claude"));
+      await waitFor("Claude to need a sign-in", () => service.claude()?.state === "sign-in-required");
+      writeSignIn(`rt-restarted-${name}`);
+      const restarted = await listModels();
+      pass(
+        `${name}: list_models finds the sign-in that returns after a start with no sign-in`,
+        ownState() === "connected" && restarted.every((answer) => answer.includes(SONNET)),
+        { state: ownState(), restarted },
+      );
+    } finally {
+      await service.close();
+      await rm(servedFile, { force: true });
+    }
   }
 }
 
@@ -1980,6 +2659,7 @@ try {
   await firstKeyAfterEndedPlan();
   await firstKeyAfterTerminalSignIn();
   await refusedPlan();
+  await localCommandKeepsSignInNotice();
   claudeFolderPathsInTheChat();
   await brokenClaudeFolder();
   await refusedSavedKey();
@@ -1997,10 +2677,16 @@ try {
   await refusedTokenSetting();
   await refusedSettingsFile();
   await otherRefusals();
-  await opusOnProPlan();
+  await opusOnPlan("Pro");
+  await opusOnPlan("Max");
+  await opusOnPlan("Ultra");
   await plansWithTheirOwnList();
   await addedAccountModels();
+  await threadModelOnPoolAccount();
+  await startTaskOnNamedAccount();
   await programReplacedOutsideOpenBot();
+  await oldSavedModelList();
+  await signInChangesWhileStopped();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -19,7 +19,11 @@ export interface SavedApiKey {
   name: string;
   path: string;
   source?: "vault";
+  note?: string;
 }
+
+const SHARED_KEY_NOTE =
+  "This is your own key. The Vault also has a key with this name for all agents, which only the user can delete, in Server settings > Vault: remove_api_key never deletes it. If the user wants this name removed and did not say which of the two keys, ask before you call remove_api_key: a deleted key cannot be restored.";
 
 export type UnreadableOwnKeys = "fail" | "skip";
 
@@ -59,7 +63,7 @@ const skipOldKeys = (failure: AgentApiKeyFailed) =>
 
 export type AgentApiKeyVault = Pick<
   VaultItems,
-  "ready" | "apiKeys" | "sharedApiKeys" | "saveApiKey" | "removeAgentApiKey"
+  "ready" | "apiKeys" | "sharedApiKeys" | "apiKeyAgentIds" | "saveApiKey" | "removeAgentApiKey"
 >;
 
 export class AgentApiKeys {
@@ -67,6 +71,7 @@ export class AgentApiKeys {
   readonly #vault: AgentApiKeyVault | null;
   readonly #link: LinkFile;
   readonly #files = Semaphore.makeUnsafe(1);
+  readonly #removedAgents = new Set<string>();
 
   constructor(root: string, vault: AgentApiKeyVault | null = null, link: LinkFile = symlink) {
     this.#root = root;
@@ -134,6 +139,10 @@ export class AgentApiKeys {
     return (this.#readyVault()?.apiKeys(agentId) ?? []).some((key) => key.own && key.name === name);
   });
 
+  hasShared(name: string): boolean {
+    return (this.#readyVault()?.sharedApiKeys() ?? []).some((key) => key.name === name);
+  }
+
   readonly list = Effect.fn("AgentApiKeys.list")(function* (
     this: AgentApiKeys,
     agentId: string,
@@ -159,12 +168,19 @@ export class AgentApiKeys {
         const own = Result.isSuccess(plain) ? plain.success : [];
         yield* this.#linkOwnKeys(agentId);
         const shown = vault.filter((key) => !own.some((entry) => entry.name === key.name));
-        return [...own, ...shown].sort((a, b) => a.name.localeCompare(b.name));
+        return [...own, ...shown]
+          .map((key) =>
+            key.source === undefined && this.hasShared(key.name) ? { ...key, note: SHARED_KEY_NOTE } : key,
+          )
+          .sort((a, b) => a.name.localeCompare(b.name));
       }),
     );
   });
 
-  readonly syncVault = Effect.fn("AgentApiKeys.syncVault")(function* (this: AgentApiKeys) {
+  readonly syncVault = Effect.fn("AgentApiKeys.syncVault")(function* (
+    this: AgentApiKeys,
+    agentIds: readonly string[] = [],
+  ) {
     yield* this.#files.withPermit(
       Effect.gen({ self: this }, function* () {
         const agents = yield* Effect.tryPromise({ try: () => folderNames(this.#root), catch: failed });
@@ -172,7 +188,11 @@ export class AgentApiKeys {
         if (agents.includes(VAULT_FOLDER)) yield* this.#writeShared();
         const vaultFolder = join(this.#root, VAULT_FOLDER);
         const copies = yield* Effect.tryPromise({ try: () => folderNames(vaultFolder), catch: failed });
-        for (const agentId of copies.filter((id) => AGENT_ID_PATTERN.test(id)))
+        const chosen = new Set(this.#readyVault()?.apiKeyAgentIds());
+        const withoutFolder = agentIds.filter(
+          (id) => chosen.has(id) && !this.#removedAgents.has(id) && !copies.includes(id),
+        );
+        for (const agentId of [...copies, ...withoutFolder].filter((id) => AGENT_ID_PATTERN.test(id)))
           yield* this.#writeAgent(join(vaultFolder, agentId), agentId).pipe(Effect.ignore);
         for (const agentId of agents.filter((id) => AGENT_ID_PATTERN.test(id))) {
           const own = this.#readyVault()
@@ -206,8 +226,13 @@ export class AgentApiKeys {
     yield* this.#files.withPermit(
       Effect.forEach([join(this.#root, agentId), folder], (path) =>
         Effect.tryPromise({ try: () => rm(path, { recursive: true, force: true }), catch: failed }),
-      ),
+      ).pipe(Effect.andThen(Effect.sync(() => this.#removedAgents.add(agentId)))),
     );
+  });
+
+  readonly keepAgent = Effect.fn("AgentApiKeys.keepAgent")(function* (this: AgentApiKeys, agentId: string) {
+    this.#removedAgents.delete(agentId);
+    yield* this.syncVault([agentId]);
   });
 
   readonly registerSaved = Effect.fn("AgentApiKeys.registerSaved")(function* (this: AgentApiKeys) {

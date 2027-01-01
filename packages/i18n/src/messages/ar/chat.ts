@@ -69,6 +69,8 @@ export const messages = {
     many: "فشلت {count}",
     other: "فشلت {count}",
   },
+  "chat.steps.appsFailed": "فشل: {names}",
+  "chat.steps.chatGptApp": "تطبيق ChatGPT",
   "chat.steps.memory": "الذاكرة: {changes}",
   "chat.steps.memorySaved": {
     zero: "لم يُحفظ شيء",
@@ -185,6 +187,7 @@ export const messages = {
   "chat.trace.toolCalls": "استدعاءات الأدوات",
   "chat.trace.errors": "الأخطاء",
   "chat.trace.slowest": "الأبطأ",
+  "chat.trace.unknownDuration": "المدة غير معروفة",
   "chat.trace.legend": "أنواع الفترات",
   "chat.trace.replay": "إعادة التشغيل",
   "chat.trace.pauseReplay": "إيقاف إعادة التشغيل مؤقتًا",

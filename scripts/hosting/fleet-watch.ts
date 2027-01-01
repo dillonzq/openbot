@@ -4,9 +4,10 @@ import { join, resolve } from "node:path";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { z } from "zod";
 import { BACKEND_TEAM_ROLE_ID } from "../../apps/auth-api/src/server/hosted-pool-alert";
+import { serverWatchRunSql } from "../../apps/auth-api/src/server/server-watch-run";
 import { ContaboApi, contaboAddress, contaboCredentials } from "./contabo-api";
 import { leaseweb } from "./leaseweb-client";
-import { d1Stores, LEASEWEB_ACCOUNTS } from "./leaseweb-pool";
+import { d1Statement, d1Stores, LEASEWEB_ACCOUNTS } from "./leaseweb-pool";
 
 const logger = createOpenBotLogger("fleet-watch");
 const WRANGLER_CONFIG = resolve(import.meta.dirname, "../../apps/auth-api/wrangler.jsonc");
@@ -49,6 +50,7 @@ const failureSchema = z.object({
   runs: z.number(),
   since: z.number(),
   alerted: z.boolean(),
+  reconnecting: z.number().optional(),
 });
 type Failure = z.infer<typeof failureSchema>;
 
@@ -87,6 +89,7 @@ interface Problem {
 type Fault = Omit<Problem, "label">;
 
 const SILENT_MACHINE: Fault = { reason: "the machine does not answer", group: "server" };
+const NOT_CONNECTED_REASON = "OpenBot is not connected to Signal";
 
 const connectedHostsSchema = z.object({
   connected: z.array(z.string()),
@@ -361,7 +364,7 @@ async function checkFleet(state: State, environment: NodeJS.ProcessEnv): Promise
   const lost = disconnected.filter((row) => seen.has(serverKey(row)));
   const restartsAtOnce = Math.max(RESTARTS_AT_ONCE.minimum, running.length * RESTARTS_AT_ONCE.share);
   const notConnected: Fault = {
-    reason: "OpenBot is not connected to Signal",
+    reason: NOT_CONNECTED_REASON,
     group: lost.length > restartsAtOnce ? "server" : "restart",
   };
   const disconnectedFault = (host: string | null): Fault => {
@@ -412,8 +415,17 @@ function updateFailures(state: State, check: Check, now: number) {
   }
   for (const [key, problem] of check.problems) {
     const last = state.failures[key];
+    const reconnecting = (last?.reconnecting ?? 0) + 1;
+    const keepReason =
+      last !== undefined &&
+      confirmed(last) &&
+      last.group === "server" &&
+      last.reason !== NOT_CONNECTED_REASON &&
+      problem.reason === NOT_CONNECTED_REASON &&
+      reconnecting < FAILURES_BEFORE_ALERT.restart;
     state.failures[key] = {
       ...problem,
+      ...(keepReason ? { reason: last.reason, group: last.group, reconnecting } : {}),
       runs: (last?.runs ?? 0) + 1,
       since: last?.since ?? now,
       alerted: last?.alerted ?? false,
@@ -586,6 +598,14 @@ function logRun({ members, problems, neverUp }: Check) {
   );
 }
 
+function saveRun() {
+  try {
+    d1Statement(serverWatchRunSql(Date.now()), "production");
+  } catch (error) {
+    logger.warn("The time of this run was not saved.", toLogValue(error));
+  }
+}
+
 async function watch(environment: NodeJS.ProcessEnv, now: number) {
   const folder = environment.STATE_DIRECTORY;
   const webhook = environment.HOSTED_POOL_ALERT_WEBHOOK_URL?.trim();
@@ -612,6 +632,7 @@ async function watch(environment: NodeJS.ProcessEnv, now: number) {
     state.checked = true;
     writeState(file, state);
   }
+  saveRun();
   logRun(check);
 }
 

@@ -44,12 +44,13 @@ import {
   tickHostD1,
   withHostD1Truth,
 } from "./host-d1";
-import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
+import { hostTruthOwnerReader, retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
 import { createHostedBilling } from "./hosted-billing";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
 import { readHostedPool } from "./hosted-pool-snapshot";
 import type { HostedServerBindings } from "./hosted-server-service";
 import { HostedSiteService } from "./hosted-site-service";
+import { sweepLicenseSeats } from "./license-seats";
 import { checkMailReputation } from "./mail-reputation-alert";
 import { enforceMarketplaceIngress, MarketplaceRateLimitError } from "./marketplace-request-policy";
 import { mediaGatewayFromBinding } from "./media-gateway";
@@ -69,6 +70,7 @@ import {
 } from "./remote-control-plane";
 import { withRequestContinent } from "./request-continent";
 import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
+import { checkServerWatch } from "./server-watch-alert";
 import {
   sessionTruth,
   sessionTruthPruneUsers,
@@ -78,6 +80,7 @@ import {
 } from "./session-truth";
 import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from "./signal-entry-failover";
 import { flushSigninD1Counts, pruneSigninD1, type SigninD1Settings } from "./signin-d1";
+import { StudioExploreService } from "./studio-explore";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
 import { withStrictTransportSecurity } from "./transport-security";
 import { flushTruthCounts } from "./truth-counters";
@@ -455,6 +458,7 @@ export function createWorkerHandler(
         activityExit,
         deletionExit,
         mailReputationExit,
+        serverWatchExit,
       ] = await Promise.all([
         runTruthTask(() => hostingThenRetention),
         sitesBucket
@@ -481,6 +485,7 @@ export function createWorkerHandler(
         runPlainTask(tickAccountActivity(bindings, now)),
         runTruthTask(() => tickAccountDeletion(bindings, now)),
         runPlainTask(tickMailReputation(bindings, now)),
+        runPlainTask(tickServerWatch(bindings, now)),
       ]);
       const [retention, sites] = await runApiEffect(
         Effect.all([
@@ -496,6 +501,7 @@ export function createWorkerHandler(
           activityExit,
           deletionExit,
           mailReputationExit,
+          serverWatchExit,
         ]),
       );
       if (retention) log(retention);
@@ -585,7 +591,23 @@ function tickAnalytics(bindings: AnalyticsBindings) {
 }
 
 const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
-  bindings: AnalyticsBindings & HostD1ModeBindings & { MEDIA_GATEWAY?: Fetcher | undefined },
+  bindings: AnalyticsBindings &
+    HostD1ModeBindings &
+    Partial<
+      Pick<
+        WorkerBindings,
+        | "HOST_STATE"
+        | "HOST_TRUTH_MODE"
+        | "HOST_TRUTH_SAMPLE"
+        | "HOST_TRUTH_READ_WAIT_MS"
+        | "HOST_TRUTH_SOURCE"
+        | "TICKET_TRUTH_MODE"
+        | "TRUTH_COUNTERS"
+        | "TRUTH_COUNTER_SINK"
+        | "TRUTH_LOCAL_CACHE"
+        | "TRUTH_LOCAL_CACHE_TTL_S"
+      >
+    > & { MEDIA_GATEWAY?: Fetcher | undefined },
   now: number,
 ) {
   const { analytics, flush } = tickAnalytics(bindings);
@@ -596,6 +618,7 @@ const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => now,
     analytics,
+    hostOwner: hostTruthOwnerReader(bindings),
   })
     .sweep()
     .pipe(Effect.ensuring(flush));
@@ -605,21 +628,73 @@ const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
 });
 
 const tickCreditGrants = Effect.fn("CreditGrants.tick")(function* (
-  bindings: AnalyticsBindings & HostD1ModeBindings & Pick<WorkerBindings, "TOKEN_OWNER_READS">,
+  bindings: AnalyticsBindings &
+    HostD1ModeBindings &
+    RemoteAuthEventBindings &
+    Partial<Pick<WorkerBindings, HostedServerTickBindingKey>> &
+    Partial<
+      Pick<
+        WorkerBindings,
+        | "TOKEN_OWNER_READS"
+        | "HOST_STATE"
+        | "HOST_TRUTH_MODE"
+        | "HOST_TRUTH_SAMPLE"
+        | "HOST_TRUTH_READ_WAIT_MS"
+        | "HOST_TRUTH_SOURCE"
+        | "TICKET_TRUTH_MODE"
+        | "TRUTH_COUNTERS"
+        | "TRUTH_COUNTER_SINK"
+        | "TRUTH_LOCAL_CACHE"
+        | "TRUTH_LOCAL_CACHE_TTL_S"
+      >
+    >,
   now: number,
 ) {
   const { analytics, flush } = tickAnalytics(bindings);
-  const result = yield* new CreditGrants({
+  const authEvents: Effect.Effect<void, RemoteFailure>[] = [];
+  const flushAuthEvents = Effect.suspend(() =>
+    Effect.forEach(
+      authEvents,
+      (delivery) =>
+        delivery.pipe(Effect.catch(() => Effect.sync(() => console.warn("Remote auth event delivery failed.")))),
+      { discard: true },
+    ),
+  );
+  const seats = yield* sweepLicenseSeats({
     database: bindings.DB,
     hosts: hostD1Rows(bindings),
-    billing: billingD1(bindings),
-    now: () => now,
-    analytics,
-    replicaOwnerReads: tokenOwnerReadsOn(bindings),
-  })
-    .sweep()
-    .pipe(Effect.ensuring(flush));
-  if (Object.values(result).some(Boolean)) console.info("Credit grant sweep completed.", result);
+    now,
+  });
+  if (seats.licenses > 0 || seats.deleted > 0) console.info("License seat sweep completed.", seats);
+  const remote =
+    bindings.REMOTE_TICKET_PRIVATE_JWK && bindings.REMOTE_TICKET_PUBLIC_JWKS && bindings.REMOTE_TICKET_KEY_ID
+      ? new RemoteControlPlane(bindings, {
+          schedule: (delivery) => {
+            authEvents.push(delivery);
+          },
+        })
+      : null;
+  yield* Effect.gen(function* () {
+    if (remote) {
+      const guests = yield* remote.sweepGuestMemberships().pipe(
+        Effect.catch(() => {
+          console.warn("Guest membership sweep failed.");
+          return Effect.succeed({ checked: 0, revoked: 0 });
+        }),
+      );
+      if (guests.revoked > 0) console.info("Guest membership sweep completed.", guests);
+    }
+    const result = yield* new CreditGrants({
+      database: bindings.DB,
+      hosts: hostD1Rows(bindings),
+      billing: billingD1(bindings),
+      now: () => now,
+      analytics,
+      replicaOwnerReads: tokenOwnerReadsOn(bindings),
+      hostOwner: hostTruthOwnerReader(bindings),
+    }).sweep();
+    if (Object.values(result).some(Boolean)) console.info("Credit grant sweep completed.", result);
+  }).pipe(Effect.ensuring(Effect.all([flush, flushAuthEvents], { concurrency: "unbounded", discard: true })));
 });
 
 const tickCreditBalanceSnapshots = Effect.fn("CreditBalanceSnapshots.tick")(function* (
@@ -766,6 +841,7 @@ function tickHostedServers(
       removeHost: (ownerUserId, hostId) => remote.deleteHost(ownerUserId, hostId),
       planChanged: (hostId) => remote.planChanged(hostId),
       licenseChanged: (userId) => remote.licenseChanged(userId),
+      seatChanged: (userId) => remote.accountLicenseChanged(userId),
       schedule: (send) => sends.push(send),
     }).hosting.tick(now);
     return result;
@@ -800,7 +876,12 @@ function tickHostedServers(
 function tickAccountDeletion(
   bindings: RemoteAuthEventBindings &
     AppsD1ModeBindings &
-    Partial<Pick<WorkerBindings, HostedServerTickBindingKey | SessionTruthBindingKey | "AVATARS" | "SKILLS">>,
+    Partial<
+      Pick<
+        WorkerBindings,
+        HostedServerTickBindingKey | SessionTruthBindingKey | "AVATARS" | "SKILLS" | "SITES" | "CATALOG_CACHE"
+      >
+    >,
   now: number,
 ) {
   const scheduled: Effect.Effect<void, unknown>[] = [];
@@ -822,6 +903,26 @@ function tickAccountDeletion(
     },
     avatars: bindings.AVATARS ?? null,
     templates: bindings.SKILLS ? new AgentTemplates({ DB: appsD1(bindings), SKILLS: bindings.SKILLS }) : null,
+    sites: bindings.SITES
+      ? new HostedSiteService(
+          appsD1(bindings),
+          bindings.SITES,
+          Date.now,
+          undefined,
+          undefined,
+          false,
+          appsD1Main(bindings),
+          hostD1Rows(bindings),
+          bindings.CATALOG_CACHE,
+        )
+      : null,
+    explore: bindings.SKILLS
+      ? new StudioExploreService({
+          DB: appsD1(bindings),
+          SKILLS: bindings.SKILLS,
+          ...(bindings.CATALOG_CACHE ? { CATALOG_CACHE: bindings.CATALOG_CACHE } : {}),
+        })
+      : null,
     profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, later),
   });
   return deletion.tick(now).pipe(
@@ -916,6 +1017,16 @@ const tickMailReputation = Effect.fn("MailReputation.tick")(function* (
   const alert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, (input, init) => fetch(input, init));
   yield* checkMailReputation(bindings.DB, alert, now).pipe(
     Effect.catch(() => Effect.sync(() => console.warn("Mail reputation check failed."))),
+  );
+});
+
+const tickServerWatch = Effect.fn("ServerWatch.tick")(function* (
+  bindings: Pick<WorkerBindings, "DB"> & Partial<Pick<WorkerBindings, "HOSTED_POOL_ALERT_WEBHOOK_URL">>,
+  now: number,
+) {
+  const alert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, (input, init) => fetch(input, init));
+  yield* checkServerWatch(bindings.DB, alert, now).pipe(
+    Effect.catch(() => Effect.sync(() => console.warn("Server watch check failed."))),
   );
 });
 

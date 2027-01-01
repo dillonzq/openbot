@@ -6,6 +6,7 @@ export const messages = {
   "status.agent.followUpsFailedReason": "Eine GitHub-Prüfung für den letzten Commit ist fehlgeschlagen.",
   "status.agent.followUpsMeetingReason": "Mit {people}",
   "status.agent.mcpToolApproval": "App {app} verwenden: {tool}",
+  "status.agent.choiceLimit": { one: "Wähle nur {count} aus.", other: "Wähle höchstens {count} aus." },
   "status.agent.mcpConsentAllowOnce": "Einmal erlauben",
   "status.agent.mcpConsentAllowOnceDetail": "Diese Anfrage von {name} erlauben.",
   "status.agent.mcpConsentAllowAlways": "Immer erlauben",
@@ -14,6 +15,9 @@ export const messages = {
     "Für dieses Tool nicht mehr fragen. Andere Tools von {name} können weiterhin fragen.",
   "status.agent.mcpConsentDecline": "Nicht erlauben",
   "status.agent.mcpConsentDeclineDetail": "Der Zugriff bleibt gesperrt.",
+  "status.agent.appConsentQuestion": "{name} erlauben, die App {app} zu verwenden?",
+  "status.agent.appConsentAllowOnceDetail": "Nur dieses Mal.",
+  "status.agent.appConsentDeclineDetail": "Es passiert nicht.",
   "status.agent.claudeWriteOutside":
     "In {path} schreiben, außerhalb des Agentenarbeitsbereichs, des geteilten Ordners und der temporären Ordner.",
   "status.agent.contextCleared": "Kontext geleert. Hier beginnt ein neuer Chat.",
@@ -120,6 +124,8 @@ export const messages = {
   "status.agent.creditMediaChannel":
     "Das Ergebnis erscheint im Kanal {channel}, und jedes Mitglied dieses Servers, das den Kanal liest, kann es sehen.",
   "status.agent.creditsHoldBalance": "Das kostet {credits} Credits, und das Guthaben beträgt {balance} Credits.",
+  "status.agent.creditsHoldPaidOnly":
+    "Das kostet {credits} Credits, und das Guthaben beträgt {balance} Credits. Kostenlose Credits ({free}) gelten nicht für {model}.",
   "status.agent.creditsHoldAgentsOff": "Agenten auf diesem Server können keine Credits verwenden.",
   "status.agent.screenCapturePermissionNext":
     "macOS kann dich danach bitten, OpenBot die Bildschirmaufnahme zu erlauben.",
@@ -169,6 +175,8 @@ export const messages = {
   "status.agent.addFolders": "{agent} darf Dateien in {folders} ändern.",
   "status.agent.newAgentFolders": "Den Agenten {agent} erstellen und ihn Dateien in {folders} ändern lassen.",
   "status.agent.feedbackSending": "Dein Feedback wird an das OpenBot-Team gesendet…",
+  "status.agent.workflowCreate": "Den Workflow {title} mit den aufgeführten Schritten erstellen.",
+  "status.agent.workflowChange": "Den Workflow {title} wie aufgeführt ändern.",
   "status.agent.workflowDelete":
     "Den Workflow {title} mit seinen Ausführungen und Versionen löschen. Seine offenen Schritte werden beendet.",
   "status.agent.deleteAgents": "{agents} mit ihren Chats und Dateien löschen. Das lässt sich nicht rückgängig machen.",
@@ -208,8 +216,14 @@ export const messages = {
     "Die Websuche wurde nicht abgeschlossen. Frag mich noch einmal. Wenn sie wieder fehlschlägt, prüfe ChatGPT unter Servereinstellungen → Anbieter.",
   "status.agent.meetStepCamera": "Avatar-Kamera wird vorbereitet.",
   "status.agent.meetStepOpen": "Besprechung wird geöffnet.",
+  "status.agent.meetStepComputer":
+    "Neuer Versuch über den Computer eines Mitglieds, weil Google Meet den Gast abgelehnt hat.",
   "status.agent.meetStepName": "Gastname {guest} wird eingegeben.",
   "status.agent.meetStepRequest": "Zugang zu Google Meet als {guest} wird angefragt.",
+  "status.agent.meetRefused":
+    "Google Meet hat den Gast abgelehnt und keinen Grund genannt. Wähle „Reconnect“, um es erneut zu versuchen.",
+  "status.agent.meetRecorded":
+    "Google Meet zeichnet diesen Anruf auf oder transkribiert ihn, daher kann der Agent nicht beitreten. Bitte den Host, die Aufzeichnung oder Transkription zu beenden, und wähle dann „Reconnect“.",
   "status.agent.meetNotStarted": "Der Google-Meet-Anruf wurde nicht gestartet. Versuche es in ein paar Minuten erneut.",
   "status.agent.meetStoppedAt": "Google Meet wurde bei diesem Schritt beendet: {detail}",
   "status.agent.meetStoppedWaiting": "Google Meet wurde beendet, während {guest} auf den Beitritt wartete.",
@@ -280,6 +294,7 @@ export const messages = {
   "status.agent.teammateAnswered": "{name} hat diese Frage beantwortet.",
   "status.agent.uiBlockClosedByMessage": "Durch neue Nachricht geschlossen",
   "status.agent.emailClosedByMessage": "Die E-Mail wurde nicht gesendet. Durch neue Nachricht geschlossen.",
+  "status.agent.emailNotSent": "OpenBot hat diese E-Mail nicht gesendet. {reason}",
   "status.agent.vaultPasswordNotSaved": "Passwort nicht im Vault gespeichert: {name}",
   "status.agent.apiKeyScope.label": "Speichern für",
   "status.agent.apiKeyScope.vault": "Alle Agenten (Vault)",
@@ -294,6 +309,9 @@ export const messages = {
   "status.agent.health.submit": "Senden",
   "status.agent.health.shared": "Gesundheitsdaten geteilt",
   "status.agent.health.saved": "In Apple Health gespeichert",
+  "status.agent.health.lateDenied": "In Apple Health nicht erlaubt: {entries}",
+  "status.agent.health.lateFailed": "Nicht in Apple Health gespeichert: {entries}",
+  "status.agent.health.lateTyped": "Ich habe eine Antwort in die Karte getippt. Frag mich in diesem Chat danach.",
   "status.agent.nextStepContinues":
     "Der Agent hat vor dem nächsten Schritt angehalten. Er macht weiter ({current} von {limit}).",
   "status.agent.planContinues": "Der Plan hat offene Schritte. Der Agent macht weiter ({current} von {limit}).",
@@ -344,6 +362,13 @@ export const messages = {
   "status.agent.gmailSend.cancel": "Nicht senden",
   "status.agent.gmailSend.sendAlways": "Senden, nicht mehr fragen",
   "status.agent.gmailSend.automaticTitle": "Diese E-Mail wird gesendet",
+  "status.agent.emailSend.signature": "Signatur",
+  "status.agent.emailSend.noSignature": "Keine. Dieses Postfach hat keine Standardsignatur.",
+  "status.agent.emailSend.signatureUnread": "Keine. OpenBot konnte die Signaturen nicht lesen.",
+  "status.agent.emailSend.original": "Ursprüngliche Nachricht",
+  "status.agent.emailSend.originalNewPeople":
+    "Nicht enthalten. Ein Empfänger kommt in der ursprünglichen E-Mail nicht vor.",
+  "status.agent.emailSend.originalTooLong": "Nicht enthalten. Dafür ist kein Platz.",
   "status.agent.questionLateSkipped": "Ich habe diese Frage übersprungen.",
   "status.agent.channelAssignedTo": "{name} zugewiesen.",
   "status.agent.channelContinuedWith": "{name} setzt die laufende Arbeit fort.",

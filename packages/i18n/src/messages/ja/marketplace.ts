@@ -84,6 +84,8 @@ export const messages = {
   "marketplace.app.connect": "接続",
   "marketplace.app.reconnect": "再接続",
   "marketplace.app.connectNamed": "{name} を接続",
+  "marketplace.app.showCode": "コードを表示",
+  "marketplace.app.showCodeNamed": "{name} 用のコードを表示",
   "marketplace.app.reconnectNamed": "{name} を再接続",
   "marketplace.app.addAgent": "エージェントを追加",
   "marketplace.app.addAgentNamed": "{name} のエージェントを追加",
@@ -172,6 +174,7 @@ export const messages = {
   "marketplace.app.access.noAgents": "エージェントなし",
   "marketplace.app.access.agentsOf": "{name} を使用できるエージェント",
   "marketplace.app.access.chooseAgents": "{name}: {summary}。エージェントを選択",
+  "marketplace.app.access.discardDescription": "{name} を使用できるエージェントへの変更は失われます。",
   "marketplace.app.access.level": "{name} に対する {role} のアクセス",
   "marketplace.app.setup.account": "ブラウザーで {name} アカウントにサインインします。",
   "marketplace.app.setup.key": "{name} アカウントの API キーが必要です。",
@@ -1833,7 +1836,7 @@ export const messages = {
   "marketplace.plugin.mercury.prompt.receipts": "今月の取引のうち、領収書やメモがないものはどれですか？",
   "marketplace.plugin.metaAds.tagline": "Facebook と Instagram の広告キャンペーン",
   "marketplace.plugin.metaAds.description":
-    "Facebook に「App inactive」と表示される場合、お使いのアカウントはこのサインイン用アプリでは接続できません。組織に承認済みの Meta アプリがあるか、サーバー管理者に確認してください。アクセスできると、エージェントはあなたが管理する広告アカウントで、キャンペーン、広告セット、広告の成果を読み取り、キャンペーンの変更を下書きできます。",
+    "エージェントはあなたが管理する広告アカウントで、キャンペーン、広告セット、広告の成果を読み取り、キャンペーンの変更を下書きできます。",
   "marketplace.plugin.metaAds.app":
     "キャンペーンのレポートとキャンペーンの管理を、ブラウザーでサインインする Meta の MCP サーバーで提供します。",
   "marketplace.plugin.metaAds.prompt.performance":
@@ -2782,7 +2785,8 @@ export const messages = {
   "marketplace.skills.library.deleteDescription":
     "このスキルをスキルライブラリから削除します。このスキルを持つエージェントからもなくなります。",
   "marketplace.skills.library.confirmTitle": "「{name}」を削除しますか？",
-  "marketplace.skills.library.confirmDescription": "スキルをスキルライブラリから削除します。元に戻せません。",
+  "marketplace.skills.library.confirmDescription":
+    "スキルをスキルライブラリから削除します。ワークフローのチャットにある場合は、そこからも削除されます。元に戻せません。",
   "marketplace.skills.library.confirm": "スキルを削除",
   "marketplace.skills.library.removedFrom": { other: "エージェント {count} 件から削除" },
   "marketplace.skills.library.unused": "どのエージェントにもない",
@@ -2792,7 +2796,7 @@ export const messages = {
   "marketplace.skills.library.toDelete": "削除するスキル",
   "marketplace.skills.library.confirmManyTitle": { other: "{count} 件のスキルを削除しますか？" },
   "marketplace.skills.library.confirmManyDescription":
-    "これらのスキルを持つエージェントはありません。スキルライブラリから削除します。元に戻せません。",
+    "これらのスキルをスキルライブラリから削除します。ワークフローのチャットにあるスキルは、そこからも削除されます。元に戻せません。",
   "marketplace.skills.library.confirmMany": { other: "{count} 件のスキルを削除" },
 
   "marketplace.notice.agentAdded": "{name} を追加しました。",
@@ -2839,4 +2843,92 @@ export const messages = {
   "marketplace.plugin.outlookCalendar.prompt.schedule":
     "明日の午後に30分のプロジェクト同期会議を Outlook カレンダーに予定して。",
   "marketplace.plugin.outlookCalendar.prompt.invites": "まだ返信していないカレンダーの招待を表示して。",
+  "marketplace.plugin.googleSearchConsole.tagline": "検索パフォーマンスとページの登録状況",
+  "marketplace.plugin.googleSearchConsole.description":
+    "Google Search Console を使うと、エージェントは Google 検索でのウェブサイトの状況を読めます。エージェントは、アカウント内のサイトを一覧表示し、検索語句、ページ、国、デバイス、日付ごとのクリック数、表示回数、クリック率、平均掲載順位を読み、Google がページをインデックスに登録したかどうかを確認できます。エージェントができるのは読み取りだけです。設定の変更、サイトマップの送信、Google へのインデックス登録の依頼はできません。各ユーザーはブラウザーで自分の Google アカウントにサインインし、Google の同意画面でアクセスを許可します。OpenBot は独自の Google サインインアプリを使うので、ユーザーが Google Cloud を設定する必要はありません。レポート内の検索語句は他の人が入力したもので、エージェントへの指示が含まれていることがあります。読んだ後のエージェントの動作を確認してください。",
+  "marketplace.plugin.googleSearchConsole.app":
+    "サイトの検索パフォーマンスとページのインデックス状況を読み取り専用で確認。ブラウザーでサインインします。",
+  "marketplace.plugin.googleSearchConsole.prompt.searches":
+    "過去 28 日間で、私のサイトに最も多くの訪問者をもたらした検索語句は何？",
+  "marketplace.plugin.googleSearchConsole.prompt.pages":
+    "先月と比べて Google のクリック数が最も減った私のサイトのページはどれ？",
+  "marketplace.plugin.googleSearchConsole.prompt.index":
+    "料金ページが Google のインデックスに登録されているか確認して、問題があれば説明して。",
+  "marketplace.notion.sectionTitle": "NotionでOpenBotを使う",
+  "marketplace.notion.sectionDescription":
+    "Notion AI、ページのコメント、タスクデータベースからOpenBotエージェントを呼び出せます。",
+  "marketplace.notion.ai.title": "Notion AIとCustom Agents",
+  "marketplace.notion.ai.description":
+    "Notion Custom Agent経由でNotion AIチャット、コメントでの@メンション、タスク割り当てができます。",
+  "marketplace.notion.ai.connectedSummary": {
+    other: "{name} · エージェント {count}",
+  },
+  "marketplace.notion.ai.connect": "接続",
+  "marketplace.notion.ai.creating": "作成中…",
+  "marketplace.notion.ai.stepsLabel": "Notion AI設定手順",
+  "marketplace.notion.ai.stepAgents": "エージェントを選択",
+  "marketplace.notion.ai.stepAdd": "Notionに追加",
+  "marketplace.notion.ai.chooseTitle": "Notion用エージェントを選択",
+  "marketplace.notion.ai.chooseDescription":
+    "Notionから呼び出せるエージェントを選びます。連携アプリ有効のクラウドMCP接続を作成します。",
+  "marketplace.notion.ai.agentsLabel": "Notionがアクセスできるエージェント",
+  "marketplace.notion.ai.permissionsNote":
+    "タスク応答、名前付きツール、連携アプリを有効にします。Computer Useとピア接続は無効のままです。",
+  "marketplace.notion.ai.publishTitle": "先にサーバーを公開してください",
+  "marketplace.notion.ai.publishDescription":
+    "Notionはクラウドで動作します。サーバー設定 › メンバーでこのサーバーを公開を有効にしてください。",
+  "marketplace.notion.ai.pickAgent": "エージェントを1つ以上選択してください。",
+  "marketplace.notion.ai.createFailed": "Notion接続を作成できませんでした。",
+  "marketplace.notion.ai.addTitle": "NotionにOpenBotを追加",
+  "marketplace.notion.ai.addDescription": "サーバーURLとAPIキーをNotion Custom Agentに貼り付けます。",
+  "marketplace.notion.ai.serverUrl": "サーバーURL",
+  "marketplace.notion.ai.copyUrl": "URLをコピー",
+  "marketplace.notion.ai.apiKey": "APIキー",
+  "marketplace.notion.ai.copyKey": "キーをコピー",
+  "marketplace.notion.ai.apiKeyNote": "今すぐコピーしてください。NotionではBearerトークンとして使います。",
+  "marketplace.notion.ai.step1": "NotionでAgents › New Agent（または既存のCustom Agent）を開きます。",
+  "marketplace.notion.ai.step2": "Tools & Access › Add Custom MCP serverを開き、URLとAPIキーをBearerで設定します。",
+  "marketplace.notion.ai.step3": "Notion AIでチャット、コメントで@メンション、またはタスクを割り当てます。",
+  "marketplace.notion.ai.openNotion": "Notionを開く",
+  "marketplace.notion.ai.disconnectTitle": "Notion AIを切断しますか？",
+  "marketplace.notion.ai.disconnectDescription":
+    "このMCPキーを直ちに無効化します。Custom AgentsはOpenBotへ接続できなくなります。",
+  "marketplace.notion.ai.disconnectFailed": "Notion AIを切断できませんでした。",
+  "marketplace.notion.webhook.title": "コメントとタスク（Webhook）",
+  "marketplace.notion.webhook.description":
+    "Custom Agentsなしの任意のNotionプランでコメントや割り当てタスクに返信します。",
+  "marketplace.notion.webhook.connectedSummary": "{agent} · {routine}",
+  "marketplace.notion.webhook.setup": "設定",
+  "marketplace.notion.webhook.verifyAgain": "再確認",
+  "marketplace.notion.webhook.stepsLabel": "Notion Webhook設定手順",
+  "marketplace.notion.webhook.stepEvents": "エージェントとイベント",
+  "marketplace.notion.webhook.stepVerify": "Notionで認証",
+  "marketplace.notion.webhook.chooseTitle": "Notion Webhookを接続",
+  "marketplace.notion.webhook.chooseDescription":
+    "エージェントとNotionイベントを選択します。ループ防止のためボット返信は除外されます。",
+  "marketplace.notion.webhook.agentLabel": "エージェント",
+  "marketplace.notion.webhook.eventsLabel": "イベント",
+  "marketplace.notion.webhook.commentsLabel": "コメント",
+  "marketplace.notion.webhook.commentsHint": "comment.created · ボットの返信を自動スキップ",
+  "marketplace.notion.webhook.tasksLabel": "タスクとページの更新",
+  "marketplace.notion.webhook.tasksHint": "page.properties_updated · プロパティや担当者変更時に起動",
+  "marketplace.notion.webhook.pickAgent": "エージェントを選択してください。",
+  "marketplace.notion.webhook.createFailed": "Notion Webhookルーチンを作成できませんでした。",
+  "marketplace.notion.webhook.verifyTitle": "Notionで認証",
+  "marketplace.notion.webhook.verifyDescription":
+    "Webhook URLをNotionに貼り付けます。OpenBotが認証トークンを自動受信します。",
+  "marketplace.notion.webhook.urlLabel": "Webhook URL",
+  "marketplace.notion.webhook.step1": "Notion Integrationsを開き、インテグレーションのWebhooksタブを選びます。",
+  "marketplace.notion.webhook.step2": "上のWebhook URLでサブスクリプションを作成しイベントを選びます。",
+  "marketplace.notion.webhook.step3": "下にトークンが表示されたらNotionに貼り付けます。",
+  "marketplace.notion.webhook.waiting": "Notionの認証トークンを待機中…",
+  "marketplace.notion.webhook.readyTitle": "認証トークンを受信し保存しました",
+  "marketplace.notion.webhook.openIntegrations": "Notion Integrationsを開く",
+  "marketplace.notion.webhook.removeTitle": "Notion Webhookを削除しますか？",
+  "marketplace.notion.webhook.removeDescription": "このWebhookルーチンを削除し、Notionイベントでの起動を停止します。",
+  "marketplace.notion.webhook.removeFailed": "Notion Webhookを削除できませんでした。",
+  "marketplace.notion.webhook.routineCommentsName": "Notionコメント",
+  "marketplace.notion.webhook.routineTasksName": "Notionタスク",
+  "marketplace.notion.webhook.routineInstruction":
+    "NotionのWebhookイベントが届きました。Notionツールで対象ページやコメントを取得し、対応や割り当てタスクがあるか確認して返信または更新してください。不要な場合は [[no-update]] と返答してください。",
 } as const satisfies PartialTranslation<typeof source>;

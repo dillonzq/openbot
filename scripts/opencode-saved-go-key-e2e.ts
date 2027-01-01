@@ -20,9 +20,11 @@ import { runTurn, startThread, stopClients, writeProviderReport } from "./provid
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-saved-go-key-e2e");
 const MODEL = "opencode-go/deepseek-v4.1-flash";
-const ACCEPTED_KEYS = new Set(["saved-key", "second-saved-key", "account-key", "sign-in-key"]);
+const ACCEPTED_KEYS = new Set(["saved-key", "second-saved-key", "account-key", "sign-in-key", "renewed-key"]);
+const SIGN_IN_KEYS = new Set(["sign-in-key", "renewed-key"]);
 const ACCOUNT_SERVICE_PATH = "/account-service";
 const ACCOUNT_WORKSPACE = "sign-in-workspace";
+const WORKSPACE_HEADERS = ["x-org-id", "x-opencode-org-id"];
 const NUL = String.fromCharCode(0);
 const NUL_COMMAND_REQUEST = `Run the NUL${NUL} command.`;
 
@@ -43,7 +45,10 @@ interface StoredSignIn {
   integrationID: string;
   label: string;
   active: boolean;
-  value: { type: "key"; key: string; metadata?: { server: string; orgID: string } };
+  value: { metadata?: { server: string; orgID: string } } & (
+    | { type: "key"; key: string }
+    | { type: "oauth"; methodID: "device"; access: string; refresh: string; expires: number }
+  );
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-saved-go-key-"));
@@ -63,11 +68,23 @@ const sentWorkspaces: string[] = [];
 const sentBodies: string[] = [];
 let accountCatalogReads = 0;
 let accountServiceDown = false;
+let renewal: "works" | "fails" | "refused" = "works";
 const server = createServer(async (request, response) => {
   const received: Buffer[] = [];
   for await (const part of request) received.push(Buffer.from(part));
   const body = Buffer.concat(received).toString("utf8");
   if (request.url?.startsWith(ACCOUNT_SERVICE_PATH)) {
+    if (request.url === `${ACCOUNT_SERVICE_PATH}/auth/device/token`) {
+      response.writeHead({ works: 200, fails: 503, refused: 400 }[renewal], { "content-type": "application/json" });
+      response.end(
+        JSON.stringify(
+          renewal === "works"
+            ? { access_token: "renewed-key", refresh_token: "next", expires_in: 60, org_id: ACCOUNT_WORKSPACE }
+            : { error: renewal === "refused" ? "invalid_grant" : "unavailable" },
+        ),
+      );
+      return;
+    }
     const catalog = request.url === `${ACCOUNT_SERVICE_PATH}/api/v2/config`;
     if (catalog) accountCatalogReads += 1;
     if (accountServiceDown) {
@@ -83,7 +100,7 @@ const server = createServer(async (request, response) => {
               providers: {
                 "opencode-go": {
                   name: "OpenCode Go",
-                  headers: { "x-org-id": ACCOUNT_WORKSPACE },
+                  headers: Object.fromEntries(WORKSPACE_HEADERS.map((name) => [name, ACCOUNT_WORKSPACE])),
                   models: { "deepseek-v4.1-flash": {} },
                 },
               },
@@ -93,10 +110,15 @@ const server = createServer(async (request, response) => {
     );
     return;
   }
-  const workspaceHeader = request.headers["x-org-id"];
-  if (typeof workspaceHeader === "string") sentWorkspaces.push(workspaceHeader);
+  const workspaces = WORKSPACE_HEADERS.flatMap((name) => request.headers[name] ?? []);
+  sentWorkspaces.push(...workspaces);
   const key = (request.headers.authorization ?? "none").replace(/^Bearer /u, "");
   sentKeys.push(key);
+  if (workspaces.length > 0 && !SIGN_IN_KEYS.has(key)) {
+    response.writeHead(403, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: { type: "permission_error", message: "Workspace access denied" } }));
+    return;
+  }
   if (!ACCEPTED_KEYS.has(key)) {
     response.writeHead(401, { "content-type": "application/json" });
     response.end(JSON.stringify({ error: { type: "AuthError", message: "This API key has expired." } }));
@@ -123,6 +145,7 @@ await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening))
 const address = server.address();
 assert.ok(address && typeof address !== "string", "The fake OpenCode Go has a port.");
 const { port } = address;
+const accountMetadata = { server: `http://127.0.0.1:${port}${ACCOUNT_SERVICE_PATH}`, orgID: ACCOUNT_WORKSPACE };
 
 await mkdir(workspace);
 await mkdir(userPlugin);
@@ -182,7 +205,7 @@ function accountSignIn(id: string, key: string): StoredSignIn {
     value: {
       type: "key",
       key,
-      metadata: { server: `http://127.0.0.1:${port}${ACCOUNT_SERVICE_PATH}`, orgID: ACCOUNT_WORKSPACE },
+      metadata: accountMetadata,
     },
   };
 }
@@ -240,6 +263,49 @@ async function turnInFolderThatSelectsGo(): Promise<Turn> {
   const { reply, error } = await runTurn(client, opened, { timeoutMs: 40_000, model: MODEL });
   await runCauseEffect(client.stop());
   return { sentKeys: [...new Set(sentKeys)], reply, error };
+}
+
+async function turnsWhileTheSignInRenews() {
+  storeSignIn({
+    id: "cred_renewing",
+    integrationID: "opencode",
+    label: "cred_renewing",
+    active: true,
+    value: {
+      type: "oauth",
+      methodID: "device",
+      access: "old",
+      refresh: "first",
+      expires: 1,
+      metadata: accountMetadata,
+    },
+  });
+  switchSignIn("cred_renewing");
+  const client = requireProviderDriver("opencode").createClient(cli, 60_000, {
+    ...NO_PROVIDER_CREDENTIALS,
+    providerStateDirectory: providerState,
+  });
+  clients.push(client);
+  client.start();
+  const threads = new Map<string, string>();
+  const turnIn = async (folder: string): Promise<Turn> => {
+    sentKeys.length = 0;
+    const cwd = join(root, folder);
+    await mkdir(cwd, { recursive: true });
+    const opened = threads.get(folder) ?? (await startThread(client, { cwd, model: MODEL }));
+    threads.set(folder, opened);
+    const { reply, error } = await runTurn(client, opened, { timeoutMs: 40_000, model: MODEL });
+    return { sentKeys: [...new Set(sentKeys)], reply, error };
+  };
+  const renewed = await turnIn("renewal-works");
+  renewal = "fails";
+  const failed = await turnIn("renewal-fails");
+  renewal = "works";
+  const recovered = await turnIn("renewal-fails");
+  renewal = "refused";
+  const signedOut = await turnIn("renewal-fails");
+  await runCauseEffect(client.stop());
+  return { renewed, failed, recovered, signedOut };
 }
 
 async function openFoldersWithOwnGoSettings(): Promise<void> {
@@ -341,8 +407,25 @@ try {
   const otherAccount = await turnOfNewProcess();
   report.turns.otherAccountServiceDown = otherAccount;
   assert.deepEqual(otherAccount.sentKeys, ["own-old-key"], "Another account does not get the saved models.");
-  switchSignIn("cred_account");
   accountServiceDown = false;
+
+  const { renewed, failed, recovered, signedOut } = await turnsWhileTheSignInRenews();
+  Object.assign(report.turns, { renewed, failed, recovered, signedOut });
+  const answered = { sentKeys: ["renewed-key"], reply: "OK", error: null };
+  assert.deepEqual(renewed, answered, "OpenCode renews an account sign-in.");
+  assert.deepEqual(failed.sentKeys, [], "A failed renewal does not send the message with another key.");
+  assert.equal(
+    failed.error,
+    sourceText("error.provider.opencodeAccountRenewalFailed"),
+    "A folder that opens while the renewal fails keeps the model and names the cause (#44537).",
+  );
+  assert.deepEqual(recovered, answered, "The next message in that folder works when the renewal works again.");
+  assert.equal(
+    signedOut.error,
+    sourceText("error.provider.opencodeAuthRequired", { provider: "opencode-go" }),
+    "A real sign-out still asks for a sign-in.",
+  );
+  switchSignIn("cred_account");
 
   savedKey = "saved-key";
   const savedWithSignIn = await turnOfNewProcess();

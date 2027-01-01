@@ -158,6 +158,12 @@ result at once, and `open`, `list_tabs` and `status` no longer wait. A later tur
 also covers `submit_secret`. Without it, a forgotten "Take over" kept a turn on "working" for hours
 (#30394).
 
+Some providers end a tool call sooner, such as Antigravity after 3 minutes. The wait then returns
+`user-control-waiting` before that limit (`answerBeforeMs`, `detachAfterMs`). The result names the tool to
+call again and the time that is left. It does not start the 10 minutes again. The time left also makes each
+result different, so the check for repeated steps does not end the turn. When the person gives the tab back
+between two calls, the next call of that turn returns `user-control-ended` and does not run (#44935).
+
 An element reference includes its revision, frame target and node ID. If the agent sends only
 the first number, the tool explains how to copy the full reference. It sends no input to the page.
 The Chrome extension gives references such as `e2`. Both forms pass the shared argument check, because
@@ -317,8 +323,12 @@ has no such list and sends the request to the system at once, so Windows opened 
 window over the user's apps with no click (Electron pull request 56372). On Windows, the tab preload keeps
 this request pending until the page stops it. It does not refuse it, because a site can ask again after
 each refusal. All other passkey requests still open Windows Hello, also after a click of the agent. On
-macOS and Linux, where Electron has no passkey window, the preload refuses the other requests at once,
-except those that a security key can answer.
+macOS and Linux, Electron has no passkey window, so a request that reaches it shows nothing until it is
+answered or ends at the 30-second limit below. There, the preload refuses the other sign-in requests at once with
+`NotAllowedError`, and the site can show its other sign-in methods. A request goes to Electron only when
+a security key alone can answer it: each listed credential names only `usb`, `nfc`, `ble` or `smart-card`,
+or the hints name `security-key` and not `client-device` or `hybrid`. A USB security key thus does not work
+for a request that also allows this device or a phone, or that names no transports.
 
 A page can also ask to create a passkey in the background after a sign-in
 (`navigator.credentials.create()` with `mediation: "conditional"`), and wait for the answer before it goes
@@ -327,6 +337,12 @@ Electron sends it to the system as a normal request and can wait for 3 minutes o
 the tab preload refuses this request at once with `NotAllowedError`, so the sign-in can go on. All other
 requests to create a passkey go to Electron. `bun run test:browser-fingerprint` covers these requests with
 a virtual passkey device; CI does not run it.
+
+On macOS and Linux, a passkey request that goes to Electron ends after 30 seconds with `NotAllowedError`
+when nothing answers it, also a request to create a passkey. A page cannot know if a security key is
+connected, so the preload gives the person time to use it and does not refuse the request at once.
+Without this limit, Electron raises a short time limit of the page to 3 minutes and shows no window. The
+limit does not apply to autofill requests, or on Windows, where Windows Hello shows its own window.
 
 An agent tab refuses cookie banners (`browser-consent.ts`). On `dom-ready`, the host runs a small
 script of its own in an isolated world of the main frame. For up to 15 seconds, it looks for one
@@ -351,7 +367,17 @@ Sourcepoint) are not handled. `bun run test:browser --scenario=cookie-banner` co
 Each snapshot also looks for a bot check (`browser-challenge.ts`). It reads the DOM of the main frame
 in an isolated world: vendor markers of the interstitial page (Cloudflare, DataDome, PerimeterX,
 Imperva, Akamai, AWS WAF) and, only on a short page, captcha frames and phrases such as "verify you
-are human". A long page that only mentions a captcha does not count. Akamai markers also count only
+are human". A long page that only mentions a captcha does not count. A picture CAPTCHA that the site makes
+itself has no vendor marker. It counts when a visible text field, or its label, is at most 100 px from a
+picture, and the name or label of the field, or the picture itself, says that it is a CAPTCHA. A field for
+a username, email or phone number does not count when only the picture says it, because a slider or a click
+puzzle has no answer field. The page must also
+have a password field or be short, so a comment form below an article does not count. Its `next` tells the
+agent to type the characters before it submits the form. While the field has text, the snapshot has no
+`challenge`, but the tab remembers the try, so a refused answer does not show the approval card again. Only an
+answer in the CAPTCHA field, or typed text that sends the form, is a try: a typed username is not. After a
+takeover, this check does not read as a site block. It does not stop the wait for a busy page, and the
+snapshot looks for a check again after that wait. Akamai markers also count only
 when they are visible on a short page, because Akamai can leave them, hidden, on the normal page after its
 check passed, and an empty view of a web app (such as a mail search with no results) is short too. A check that passes by itself
 (`non-interactive`) makes the tab read wait: it reads the page again every second for up to 15
@@ -365,7 +391,8 @@ that needs a person, the agent first tries to solve it from a screenshot on a ta
 asked for, also in a routine run: it picks the images, moves the slider, or types the characters in
 the picture, and never types other data that the page asks for. After 3 tries that fail, when a
 screenshot is refused, or when the model cannot see the picture, it asks for `request_takeover` (in
-a routine run, a report). A block asks for a report. When an agent calls `request_takeover` on a
+a routine run, a report). A block asks for a report, or, when the tab uses the connection of a server, for the
+setting card in [Computer for all profiles](#computer-for-all-profiles). When an agent calls `request_takeover` on a
 `needs-user` check before any input action on it, the host first shows an approval card
 (`AttentionRegistry.#askToSolveCheck`): the user lets the agent solve the checks of that site, or
 declines and gets the takeover. Full access does not answer this card. An approval is a memory of that
@@ -853,7 +880,7 @@ the tabs that they can see, and a private tab is hidden from a member. A host wi
 answers `agentSettingsUnsupported`, and the client shows no select, section or label for it. A host
 with `browser-profiles-events-v1` sends `browser-profiles-changed` after each change, so every open
 list and agent setting reads the profiles again. The phone shows the same operations in Server
-settings > Browser profiles and in Agent info > Advanced > Browser profile.
+settings > Browser profiles and in Agent info > Advanced > Browser profile, which also shows the computer for all profiles.
 
 The address bar offers "Switch to tab" only for tabs in the profile of the current tab
 (`browserTabsInProfile`). A page that is open only in another profile shows as a normal page, and opens
@@ -863,7 +890,7 @@ tab bar still shows the tabs of all profiles.
 
 A named profile can use a saved proxy (migration 56: `browser_proxies` and `browser_profile_proxies`).
 Without one it is "Automatic": `{ mode: "system" }`, the proxy settings of the computer that runs
-OpenBot. The shared profile and "Only this agent" are always Automatic. A proxy is one address,
+OpenBot, or the [computer for all profiles](#computer-for-all-profiles). The shared profile and "Only this agent" are always Automatic. A proxy is one address,
 `scheme://[user[:password]@]host[:port]` with socks5, http or https (`parseBrowserProxyAddress`).
 Without a scheme it is http and needs a port: `user:password@host:port` or the
 `host:port:user:password` form of proxy sellers. The password can contain a raw `/`, `#` or `@`.
@@ -926,6 +953,48 @@ up to 60 s, reset after a channel that stayed open 30 s) while sharing is on. St
 sharing closes the channel; the row stays until an admin deletes it. Neither end logs a target or
 a byte. Only an owner or an admin can share, because the routes are `browser-proxies-v1` admin routes.
 
+#### Computer for all profiles
+
+"Browse through my computer" in Server settings > Browser profiles, and in the Browser group of the agent
+settings, makes one member's computer the
+exit of the full server (migration 95: `browser_proxies.every_profile`, at most one row). It applies to
+each profile that has no proxy of its own: Shared, "Only this agent" and the Automatic named profiles. A
+profile with its own proxy keeps it. An in-memory session (a private tab, a Google Meet call) stays on
+the connection of the server, with one exception. When Google refuses a Meet guest before the guest name is
+entered, `AgentMeet` opens the call one more time in a new private session with the computer as its exit, if the
+browser of the agent uses that computer. A refusal after "Ask to join" gets no second try, because the host can
+have the request already. When the computer goes offline during that call, the call continues from the server. The
+session goes back to the system proxy before it is used again. The computer is that of the person who turned the switch on, and another
+owner or admin can turn it off.
+
+It differs from a computer that one profile selects: it falls back to the server. While the computer is
+offline, the partitions use `{ mode: "system" }`. `BrowserHost.refreshEveryProfileComputer` runs when a
+channel opens or closes and sets the proxy of the open partitions again, so open tabs stay open. While
+the computer is online, a site that it cannot reach, or refuses because the address is not public,
+goes from the server (`serverFallbackExit`). A profile that selects a computer has no such fallback. The
+fallback opens a direct connection: it does not use a system proxy of the server.
+
+"Stop sharing" on the computer also turns the switch off on the host, so a later share for one profile
+does not give the computer to all agents again. When the host did not get that change, the next share turns
+an offline choice of the same member off before it starts, and it does not start when the host refuses.
+
+A computer that sleeps or loses its network does not close its channel. When WebRTC reports that the path
+is lost (`pathLost`), `BrowserEgressHost` treats the computer as offline and keeps the channel. The
+computer is online again when the path returns (`pathRestored`).
+
+The host serves it as `browser-server-computer-v1` (`route-browser-server-computer.ts`), separate from
+`browser-proxies-v1`, because an older client reads a computer in that list as strict: no fallback. Only
+the desktop app can carry the connection, so only it can turn the switch on. The web client and the phone
+show the status and can turn it off. On the computer that runs the
+server, and on the web client and the phone of its owner, the switch shows only while the computer of a
+member is in use, to turn it off. It applies to the OpenBot browser, not to the commands of agents.
+
+When a site blocks a tab on a server host, `challenge.next` tells the agent to call `openbot.show_setting` with
+`agent.browser-computer`. The card in the chat opens the switch in the agent settings.
+`BrowserHost.agentConnection` gives the route of the agent's browser. When the switch cannot help (the
+computer is online, the profile has its own proxy, or the agent runs on the user's computer), the tool shows no card and returns
+`not_needed`. A client from before this setting shows only the text line of the card.
+
 ### Tab lifetime
 
 The agent decides when a tab closes. Nothing closes a tab when a turn ends: `close_tab` is the only
@@ -957,13 +1026,13 @@ it.
 | Cancelled, interrupted, or failed | Stay open. Completion clears the control session only. |
 | Retry | Same thread and agent, so the same tabs are still reachable. |
 | Restart | Restored from the browser's own state file. A tab loads its page only when a person shows it or an agent uses it, the selected tab too. |
-| Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab that a page opened (a `target=_blank` link or `window.open`) is frozen too. A tab with an open dialog or a pending restore, a tab with a live link to its opener, and a tab that has such a linked tab are not frozen. On Linux a hidden tab stays visible to its page, so only the freeze stops its media. |
+| Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab that a page opened (a `target=_blank` link or `window.open`) is frozen too. A tab with an open dialog or a pending restore, a tab with a live link to its opener, and a tab that has such a linked tab are not frozen. A tab whose page sends a file, or sent one in the last 2 min, counts as in use (`#tabInUse`), so an upload that a person started can finish, and the idle time starts after it: a request counts when its body has a file, a blob or 256 KB of data (`sendsFile`), so small regular text messages do not keep a tab awake (#45318). On Linux a hidden tab stays visible to its page, so only the freeze stops its media. |
 | Selected, but the main window is hidden or minimized for 2 min, or the app is hidden on macOS | Frozen in the same way, but it does not go to sleep or close. It runs again when the window shows. A tab that a person watches from another device is not frozen. A tab whose page sends data (`POST`, `PUT` or `PATCH`), or sent data in the last 2 min, is not frozen, so an upload can finish. |
 | Not shown, 15 s after the turn of its agent ends | Frozen in the same way, if no chat that owns or shares the tab runs a turn and its page sent no data in these 15 s. |
 | Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The page first runs its own `beforeunload`, so a site such as Discord can save its sign-in. The next use loads the page again. A tab that a page opened does not unload. Its opener can sleep after the last linked popup closes. |
 | Close the selected tab while the browser is hidden | The replacement stays asleep until a person shows it or an agent uses it. |
-| Agent tab idle 1 hour while no chat of its agent runs | Closes, and the agent learns why on its next call. A tab that a person opened, a tab that an agent opened with `open` `keep: true` (for a page that the user wants to see), the shown tab, and a tab with typed text, picked upload files, a dialog, a teach recording or a sign-in takeover stay. At the tab limit, the least recently used tab that may close this way closes after 2 min idle. The `keep` mark is saved in the state file (`kept`). |
-| More than 3 idle tabs loaded | The least recently used ones beyond 3 sleep as above once they are idle for 2 min. A tab in use (shown to a person, busy, held, recording, playing audio, or with a secret) does not count. |
+| Agent tab idle 1 hour while no chat of its agent runs | Closes, and the agent learns why on its next call. A tab that a person opened, a tab that an agent opened with `open` `keep: true` (for a page that the user wants to see), the shown tab, and a tab with typed, pasted or dropped text that was not sent, picked upload files, a dialog, a teach recording or a sign-in takeover stay. At the tab limit, the least recently used tab that may close this way closes after 2 min idle. The `keep` mark is saved in the state file (`kept`). Typed text counts as sent after Enter in a single-line field, after a form `submit`, or when an agent uses the tab and a request of the page holds the full text: a `POST`, `PUT` or `PATCH` to the same site, at most 5 s after a click on a button, with an answer that names a saved result: a 201 with a `Location`, or a 204 or 205 to a `PUT` or `PATCH`. An answer with a `Precognition` header (Laravel validation), a 200, and a 201 with no `Location` do not count, because they can hold an error, a validation or a preview. The text counts as sent only while the field holds the same text. A click in a toolbar or on a `role="tab"`, text of less than 6 characters, a WebSocket message, a `Blob` body, text in the address, and a field in an embedded frame do not count, so such a tab stays. A new edit protects the text again. OpenBot keeps the body in memory only until the request ends, and never logs it. |
+| More than 3 idle tabs loaded | The least recently used ones beyond 3 sleep as above once they are idle for 2 min. A tab in use (shown to a person, sending a file, busy, held, recording, playing audio, or with a secret) does not count. |
 | Agent deleted | That agent's tabs are closed, including a legacy tab holding only its thread id. Its own browser session is cleared. |
 | Browser profile changed | That agent's tabs are closed. Its next tab opens in the profile it chose. Both profiles keep their data. |
 | Profile cleared or deleted | Every tab in that profile is closed, then its data is cleared. |
@@ -1006,6 +1075,8 @@ the crash and says that refs from before it are stale. A `run_script` that runs 
 stops at once with `page_crashed`, and its final snapshot loads the page again. Before, the step
 waited for its timeout. A tab with a secret, a typed card, a takeover or user control is not loaded
 again, because a reload could send a form again or lose the work of the person.
+The reload then sets the page environment with a limit of 10 seconds. A page that crashes again or does not
+answer gives no reply to that CDP command, and without the limit the tab queue stayed blocked.
 A close waits 10 seconds for earlier calls and then forces the page closed. From then on, the tab
 refuses the calls that still wait: a load in a closing page whose renderer crashed stops the whole app.
 `bun run test:browser-steps` covers the crash, the settle wait and the bot check, and writes
@@ -1186,7 +1257,8 @@ For a page's own `alert` with no watch, the engine calls the reply callback of E
 | Event | Dialog |
 | --- | --- |
 | Page's own `alert` in an agent tab, with no agent action and no person input in the last 5 s | OK at once. The agent gets the text in its next snapshot. |
-| `alert` while an agent's `submit_secret` fills and submits a sign-in form | OK at once, so the submit click returns and the fields are cleared. The text, without the submitted secret, goes to the agent as `pageAlert` in the `submit_secret` result. A `confirm` there stays native, and the submit goes to a takeover. |
+| `alert` while an agent's `submit_secret` fills and submits a sign-in form | OK at once, so the submit click returns and the fields are cleared. The text, without the submitted secret, goes to the agent as `pageAlert` in the `submit_secret` result. |
+| `confirm` during that `submit_secret`, or an `alert` in the 5 s after a person's input | Native box for 5 s, so a person at the host can answer and the sign-in goes on. With no answer, OpenBot presses Cancel for a `confirm` and OK for an `alert` with the same CDP answer as `handle_dialog`. For this, the engine keeps its debugger and `Page` events on during the submit. An open box holds the submit click, and the tab queue waits behind it, so the tab would stay locked. If the page does not change after Cancel, the submit goes to a takeover with a fixed reason, without the text of the page, and the page stays usable. |
 | Person's click, or a `confirm` from a tool that is not an input action, or any dialog in a person's tab | Native box. The agent is not told. A live view with `browser-view-dialog-v1` shows it (below). |
 | Turn ends | Handed off: the box stays for a person, and the agent can no longer answer it. |
 | Person answers first | `handle_dialog` fails with "This dialog is closed". |
@@ -1249,9 +1321,15 @@ second `Page.startScreencast` on the debugger session of a tab with "Screencast 
   of the gateway (1 MiB) and stop the picture of a phone. So a large desktop view is less sharp while a
   phone shows the same tab. When a view closes, the screencast starts again if a larger picture fits the
   views that stay. The last view to close stops it.
+- A page that is taller than wide, such as the `mobile` preset, can get a higher picture than a wide page:
+  as many pixels as the box of the client has, up to 1.6 million, so that dense text stays below the frame
+  limit. The picture is not made higher than the client's window for this. Before, the height limit for wide
+  pages made such a page blurry (#44610). The screencast starts again when the page changes its shape. It
+  uses the lease of an open view: a new lease sends the stored page size again, which can undo a size
+  change that is not finished.
 - Each view keeps its own frame rate, page copy, dialogs and check for a protected page.
 
-The `live-view` scenario of `scripts/browser-smoke.ts` covers two views of one tab.
+The `live-view` scenario of `scripts/browser-smoke.ts` covers two views of one tab and a tall page.
 
 ### File windows in the live view
 
@@ -1336,6 +1414,14 @@ asks the agent to wait for the result. The agent can request takeover again for 
 needs a person.
 A browser HTTP sign-in prompt and a `sign-in-blocked` request go directly to the user.
 
+A message from the user that joins the turn releases the agent while a takeover or secret card waits
+(`releaseTakeoversForUserMessage`). A message that stays in the queue does not, until the user steers it. A message that
+comes before the card shows releases the agent when it shows, so a refusal still reaches the agent. The call returns `waiting` with a note to answer the message first, so the agent
+reads the message at once. The card stays open, also after later messages (`keptAfterMessage`), and its result arrives as the
+user's next message. Only the user, a Stop of that turn or the one-hour limit closes it. A routine run, a channel and a
+connected chat app keep the wait, because they cannot take a late answer from the user's message.
+`scripts/browser-takeover-deadline-e2e.ts` checks this.
+
 `openbot_browser.submit_secret` uses the existing attention/takeover lifecycle with optional public
 secret-request metadata. The attention registry creates a fresh request ID and owns the pending
 response. The secret travels through a dedicated typed IPC endpoint or the optional
@@ -1345,11 +1431,24 @@ carry validated metadata beside those projections. There is no database schema c
 The host sets the optional `letters` field on an `otp` request: the card then takes letters and digits
 and keeps the typed case. Without the field, and for `authenticator`, the card takes digits only.
 
+When OpenBot starts to fill a saved login in a chat and cannot finish, the page goes to the user and the
+call returns at once with `waiting` and the fixed reason in `secureInput`. The agent tells the user the
+reason and calls again to wait on the same card; that call fills nothing. If the turn completes with no
+second call, the card stays open as a released card, and an answer that the user already gave goes to
+the agent as a late answer. A stopped turn closes the card. A chat that takes no late answer, such as a
+channel, cannot keep the card after the turn, so there the call stays open until the user finishes. The
+call of a subagent also stays open, because the user does not read its text. These open calls give the
+reason in the `waiting` answer at a call limit and in the final answer. Routine runs get an error instead
+of a card.
+
 When an entry stops, the page goes to the user. If the user then selects "I'm done", the result keeps
 the reason why the entry stopped, and also says that the user finished the step and if the tab moved to
 another page. The host compares the tab address, without its query, from the start of the takeover and
 from "I'm done", before it loads a protected page again (`takeoverMoved`). So a reload does not count as
 a move. The address does not go to the agent, and a move does not prove that the site accepted the step.
+If the user selects "Cancel" there, the result says that OpenBot stopped first, if the tab moved, and,
+when the button was not ready, that OpenBot did not press it. It does not say that nothing was sent: a
+page can send a value without the button. The agent still must not try the step again.
 
 A password can also go to the Vault of the server that runs the agent. The local app sends
 `saveToVault` over IPC. A remote client sends the same submit on `browser-secret-vault-v1`; the
@@ -1397,12 +1496,19 @@ next step, and blocks evaluation and recording in the opener group until a main-
 which also clears history. While it keeps a password, text, css and role-name targets, text or
 address waits, screenshots and snapshot images are refused, and network and load diagnostics stop.
 One image stays available: `screenshot` without a `ref` shows only the box of a CAPTCHA
-(`browser-captcha-area.ts`), so the agent can solve a check that opens after the password. The host
+(`browser-captcha-area.ts`), so the agent can solve a check that opens after the password. The box can also be a picture that is
+recognized only by the CAPTCHA field next to it (`browser-picture-captcha.ts`). The host
 finds the box, not the agent. It refuses the image when a password field, a frame that is not from a
 CAPTCHA vendor, or an element or text that holds the password touches the box, and it checks again
 after the capture. It cannot see a password that the page draws on a canvas, in a picture or in a closed
 shadow root. The `secret-handoff` scenario of `bun run test:browser` covers it and writes
 `.openbot-build/browser-captcha-after-password.json`.
+A file that the page downloads during the entry, or while it keeps a password, is saved, and the next
+browser tool result gives its path, as for each other download. The tab diagnostics do not get that download
+or its address. When the suggested file name holds a submitted secret (also with other letter case or with
+special characters replaced), OpenBot saves the file as `download-<time>` with its extension. The host makes
+this check when the download starts, because a new document clears the submitted values
+(`fileNameHoldsSecret`). The `downloads` part of `secret-handoff` covers it.
 The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
 holds the password (as a whole address value when the password is shorter than 8 characters), adds a
 load diagnostic for it, and does not save such an address. For a frame on HTTPS and on the same site
@@ -1457,3 +1563,22 @@ allow" there saves the limits on the card and then accepts the approval, which a
 the owner can answer the approval, so only the owner sees "Always allow". An admin can set the limits
 in the Vault, where an admin can also show, change and delete the card. The phone shows the plain
 approval, and sets the limits in the Vault item form.
+
+### The live view after a card fill
+
+The user's live view and takeover stay open after a fill, so a person can answer a CAPTCHA or a bank check
+(3-D Secure). `browser-card-mask.ts` covers the card in the page itself. The agent's screenshots, snapshot
+images, recordings and evaluation, and the tab preview, stay refused until a main-frame navigation.
+
+- The host puts the mask on each target field before it types. A filled field shows dots until the document
+  goes, also when the page changes its type or style. The desktop app's own browser shows the same dots.
+- The mask runs in the automation world of each frame whose origin got the number or the security code. No
+  other frame, such as the frame of the bank, gets the card. It also covers text and fields in which the page
+  repeats the full number or the security code, before the page paints them.
+- The live view pauses during the fill and when a card frame loads a new document. It starts again when each
+  card frame has the mask. If the mask cannot start, the view stays refused, and a new view tries again.
+  The view also stays refused when the card is in a sandboxed frame with no origin of its own.
+- A covered value cannot be copied, cut or dragged, and the view does not send it to the viewer's clipboard.
+- The mask cannot see a number that the page draws on a canvas, in a picture or in a closed shadow root.
+
+`bun scripts/browser-card-smoke.ts` (phase `covered-view`) compares each view picture with dots.
