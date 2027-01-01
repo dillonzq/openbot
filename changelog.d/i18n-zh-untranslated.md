@@ -26,3 +26,7 @@
   name the Compact now button as OpenBot shows it on the screen.
 - In Simplified Chinese, the text about app hosting on the credit prices page now uses the same word
   for credits as the rest of the page.
+- In Simplified and Traditional Chinese, the description of the local voice for 24 languages no longer
+  says that it has higher quality, which the English text does not say.
+- In Simplified and Traditional Chinese, the text about agents that use this computer without your
+  message now uses the same word for routines as the rest of the server settings.

@@ -1073,7 +1073,7 @@ export const messages = {
   "server.settings.computerUnattendedChosen": "选定的助手",
   "server.settings.computerUnattendedNoneDescription": "只有当你亲自给助手发消息时，它们才会使用这台电脑。",
   "server.settings.computerUnattendedOnDescription":
-    "这些助手还可以在例行任务、频道中以及其他助手请求时使用这台电脑。任何能给它们分配工作的人都可以通过它们使用这台电脑，频道成员可以阅读结果。由电子邮件、Webhook 或外部聊天发起的工作仍会被阻止。",
+    "这些助手还可以在自动化任务、频道中以及其他助手请求时使用这台电脑。任何能给它们分配工作的人都可以通过它们使用这台电脑，频道成员可以阅读结果。由电子邮件、Webhook 或外部聊天发起的工作仍会被阻止。",
   "server.settings.computerUnattendedAskNote":
     "OpenBot 仍会在每次操作前询问你。若要让助手在你离开时工作，请将审批设为“完全访问”。",
   "server.settings.computerAccessLoadFailed": "无法加载电脑共享设置。",
