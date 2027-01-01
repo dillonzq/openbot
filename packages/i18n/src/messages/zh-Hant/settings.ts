@@ -928,7 +928,7 @@ export const messages = {
     "Parakeet 會自動識別語言。如果它寫成了錯誤的語言，請在這裡選擇你的語言。英語使用 Parakeet Unified EN（{englishSize}）。泰語使用 TinyASR（{thaiSize}）。中文和粵語使用 Qwen3-ASR（{chineseSize}），它會自動識別語言。其他語言使用 Whisper large-v3 turbo（{size}）。兩者都只在你停止後顯示文字。",
   "settings.voice.language.englishOnly": "Bark 只能識別英語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.parakeetEnglish":
-    "Parakeet Unified 只能識別英語。「自動」使用 Parakeet Ultra（{automaticSize}）。泰語使用 TinyASR（{thaiSize}）。中文和粵語使用 Qwen3-ASR（{chineseSize}），它會自動識別語言。其他語言使用 Whisper large-v3 turbo（{size}）。兩者都只在你停止後顯示文字。",
+    "Parakeet Unified 只能識別英語。「自動識別」使用 Parakeet Ultra（{automaticSize}）。泰語使用 TinyASR（{thaiSize}）。中文和粵語使用 Qwen3-ASR（{chineseSize}），它會自動識別語言。其他語言使用 Whisper large-v3 turbo（{size}）。兩者都只在你停止後顯示文字。",
   "settings.voice.language.automatic": "自動識別",
   "settings.voice.smartTurn.title": "Smart Turn",
   "settings.voice.smartTurn.description":

@@ -261,7 +261,7 @@ export const messages = {
   "status.agent.meetGuestBlocked": "Google Meet 不允许 {guest} 请求加入。Google 可能会阻止它认为是自动程序的访客。",
   "status.agent.meetRefused": "Google Meet 拒绝了访客，且未说明原因。请选择“重新连接”重试。",
   "status.agent.meetRecorded":
-    "Google Meet 正在录制或转写此通话，因此助手无法加入。请让主持人停止录制或转写，然后选择“Reconnect”。",
+    "Google Meet 正在录制或转写此通话，因此助手无法加入。请让主持人停止录制或转写，然后选择“重新连接”。",
   "status.agent.meetAdmitTimeout": "3 分钟内没有人准许 {guest} 加入。",
   "status.agent.meetModel": "Google Meet 转录模型 — {modelId}",
   "status.agent.meetModelFallback": "所选的语音模型不可用。本次通话现在使用本地 Parakeet。",
