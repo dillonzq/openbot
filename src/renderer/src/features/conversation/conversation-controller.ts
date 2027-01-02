@@ -199,7 +199,7 @@ function hasDraftContent(draft: Pick<ComposerDraft, "text" | "attachments">): bo
 
 export function createStableConversationState(
   props: Pick<ConversationProps, "onTypingChange">,
-  persistDrafts = true,
+  persistDrafts: boolean | "text" = true,
   storedDrafts: StoredComposerDrafts | null = null,
 ) {
   const restoredEdit = persistDrafts ? readStoredQueueEdit() : null;
@@ -352,6 +352,7 @@ export function createStableConversationState(
   const [draftsAccountId, setDraftsAccountId] = createSignal(storedDrafts?.accountId ?? null);
   if (storedDrafts && persistDrafts)
     writeComposerDraftsOnChange({
+      keepAttachments: persistDrafts !== "text",
       accountId: draftsAccountId,
       drafts,
       channelDrafts,
@@ -513,10 +514,10 @@ export function createStableConversationState(
     resources.runtimeSettingsAttempts.clear();
   });
 
-  function closeServerQueueEdits(): void {
+  function closeServerQueueEdits(closes: (serverId: string) => boolean = () => true): void {
     const agentId = editingAgentId();
     const serverId = editingServerId();
-    if (agentId && serverId && serverId !== LOCAL_SERVER_ID) {
+    if (agentId && serverId && serverId !== LOCAL_SERVER_ID && closes(serverId)) {
       const backup = editingDraftBackup() ?? EMPTY_DRAFT;
       setDrafts((current) => ({ ...current, [composerDraftKey({ agentId, serverId })]: backup }));
       setEditingAgentId(null);
@@ -530,7 +531,7 @@ export function createStableConversationState(
       if (persistDrafts) clearStoredQueueEdit();
     }
     const threadEdit = threadQueueEdit();
-    if (threadEdit && isServerDraftKey(threadEdit.draftKey)) {
+    if (threadEdit && isServerDraftKey(threadEdit.draftKey) && closes(threadEdit.serverId)) {
       setThreadDrafts((current) => ({ ...current, [threadEdit.draftKey]: threadEdit.backup }));
       setThreadQueueEdit(null);
       if (persistDrafts) clearStoredThreadQueueEdit();
@@ -667,7 +668,8 @@ export function createStableConversationState(
     setEditingOriginalText,
     editingPendingSave,
     setEditingPendingSave,
-    persistDrafts,
+    persistDrafts: persistDrafts !== false,
+    closeServerQueueEdits,
     composerFocusRequest,
     setComposerFocusRequest,
     pendingSends,
@@ -874,6 +876,10 @@ export function closeBrowserWindowWithServerScope(
   });
 }
 
-export function createConversationController(props: Pick<ConversationProps, "onTypingChange">, persistDrafts = true) {
-  return { ...createStableConversationState(props, persistDrafts), ...createServerConversationState() };
+export function createConversationController(
+  props: Pick<ConversationProps, "onTypingChange">,
+  persistDrafts: boolean | "text" = true,
+  storedDrafts: StoredComposerDrafts | null = null,
+) {
+  return { ...createStableConversationState(props, persistDrafts, storedDrafts), ...createServerConversationState() };
 }
