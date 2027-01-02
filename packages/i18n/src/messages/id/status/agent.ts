@@ -143,6 +143,22 @@ export const messages = {
     "Bayar {amount} ke {site} dengan kartu tersimpan {card}: {item}. Setelah Anda menyetujui, agen dapat memakai kartu ini di situs ini dalam batas kartu. Hapus situs di Pengaturan server > Brankas.",
   "status.agent.vaultCardFillNoAmount":
     "Isi data kartu tersimpan {card} di {site}. Halaman tidak menampilkan jumlah. Setelah Anda menyetujui, agen dapat memakai kartu ini di situs ini dalam batas kartu. Hapus situs di Pengaturan server > Brankas.",
+  "status.agent.vaultCardPaymentAsk":
+    "Bayar {amount} ke {site} dengan kartu tersimpan {card}: {item}.\n{reason}\n{detail}",
+  "status.agent.vaultCardFillAsk":
+    "Isi data kartu tersimpan {card} di {site}. Halaman tidak menampilkan jumlah.\n{reason}\n{detail}",
+  "status.agent.vaultCardSites": "Anda dapat menghapus situs yang disetujui di Pengaturan server > Brankas.",
+  "status.agent.vaultCardNewSite":
+    "Situs ini belum disetujui untuk kartu ini. Setelah Anda menyetujui, pembayaran dalam batas kartu tidak akan bertanya di sini.",
+  "status.agent.vaultCardNewSiteOverLimit":
+    "Situs ini belum disetujui untuk kartu ini, dan pembayaran melebihi batas kartu. Setelah Anda menyetujui, pembayaran dalam batas tidak akan bertanya di sini.",
+  "status.agent.vaultCardNewForm":
+    "Formulir pembayaran di situs ini belum disetujui untuk kartu ini. Setelah Anda menyetujui, pembayaran dalam batas kartu tidak akan bertanya di sini.",
+  "status.agent.vaultCardNewFormOverLimit":
+    "Formulir pembayaran di situs ini belum disetujui untuk kartu ini, dan pembayaran melebihi batas kartu. Setelah Anda menyetujui, pembayaran dalam batas tidak akan bertanya di sini.",
+  "status.agent.vaultCardNoAmount": "OpenBot tidak dapat memeriksa batas kartu tanpa jumlah.",
+  "status.agent.vaultCardOverPayment": "Ini melebihi batas kartu untuk satu pembayaran.",
+  "status.agent.vaultCardOverDay": "Dengan pembayaran ini, kartu melebihi batas hariannya.",
   "status.agent.vaultCardUsed": "Data kartu {card} diisi di {site} untuk {amount}: {item}",
   "status.agent.solveSecurityCheck":
     "Izinkan agen ini menyelesaikan pemeriksaan keamanan (CAPTCHA) di {site}. Setelah Anda setujui, agen juga melakukannya dalam tugas dan rutinitas berikutnya. Untuk menghentikannya, hapus memori untuk {site} di pengaturan agen. Tolak untuk menyelesaikan pemeriksaan ini sendiri.",
@@ -275,6 +291,7 @@ export const messages = {
   "status.agent.meetJoining": "Bergabung ke Google Meet sebagai {guest}. Gunakan /meet leave untuk membatalkan.",
   "status.agent.meetStepCamera": "Menyiapkan kamera avatar.",
   "status.agent.meetStepOpen": "Membuka rapat.",
+  "status.agent.meetStepComputer": "Mencoba lagi lewat komputer anggota karena Google Meet menolak tamu.",
   "status.agent.meetStepName": "Memasukkan nama tamu {guest}.",
   "status.agent.meetStepRequest": "Meminta akses ke Google Meet sebagai {guest}.",
   "status.agent.meetStepAdmit": "Permintaan bergabung sudah dikirim. Izinkan {guest} masuk di Google Meet.",

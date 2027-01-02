@@ -12,6 +12,7 @@ import { parseWebAppEmailUrl } from "@openbot/contracts/email-links";
 import {
   type AgentModelChoice,
   type AttachmentImportEvent,
+  type ConversationMessageSender,
   customProviderOfModel,
   isCustomProviderHarness,
   type McpSignInRelayPage,
@@ -36,6 +37,7 @@ import {
 } from "@openbot/ui/components/SettingsPanel";
 import type { AgentMessage } from "@openbot/ui/data";
 import { awaitingReplyEnded } from "@openbot/ui/features/conversation/AwaitingReplies";
+import type { ChatMessageAuthor } from "@openbot/ui/features/conversation/ChatMessageRow";
 import type { QuoteRequest } from "@openbot/ui/features/conversation/ComposerEditor";
 import {
   CHAT_ROOM_RELEASE_DELAY_MS,
@@ -50,6 +52,7 @@ import {
   createWaitingCardHold,
   type WaitingCardHold,
 } from "@openbot/ui/features/conversation/waiting-card-hold";
+import { teamMemberName, teamMemberPicture } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { currentText } from "@openbot/ui/text";
 import { prefersReducedMotion, usesTouchLayout } from "@openbot/ui/utils";
 import { appendVoiceTranscript } from "@openbot/ui/voice-recording";
@@ -242,7 +245,8 @@ const SENT_MESSAGE_PIN_MS = 400;
 const SENT_MESSAGE_CHECK_DELAYS_MS = [3_000, 10_000] as const;
 const NEW_ROWS_LIMIT = 8;
 const ANSWER_START_GAP_PX = 16;
-const WAITING_QUESTION_CARD = '.question-prompt-bubble:not([data-state="done"])';
+const WAITING_QUESTION_CARD =
+  ':is(.question-prompt-bubble:not([data-state="done"]), .app-consent-card[data-status="pending"])';
 
 interface BesideFocusRequest {
   draftKey: string | null;
@@ -1033,9 +1037,19 @@ export function createConversationViewScope(props: ConversationProps) {
   const viewIsMounted = createScopeGuard();
   let attachmentPicker: HTMLInputElement | undefined;
   const ownMessagesBefore = new Map<string, ReadonlySet<string>>();
+  const readerListed = createMemo(() => props.presence.members.some((member) => props.isOwnSender(member.id)));
+  const memberAuthor = (sender: ConversationMessageSender): ChatMessageAuthor => {
+    const member = props.presence.members.find((candidate) => candidate.id === sender.id);
+    return {
+      kind: "member",
+      name: (member ? teamMemberName(member) : sender.name.trim()) || currentText().t("chat.message.memberFallback"),
+      avatarSeed: sender.id,
+      chatColor: member?.chatColor,
+      ...(channel ? { inChannel: readerListed(), picture: teamMemberPicture(member, sender.id) } : {}),
+    };
+  };
   const readerKnown = () =>
-    (props.presence.serverId === null || props.presence.serverId === props.server?.id) &&
-    props.presence.members.some((member) => props.isOwnSender(member.id));
+    (props.presence.serverId === null || props.presence.serverId === props.server?.id) && readerListed();
   const ownMessage = (message: AgentMessage) =>
     channel
       ? channel.ownMessage(message)
@@ -4196,6 +4210,7 @@ export function createConversationViewScope(props: ConversationProps) {
     panelTeammateThread,
     shownSubagentId,
     shownTeammateThread,
+    memberAuthor,
     toggleTeammateThread,
     shownPanelThreadId,
     openPanelThread,

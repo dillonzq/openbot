@@ -263,7 +263,13 @@ const DRIVER_CURSOR_TOOLS = ["set_agent_cursor", "get_agent_cursor_state"];
 
 const UNSHIPPED_EXTENSION_TOOL = "parse_visual_regions";
 
-export const HIDDEN_TOOLS: ReadonlySet<string> = new Set([...DRIVER_CURSOR_TOOLS, UNSHIPPED_EXTENSION_TOOL]);
+const DRIVER_UPDATE_TOOL = "check_for_update";
+
+export const HIDDEN_TOOLS: ReadonlySet<string> = new Set([
+  ...DRIVER_CURSOR_TOOLS,
+  UNSHIPPED_EXTENSION_TOOL,
+  DRIVER_UPDATE_TOOL,
+]);
 
 const FOREGROUND_HIDDEN_TOOLS = new Set([...HIDDEN_TOOLS, "parallel_mouse_drag"]);
 
@@ -275,7 +281,7 @@ const POINTER_TOOLS = new Set(["click", HOVER_TOOL, "scroll", "drag"]);
 
 const INPUT_TOOLS = new Set(["click", "drag", "parallel_mouse_drag", "scroll", "type_text", "press_key"]);
 
-const CONTROL_TOOLS = new Set([...INPUT_TOOLS, "set_value", "invoke_menu", "browser_cdp"]);
+const CONTROL_TOOLS = new Set([...INPUT_TOOLS, "set_value", "invoke_menu", "browser_cdp", "select_browser_tab"]);
 
 function readRequest(
   line: string,
@@ -642,7 +648,7 @@ type CompactScreenshot = (png: Buffer) => Buffer | null;
 
 type AnswerCorrection = (answer: DynamicRecord) => DynamicRecord | null;
 
-const MIN_COMPACTED_BASE64_CHARS = 262_144;
+const MIN_COMPACTED_BASE64_CHARS = 65_536;
 
 function withCompactImages(answer: DynamicRecord, compact: CompactScreenshot): DynamicRecord | null {
   const result = answer.ok === true && isDynamicRecord(answer.result) ? answer.result : null;
@@ -1149,13 +1155,22 @@ class V1AnswerLines extends AnswerLines {
       const corrected = this.correction(call)?.(synthetic) ?? null;
       const answer = corrected ?? synthetic;
       this.readScreenshot(call, answer);
-      const rewrittenText = rewriteCallAnswer(answer, call.tool, call.atPoint, call.waylandShell, call.onWindows);
+      const { compact } = this.handlers;
+      const pngCompact = compact && line.includes('"image/png"') ? compact : null;
+      const compacted = (pngCompact ? withCompactImages(answer, pngCompact) : null) ?? corrected;
+      const rewrittenText = rewriteCallAnswer(
+        compacted ?? answer,
+        call.tool,
+        call.atPoint,
+        call.waylandShell,
+        call.onWindows,
+      );
       const rewritten = rewrittenText !== null ? parseAnswerLine(rewrittenText) : null;
       const nextResult =
         rewritten && rewritten.ok === true && isDynamicRecord(rewritten.result)
           ? rewritten.result
-          : corrected && corrected.ok === true && isDynamicRecord(corrected.result)
-            ? corrected.result
+          : compacted && compacted.ok === true && isDynamicRecord(compacted.result)
+            ? compacted.result
             : reply.result;
       this.#emit({ ...parsed, reply: { ...reply, result: nextResult } });
     } else {

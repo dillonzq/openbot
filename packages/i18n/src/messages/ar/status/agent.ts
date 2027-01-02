@@ -124,6 +124,21 @@ export const messages = {
     "ادفع {amount} إلى {site} بالبطاقة المحفوظة {card}: {item}. بعد موافقتك، يمكن للوكلاء استخدام هذه البطاقة في هذا الموقع ضمن حدود البطاقة. أزل الموقع من إعدادات الخادم > الخزنة.",
   "status.agent.vaultCardFillNoAmount":
     "تعبئة البطاقة المحفوظة {card} في {site}. لا تعرض الصفحة أي مبلغ. بعد موافقتك، يمكن للوكلاء استخدام هذه البطاقة في هذا الموقع ضمن حدود البطاقة. أزل الموقع من إعدادات الخادم > الخزنة.",
+  "status.agent.vaultCardPaymentAsk": "دفع {amount} إلى {site} بالبطاقة المحفوظة {card}: {item}.\n{reason}\n{detail}",
+  "status.agent.vaultCardFillAsk":
+    "تعبئة البطاقة المحفوظة {card} في {site}. لا تعرض الصفحة أي مبلغ.\n{reason}\n{detail}",
+  "status.agent.vaultCardSites": "يمكنك إزالة المواقع المعتمدة من إعدادات الخادم > الخزنة.",
+  "status.agent.vaultCardNewSite":
+    "لم تتم الموافقة على هذا الموقع لهذه البطاقة بعد. بعد موافقتك، لن تطلب المدفوعات ضمن حدود البطاقة الإذن هنا.",
+  "status.agent.vaultCardNewSiteOverLimit":
+    "لم تتم الموافقة على هذا الموقع لهذه البطاقة بعد، والدفعة تتجاوز أحد حدود البطاقة. بعد موافقتك، لن تطلب المدفوعات ضمن الحدود الإذن هنا.",
+  "status.agent.vaultCardNewForm":
+    "لم تتم الموافقة على نموذج الدفع في هذا الموقع لهذه البطاقة بعد. بعد موافقتك، لن تطلب المدفوعات ضمن حدود البطاقة الإذن هنا.",
+  "status.agent.vaultCardNewFormOverLimit":
+    "لم تتم الموافقة على نموذج الدفع في هذا الموقع لهذه البطاقة بعد، والدفعة تتجاوز أحد حدود البطاقة. بعد موافقتك، لن تطلب المدفوعات ضمن الحدود الإذن هنا.",
+  "status.agent.vaultCardNoAmount": "لا يستطيع OpenBot التحقق من حدود البطاقة بدون مبلغ.",
+  "status.agent.vaultCardOverPayment": "هذا يتجاوز حد البطاقة للدفعة الواحدة.",
+  "status.agent.vaultCardOverDay": "بهذه الدفعة تتجاوز البطاقة حدها اليومي.",
   "status.agent.vaultCardUsed": "تمت تعبئة البطاقة {card} في {site} مقابل {amount}: {item}",
   "status.agent.solveSecurityCheck":
     "السماح لهذا الوكيل بحل اختبارات الأمان (CAPTCHA) على {site}. بعد موافقتك، سيفعل ذلك أيضًا في المهام والمهام الدورية اللاحقة. لإيقاف ذلك، احذف الذاكرة الخاصة بـ {site} من إعدادات الوكيل. ارفض لحل هذا الاختبار بنفسك.",
@@ -200,6 +215,7 @@ export const messages = {
     "لم يكتمل البحث في الويب. اسألني مرة أخرى. إذا فشل مجددًا، فتحقّق من ChatGPT في إعدادات الخادم ← المزوّدون.",
   "status.agent.meetStepCamera": "جارٍ تجهيز كاميرا الصورة الرمزية.",
   "status.agent.meetStepOpen": "جارٍ فتح الاجتماع.",
+  "status.agent.meetStepComputer": "جارٍ المحاولة مرة أخرى عبر حاسوب أحد الأعضاء، لأن Google Meet رفض الضيف.",
   "status.agent.meetStepName": "جارٍ إدخال اسم الضيف {guest}.",
   "status.agent.meetStepRequest": "جارٍ طلب الوصول إلى Google Meet باسم {guest}.",
   "status.agent.meetRefused": "رفض Google Meet الضيف ولم يذكر السبب. اختر “Reconnect” للمحاولة مرة أخرى.",

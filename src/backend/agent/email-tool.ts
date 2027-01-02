@@ -96,10 +96,15 @@ const SENT_COPY_NOTES = {
     "The email is sent. Do not send it again. It is not confirmed yet that the Sent folder has a copy. Check Sent before you say that it is there.",
 } as const;
 
+type ListFilters = Pick<EmailListInput, "query" | "tagId" | "flag">;
+
 export interface AgentEmail {
   settings(): Effect.Effect<EmailSettings, AgentEmailFailure>;
   overview(): Effect.Effect<EmailOverview, AgentEmailFailure>;
   list(input: EmailListInput): Effect.Effect<EmailListPage, AgentEmailFailure>;
+  listProblem(
+    input: Pick<EmailListInput, "accountId" | "folderPath"> & ListFilters,
+  ): Effect.Effect<EmailErrorCode | null, AgentEmailFailure>;
   thread(input: EmailThreadInput, requireReplies?: boolean): Effect.Effect<EmailThread, AgentEmailFailure>;
   apply(change: EmailChange): Effect.Effect<EmailApplyResult, AgentEmailFailure>;
   conversationRefs(
@@ -135,9 +140,7 @@ const FULL_SHOWN_MESSAGES = 30;
 const MESSAGE_CHARS = 4_000;
 const FULL_MESSAGE_CHARS = 20_000;
 const READ_CHARS = 24_000;
-const FULL_READ_CHARS = 48_000;
-const HTML_READ_CHARS = 20_000;
-const FULL_HTML_READ_CHARS = 24_000;
+const FULL_READ_CHARS = 40_000;
 const OLDER_CHARS = 160;
 const OLDER_SUMMARIES_MAX = 40;
 const PREVIEW_CHARS = 160;
@@ -408,6 +411,7 @@ interface Stream {
   start: number;
   threads: EmailThreadSummary[] | null;
   next: number | null;
+  savedPage?: boolean;
   unsearchable?: boolean;
 }
 
@@ -661,7 +665,7 @@ export class AgentEmailTools {
       });
       const flag = input.unread ? "unread" : input.starred ? "starred" : undefined;
       const keep = (thread: EmailThreadSummary) => !(input.unread && input.starred && !thread.starred);
-      const filters: Pick<EmailListInput, "query" | "tagId" | "flag"> = {
+      const filters: ListFilters = {
         ...(input.query ? { query: input.query } : {}),
         ...(tagId ? { tagId } : {}),
         ...(flag ? { flag } : {}),
@@ -714,8 +718,7 @@ export class AgentEmailTools {
       const many = overview.accounts.length > 1;
       const threads = shown.map(({ thread }) => handles.#listed(overview, thread, many));
       const cursor = next.length > 0 ? writeCursor(next) : null;
-      const answered = live.map((stream) => stream.scope.account);
-      const problems = input.query ? [] : yield* savedCopyProblems(email, answered);
+      const problems = input.query ? [] : yield* savedCopyProblems(email, live, filters);
       const unsearchable = streams
         .filter((stream) => stream.unsearchable)
         .map((stream) => stream.scope.account.address);
@@ -775,7 +778,6 @@ export class AgentEmailTools {
       if (unknown.length > 0) return openBotToolFailure(`${UNKNOWN_ID} Unknown: ${unknown.join(", ")}.`);
       const budget = {
         left: input.full ? FULL_READ_CHARS : READ_CHARS,
-        htmlLeft: input.full ? FULL_HTML_READ_CHARS : HTML_READ_CHARS,
         files: SAVED_FILES,
         bytes: SAVED_BYTES,
         pictureLoads: PICTURE_LOADS,
@@ -791,11 +793,9 @@ export class AgentEmailTools {
             const account = overview.accounts.find((entry) => entry.id === handle.accountId);
             const remaining = input.ids.length - index;
             const shareLeft = Math.floor(budget.left / remaining);
-            const shareHtmlLeft = Math.floor(budget.htmlLeft / remaining);
-            const share = { left: shareLeft, htmlLeft: shareHtmlLeft };
+            const share = { left: shareLeft };
             const view = conversationView(thread.messages, input.full === true, share);
             budget.left = Math.max(0, budget.left - (shareLeft - share.left));
-            budget.htmlLeft = Math.max(0, budget.htmlLeft - (shareHtmlLeft - share.htmlLeft));
             threads.set(id, { accountId: handle.accountId, messages: thread.messages });
             const saved = input.saveFiles
               ? yield* saveFiles(email, handle.accountId, thread.messages, context.workspacePath, budget)
@@ -1231,7 +1231,7 @@ function sendErrorText(code: EmailErrorCode): string {
   }
 }
 
-function savedCopyReason(code: EmailErrorCode | null) {
+function savedCopyReason(code: EmailErrorCode) {
   switch (code) {
     case "auth":
     case "app-password":
@@ -1244,17 +1244,19 @@ function savedCopyReason(code: EmailErrorCode | null) {
 
 const savedCopyProblems = Effect.fn("AgentEmailTools.savedCopyProblems")(function* (
   email: AgentEmail,
-  answered: readonly EmailAccount[],
+  streams: readonly Stream[],
+  filters: ListFilters,
 ) {
-  if (answered.every((account) => account.state === "ok")) return [];
-  const ids = new Set(answered.map((account) => account.id));
-  const current = yield* email.overview();
-  return current.accounts
-    .filter((account) => ids.has(account.id) && account.state === "error")
-    .map(
-      (account) =>
-        `${account.address}: ${savedCopyReason(account.errorCode)} This list can be an old saved copy without new mail. Tell the user.`,
-    );
+  const problems: string[] = [];
+  for (const { scope, savedPage } of streams) {
+    if (!savedPage) continue;
+    const code = yield* email.listProblem({ accountId: scope.account.id, folderPath: scope.folderPath, ...filters });
+    if (code)
+      problems.push(
+        `${scope.account.address}: ${savedCopyReason(code)} This list can be an old saved copy without new mail. Tell the user.`,
+      );
+  }
+  return problems;
 });
 
 function pickAccount(overview: EmailOverview, wanted: string) {
@@ -1319,7 +1321,7 @@ function loadPage(
   email: AgentEmail,
   stream: Stream,
   keep: (thread: EmailThreadSummary) => boolean,
-  filters: Pick<EmailListInput, "query" | "tagId" | "flag">,
+  filters: ListFilters,
 ) {
   if (stream.threads !== null) {
     stream.before = stream.next;
@@ -1338,6 +1340,7 @@ function loadPage(
         Effect.sync(() => {
           stream.threads = page.threads.filter(keep);
           stream.next = page.next;
+          stream.savedPage ||= before === null;
           stream.unsearchable = page.unsearchable === true;
         }),
       ),
@@ -1413,26 +1416,33 @@ function plainText(message: EmailMessage): string {
   return message.outgoing ? message.text : withoutLeadingMimeHeaders(message.text);
 }
 
-function conversationView(
-  messages: readonly EmailMessage[],
-  full: boolean,
-  budget: { left: number; htmlLeft: number },
-) {
+function conversationView(messages: readonly EmailMessage[], full: boolean, budget: { left: number }) {
   const readable = (text: string) => (full ? text.trim() : newText(text));
   const shownCount = full ? FULL_SHOWN_MESSAGES : SHOWN_MESSAGES;
   const limit = full ? FULL_MESSAGE_CHARS : MESSAGE_CHARS;
   const older = messages.slice(0, Math.max(0, messages.length - shownCount));
   const recent = messages.slice(older.length);
-  const shown = [...recent]
-    .reverse()
-    .map((message) => {
-      const plain = plainText(message);
-      const body = readable(plain);
-      const clipped = clip(body, Math.max(0, Math.min(limit, budget.left)));
+  const entries = [...recent].reverse().map((message) => {
+    const plain = plainText(message);
+    const body = readable(plain);
+    const richer = message.outgoing || !message.html ? null : richerHtmlText(plain, message.html, readable);
+    const needed = Math.min(limit, body.length) + (richer === null ? 0 : Math.min(limit, richer.length));
+    return { message, body, richer, needed };
+  });
+  const minPerMessage = entries.length > 1 ? Math.min(2_000, Math.floor(budget.left / entries.length)) : 0;
+  const shown = entries
+    .map(({ message, body, richer }, index) => {
+      let reservedForRest = 0;
+      for (let next = index + 1; next < entries.length; next++)
+        reservedForRest += Math.min(minPerMessage, entries[next]?.needed ?? 0);
+      if (index === 0) reservedForRest = Math.min(reservedForRest, Math.floor(budget.left / 2));
+      const availableForMessage = Math.max(minPerMessage, budget.left - reservedForRest);
+      const clipped = clip(body, Math.max(0, Math.min(limit, availableForMessage)));
       budget.left = Math.max(0, budget.left - clipped.text.length);
-      const richer = message.outgoing || !message.html ? null : richerHtmlText(plain, message.html, readable);
-      const html = richer === null ? null : clip(richer, Math.max(0, Math.min(limit, budget.htmlLeft)));
-      if (html) budget.htmlLeft = Math.max(0, budget.htmlLeft - html.text.length);
+      const htmlAvailable = Math.max(0, Math.min(limit, availableForMessage - clipped.text.length, budget.left));
+      const html = richer === null || htmlAvailable === 0 ? null : clip(richer, htmlAvailable);
+      const htmlCut = html?.cut === true || (richer !== null && htmlAvailable === 0);
+      if (html) budget.left = Math.max(0, budget.left - html.text.length);
       const files = message.attachments.map((file) => ({ name: file.name, size: file.size }));
       const pictures = inlinePictures(message).length;
       return {
@@ -1445,7 +1455,7 @@ function conversationView(
         ...(message.unread ? { unread: true } : {}),
         text: clipped.text,
         ...(html ? { htmlText: html.text } : {}),
-        ...(clipped.cut || html?.cut || message.truncated ? { cut: true } : {}),
+        ...(clipped.cut || htmlCut || message.truncated ? { cut: true } : {}),
         ...(files.length > 0 ? { files } : {}),
         ...(pictures > 0 ? { pictures } : {}),
       };

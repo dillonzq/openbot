@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chmod, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -74,6 +75,9 @@ const { OpenBotMcpServer } = await import("../src/main/openbot-mcp-server");
 const { mcpServerConfig } = await import("./mcp-e2e-support");
 const { actionFixture, mcpTables } = await import("./openbot-mcp-actions-e2e");
 
+const ORGANIZATION = "00000000-0000-4000-8000-000000047176";
+const ACCOUNT = "00000000-0000-4000-9000-000000047176";
+const SAVED_LIST = `${ORGANIZATION}-${createHash("sha256").update(ACCOUNT).digest("hex").slice(0, 12)}-cc.json`;
 const FAKE_CLAUDE = `#!${process.execPath}
 const fs = require("node:fs");
 const { join } = require("node:path");
@@ -124,6 +128,18 @@ const option = (name) => { const index = args.indexOf(name); return index < 0 ? 
 const sessionId = option("--resume") ?? option("--session-id") ?? randomUUID();
 const models = [{ value: ${JSON.stringify(MODEL)}, resolvedModel: ${JSON.stringify(MODEL)}, displayName: "Claude", description: "" }];
 const served = () => readJson(${JSON.stringify(servedFile)});
+const savedListPath = join(folder, "cache", "model-catalog", ${JSON.stringify(SAVED_LIST)});
+const savedList = readJson(savedListPath);
+let refreshStarted = false;
+const refreshSavedList = () => {
+  const refresh = served().refresh;
+  if (refreshStarted || !refresh || !savedList.models || savedList.staleAt > Date.now()) return;
+  refreshStarted = true;
+  setTimeout(() => {
+    fs.writeFileSync(savedListPath + ".next", JSON.stringify({ staleAt: Date.now() + 3600000, models: folder === ${JSON.stringify(claudeHome)} ? refresh.models : refresh.added }));
+    fs.renameSync(savedListPath + ".next", savedListPath);
+  }, folder === ${JSON.stringify(claudeHome)} ? refresh.afterMs : refresh.addedAfterMs);
+};
 let model = option("--model") ?? args.find((arg) => arg.startsWith("--model="))?.slice("--model=".length) ?? null;
 let buffer = "";
 let afterToolCall = () => {};
@@ -142,7 +158,8 @@ process.stdin.on("data", (chunk) => {
       afterToolCall();
     } else if (message.type === "control_request") {
       if (message.request?.subtype === "set_model") model = message.request.model ?? model;
-      write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { models, commands: [], agents: [], ...served().answer, ...served().answers?.[VERSION]?.[folder === ${JSON.stringify(claudeHome)} ? "own" : "added"] } } });
+      write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { models, commands: [], agents: [], ...served().answer, ...served().answers?.[VERSION]?.[folder === ${JSON.stringify(claudeHome)} ? "own" : "added"], ...(savedList.models ? { models: savedList.models } : {}) } } });
+      refreshSavedList();
     } else if (message.type === "user") {
       fs.appendFileSync(${JSON.stringify(startLog)}, JSON.stringify({ text: JSON.stringify(message.message), key: key === undefined ? "absent" : key === ${JSON.stringify(KEY)} ? "saved" : "other", model, account: folder === ${JSON.stringify(claudeHome)} ? "own" : "added", process: process.pid }) + NL);
       const answer = () => {
@@ -2010,6 +2027,155 @@ async function programReplacedOutsideOpenBot() {
   }
 }
 
+function saveModelList(ids: readonly string[], folder = claudeHome) {
+  const settingsPath = join(folder, ".claude.json");
+  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+  const oauthAccount = { ...settings.oauthAccount, organizationUuid: ORGANIZATION, accountUuid: ACCOUNT };
+  writeFileSync(settingsPath, JSON.stringify({ ...settings, oauthAccount }));
+  const saved = join(folder, "cache", "model-catalog");
+  mkdirSync(saved, { recursive: true });
+  writeFileSync(join(saved, SAVED_LIST), JSON.stringify({ staleAt: Date.now() - 60_000, models: servedModels(ids) }));
+}
+
+async function oldSavedModelList() {
+  const older = [OLDER_OPUS, OLDER_SONNET, HAIKU];
+  const newer = [OPUS, SONNET, ...older];
+  const accountModel = "claude-opus-5-8";
+  const account = { ...FIRST_PARTY_ACCOUNT, subscriptionType: "Claude Max" };
+  const refreshTo = (ids: readonly string[] | null, afterMs = 400, answer: ServedAccount = account) =>
+    writeFileSync(
+      servedFile,
+      JSON.stringify({
+        answer: { account: answer },
+        refresh: ids && {
+          afterMs,
+          addedAfterMs: afterMs * 4,
+          models: servedModels(ids),
+          added: servedModels([...ids, accountModel]),
+        },
+      }),
+    );
+  const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = (name: string) =>
+    openService(name, null, {}, { afterMs: Number.MAX_SAFE_INTEGER, checkMs: 100 }, ["claude"]);
+  const realNow = Date.now;
+  writeSignIn("rt-saved-list");
+  refreshTo(newer);
+  saveModelList(newer);
+  let service = await open("saved-list");
+  try {
+    const added = await service.addPlanAccount();
+    const accountFolder = new ProviderAccountStore(
+      join(root, "saved-list", "openbot-provider-accounts-v1.json"),
+      join(root, "saved-list", "provider-accounts"),
+    );
+    await runCauseEffect(accountFolder.load());
+    const addedRow = accountFolder.list("claude").find(({ id }) => id === added);
+    assert.ok(addedRow);
+    const addedHome = accountFolder.home(addedRow);
+    saveModelList([...newer, accountModel], addedHome);
+    await runCauseEffect(service.agents.initialize());
+    const accountListed = () => service.account(added)?.models?.some(({ id }) => id === accountModel) === true;
+    await waitFor("the added account to list its models", accountListed);
+    const own = await service.create("Own", "SAVED-OWN", OPUS);
+    const other = await service.create("Other", "SAVED-OTHER", OPUS);
+    await runCauseEffect(
+      service.agents.updateAgent({ agentId: other, providerAccountId: added, provider: "claude", model: accountModel }),
+    );
+    const models = () => [own, other].map((id) => service.store.get(id)?.model);
+    await service.close();
+
+    saveModelList(older);
+    saveModelList(older, addedHome);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await listsModels("After a start with an old saved list, the new models appear without an action", service, newer);
+    await waitFor("the added account to list its new model", accountListed).catch(() => {});
+    pass("An added account with an old saved list gets its new models", accountListed(), service.account(added));
+    await pause(1_500);
+    const chosen = [OPUS, accountModel].join();
+    pass("An old saved list moves no agent to another model", models().join() === chosen, models());
+    const starts = service.starts();
+    await pause(1_500);
+    pass("The list is not read again and again", service.starts() === starts, { starts, now: service.starts() });
+
+    saveModelList(older);
+    refreshTo([...newer, "claude-opus-5-7"]);
+    Date.now = () => realNow() + 11 * 60_000;
+    await listsModels("The 10-minute read also follows an old saved list", service, [...newer, "claude-opus-5-7"]);
+    Date.now = realNow;
+    await service.close();
+
+    saveModelList(older);
+    saveModelList(older, addedHome);
+    refreshTo(null);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await listsModels("Without a connection, the old list stays", service, older);
+    await pause(11_500);
+    pass(
+      "Without a connection, no agent moves and no error shows",
+      models().join() === chosen && !service.claude()?.lastError,
+      { models: models(), row: service.claude() },
+    );
+    refreshTo(older);
+    Date.now = () => realNow() + 11 * 60_000;
+    await waitFor("the agent to leave its removed model", () => models()[0] === OLDER_OPUS).catch(() => {});
+    await pause(1_000);
+    pass(
+      "When the connection is back, only the agent on a removed model moves",
+      models().join() === [OLDER_OPUS, accountModel].join(),
+      models(),
+    );
+    Date.now = realNow;
+    await service.close();
+
+    saveModelList(older);
+    saveModelList(older, addedHome);
+    refreshTo(null);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await service.send(other, "SAVED-HELD");
+    await pause(11_500);
+    pass("An added account keeps its agent after a failed refresh", models()[1] === accountModel, models());
+    writeFileSync(
+      servedFile,
+      JSON.stringify({
+        answer: { account },
+        refresh: { afterMs: 400, addedAfterMs: 400, models: servedModels(older), added: servedModels(older) },
+      }),
+    );
+    Date.now = () => realNow() + 11 * 60_000;
+    await waitFor("the added agent to leave its removed model", () => models()[1] === OLDER_OPUS).catch(() => {});
+    pass("The agent of an added account then leaves a removed model", models()[1] === OLDER_OPUS, models());
+    Date.now = realNow;
+    await service.close();
+
+    saveModelList([OPUS, SONNET, HAIKU]);
+    refreshTo(null, 400, FIRST_PARTY_ACCOUNT);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await waitFor("the agent to follow the list", () => models()[0] === OPUS).catch(() => {});
+    pass("With an API key, a saved list of an earlier plan holds nothing back", models()[0] === OPUS, models());
+    await service.close();
+
+    saveModelList(older);
+    refreshTo(newer, 5_000);
+    service = await open("saved-list");
+    await runCauseEffect(service.agents.initialize());
+    await listsModels("The old list shows while Claude refreshes it", service, older);
+    const closing = performance.now();
+    await service.close();
+    const closedMs = Math.round(performance.now() - closing);
+    pass("A quit does not wait for the refresh", closedMs < 3_000, { closedMs });
+  } finally {
+    Date.now = realNow;
+    await service.close();
+    await rm(join(claudeHome, "cache"), { recursive: true, force: true });
+    await rm(servedFile, { force: true });
+  }
+}
+
 async function signInChangesWhileStopped() {
   const cases = [
     { name: "stopped-plan", key: null, addsAccount: false },
@@ -2519,6 +2685,7 @@ try {
   await threadModelOnPoolAccount();
   await startTaskOnNamedAccount();
   await programReplacedOutsideOpenBot();
+  await oldSavedModelList();
   await signInChangesWhileStopped();
   report.passed = true;
 } catch (error) {

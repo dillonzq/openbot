@@ -126,6 +126,22 @@ export const messages = {
     "保存済みカード {card} で {site} に {amount} を支払います: {item}。承認すると、エージェントはカードの上限内でこのサイトでこのカードを使用できます。サイトは「サーバーの設定 > Vault」で削除できます。",
   "status.agent.vaultCardFillNoAmount":
     "保存済みカード {card} を {site} に入力します。ページに金額が表示されていません。承認すると、エージェントはカードの上限内でこのサイトでこのカードを使用できます。サイトは「サーバーの設定 > Vault」で削除できます。",
+  "status.agent.vaultCardPaymentAsk":
+    "保存済みカード {card} で {site} に {amount} を支払います: {item}。\n{reason}\n{detail}",
+  "status.agent.vaultCardFillAsk":
+    "保存済みカード {card} を {site} に入力します。ページに金額が表示されていません。\n{reason}\n{detail}",
+  "status.agent.vaultCardSites": "承認済みのサイトは「サーバーの設定 > Vault」で削除できます。",
+  "status.agent.vaultCardNewSite":
+    "このサイトは、このカードではまだ承認されていません。承認すると、カードの上限内の支払いはここで確認されなくなります。",
+  "status.agent.vaultCardNewSiteOverLimit":
+    "このサイトは、このカードではまだ承認されておらず、支払いがカードの上限を超えています。承認すると、上限内の支払いはここで確認されなくなります。",
+  "status.agent.vaultCardNewForm":
+    "このサイトの支払いフォームは、このカードではまだ承認されていません。承認すると、カードの上限内の支払いはここで確認されなくなります。",
+  "status.agent.vaultCardNewFormOverLimit":
+    "このサイトの支払いフォームは、このカードではまだ承認されておらず、支払いがカードの上限を超えています。承認すると、上限内の支払いはここで確認されなくなります。",
+  "status.agent.vaultCardNoAmount": "金額がないため、OpenBot はカードの上限を確認できません。",
+  "status.agent.vaultCardOverPayment": "カードの 1 回の支払いの上限を超えています。",
+  "status.agent.vaultCardOverDay": "この支払いで、カードの 1 日の上限を超えます。",
   "status.agent.vaultCardUsed": "カード {card} を {site} に入力しました ({amount}): {item}",
   "status.agent.solveSecurityCheck":
     "このエージェントに {site} のセキュリティチェック（CAPTCHA）を解くことを許可します。承認すると、以降のタスクやルーティンでも同じように解きます。やめるには、エージェントの設定で {site} のメモリを削除してください。自分で解く場合は拒否してください。",
@@ -206,6 +222,8 @@ export const messages = {
     "Web 検索が完了しませんでした。もう一度頼んでください。また失敗する場合は、サーバーの設定 → プロバイダーで ChatGPT を確認してください。",
   "status.agent.meetStepCamera": "アバターカメラを準備しています。",
   "status.agent.meetStepOpen": "会議を開いています。",
+  "status.agent.meetStepComputer":
+    "Google Meet がゲストの参加を拒否したため、メンバーのコンピュータ経由でもう一度試しています。",
   "status.agent.meetStepName": "ゲスト名 {guest} を入力しています。",
   "status.agent.meetStepRequest": "{guest} として Google Meet への参加をリクエストしています。",
   "status.agent.meetRefused":

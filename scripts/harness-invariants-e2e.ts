@@ -32,13 +32,16 @@ import { mcpToolCallResponse } from "../src/backend/agent/mcp-tools";
 import { memoryReviewPrompt } from "../src/backend/agent/memory-review-prompt";
 import { NATURAL_TURN_REMINDER, openBotOpeningPersonality } from "../src/backend/agent/openbot-personality";
 import { openBotToolResult } from "../src/backend/agent/openbot-tool-result";
+import { withdrawsFailureReport } from "../src/backend/agent/routine-quiet-runs";
 import { routineReportCheckPrompt } from "../src/backend/agent/routine-report-check";
 import { routineRestCheckPrompt } from "../src/backend/agent/routine-rest-check";
 import { RunawayRepetitionWatch } from "../src/backend/agent/runaway-repetition";
 import { skillWriterPrompt } from "../src/backend/agent/skill-learning";
+import { toolInputText, toolTraceDetail } from "../src/backend/agent/thread-items";
 import { threadTitlePrompt } from "../src/backend/agent/thread-title";
 import {
   BUILTIN_TOOL_CATALOG,
+  browserToolsPrimer,
   discoverTools,
   resolveDeferredTool,
   visibleDynamicTools,
@@ -46,8 +49,13 @@ import {
   withChannelTools,
 } from "../src/backend/agent/tool-catalog";
 import { toolGuidance } from "../src/backend/agent/tool-guidance";
-import { TurnContext } from "../src/backend/agent/turn-context";
+import {
+  deliveredTurnContextFromParams,
+  parseDeliveredTurnContext,
+  TurnContext,
+} from "../src/backend/agent/turn-context";
 import { unclearMessageCheckPrompt } from "../src/backend/agent/unclear-message-check";
+import { BrowserDiagnostics } from "../src/backend/browser-diagnostics";
 import {
   type DeliveredSnapshotPayload,
   deliverSnapshot,
@@ -66,6 +74,7 @@ import {
   McpResultPages,
   withBoundedTools,
 } from "../src/backend/mcp-result-pages";
+import { boundPlacesResult } from "../src/backend/messaging/messaging-threads";
 import { MISSING_KEY_FOLDER_RULE } from "../src/backend/missing-key-folder-rule";
 import type { DynamicToolCallParams } from "../src/backend/protocol";
 import { routineScheduleZodSchema } from "../src/backend/routine-tool-schema";
@@ -1838,6 +1847,470 @@ const CASES: readonly CheckCase[] = [
       assert.equal(chromeText.includes(secret), false);
       assert.equal(chromeText.includes("[redacted-unscanned]"), false);
       assert.equal(chromeJson.value.includes('[e23] button "Item 23" ops@example.com'), true);
+    },
+  },
+  {
+    name: "TurnContext digest persistence skips unchanged blocks on resume, ignores storedCount changes, resends changed blocks, and parses promptsSinceInstructions",
+    run: () => {
+      const startParams = {
+        memoryContext: {
+          memories: [{ id: "m1", text: "User prefers concise tables.", origin: "automatic" as const }],
+          storedCount: 10,
+          limit: 100,
+        },
+        agentContext: "Role: Analyst",
+        instructionsFile: { fileName: "AGENTS.md" as const, text: "Be brief.", truncated: false },
+        sectionTeammates: {
+          name: "Product",
+          members: [{ id: "a2", name: "Sam", title: "Writer" }],
+        },
+        savedLogins: true,
+        turnStyleReminder: true,
+      };
+      const persisted = deliveredTurnContextFromParams(startParams, true);
+      assert.equal(typeof persisted.memories, "string");
+      assert.equal(typeof persisted.instructionsFile, "string");
+      assert.equal(typeof persisted.sectionTeammates, "string");
+
+      const resumed = new TurnContext();
+      resumed.set(
+        "t1",
+        {
+          ...startParams,
+          memoryContext: { ...startParams.memoryContext, storedCount: 14 },
+          deliveredTurnContext: persisted,
+        },
+        true,
+      );
+      assert.deepEqual(resumed.take("t1", {}, false), []);
+
+      const changedMemory = new TurnContext();
+      changedMemory.set(
+        "t2",
+        {
+          ...startParams,
+          memoryContext: {
+            memories: [{ id: "m1", text: "User prefers bullet lists.", origin: "automatic" as const }],
+            storedCount: 10,
+            limit: 100,
+          },
+          deliveredTurnContext: persisted,
+        },
+        true,
+      );
+      assert.equal(
+        changedMemory.take("t2", {}, false).some((block) => block.includes("User prefers bullet lists.")),
+        true,
+      );
+
+      const changedFile = new TurnContext();
+      changedFile.set(
+        "t3",
+        {
+          ...startParams,
+          instructionsFile: { fileName: "AGENTS.md" as const, text: "Be very brief.", truncated: false },
+          deliveredTurnContext: persisted,
+        },
+        true,
+      );
+      assert.equal(
+        changedFile.take("t3", {}, false).some((block) => block.includes("Be very brief.")),
+        true,
+      );
+
+      const changedTeammates = new TurnContext();
+      changedTeammates.set(
+        "t4",
+        {
+          ...startParams,
+          sectionTeammates: {
+            name: "Product",
+            members: [{ id: "a3", name: "Lee", title: "Designer" }],
+          },
+          deliveredTurnContext: persisted,
+        },
+        true,
+      );
+      assert.equal(
+        changedTeammates.take("t4", {}, false).some((block) => block.includes("Lee")),
+        true,
+      );
+
+      assert.equal(parseDeliveredTurnContext({ promptsSinceInstructions: 7 })?.promptsSinceInstructions, 7);
+      assert.equal(parseDeliveredTurnContext({ promptsSinceInstructions: 0 }), null);
+      assert.equal(parseDeliveredTurnContext({ promptsSinceInstructions: 1.5 }), null);
+
+      const shared = `${SHARED_COMPUTERS_START}\nmac-mini: ready\n</openbot_shared_computers>`;
+      resumed.noteSteer("t1", [{ type: "text", text: `${shared}\nhello` }]);
+      assert.deepEqual(resumed.take("t1", { openBotSharedComputers: shared }, false), []);
+    },
+  },
+  {
+    name: "memoryReviewPrompt omits memories and operations when memory is disabled",
+    run: () => {
+      const prompt = memoryReviewPrompt(
+        BASE_AGENT,
+        { epoch: 0, memories: [], limit: 0, essentialBytes: 0 },
+        [
+          {
+            id: "m1",
+            turnId: "t1",
+            author: "user",
+            status: "completed",
+            text: "Always format deploy reports as a 3-row markdown table.",
+            createdAt: "2027-01-01T10:00:00.000Z",
+          },
+        ],
+        { skills: [], earlierSuggestions: [], automatic: false, canCreate: true },
+        [],
+        false,
+      );
+      assert.equal(prompt.includes("<memories>"), false);
+      assert.equal(prompt.includes('"operations"'), false);
+      assert.equal(prompt.includes("Do not add a memory"), false);
+      assert.equal(prompt.includes('"skill"'), true);
+    },
+  },
+  {
+    name: "withBoundedTools preserves constraints and referenced $id while capping multi-image replies gracefully",
+    run: () => {
+      const rawTools = {
+        result: {
+          tools: [
+            {
+              name: "create_issue",
+              description: "Create an issue.",
+              outputSchema: { type: "object", properties: { id: { type: "number" } } },
+              inputSchema: {
+                $schema: "https://json-schema.org/draft/2020-12/schema",
+                $id: "https://example.com/issue.json",
+                title: "IssueInput",
+                type: "object",
+                additionalProperties: true,
+                definitions: {
+                  tag: { type: "string", minLength: 2, examples: ["bug"] },
+                },
+                properties: {
+                  limit: { type: "integer", minimum: 1, maximum: 100, title: "Limit" },
+                  kind: { oneOf: [{ const: "bug", title: "Bug report" }] },
+                  tag: { $ref: "#/definitions/tag" },
+                },
+                required: ["limit"],
+              },
+            },
+          ],
+        },
+      };
+      const bounded = withBoundedTools(rawTools, false);
+      const tool = bounded.result.tools[0];
+      assert.ok(isDynamicRecord(tool));
+      assert.equal("outputSchema" in tool, false);
+      assert.ok(isDynamicRecord(tool.inputSchema));
+      const schema = tool.inputSchema;
+      assert.equal("$schema" in schema, false);
+      assert.equal("title" in schema, false);
+      assert.equal("additionalProperties" in schema, false);
+      assert.equal(schema.$id, "https://example.com/issue.json");
+      assert.ok(isDynamicRecord(schema.properties));
+      assert.ok(isDynamicRecord(schema.properties.limit));
+      const limitProp = schema.properties.limit;
+      assert.equal(limitProp.minimum, 1);
+      assert.equal(limitProp.maximum, 100);
+      assert.equal("title" in limitProp, false);
+      assert.ok(isDynamicRecord(schema.properties.kind) && Array.isArray(schema.properties.kind.oneOf));
+      assert.equal(
+        isDynamicRecord(schema.properties.kind.oneOf[0]) && schema.properties.kind.oneOf[0].title,
+        "Bug report",
+      );
+
+      const pager = new McpResultPages();
+      const bigPadding = "x".repeat(20_000);
+      const unsafeIntReply: CallToolResult = {
+        content: [{ type: "text", text: `{"id": 1234567890123456789, "body": "${bigPadding}"}` }],
+        structuredContent: { id: 1234567890123456800, body: bigPadding },
+      };
+      const pagedUnsafe = pager.first(unsafeIntReply, "scope-unsafe-int", false);
+      const cursorNote = pagedUnsafe.content.find(
+        (block) => block.type === "text" && /[a-f0-9-]{36}\.[1-9]\d*/u.test(block.text),
+      );
+      const cursorMatch = cursorNote?.type === "text" ? /[a-f0-9-]{36}\.[1-9]\d*/u.exec(cursorNote.text) : null;
+      assert.ok(cursorMatch);
+      const secondPage = pager.read(cursorMatch[0], "scope-unsafe-int");
+      assert.equal(
+        secondPage.content.some((block) => block.type === "text" && block.text.includes("1234567890123456789")),
+        true,
+      );
+      const safeDupReply: CallToolResult = {
+        content: [{ type: "text", text: `{\n  "id": 42,\n  "body": "${bigPadding}"\n}` }],
+        structuredContent: { id: 42, body: bigPadding },
+      };
+      const deduped = pager.first(safeDupReply, "scope-safe-dup", false);
+      assert.equal(deduped.structuredContent, undefined);
+      assert.equal(
+        deduped.content.some((block) => block.type === "text" && /[a-f0-9-]{36}\.[1-9]\d*/u.test(block.text)),
+        false,
+      );
+
+      const bigImage = "A".repeat(3_500_000);
+      const multiImage: CallToolResult = {
+        content: [
+          { type: "text", text: "Captured screens." },
+          { type: "image", mimeType: "image/jpeg", data: bigImage },
+          { type: "image", mimeType: "image/jpeg", data: bigImage },
+          { type: "image", mimeType: "image/jpeg", data: bigImage },
+          { type: "image", mimeType: "image/jpeg", data: bigImage },
+        ],
+      };
+      const firstPage = pager.first(multiImage, "scope-img", false);
+      assert.equal(firstPage.isError, undefined);
+      assert.equal(
+        firstPage.content.some((block) => block.type === "image"),
+        true,
+      );
+      const truncatedMessage = pager.boundMessage(
+        { jsonrpc: "2.0", id: 1, result: multiImage },
+        "scope-img-no-cursor",
+        false,
+      );
+      const truncated = truncatedMessage.result;
+      assert.equal("isError" in truncated ? truncated.isError : undefined, undefined);
+      assert.equal(
+        truncated.content.some((block) => block.type === "text" && block.text.includes("omitted 3 additional media")),
+        true,
+      );
+    },
+  },
+  {
+    name: "discoverTools normalizes Claude search inputs, notes omitted queries past 10, and omits empty describe guidance",
+    run: () => {
+      const normalized = discoverTools(
+        toolCallParams("tool_search", { max_results: 20, query: "select:create_routine,send_email" }),
+        "claude",
+      );
+      assert.ok(normalized.tools.length > 0 && normalized.tools.length <= 10);
+      const many = discoverTools(
+        toolCallParams("tool_search", {
+          queries: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "extra_one", "extra_two"],
+        }),
+        "claude",
+      );
+      assert.equal("note" in many && typeof many.note === "string" && many.note.includes("extra_one"), true);
+      const described = discoverTools(toolCallParams("tool_describe", { name: "openbot.channel_history" }), "claude");
+      assert.equal("guidance" in described, false);
+    },
+  },
+  {
+    name: "deliverSnapshot diff reports focus clearing to null and BrowserDiagnostics collapses 3+ repeats",
+    run: () => {
+      const baseSnap = browserSnapshot({
+        tabId: "t1",
+        url: "https://example.com",
+        title: "Example",
+        revision: 1,
+        focus: { tag: "input", role: "textbox", name: "Email", editable: true, inFrame: false },
+        text: "Hello world",
+        elements: [browserElement({ ref: "1:e1", tag: "input", role: "textbox", name: "Email" })],
+        diagnostics: [],
+      });
+      const nextSnap: BrowserSnapshot = { ...baseSnap, revision: 2, focus: null };
+      const first = deliverSnapshot(
+        baseSnap,
+        undefined,
+        { threadId: "th1", turnId: "tu1", full: false },
+        1,
+        () => true,
+      );
+      const diff = deliverSnapshot(
+        nextSnap,
+        first.delivered,
+        { threadId: "th1", turnId: "tu1", full: false },
+        1,
+        () => true,
+      );
+      assert.equal("diff" in diff.payload, true);
+      assert.equal("focus" in diff.payload && diff.payload.focus === null, true);
+
+      const thirdSnap: BrowserSnapshot = { ...nextSnap, revision: 3, focus: null };
+      const diffUnchanged = deliverSnapshot(
+        thirdSnap,
+        diff.delivered,
+        { threadId: "th1", turnId: "tu1", full: false },
+        1,
+        () => true,
+      );
+      assert.equal("focus" in diffUnchanged.payload, false);
+
+      const diagnostics = new BrowserDiagnostics();
+      for (let i = 0; i < 6; i++)
+        diagnostics.add({ kind: "console", level: "error", message: "404 Not Found", url: "https://example.com" });
+      const snap = diagnostics.snapshot();
+      assert.equal(snap.diagnostics.length, 1);
+      assert.equal(snap.diagnostics[0]?.message, "404 Not Found (x6)");
+    },
+  },
+  {
+    name: "tool catalog promotes natural matches, resolves call aliases, trims browser primer, splits workflow read guidance, and preserves MCP UI metadata",
+    run: () => {
+      const search = discoverTools(toolCallParams("tool_search", { query: "schedule a daily task" }), "claude");
+      assert.equal(
+        search.tools.some((tool) => "inputSchema" in tool),
+        true,
+      );
+
+      const resolved = resolveDeferredTool(
+        toolCallParams("tool_call", { name: "openbot.read_agent", args: { agentId: "a1" } }),
+        "claude",
+      );
+      assert.ok(resolved);
+      assert.equal(resolved.tool, "read_agent");
+      assert.deepEqual(resolved.arguments, { agentId: "a1" });
+
+      const partialPrimer = browserToolsPrimer(new Set(["openbot_browser.open", "openbot_browser.snapshot"]));
+      assert.ok(partialPrimer);
+      assert.equal(
+        partialPrimer.tools.some((tool) => tool.name === "openbot_browser.open"),
+        false,
+      );
+      assert.equal(
+        partialPrimer.tools.some((tool) => tool.name === "openbot_browser.click"),
+        true,
+      );
+      const fullPrimer = browserToolsPrimer(
+        new Set([
+          "openbot_browser.open",
+          "openbot_browser.list_tabs",
+          "openbot_browser.snapshot",
+          "openbot_browser.navigate",
+          "openbot_browser.click",
+          "openbot_browser.type",
+        ]),
+      );
+      assert.equal(fullPrimer, null);
+
+      const readWorkflowGuide = toolGuidance("openbot", "read_workflow").join("\n");
+      const editWorkflowGuide = toolGuidance("openbot", "edit_workflow").join("\n");
+      assert.ok(readWorkflowGuide.length > 0 && readWorkflowGuide.length < 200);
+      assert.ok(editWorkflowGuide.length > 1_000);
+
+      const rawToolsMessage = {
+        jsonrpc: "2.0",
+        id: 20,
+        result: {
+          tools: [
+            {
+              name: "render_view",
+              description: "Render view.",
+              inputSchema: { type: "object", properties: { id: { type: "string" } } },
+              icons: [{ src: "data:image/png;base64,AAAA" }],
+              _meta: {
+                ui: { resourceUri: "ui://view" },
+                "ui/resourceUri": "ui://legacy",
+                "openai/outputTemplate": "tmpl://card",
+                internalTraceId: "drop-me",
+              },
+            },
+          ],
+        },
+      };
+      const bounded = withBoundedTools(rawToolsMessage, false);
+      const tool = bounded.result.tools[0];
+      assert.ok(tool);
+      assert.equal("icons" in tool, false);
+      assert.deepEqual(tool._meta, {
+        ui: { resourceUri: "ui://view" },
+        "ui/resourceUri": "ui://legacy",
+        "openai/outputTemplate": "tmpl://card",
+      });
+
+      const manyPlaces = Array.from({ length: 600 }, (_, i) => ({
+        id: `C${String(i).padStart(5, "0")}`,
+        name: `channel-name-number-${i}-with-extra-description`,
+        kind: "channel" as const,
+        ...(i === 350 ? { readOnly: true as const } : {}),
+      }));
+      const boundedPlaces = boundPlacesResult({ places: manyPlaces });
+      assert.equal(boundedPlaces.truncated, true);
+      assert.ok(Buffer.byteLength(JSON.stringify(boundedPlaces)) <= 32_000);
+      assert.ok(boundedPlaces.places.length > 0 && boundedPlaces.places.length < 600);
+      assert.equal(boundedPlaces.omitted, 600 - boundedPlaces.places.length);
+      assert.equal(
+        boundedPlaces.omittedPlaces?.some((place) => place.id === "C00350" && place.readOnly === true),
+        true,
+      );
+
+      const aliasedSend = {
+        id: "t-send",
+        type: "dynamicToolCall",
+        tool: "tool_call",
+        arguments: { name: "openbot.send_message", args: { recipientAgentIds: ["agent-2"], text: "hi" } },
+      };
+      assert.deepEqual(toolTraceDetail(aliasedSend, (value) => value).recipientAgentIds, ["agent-2"]);
+      assert.ok(toolInputText(aliasedSend, (value) => value)?.includes("agent-2"));
+      const aliasedWithdraw = {
+        id: "t-withdraw",
+        type: "dynamicToolCall",
+        tool: "tool_call",
+        arguments: { name: "openbot.routine_report_failure", params: { withdraw: true } },
+      };
+      assert.equal(withdrawsFailureReport(aliasedWithdraw), true);
+    },
+  },
+  {
+    name: "finishCheckPrompt keeps static prefix ahead of dynamic data and deliverSnapshot hoists repeated frameUrls",
+    run: () => {
+      const leftFinish = finishCheckPrompt({
+        request: ["Build report A"],
+        context: [],
+        steps: [],
+        plan: null,
+        answer: "Done A",
+        continuations: 0,
+      });
+      const rightFinish = finishCheckPrompt({
+        request: ["Build report B"],
+        context: [],
+        steps: [],
+        plan: null,
+        answer: "Done B",
+        continuations: 0,
+      });
+      const leftBuf = Buffer.from(leftFinish, "utf8");
+      const rightBuf = Buffer.from(rightFinish, "utf8");
+      let shared = 0;
+      const limit = Math.min(leftBuf.length, rightBuf.length);
+      while (shared < limit && leftBuf[shared] === rightBuf[shared]) shared += 1;
+      assert.ok(shared >= 5_000, `finishCheckPrompt shared prefix too small: ${shared}`);
+
+      const frameUrl = "https://embedded.example.com/checkout/widget?session=abc123";
+      const frame = { id: "f1", url: frameUrl, sameOrigin: false };
+      const snap = browserSnapshot({
+        tabId: "t2",
+        url: "https://shop.example.com",
+        title: "Shop",
+        revision: 1,
+        focus: null,
+        text: "Checkout",
+        elements: [
+          browserElement({ ref: "1:e1", tag: "button", role: "button", name: "Pay", frame }),
+          browserElement({ ref: "1:e2", tag: "button", role: "button", name: "Cancel", frame }),
+          browserElement({ ref: "1:e3", tag: "a", role: "link", name: "Help", frame }),
+        ],
+        diagnostics: [],
+      });
+      const delivered = deliverSnapshot(snap, undefined, { threadId: "th2", turnId: "tu2", full: true }, 1, () => true);
+      assert.equal("frames" in delivered.payload && isDynamicRecord(delivered.payload.frames), true);
+      assert.equal(
+        "frames" in delivered.payload && isDynamicRecord(delivered.payload.frames) && delivered.payload.frames.f1,
+        frameUrl,
+      );
+      assert.equal(
+        "elements" in delivered.payload &&
+          Array.isArray(delivered.payload.elements) &&
+          delivered.payload.elements.every(
+            (line) => typeof line === "string" && line.includes("frame=f1") && !line.includes("frameUrl="),
+          ),
+        true,
+      );
     },
   },
 ];

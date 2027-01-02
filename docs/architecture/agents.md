@@ -1423,6 +1423,12 @@ The routine session already has the answer. Each digest uses up to 1,500 charact
 a total limit of 6,000. A permit orders writes and cleanup. If a digest arrives during a
 turn, `unsentHandoff` keeps it for the next turn.
 
+A workflow step or a routine handoff that works in the main chat also runs in its own session and has no
+routine run. `AgentService.#handoffAnswered` adds the same digest for its answer, with the message ID of the
+answer and the name of the workflow or routine (#47225). Above the total limit, the digests of older steps go
+first, so a long workflow does not remove a waiting routine report. A step in its own thread adds no digest to
+the main chat.
+
 For a chat report, the host copies files to the destination and stores the report under a
 stable message ID. If messages arrived after the run started, the report links to its card.
 Only the destination counts the answer as unread. The worker emits `thread-turn-completed`
@@ -1605,6 +1611,7 @@ a paused workflow.
   When that read finds nothing or has a temporary error, `email-arrivals.ts` opens the folder again and
   reads again, up to 7 times in 9 minutes. When the watcher's own connection does not return a new email, the
   watcher asks again at each check for about 10 minutes, and later emails do not wait.
+  Some mail servers (Coremail) do not send `UIDNEXT`. Then the watcher starts after the UID of the last email.
   The watcher gives only mail of the last 24 hours and skips mail
   from the mailbox's own addresses. It also skips automatic replies (`Auto-Submitted: auto-replied`,
   `Precedence: auto_reply`) and other automatic mail from a mailbox of the same server, so two
@@ -2153,7 +2160,12 @@ provider, or of the agent's own process after an MCP server change, waits for th
 account has older settings gets `agent-busy`, because it waits for the agent's own work (#41521). The server-wide `TurnSlots` limit is
 separate: `MemoryHold.turnLimit` gives the `turnLimit` that an owner or admin chose (1 to
 `HOST_TURN_LIMIT_MAX`, 128, also above the automatic value, or `"unlimited"` for no limit), else the
-memory value of a server (2, 8 or 16), else no limit on a desktop computer. Low memory still holds a new turn. Server Settings > General
+automatic value: 2, 8 or 16 by the memory of a server, or one turn for each 1 GiB of memory on a desktop
+computer, at least 4 (`DesktopMemory.turnLimit`). A turn on a runner does not count in the automatic value of a
+desktop computer and does not wait for it (`MemoryHold.limitsOwnTurnsOnly`); a chosen limit counts it. Low memory still holds a new turn. A desktop computer also
+starts at most 4 turns between two memory readings (5 seconds), with every limit, so a batch of agents
+does not fill the memory before a reading shows it (`MemoryHold.startsWaitForReading`). The next message of a
+person does not wait for a reading, and a wait for a reading shows no hold reason. Server Settings > Agent defaults
 reads and sets both host values on `host-turn-limits-v1` (owner or admin), and a save drains the
 queues again, so a higher limit starts waiting turns at once.
 
@@ -3373,7 +3385,10 @@ only writes its answer as text still waits for its command.
 The CLI sends no update while a command runs, also when the command prints. A turn that waits for a command
 thus ends as failed only after 4 hours with no update (`AcpFlavor.awaitedCommandStallMs`, the same time as
 the hold after a turn), and not at the open-step limit of 30 minutes (#41152). This applies only while each open
-step is a started command and at least one is not a daemon. A daemon alone keeps the 30 minutes. An older CLI
+step is a started command and at least one is not a daemon. A daemon alone keeps the 30 minutes.
+An open `schedule` timer counts as such a command (`AcpFlavor.awaitsTimer`, #47091), alone or next to one. CLI 1.6.7
+still offers `schedule`, although `sessionMeta` asks it to leave the tool out. A timer with `IsDaemon` does not count. In
+the agent's own chat, a turn with an open timer stays open after the reply, so a queued message waits for the timer. An older CLI
 can end its prompt while the command runs. Its turn then ends as completed after `ACP_BACKGROUND_WATCH_MS` (30 minutes).
 `scripts/acp-turn-stall-e2e.ts` checks these limits.
 `scripts/antigravity-background-command-e2e.ts` checks a CLI that holds its prompt.

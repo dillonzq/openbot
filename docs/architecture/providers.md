@@ -143,6 +143,15 @@ in the background. `claude-client.ts` gives the first list at once and keeps tha
 seconds, or `CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS`). Then it reads the list again with `reinitialize()` and
 sends `openbot/claudeModels/listed` when the list changed (#45637).
 
+The CLI also saves the model list of a plan sign-in in its config folder, as
+`cache/model-catalog/<organization>-<first 12 digits of the SHA-256 of the account ID>-cc.json`. When that list is past
+its `staleAt` time, the CLI answers with it and gets the new list afterwards (#47176). OpenBot shows the old list at once,
+keeps that CLI open until the file is fresh, for at most 10 seconds, and then reads the list once more with a new CLI,
+because the same process keeps the old list. It sends `openbot/claudeModels/listed` when the list changed. Until then no
+agent moves off a model that the old list does not have. When the refresh fails, the move waits for the next good
+10-minute read. An added account waits the same way before its check ends. OpenBot does not wait when it cannot read the
+file, without a plan sign-in, on a runner, or when gateway discovery is on.
+
 Some Claude models write a longer progress update as a `thinking` block directly before the tool call that it
 introduces ([progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates)).
 `claude-client.ts` holds the text of a `thinking` block until the next block starts. Before a tool call, the text
@@ -246,8 +255,9 @@ not checked, because the check would start a second copy of the program.
 
 A toolless Claude call (`generateTextWithoutTools`) sends a plain system prompt and no tools in place
 of the `claude_code` preset. It also works with a subscription sign-in. Background calls use the
-lowest effort of the model above `none` (`withBackgroundEffort`). `scripts/background-call-bench.ts` measures the toolless
-calls of Claude and Codex.
+lowest effort of the model above `none` by default (`withBackgroundEffort`), while routine rest,
+unclear-message, routine-report, thread-title, and channel-summary checks allow `none`.
+`scripts/background-call-bench.ts` measures the toolless calls of Claude and Codex.
 
 Pi adds its own system prompt, tools, and skill listing to each request of the Pi-based providers
 (`pi`, `inception`, `deepseek`, `openrouter`). The MCP extension of `pi-mcp.ts` removes Pi's `<docs>`
@@ -792,10 +802,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   that is not a daemon holds the session while it runs, also with no output, until Antigravity reports
   its end, a Stop, or 4 hours after it started (#23225). Its wake in the agent's own chat waits as long.
   When memory is low, `releaseQuietBackgroundThreads` closes a held session that did not change for
-  10 minutes. On a Mac or Windows desktop only critical memory pressure does this
-  (`src/main/desktop-memory.ts`), not a macOS memory warning, which can last for hours. On Windows, critical
-  is less than 400 MiB of free memory, and it ends at 1000 MiB, or after 30 seconds above 400 MiB. On both,
-  the next message of a Claude chat also tells the agent which background work stopped
+  10 minutes. On a desktop only critical memory pressure does this
+  (`src/main/desktop-memory.ts`), not a macOS memory warning, which can last for hours. On Windows and Linux,
+  critical is less than 400 MiB of free memory (`MemAvailable` on Linux), and it ends at 1000 MiB, or after
+  30 seconds above 400 MiB. On each desktop, the next message of a Claude chat also tells the agent which background work stopped
   (`lostBackgroundWorkNote`).
   When Antigravity loads a session again, it can tell the agent that a server restart stopped its
   subagents and background tasks, also when nothing ran (#15853). So when OpenBot stops a session
@@ -1295,6 +1305,21 @@ idleness. The start after an idle stop reuses the CLI that OpenBot found before,
 file again, and a missing file starts the full search (#36610). The download replaces the CLI as Download in Settings
 does.
 
+Codex itself checks for this file when a session starts, and sends a `warning` when it is missing. For an installed
+Codex on this computer, `noteCodexToolHostMissing` then marks the CLI as incomplete, also when a launcher starts it, and
+the chat says how to repair it (#46965). When the managed copy is on disk and the user did not choose "Use installed
+version", Codex restarts with that copy when it is idle. The mark holds the real path and version of the CLI, so a new version
+is checked again. Each incomplete Codex on the computer gets its own mark, at most 20. "Use installed version" clears it, and so does Restart in Settings when no managed copy is
+on disk, so a repaired Codex of the same version can run again.
+`openbot-provider-use-v1.json` keeps the mark, and a start uses it only while the managed copy is on disk. The same warning with "Falling back to direct tools" does nothing, because commands still work then.
+
+When the file is there but the host does not answer, Codex waits 60 s and then gives the error only to the model and
+to its stderr log. macOS can hold the start of the host while a security message waits for an answer
+(openai/codex#61700). `isCodexToolHostSilent` finds that log line, and the chat says what to check (#47246). The text
+for a Mac depends on `commandPlatform`, the computer that runs Codex, also for a runner. The log line names no thread,
+so with more than one running turn on that Codex process, only the turns with no event for 50 s get the message. This
+does not mark the CLI as incomplete, and OpenBot does not replace the file.
+
 The start-up check verifies each installed copy, and a copy that fails is downloaded again. When an
 older copy passes, OpenBot uses it until the update check, which then downloads the failed version
 again or a newer release, never an older one. This also applies to Gemini, whose CLI replaces its own file when it
@@ -1614,8 +1639,11 @@ Antigravity waits 5 s for the servers of a session, then opens it without them a
 sent tool list is thus no proof that the CLI has it. From 1.5.31, the bridge adds one empty page to each
 list, and the request for that page shows that the list arrived (`mcpListLimit.confirmsSince`). A session
 that opened after more than 5 s, and in which a server did not ask for that page within 5 s of the first
-request of the CLI, opens again once in a new process. When the `openbot` server is still missing, the
-message fails with a notice (#45872). `scripts/antigravity-mcp-load-failure-e2e.ts` covers these cases.
+request of the CLI, opens again in a new process (#45872). While the `openbot` server is still missing,
+the session opens again after 5 s and after 15 s. Then the message fails before OpenBot sends it, so the
+agent does no work without the tools (#46984). After such a failure, a chat opens again only once, with no
+wait, until a session has the tools. A read of the history also does not wait.
+`scripts/antigravity-mcp-load-failure-e2e.ts` covers these cases.
 
 OpenCode opens the remote MCP connections of one URL one at a time, across all folders of its process.
 Its headers do not count, so 21 mailboxes at one URL in 5 agents make one line of 105 connections, and
@@ -2001,8 +2029,11 @@ When a fresh catalog no longer lists an agent's model, `moveAgentsOffUnlistedMod
 whose effort the saved id names (`effortVariant`), else to the newest listed model of the same family
 (`newestOfFamily`: the id without versions, dates and effort words, so `claude-opus-4-6` goes to
 `claude-opus-5-5`), else to the default or the first model. Between two models of one version, the one
-with the same variant wins, so `claude-opus-4-6-thinking` goes to `claude-opus-5-5-thinking`. The effort
-that the saved id names, such as `high` in `gemini-3.1-pro-high`, comes before the stored effort.
+with the same variant wins, so `claude-opus-4-6-thinking` goes to `claude-opus-5-5-thinking`. Each move
+keeps the stored effort when the new model lists it, and takes the default effort of the new model when
+it does not. Inside a family, the effort that the saved id names, such as `high` in
+`gemini-3.1-pro-high`, comes before the stored effort. A move to the default or the first model does not
+read the id, because `max` in `qwen4-max-free` is a name and not an effort.
 
 Free means a display name ending in "Free", or an id in a short explicit list
 (`opencode/big-pickle`): `model/list` carries no price and neither Go endpoint authenticates.
@@ -2027,8 +2058,11 @@ newest `session_message` row of the failed turn (`{"error":{"type":"provider.aut
 OpenCode Go answers a bad key with 401, and refuses a valid key with 403, for example when the Go
 plan is not active or the network is blocked. The client's `providerRefusal` option reads that
 row read-only (`readOpenCodeRefusal` in `opencode-usage.ts`), and with a saved key a 403 shows
-`error.provider.opencodeGoRequestRefused`, which does not ask for a new key (#12281). No row, another
-status, or a database that cannot be read keeps `error.provider.opencodeKeyRefused`.
+`error.provider.opencodeGoRefusalReason` with the reason of OpenCode Go (#46954), or
+`error.provider.opencodeGoRequestRefused` when there is no readable reason (#12281). No row, another
+status, or a database that cannot be read keeps `error.provider.opencodeKeyRefused`. A chat app never
+posts the reason: `chatFailureReason` gives it `error.provider.opencodeGoRequestRefused`, or the general
+failure text when the reason names an invalid, expired or missing key.
 
 With no saved key and an `opencode-go/` model, a stored 401 or 403 shows
 `error.provider.opencodeGoRefusalReason`: OpenCode Go refused the request, and its reason (#39897). The
@@ -2141,10 +2175,12 @@ When the user is signed in to an OpenCode account (a `credential` row for `openc
 the `opencode-go` provider from that account and ties it to the sign-in with `sourceConnection`. It
 hides a provider whose `sourceConnection` is not the active connection of its `integrationID`. So the
 plugin does not only change the `integrationID`: it adds the provider again with the same data and
-models and with no `sourceConnection`, and without the `x-org-id` header of the account, which names
-the workspace of the sign-in and not that of the saved key (#37284).
+models and with no `sourceConnection`, and without the `x-org-id` and `x-opencode-org-id` headers of the
+account, which name the workspace of the sign-in and not that of the saved key (#37284). The Console reads
+the first header. OpenCode Go reads the second one, and refuses a key of another workspace with HTTP 403
+`Workspace access denied` (#47100).
 `scripts/opencode-saved-go-key-e2e.ts` drives a real OpenCode (`OPENBOT_REAL_OPENCODE_PATH`), checked
-with 2.2.5, 2.4.5 and 2.6.7.
+with 2.2.5, 2.4.5, 2.6.7 and 2.7.0.
 
 With an account sign-in, OpenCode 2 reads the `opencode-go` provider from `/api/v2/config` of the account
 service. Each try has a limit of 5 s, and it stops after 4 tries, about 27 s. The result is only in the
@@ -2827,9 +2863,12 @@ signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_
 once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
 the last reading and waits before the next read. The log line names only the failure (`sign-in`,
 `verify-account` or `other`) and the exit code, never the output: a verification answer holds a link
-with a one-time token. When Google must verify the account ("Eligibility check failed", "Verify your
-account"), the account's usage is `readFailed` with `readFailedReason: "accountVerification"`, in
-place of the last reading, and the ring and the usage details say that Google must verify the account.
+with a one-time token. When Google must verify the account ("Verify your account", "Verification
+required", `VALIDATION_REQUIRED`), the account's usage is `readFailed` with
+`readFailedReason: "accountVerification"`, in place of the last reading. The ring, the usage details
+and the phone say that Google must verify the account, and `read_usage` gives it as `reason`. Another
+"Eligibility check failed" answer (a lost connection, an account or a location that is not supported)
+also stops the run after its line, but it is an `other` failure.
 Another failed read that is not a sign-in prompt or a timeout shows `readFailed` only when the account
 has no reading. A good reading, a sign-out and the removal of the account clear the failure. The
 reason reaches joined clients with `usage-read-failed-reason-v1`; a peer without it gets only
@@ -2933,7 +2972,10 @@ entries in its `dist-package` folder; staging renames that folder to `bin`. The 
 is not usable on Windows, where the launcher is a `.cmd` file, so staging writes
 `cursor-package.json` and `verifyInstalledRuntime` reads the version from it. A lock install also
 checks the SHA-256 of each file in `files`. `resolveCursorCli` looks for `cursor-agent` on `PATH`,
-never `cursor`, which starts the Cursor editor.
+never `cursor`, which starts the Cursor editor. That is the first time that OpenBot starts a new copy. When
+the managed copy does not start on Windows, or prints no Cursor version, the error names a security program
+as a possible cause and gives the next step (`error.provider.windowsBlockedStart`, #46969). The log keeps
+the exit code only.
 
 Sign in is an ACP `authenticate` call with `cursor_login`, in a separate process, as for Gemini.
 `CURSOR_API_KEY` in the environment also signs the CLI in. A confined Cursor process gets
@@ -4093,9 +4135,11 @@ account after the first also counts as a read.
 
 An account after the first whose check failed for a reason other than its sign-in, for example because the
 provider could not be reached at the start of OpenBot, also stays in the usage with `readFailed`
-(`#noteFailedCheck` in `ProviderAccounts`). Agents do not use it until a check passes. **Refresh usage** checks it
-again, at most once a minute for each account, and waits for the check. A wake of the computer also
-checks it again, after the network check (#43799). An account that is signed out, or that uses a key with no
+(`#noteFailedCheck` in `ProviderAccounts`). Agents do not use it until a check passes. OpenBot checks it again by
+itself after 1, 2 and 4 minutes, then each 5 minutes (`#retryFailedCheck`), until the provider answers or refuses
+the sign-in. The account keeps its failed state during such a check, so the server settings do not flicker (#46940).
+**Refresh usage** checks it again, at most once a minute for each account, and waits for the check. A wake of the
+computer also checks it again, after the network check (#43799). An account that is signed out, or that uses a key with no
 plan usage, does not get this row.
 
 A usage-limit hold reads the usage of its own account and model. When no agent process of that account runs,
@@ -4242,6 +4286,15 @@ normal rule of `openbot.generate_image`.
 The pool moves an agent only when a message waits, so an idle agent can stay on a spent account.
 `AgentService.#agentsWithPoolRoom` tells the clients that its next message still runs: a ready member that is
 below 100% has room. An agent that keeps its pinned account has room only when that account has room.
+
+An account that an agent names with `update_profile` or `create_agent` is the agent's `pinnedAccountId`, and the
+pool does not move the agent while that account is ready. The account also keeps the agent while its check runs,
+for example after a start, so a message in that time goes to it at once (`AgentService.#accountCheckRuns`, #46954).
+This is also true for a pinned account that the pool leaves out. When the agent's process cannot start on that
+account, for example because the account is signed out, the message goes back in the queue and runs on another ready
+account of the pool (`startsDuringAccountCheck` in `DrainScheduler`). A usage limit, a failed check or a sign-out lets
+the pool move the agent, and the move ends the pin. A choice of a person in the app makes no pin, because the app shows
+the pool as one choice.
 
 When no account is open, both strategies use the least used account. `setPool` keeps the strategy
 when an update gives none, so a pool change from a client without the strategy keeps Spread. Turning

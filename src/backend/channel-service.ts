@@ -119,6 +119,7 @@ export interface ChannelHooks {
   generate: ChannelTextModel;
   schedule(agentId: string): void;
   endStarts?(deliveryIds: readonly string[]): Effect.Effect<void, ChannelOperationError> | undefined;
+  releaseStarts?(deliveryIds: readonly string[]): void;
   interrupt(agentId: string, turnId: string, threadId: string): Effect.Effect<void, ChannelOperationError>;
   settleUnconfirmedStart?(deliveryId: string): Effect.Effect<void>;
   turnSettled?(turnId: string): boolean;
@@ -823,6 +824,7 @@ export class ChannelService {
           const summary = this.#summaries.get(channelId);
           if (summary) yield* Fiber.interrupt(summary);
           this.#summaryPauses.delete(channelId);
+          const starts: string[] = [];
           yield* Effect.gen({ self: this }, function* () {
             const tasks = yield* channelSync(() => this.store.tasks(channelId));
             for (const task of tasks) this.#tryTasks.delete(task.id);
@@ -833,8 +835,9 @@ export class ChannelService {
             if (pump) yield* Fiber.await(pump);
             const active = (yield* channelSync(() => this.store.assignments(channelId))).filter(activeAssignment);
             const agentIds = new Set(active.map((assignment) => assignment.agentId));
+            starts.push(...active.flatMap(({ deliveryId }) => (deliveryId ? [deliveryId] : [])));
             yield* Effect.forEach(
-              active.flatMap(({ deliveryId }) => (deliveryId ? [deliveryId] : [])),
+              starts,
               (deliveryId) =>
                 (this.hooks.endStarts?.([deliveryId]) ?? Effect.void).pipe(Effect.catch(() => Effect.void)),
               { concurrency: "unbounded", discard: true },
@@ -850,7 +853,14 @@ export class ChannelService {
             );
             yield* next;
             yield* this.#releaseHeldAgents(agentIds);
-          }).pipe(Effect.ensuring(Effect.sync(() => this.#deletedChannels.delete(channelId))));
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                this.#deletedChannels.delete(channelId);
+                this.hooks.releaseStarts?.(starts);
+              }),
+            ),
+          );
         }),
       ),
   );
@@ -2029,17 +2039,20 @@ export class ChannelService {
                 title: channel.title,
                 instructions: channel.instructions,
                 lead: keyOf(lead.id),
-                members: channel.members.map((member) => ({ ...member, agentId: keyOf(member.agentId) })),
                 agents: agents.map(({ id, name, title, description }) => ({
                   id: keyOf(id),
                   name,
                   title,
                   description: description.slice(0, descriptionCharacters),
                 })),
-                task: { ...task, instruction: routingRequest(task.instruction) },
                 summary: (inScope === null && summary.text) || undefined,
                 recent,
                 tasks: shownTasks,
+                task: {
+                  id: task.id,
+                  instruction: routingRequest(task.instruction),
+                  ...(task.parentTaskId ? { parentTaskId: task.parentTaskId } : {}),
+                },
               }),
             ].join("\n");
           let prompt = routingPrompt();
@@ -3200,6 +3213,7 @@ export class ChannelService {
       channelAssignments.set(context.channelId, assignments);
       yield* channelSync(() => this.#captureAfterRestart(context, assignments));
     }
+    yield* channelSync(() => this.#repairSubagentCards());
     const archived = yield* channelSync(() => this.store.archivedIds());
     for (const channelId of yield* channelSync(() => this.store.ids())) {
       for (let assignment of (yield* channelSync(() => this.store.assignments(channelId))).filter(activeAssignment)) {
@@ -3615,6 +3629,29 @@ export class ChannelService {
     return task?.state === "completed" && task.revision === assignment.taskRevision ? assignment : undefined;
   }
 
+  #repairSubagentCards(): void {
+    const now = new Date().toISOString();
+    const contexts = this.store.executionThreads();
+    for (const channelId of this.store.ids()) {
+      const messages = this.store.runningSubagentCards(channelId).flatMap((card) => {
+        const { author, message } = card;
+        const context = contexts.find((item) => item.channelId === channelId && item.id === author.id);
+        const [source] = this.store.database.readConversationMessages(author.id, context?.threadId ?? null, [
+          message.id,
+        ]);
+        const subagents = message.subagents?.map((shown) => {
+          const saved = source?.subagents?.find(({ id }) => id === shown.id);
+          if (saved || shown.status !== "running") return saved ?? shown;
+          return { ...shown, status: "stopped" as const, endedAt: now };
+        });
+        return JSON.stringify(subagents) === JSON.stringify(message.subagents)
+          ? []
+          : [{ ...card, message: { ...message, subagents } }];
+      });
+      if (messages.length) this.store.update(this.store.get(channelId), { messages });
+    }
+  }
+
   #captureAfterRestart(context: { id: string; threadId: string }, assignments: ChannelAssignment[]): void {
     const own = assignments.filter((assignment) => assignment.agentId === context.id);
     if (own.some(activeAssignment)) {
@@ -3806,7 +3843,7 @@ export class ChannelService {
         message = { ...message, replyToMessageId: task.requestMessageId };
       if (entryId !== message.id) message = { ...message, id: entryId };
       const messageId =
-        original?.superseded && task?.revision === assignment.taskRevision
+        original?.superseded && !message.subagents && task?.revision === assignment.taskRevision
           ? `${entryId}-revision-${task.revision}`
           : entryId;
       if (original && answer && messageId !== entryId && !existing(messageId)) {

@@ -121,6 +121,21 @@ export const messages = {
     "저장된 카드 {card}(으)로 {site}에 {amount} 결제: {item}. 승인하면 에이전트가 카드 한도 안에서 이 사이트에 이 카드를 사용할 수 있어요. 사이트는 서버 설정 > Vault에서 삭제하세요.",
   "status.agent.vaultCardFillNoAmount":
     "{site}에 저장된 카드 {card} 입력. 페이지에 금액이 표시되지 않아요. 승인하면 에이전트가 카드 한도 안에서 이 사이트에 이 카드를 사용할 수 있어요. 사이트는 서버 설정 > Vault에서 삭제하세요.",
+  "status.agent.vaultCardPaymentAsk": "저장된 카드 {card}(으)로 {site}에 {amount} 결제: {item}.\n{reason}\n{detail}",
+  "status.agent.vaultCardFillAsk":
+    "{site}에 저장된 카드 {card} 입력. 페이지에 금액이 표시되지 않아요.\n{reason}\n{detail}",
+  "status.agent.vaultCardSites": "승인한 사이트는 서버 설정 > Vault에서 삭제할 수 있어요.",
+  "status.agent.vaultCardNewSite":
+    "이 사이트는 아직 이 카드에 승인되지 않았어요. 승인하면 카드 한도 안의 결제는 여기서 묻지 않아요.",
+  "status.agent.vaultCardNewSiteOverLimit":
+    "이 사이트는 아직 이 카드에 승인되지 않았고, 결제 금액이 카드 한도를 넘어요. 승인하면 한도 안의 결제는 여기서 묻지 않아요.",
+  "status.agent.vaultCardNewForm":
+    "이 사이트의 결제 양식은 아직 이 카드에 승인되지 않았어요. 승인하면 카드 한도 안의 결제는 여기서 묻지 않아요.",
+  "status.agent.vaultCardNewFormOverLimit":
+    "이 사이트의 결제 양식은 아직 이 카드에 승인되지 않았고, 결제 금액이 카드 한도를 넘어요. 승인하면 한도 안의 결제는 여기서 묻지 않아요.",
+  "status.agent.vaultCardNoAmount": "금액이 없어서 OpenBot이 카드 한도를 확인할 수 없어요.",
+  "status.agent.vaultCardOverPayment": "카드의 결제당 한도를 넘어요.",
+  "status.agent.vaultCardOverDay": "이 결제로 카드의 하루 한도를 넘어요.",
   "status.agent.vaultCardUsed": "{site}에 카드 {card} 입력함, {amount}: {item}",
   "status.agent.solveSecurityCheck":
     "이 에이전트가 {site}의 보안 확인(CAPTCHA)을 풀도록 허용해요. 승인하면 이후 작업과 루틴에서도 풀어요. 중지하려면 에이전트 설정에서 {site} 메모리를 삭제하세요. 직접 풀려면 거부하세요.",
@@ -195,6 +210,7 @@ export const messages = {
     "웹 검색이 완료되지 않았어요. 다시 요청하세요. 또 실패하면 서버 설정 → 제공자에서 ChatGPT를 확인하세요.",
   "status.agent.meetStepCamera": "아바타 카메라를 준비하는 중입니다.",
   "status.agent.meetStepOpen": "회의를 여는 중입니다.",
+  "status.agent.meetStepComputer": "Google Meet에서 게스트의 참여를 거부하여 멤버의 컴퓨터로 다시 시도하는 중입니다.",
   "status.agent.meetStepName": "게스트 이름 {guest}을(를) 입력하는 중입니다.",
   "status.agent.meetStepRequest": "{guest}(으)로 Google Meet 참여를 요청하는 중입니다.",
   "status.agent.meetRefused":

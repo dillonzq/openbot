@@ -142,6 +142,21 @@ export const messages = {
     "Paga {amount} a {site} con la carta salvata {card}: {item}. Dopo la tua approvazione, gli agenti possono usare questa carta su questo sito entro i limiti della carta. Rimuovi il sito in Impostazioni server > Vault.",
   "status.agent.vaultCardFillNoAmount":
     "Compila la carta salvata {card} su {site}. La pagina non mostra alcun importo. Dopo la tua approvazione, gli agenti possono usare questa carta su questo sito entro i limiti della carta. Rimuovi il sito in Impostazioni server > Vault.",
+  "status.agent.vaultCardPaymentAsk": "Paga {amount} a {site} con la carta salvata {card}: {item}.\n{reason}\n{detail}",
+  "status.agent.vaultCardFillAsk":
+    "Compila la carta salvata {card} su {site}. La pagina non mostra alcun importo.\n{reason}\n{detail}",
+  "status.agent.vaultCardSites": "Puoi rimuovere i siti approvati in Impostazioni server > Vault.",
+  "status.agent.vaultCardNewSite":
+    "Questo sito non è ancora approvato per questa carta. Dopo la tua approvazione, i pagamenti entro i limiti della carta non chiederanno conferma qui.",
+  "status.agent.vaultCardNewSiteOverLimit":
+    "Questo sito non è ancora approvato per questa carta e il pagamento supera un limite della carta. Dopo la tua approvazione, i pagamenti entro i limiti non chiederanno conferma qui.",
+  "status.agent.vaultCardNewForm":
+    "Il modulo di pagamento di questo sito non è ancora approvato per questa carta. Dopo la tua approvazione, i pagamenti entro i limiti della carta non chiederanno conferma qui.",
+  "status.agent.vaultCardNewFormOverLimit":
+    "Il modulo di pagamento di questo sito non è ancora approvato per questa carta e il pagamento supera un limite della carta. Dopo la tua approvazione, i pagamenti entro i limiti non chiederanno conferma qui.",
+  "status.agent.vaultCardNoAmount": "Senza un importo OpenBot non può controllare i limiti della carta.",
+  "status.agent.vaultCardOverPayment": "Supera il limite della carta per un singolo pagamento.",
+  "status.agent.vaultCardOverDay": "Con questo pagamento la carta supera il limite giornaliero.",
   "status.agent.vaultCardUsed": "Carta {card} compilata su {site} per {amount}: {item}",
   "status.agent.solveSecurityCheck":
     "Consenti a questo agente di risolvere i controlli di sicurezza (CAPTCHA) di {site}. Dopo l'approvazione, lo farà anche nelle attività e nelle routine successive. Per interrompere, elimina la memoria di {site} nelle impostazioni dell'agente. Rifiuta per risolvere tu questo controllo.",
@@ -221,6 +236,8 @@ export const messages = {
     "La ricerca web non è terminata. Chiedimelo di nuovo. Se non riesce ancora, controlla ChatGPT in Impostazioni server → Provider.",
   "status.agent.meetStepCamera": "Preparazione della fotocamera dell’avatar.",
   "status.agent.meetStepOpen": "Apertura della riunione.",
+  "status.agent.meetStepComputer":
+    "Nuovo tentativo tramite il computer di un membro, perché Google Meet ha rifiutato l’ospite.",
   "status.agent.meetStepName": "Inserimento del nome ospite {guest}.",
   "status.agent.meetStepRequest": "Richiesta di accesso a Google Meet come {guest}.",
   "status.agent.meetRefused":

@@ -375,11 +375,22 @@ export class MemoryReview {
       conversation.turns = 0;
       const excerpt = reviewExcerpt(messages, conversation.cursor);
       this.#moveCursor(conversation, messages);
-      if (!excerpt.some((message) => message.author === "user")) return yield* this.#saveCursor(conversation);
+      if (
+        !excerpt.some(
+          (message) => message.author === "user" && message.source !== "routine" && message.itemType !== "routine",
+        )
+      )
+        return yield* this.#saveCursor(conversation);
       const agent = options.listAgents().find((candidate) => candidate.id === agentId);
       if (!agent || options.stopping()) return;
       const memoryEnabled = agentOpenBotMemoryActive(agent);
       if (!memoryEnabled && !this.#skillLearningOn()) return yield* this.#saveCursor(conversation);
+      const expandedExcerpt = excerpt.flatMap(withCardAnswers);
+      const browsing = options.browsing && memoryEnabled ? yield* options.browsing.pending(agentId) : [];
+      if (browsing.length === 0 && !hasMeaningfulUserMessage(expandedExcerpt))
+        return yield* this.#saveCursor(conversation);
+      const earlySkillInput = memoryEnabled ? undefined : yield* this.#skillInput(agentId, messages);
+      if (!memoryEnabled && !earlySkillInput) return yield* this.#saveCursor(conversation);
       const models = yield* options.models(agent);
       const model = checkModel(agent, models);
       const skillModel = backgroundModel(agent, models);
@@ -391,25 +402,28 @@ export class MemoryReview {
         conversation.waiting = true;
         return;
       }
-      const base = yield* Effect.try(() => options.memories.reviewBase(agentId));
-      const redacted = base.memories.map((entry) => ({
-        ...entry,
-        memory: { ...entry.memory, text: options.redact(entry.memory.text) },
-      }));
+      const skillInput = earlySkillInput !== undefined ? earlySkillInput : yield* this.#skillInput(agentId, messages);
+      const base = memoryEnabled
+        ? yield* Effect.try(() => options.memories.reviewBase(agentId))
+        : { epoch: 0, memories: [], limit: 0, essentialBytes: 0 };
+      const redacted = memoryEnabled
+        ? base.memories.map((entry) => ({
+            ...entry,
+            memory: { ...entry.memory, text: options.redact(entry.memory.text) },
+          }))
+        : [];
       const hidden = new Set(
         redacted
           .filter((entry, index) => entry.memory.text !== base.memories[index]?.memory.text)
           .map((entry) => entry.memory.id),
       );
-      const skillInput = yield* this.#skillInput(agentId, messages);
-      if (!memoryEnabled && !skillInput) return yield* this.#saveCursor(conversation);
-      const browsing = options.browsing && memoryEnabled ? yield* options.browsing.pending(agentId) : [];
       const prompt = memoryReviewPrompt(
         agent,
-        { ...base, memories: memoryEnabled ? redacted : [] },
-        excerpt.flatMap(withCardAnswers).map((message) => redactedMessage(message, options.redact)),
+        { ...base, memories: redacted },
+        expandedExcerpt.map((message) => redactedMessage(message, options.redact)),
         skillInput ?? undefined,
         browsing.map((step) => redactedStep(step, options.redact)),
+        memoryEnabled,
       );
       const answer = yield* options.warmGenerations.generateWith(agent.provider, withBackgroundEffort(model), prompt, {
         accountId: agent.providerAccountId,
@@ -417,11 +431,11 @@ export class MemoryReview {
         promptCache: true,
       });
       const json = yield* Effect.try(() => extractJsonObject(answer));
-      const result = yield* Schema.decodeUnknownEffect(MemoryReviewResult)(json);
+      const memoryResult = memoryEnabled ? yield* Schema.decodeUnknownEffect(MemoryReviewResult)(json) : null;
       const lastStep = browsing.at(-1);
       if (lastStep) yield* options.browsing?.reviewed(agentId, lastStep.at) ?? Effect.void;
-      const operations = memoryEnabled
-        ? withoutUnknownScripts(result.operations, scriptsOf(prompt)).filter(
+      const operations = memoryResult
+        ? withoutUnknownScripts(memoryResult.operations, scriptsOf(prompt)).filter(
             (operation) => operation.type === "add" || !hidden.has(operation.memoryId),
           )
         : [];
@@ -685,6 +699,21 @@ const REVIEW_TURN_PREFIX = "memory-review-";
 
 function isReviewTurn(turnId: string | undefined): boolean {
   return turnId?.startsWith(REVIEW_TURN_PREFIX) === true;
+}
+
+const TRIVIAL_USER_MESSAGE_MAX_CHARACTERS = 20;
+const TRIVIAL_USER_MESSAGE =
+  /^(?:hi|hey|hello|yo|sup|thanks|thank you|thx|ty|bye|goodbye|cheers|good morning|good afternoon|good evening|good night)[\p{P}\p{S}\s]*$/iu;
+
+function hasMeaningfulUserMessage(messages: readonly ConversationMessage[]): boolean {
+  if (messages.some((message) => message.author === "assistant" && message.text.includes("?"))) return true;
+  return messages.some((message) => {
+    if (message.author !== "user" || message.source === "routine" || message.itemType === "routine") return false;
+    if ((message.attachments?.length ?? 0) > 0) return true;
+    const text = message.text.trim();
+    if (text.length === 0) return false;
+    return text.length > TRIVIAL_USER_MESSAGE_MAX_CHARACTERS || !TRIVIAL_USER_MESSAGE.test(text);
+  });
 }
 
 function reviewExcerpt(messages: readonly ConversationMessage[], cursor: string | null) {

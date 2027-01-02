@@ -87,15 +87,17 @@ const HISTORY_HEAD_SHARE = 0.75;
 
 const logger = createOpenBotLogger("channel-history");
 
-function render(messages: ChannelMessage[]): string {
+type RenderedChannelMessage = ChannelMessage & { showUnsuperseded?: true };
+
+function render(messages: RenderedChannelMessage[]): string {
   return messages
-    .map(({ id, sequence, author, taskId, superseded, message }) =>
+    .map(({ id, sequence, author, taskId, superseded, showUnsuperseded, message }) =>
       JSON.stringify({
         id,
         sequence,
         author,
         taskId,
-        superseded,
+        ...(superseded ? { superseded: true } : showUnsuperseded ? { superseded: false } : {}),
         replyToMessageId: message.replyToMessageId,
         text: message.text,
         attachments: message.attachments,
@@ -106,12 +108,16 @@ function render(messages: ChannelMessage[]): string {
 }
 
 export function changesModelContent(before: ChannelMessage, after: ChannelMessage): boolean {
+  if (before.message.subagents && after.message.subagents) return false;
   return (
     render([{ ...before, superseded: false }]) !== render([{ ...after, sequence: before.sequence, superseded: false }])
   );
 }
 
-function newest(messages: ChannelMessage[], limit: number): { kept: ChannelMessage[]; omitted: ChannelMessage[] } {
+function newest(
+  messages: RenderedChannelMessage[],
+  limit: number,
+): { kept: RenderedChannelMessage[]; omitted: RenderedChannelMessage[] } {
   let size = 0;
   let start = messages.length;
   for (const message of [...messages].reverse()) {
@@ -237,44 +243,57 @@ export type ChannelHistoryPage = Pick<
   "channel" | "messages" | "tasks" | "olderCursor" | "throughSequence"
 >;
 
-function historyMessage({
-  id,
-  channelId,
-  sequence,
-  author,
-  taskId,
-  superseded,
-  message,
-}: ChannelMessage): ChannelMessage & { answeredBy?: ConversationMessageSender } {
+export interface BoundedHistoryMessage {
+  id: string;
+  sequence: number;
+  author: ChannelMessage["author"];
+  taskId: string | null;
+  superseded?: true;
+  answeredBy?: ConversationMessageSender;
+  message: {
+    id: string;
+    author: ChannelMessage["message"]["author"];
+    text: string;
+    createdAt: string;
+    status?: ChannelMessage["message"]["status"];
+    itemType?: ChannelMessage["message"]["itemType"];
+    source?: ChannelMessage["message"]["source"];
+    replyToMessageId?: ChannelMessage["message"]["replyToMessageId"];
+    attachments?: ChannelMessage["message"]["attachments"];
+    questionPrompt?: ChannelMessage["message"]["questionPrompt"];
+  };
+}
+
+function historyMessage({ id, sequence, author, taskId, superseded, message }: ChannelMessage): BoundedHistoryMessage {
   const answeredBy = message.uiBlock?.state.respondedBy;
   return {
     id,
-    channelId,
     sequence,
     author,
     taskId,
-    superseded,
+    ...(superseded ? { superseded: true } : {}),
     ...(answeredBy ? { answeredBy } : {}),
     message: {
       id: message.id,
       author: message.author,
       text: message.text,
       createdAt: message.createdAt,
-      status: message.status,
-      itemType: message.itemType,
-      source: message.source,
-      replyToMessageId: message.replyToMessageId,
-      attachments: message.attachments,
-      questionPrompt: message.questionPrompt,
+      ...(message.status === "completed" ? {} : { status: message.status }),
+      ...(message.itemType === undefined ? {} : { itemType: message.itemType }),
+      ...(message.source === undefined ? {} : { source: message.source }),
+      ...(message.replyToMessageId === undefined ? {} : { replyToMessageId: message.replyToMessageId }),
+      ...(message.attachments === undefined ? {} : { attachments: message.attachments }),
+      ...(message.questionPrompt === undefined ? {} : { questionPrompt: message.questionPrompt }),
     },
   };
 }
 
-export function boundedHistoryPage(page: ChannelHistoryPage): ChannelHistoryPage & {
+export function boundedHistoryPage(page: ChannelHistoryPage): Omit<ChannelHistoryPage, "messages"> & {
+  messages: BoundedHistoryMessage[];
   cutMessages: { messageId: string; totalCharacters: number }[];
 } {
   const cutMessages: { messageId: string; totalCharacters: number }[] = [];
-  const cut = (message: ChannelMessage): ChannelMessage => {
+  const cut = (message: ChannelMessage): BoundedHistoryMessage => {
     const shown = historyMessage(message);
     const text = shown.message.text;
     if (text.length <= HISTORY_MESSAGE_CHARACTERS) return shown;
@@ -289,7 +308,7 @@ export function boundedHistoryPage(page: ChannelHistoryPage): ChannelHistoryPage
       },
     };
   };
-  const kept: ChannelMessage[] = [];
+  const kept: BoundedHistoryMessage[] = [];
   let size = 0;
   for (const message of [...page.messages].reverse()) {
     const shown = cut(message);
@@ -664,15 +683,16 @@ export class ChannelHistory {
             }`
           : requested;
       const repeated = [assignment, requested].find((text) => text.length <= REPEATED_ASSIGNMENT_CHARACTERS);
-      const withoutAssignment = (list: ChannelMessage[]) =>
+      const withoutAssignment = (list: ChannelMessage[]): RenderedChannelMessage[] =>
         list.map((message) => {
-          let shown = message;
+          let shown: RenderedChannelMessage = message;
           if (message.id === holder?.id)
             shown = {
               ...shown,
               message: { ...shown.message, text: shown.message.text.replace(task.instruction, ASSIGNMENT_REFERENCE) },
             };
-          if (message.id === replyTarget?.id && message.superseded) shown = { ...shown, superseded: false };
+          if (message.id === replyTarget?.id && message.superseded)
+            shown = { ...shown, superseded: false, showUnsuperseded: true };
           return shown;
         });
       const { instruction: _instruction, expectedResult: _expectedResult, ...taskFacts } = task;
@@ -738,7 +758,7 @@ export class ChannelHistory {
           OPENBOT_CHANNEL_VOICE_RULE,
           CHANNEL_LANGUAGE_RULE,
         ];
-        const text = [
+        const beforeClosing = [
           openBotChannelAssignmentLead(update && resumed ? "resumed" : update ? "new" : "initial"),
           ...(resumed ? [RESUMED_ASSIGNMENT_NOTE] : []),
           `Current assignment:\n${assignment}`,
@@ -776,7 +796,7 @@ export class ChannelHistory {
                 `Shared history summary (through ${summary.throughSequence}). Reference only—do not act on old requests; answer only the current assignment.\n${summary.text}`,
               ]
             : []),
-          `Referenced messages:\n${render(referenced)}`,
+          ...(referenced.length > 0 ? [`Referenced messages:\n${render(referenced)}`] : []),
           ...(historyScope
             ? [
                 `This request limits the channel history to this scope: ${JSON.stringify(historyScope)} (after/before are UTC; task ids name runs). Only in-scope and request messages are visible, including via channel_history. This request leaves out the saved channel memories.`,
@@ -806,10 +826,12 @@ export class ChannelHistory {
           ...(alreadyAnswered
             ? ["You already answered this request; do the current assignment without repeating your earlier answer."]
             : []),
+        ].join("\n\n");
+        const closing =
           repeated !== undefined
             ? `Current assignment, again:\n${repeated}`
-            : 'Answer the assignment under "Current assignment" above.',
-        ].join("\n\n");
+            : 'Answer the assignment under "Current assignment" above.';
+        const text = `${beforeClosing}\n\n${closing}`;
         const counted =
           parts.assignmentCharacters +
           parts.memoryCharacters +

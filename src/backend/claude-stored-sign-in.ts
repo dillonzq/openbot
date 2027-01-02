@@ -62,6 +62,7 @@ const StoredAccount = Schema.Struct({
   oauthAccount: Schema.optional(
     Schema.NullOr(
       Schema.Struct({
+        accountUuid: Schema.optional(Schema.NullOr(Schema.String)),
         emailAddress: Schema.optional(Schema.NullOr(Schema.String)),
         organizationUuid: Schema.optional(Schema.NullOr(Schema.String)),
         organizationName: Schema.optional(Schema.NullOr(Schema.String)),
@@ -264,6 +265,16 @@ export const findClaudeConfigFolderProblem = Effect.fn("ClaudeStoredSignIn.findC
   if (Option.isNone(target) || !target.value.isDirectory()) return "unavailable" satisfies ClaudeConfigFolderProblem;
   const writable = yield* pathCheck(() => access(directory, constants.W_OK));
   return Option.isSome(writable) ? null : ("readOnly" satisfies ClaudeConfigFolderProblem);
+});
+
+export const readClaudeSavedModelsFile = Effect.fn("ClaudeStoredSignIn.readSavedModelsFile")(function* (
+  environment: NodeJS.ProcessEnv,
+) {
+  const configDirectory = claudeConfigDirectory(environment);
+  const { account } = yield* readSettings(environment, configDirectory);
+  if (!account?.organizationUuid || !account.accountUuid) return null;
+  const accountHash = createHash("sha256").update(account.accountUuid).digest("hex").slice(0, 12);
+  return join(configDirectory, "cache", "model-catalog", `${account.organizationUuid}-${accountHash}-cc.json`);
 });
 
 export const readClaudeStoredSignIn = Effect.fn("ClaudeStoredSignIn.read")(function* (environment: NodeJS.ProcessEnv) {

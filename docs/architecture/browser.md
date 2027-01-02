@@ -960,7 +960,11 @@ settings, makes one member's computer the
 exit of the full server (migration 95: `browser_proxies.every_profile`, at most one row). It applies to
 each profile that has no proxy of its own: Shared, "Only this agent" and the Automatic named profiles. A
 profile with its own proxy keeps it. An in-memory session (a private tab, a Google Meet call) stays on
-the connection of the server. The computer is that of the person who turned the switch on, and another
+the connection of the server, with one exception. When Google refuses a Meet guest before the guest name is
+entered, `AgentMeet` opens the call one more time in a new private session with the computer as its exit, if the
+browser of the agent uses that computer. A refusal after "Ask to join" gets no second try, because the host can
+have the request already. When the computer goes offline during that call, the call continues from the server. The
+session goes back to the system proxy before it is used again. The computer is that of the person who turned the switch on, and another
 owner or admin can turn it off.
 
 It differs from a computer that one profile selects: it falls back to the server. While the computer is
@@ -1027,7 +1031,7 @@ it.
 | Not shown, 15 s after the turn of its agent ends | Frozen in the same way, if no chat that owns or shares the tab runs a turn and its page sent no data in these 15 s. |
 | Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The page first runs its own `beforeunload`, so a site such as Discord can save its sign-in. The next use loads the page again. A tab that a page opened does not unload. Its opener can sleep after the last linked popup closes. |
 | Close the selected tab while the browser is hidden | The replacement stays asleep until a person shows it or an agent uses it. |
-| Agent tab idle 1 hour while no chat of its agent runs | Closes, and the agent learns why on its next call. A tab that a person opened, a tab that an agent opened with `open` `keep: true` (for a page that the user wants to see), the shown tab, and a tab with typed, pasted or dropped text, picked upload files, a dialog, a teach recording or a sign-in takeover stay. At the tab limit, the least recently used tab that may close this way closes after 2 min idle. The `keep` mark is saved in the state file (`kept`). |
+| Agent tab idle 1 hour while no chat of its agent runs | Closes, and the agent learns why on its next call. A tab that a person opened, a tab that an agent opened with `open` `keep: true` (for a page that the user wants to see), the shown tab, and a tab with typed, pasted or dropped text that was not sent, picked upload files, a dialog, a teach recording or a sign-in takeover stay. At the tab limit, the least recently used tab that may close this way closes after 2 min idle. The `keep` mark is saved in the state file (`kept`). Typed text counts as sent after Enter in a single-line field, after a form `submit`, or when an agent uses the tab and a request of the page holds the full text: a `POST`, `PUT` or `PATCH` to the same site, at most 5 s after a click on a button, with an answer that names a saved result: a 201 with a `Location`, or a 204 or 205 to a `PUT` or `PATCH`. An answer with a `Precognition` header (Laravel validation), a 200, and a 201 with no `Location` do not count, because they can hold an error, a validation or a preview. The text counts as sent only while the field holds the same text. A click in a toolbar or on a `role="tab"`, text of less than 6 characters, a WebSocket message, a `Blob` body, text in the address, and a field in an embedded frame do not count, so such a tab stays. A new edit protects the text again. OpenBot keeps the body in memory only until the request ends, and never logs it. |
 | More than 3 idle tabs loaded | The least recently used ones beyond 3 sleep as above once they are idle for 2 min. A tab in use (shown to a person, sending a file, busy, held, recording, playing audio, or with a secret) does not count. |
 | Agent deleted | That agent's tabs are closed, including a legacy tab holding only its thread id. Its own browser session is cleared. |
 | Browser profile changed | That agent's tabs are closed. Its next tab opens in the profile it chose. Both profiles keep their data. |
@@ -1538,6 +1542,8 @@ keeps two limits on a card, in cents: one for each payment and one for each loca
 The host fills with no approval only when the site and the card frames are approved, the card has
 limits, the agent gave an amount, and the amount is in both limits. Each other fill asks the owner in
 the chat. A card with no limits asks for each payment, also on an approved site.
+For a card with limits, the approval text says why it asks: a new site, a new payment form, no amount,
+or a limit. The payment card in the chat reads this reason from the approval text.
 
 - **The amount is what the agent says.** OpenBot does not compare it with the page or with the bank
   record. The limits stop an agent that follows its instructions; they are not a bank control. A

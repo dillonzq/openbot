@@ -152,6 +152,13 @@ export class CustomEndpoints {
     return (configRevision ?? this.#committedRevision) >= releasedAt;
   }
 
+  clientAwaitsReload(modelId: string, provider: AgentProvider, configRevision: number): boolean {
+    return (
+      !this.servesClient(modelId, provider, configRevision) &&
+      this.#hooks.endpointHarness(modelId.slice(0, modelId.indexOf("/"))) !== null
+    );
+  }
+
   #releasedAt(modelId: string, provider: AgentProvider): number | null {
     if (!isCustomProviderHarness(provider)) return null;
     const separator = modelId.indexOf("/");
@@ -498,6 +505,12 @@ export class CustomEndpoints {
 
   #missingModel(agent: AgentSummary, provider: AgentProvider, models: readonly AgentModelOption[]): boolean {
     if (agent.provider !== provider) return false;
+    const accountId = agent.providerAccountId ?? "";
+    if (
+      this.#providers.accountWaitsForSavedList(accountId) &&
+      !this.#hooks.offersNoMoreTo({ provider, accountId, model: agent.model }, agent.id)
+    )
+      return false;
     const listed = this.#agentModels(provider, agent, models);
     if (listed === null || listed.some(({ id }) => id === agent.model)) return false;
     return this.#pendingMove(agent) === null;
@@ -610,9 +623,9 @@ export class CustomEndpoints {
       const backup = nearest || provider === "acp" ? null : this.#hooks.removedModelBackup(agent);
       const fallback = nearest ?? (provider === "acp" ? undefined : providerFallback);
       const keptEffort =
-        family && family.reasoningEffortConfigurable !== false
-          ? ([effortInModelId(agent.model), agent.reasoningEffort].find(
-              (effort) => effort !== null && family.supportedReasoningEfforts.includes(effort),
+        fallback && fallback.reasoningEffortConfigurable !== false
+          ? ([family ? effortInModelId(agent.model) : null, agent.reasoningEffort].find(
+              (effort) => effort !== null && fallback.supportedReasoningEfforts.includes(effort),
             ) ?? null)
           : null;
       const moves = [

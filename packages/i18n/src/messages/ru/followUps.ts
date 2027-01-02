@@ -24,13 +24,15 @@ export const messages = {
   "followUps.waiting": "Ответы",
   "followUps.goal": "Следующие шаги",
   "followUps.idea": "Идеи",
-  "followUps.commitmentDetail": "«Смету нужно отправить до 15:00. Подготовить черновик?»",
-  "followUps.waitingDetail": "«Майя утвердила бюджет?»",
+  "followUps.commitmentDetail":
+    "«Смету нужно отправить до 15:00. Подготовить черновик?» Без даты написать вам может только основной агент.",
+  "followUps.waitingDetail":
+    "Сохранять незакрытые ответы. Без даты вас оповестит только основной агент или неудачная проверка GitHub.",
   "followUps.replyApproved": "Получено одобрение от {person} по теме «{subject}».",
   "followUps.replyReceived": "Получен ответ от {person} по теме «{subject}».",
   "followUps.replyUnconfirmed": "Не удалось подтвердить ответ от {person} по теме «{subject}» до истечения срока.",
   "followUps.replyRequest": "Здравствуйте, {person}! Есть новости по теме «{subject}»?",
-  "followUps.goalDetail": "«Составить список задач для запуска?»",
+  "followUps.goalDetail": "Сохранять следующие шаги. Без даты написать вам может только основной агент.",
   "followUps.ideaDetail": "Сохранять предложения на потом без уведомлений.",
   "followUps.agentChats": "Чаты с агентами",
   "followUps.channels": "Каналы",
@@ -198,8 +200,9 @@ export const messages = {
   "followUps.attentionHigh": "Заранее",
   "followUps.attentionOffDetail": "Дела остаются в списке.",
   "followUps.attentionLowDetail":
-    "Одна сводка в начале времени оповещений. Срочное дело всё равно может прийти отдельно.",
-  "followUps.attentionNormalDetail": "Оповещения приходят незадолго до срока.",
+    "Одна сводка в начале времени оповещений. Срочное дело всё равно может прийти отдельно. О сроке без времени оповещение обычно не приходит.",
+  "followUps.attentionNormalDetail":
+    "Оповещения приходят незадолго до срока. О сроке без времени оповещение обычно не приходит.",
   "followUps.attentionHighDetail":
     "Оповещения приходят раньше, в том числе о делах со сроком на день без точного времени.",
   "followUps.calendar": "Проверять встречи в календаре",

@@ -2,9 +2,9 @@ import type { EmailDomainRule, EmailErrorCode, EmailRule } from "@openbot/contra
 import { emailDomainCovers } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Exit, Result, Scope } from "effect";
-import type { FetchMessageObject, ImapFlow } from "imapflow";
+import type { FetchMessageObject, ImapFlow, MailboxObject } from "imapflow";
 import { refsByFolder } from "./email-apply";
-import { emailError } from "./email-errors";
+import { emailError, logConnectionFailure } from "./email-errors";
 import { closeImap, connectImap, failureContext, type ImapSession, imapSession, type MailAccess } from "./email-imap";
 import { messageTime, person } from "./email-list";
 import type { EmailError } from "./email-operations";
@@ -196,6 +196,16 @@ function recent(message: FetchMessageObject, now: number): boolean {
   return Number.isFinite(received) && now - received <= ARRIVAL_WINDOW_MS;
 }
 
+const lastUid = Effect.fn("EmailWatcher.lastUid")(function* (session: ImapSession, mailbox: MailboxObject) {
+  if (mailbox.uidNext) return mailbox.uidNext - 1;
+  if (mailbox.exists === 0) return 0;
+  const last = yield* session.call((client) => client.fetchOne("*", { uid: true }));
+  const uid = last ? last.uid : 0;
+  if (uid) return uid;
+  logger.warn("The mail server did not give the position of the last email, and OpenBot tries again.");
+  return yield* Effect.fail<EmailError>(emailError("server"));
+});
+
 const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
   session: ImapSession,
   pass: InboxPass,
@@ -212,7 +222,8 @@ const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
       const empty = rules.exact.length === 0 && rules.domains.length === 0;
       const reports = pass.arrivals && known;
       if (empty && afterUid === 0 && !reports)
-        return { validity, uid: mailbox.uidNext - 1, missing: NONE_MISSING } satisfies SeenInbox;
+        return { validity, uid: yield* lastUid(session, mailbox), missing: NONE_MISSING } satisfies SeenInbox;
+      const baseline = known ? 0 : yield* lastUid(session, mailbox);
       const searched = yield* session.call((client) =>
         client.search(afterUid > 0 ? { uid: [...missing.keys(), `${afterUid + 1}:*`].join(",") } : { all: true }, {
           uid: true,
@@ -222,7 +233,7 @@ const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
       const wanted = [...uids, ...(searched || []).filter((uid) => missing.has(uid))];
       const reached: SeenInbox = {
         validity,
-        uid: Math.max(afterUid, uids[0] ?? 0, known ? 0 : mailbox.uidNext - 1),
+        uid: Math.max(afterUid, uids[0] ?? 0, baseline),
         missing: searched ? NONE_MISSING : missing,
       };
       const destinationOf = senderMatches(rules);
@@ -288,7 +299,8 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
     connectImap(access, true, options.throttle),
     (client) =>
       Effect.gen(function* () {
-        const session = imapSession(client, failureContext(access.account, options.throttle));
+        const context = failureContext(access.account, options.throttle);
+        const session = imapSession(client, context);
         const signals = listen(client);
         options.onState(accountId, null);
         const pass = (): InboxPass => ({
@@ -324,6 +336,7 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
           if (arrived) yield* check();
           options.onMail(accountId);
         }
+        logConnectionFailure("network", context, new Error("The mail server closed the connection"));
         return yield* Effect.fail<EmailError>(emailError("network"));
       }),
     (client) => closeImap(client),

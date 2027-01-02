@@ -26,7 +26,8 @@ import { checkRestartReadiness } from "../src/main/update-readiness";
 import { UpdateService } from "../src/main/update-service";
 import { parseReleases, startedJobNames } from "./github-releases";
 import { mergeMacUpdateManifests } from "./merge-mac-update-manifests";
-import { automaticRaise, decide, postOnce, type Report, requestRaise, stepOf } from "./release-health";
+import { decide, postOnce, type Report, stepOf } from "./release-health";
+import { rolloutNotice } from "./release-rollout-notice";
 import { firstPercentageAfter, nextRolloutStep } from "./rollout-steps";
 import { readScriptArguments } from "./script-arguments";
 import {
@@ -559,32 +560,12 @@ async function rolloutStepChecks() {
     tooFewComputers: "HOLD",
   });
 
-  const raises = {
-    from10: automaticRaise({ verdict: "GO", percentage: 10, held: false }),
-    from20: automaticRaise({ verdict: "GO", percentage: 20, held: false }),
-    from50: automaticRaise({ verdict: "GO", percentage: 50, held: false }),
-    paused: automaticRaise({ verdict: "GO", percentage: 0, held: false }),
-    onHold: automaticRaise({ verdict: "HOLD", percentage: 10, held: false }),
-    onWait: automaticRaise({ verdict: "WAIT", percentage: 10, held: false }),
-    afterHold: automaticRaise({ verdict: "GO", percentage: 10, held: true }),
-  };
-  assert.deepEqual(raises, {
-    from10: 20,
-    from20: 50,
-    from50: null,
-    paused: null,
-    onHold: null,
-    onWait: null,
-    afterHold: null,
-  });
-
   const go: Report = {
     generatedAt: raisedAt,
     release: untouched,
     baseline: ["0.65.0"],
     percentage: 10,
     step: firstStep,
-    held: false,
     groupHours: 2,
     rows: [],
     bugReports: [],
@@ -594,26 +575,48 @@ async function rolloutStepChecks() {
   };
   const hold: Report = { ...go, verdict: "HOLD", reasons: ["computers with a crash (desktop)"] };
   const messages = {
-    raise: await postedTitles("raise", [go, go, go]),
-    raisedTwice: await postedTitles("raised-twice", [go, { ...go, percentage: 20, step: secondStep }]),
-    lastStep: await postedTitles("last-step", [{ ...go, percentage: 50, step: secondStep }]),
-    hold: await postedTitles("hold", [hold, hold, { ...go, held: true }]),
+    go: await postedTitles("go", [go, { ...go, percentage: 20, step: secondStep }, { ...go, percentage: 50 }]),
+    hold: await postedTitles("hold", [hold, hold, go]),
+    holdInTwoSteps: await postedTitles("hold-in-two-steps", [hold, { ...hold, percentage: 20, step: secondStep }]),
     pausedHold: await postedTitles("paused-hold", [{ ...hold, percentage: 0 }]),
   };
   assert.deepEqual(messages, {
-    raise: ["🟢 GO: 0.66.0 goes from 10% to 20%", "🔴 Release health check failed"],
-    raisedTwice: ["🟢 GO: 0.66.0 goes from 10% to 20%", "🟢 GO: 0.66.0 goes from 20% to 50%"],
-    lastStep: ["🟢 GO: 0.66.0 can go to 100%"],
-    hold: ["🔴 HOLD: 0.66.0", "🟢 GO: 0.66.0 can go to 20%"],
+    go: [],
+    hold: ["🔴 HOLD: 0.66.0"],
+    holdInTwoSteps: ["🔴 HOLD: 0.66.0", "🔴 HOLD: 0.66.0"],
     pausedHold: [],
   });
-  const heldState = await readFile(join(OUT, "health-state", "hold"), "utf8");
-  assert.equal(heldState.split("\n")[2], publishedAt, "the state keeps the step that had a HOLD");
+  const healthWorkflow = await readFile(join(workflows, "release-health.yml"), "utf8");
+  assert.doesNotMatch(healthWorkflow, /release-rollout\.yml|actions: write/u, "the health check raises no release");
 
-  const outputs = join(OUT, "health-state", "outputs");
-  for (const item of [go, hold, { ...go, held: true }, { ...go, percentage: 50 }]) await requestRaise(item, outputs);
-  assert.equal(await readFile(outputs, "utf8"), "tag=v0.66.0\nfrom=10\nto=20\n");
-  return { firstPercentages, decisions, raises, messages };
+  const inputs = { version: VERSION, result: "raised", percentage: "20", text: "No signal is worse." };
+  const notice = (change: Partial<typeof inputs>) => rolloutNotice({ inputs: { ...inputs, ...change } });
+  const notices = {
+    raised: notice({}).title,
+    complete: notice({ percentage: "100" }).title,
+    held: notice({ result: "held" }).title,
+    paused: notice({ result: "paused", percentage: "0" }).title,
+    failed: notice({ result: "failed" }).title,
+  };
+  assert.deepEqual(notices, {
+    raised: `🟢 ${VERSION} raised to 20%`,
+    complete: `🎉 ${VERSION} is out to all installs`,
+    held: `🟡 ${VERSION} held at 20%`,
+    paused: `🔴 ${VERSION} paused`,
+    failed: `🔴 ${VERSION} at 20%: the rollout task failed`,
+  });
+  assert.equal(notice({}).description, inputs.text);
+  const token = `ghp_${"a1B2".repeat(9)}`;
+  assert.ok(!notice({ text: `The log has ${token}` }).description.includes(token), "a notice shows no secret");
+  const privateText = "private ".repeat(300);
+  assert.throws(
+    () => notice({ text: privateText }),
+    (error: Error) => error.message.includes("inputs.text") && !error.message.includes("private"),
+    "the public log does not show the text of a refused notice",
+  );
+  const noticeWorkflow = await readFile(join(workflows, "release-rollout-notice.yml"), "utf8");
+  assert.doesNotMatch(noticeWorkflow, /inputs\.text/u, "the workflow does not put the text in the public log");
+  return { firstPercentages, decisions, messages, notices };
 }
 
 async function postedTitles(name: string, reports: readonly Report[]): Promise<string[]> {

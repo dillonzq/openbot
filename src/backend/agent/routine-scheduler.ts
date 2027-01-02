@@ -164,6 +164,7 @@ export interface RoutineHooks extends RoutineReportThreads {
   scheduleDrain(agentId: string): void;
   interrupt(agentId: string, turnId: string): Effect.Effect<void, RoutineOperationFailed>;
   endStarts(deliveryIds: readonly string[]): Effect.Effect<void, RoutineOperationFailed> | undefined;
+  releaseStarts(deliveryIds: readonly string[]): void;
   syncMailboxMessages(snapshot: ConversationSnapshot): void;
   listAgents(): AgentSummary[];
   excludedAgents(): ReadonlySet<string>;
@@ -205,6 +206,7 @@ const FOLDER_RETRY_DELAYS_MS: readonly number[] = [2_000, 5_000, 10_000, 18_000,
 const ENDED_RUN_ANSWER_CHARACTERS = 4_000;
 const ENDED_RUN_ANSWER_MARKER = "\n[... omitted; find the full answer with openbot.history_search ...]\n";
 const ENDED_RUNS_READ = 20;
+const ROUTINE_LIST_MAX_BYTES = 32_000;
 const LINKED_STATUS_ORDER = ["failed", "running", "cancelled", "succeeded", "skipped"] as const;
 const ENDED_RUN_STATUSES: ReadonlySet<RoutineRun["status"]> = new Set([
   "succeeded",
@@ -452,10 +454,13 @@ export class RoutineScheduler implements RoutineDueSource {
     return this.mayDrain(agentId) && this.#hooks.listAgents().some((agent) => agent.id === agentId);
   }
 
-  runsTooFarApartForLongCache(agentId: string): boolean {
-    return !this.#routines
-      .list(agentId)
-      .some((routine) => routine.active && Date.parse(routine.trigger.nextRunAt) - Date.now() <= LONG_PROMPT_CACHE_MS);
+  runsTooFarApartForLongCache(agentId: string, routineId?: string): boolean {
+    const routines = this.#routines.list(agentId);
+    const matched = routineId ? routines.find((routine) => routine.id === routineId) : undefined;
+    const candidates = matched ? [matched] : routines;
+    return !candidates.some(
+      (routine) => routine.active && Date.parse(routine.trigger.nextRunAt) - Date.now() <= LONG_PROMPT_CACHE_MS,
+    );
   }
 
   list(agentId: string): Routine[] {
@@ -1221,15 +1226,12 @@ export class RoutineScheduler implements RoutineDueSource {
       }
       return routine;
     });
+    const live = yield* routineStep(() => this.#routines.activeRuns(input.agentId, input.routineId));
     yield* Effect.acquireUseRelease(
       Effect.sync(() => this.#deletionAgents.add(input.agentId)),
       () =>
         Effect.gen({ self: this }, function* () {
-          const interruptedRuns = yield* this.#interruptRunsEffect(
-            input.agentId,
-            this.#routines.activeRuns(input.agentId, input.routineId),
-            "delete",
-          );
+          const interruptedRuns = yield* this.#interruptRunsEffect(input.agentId, live, "delete");
           yield* routineStep(() => {
             const activeRuns: RoutineRun[] = [];
             for (const run of this.#runsToCancelOnDeletion(input.agentId, input.routineId, interruptedRuns)) {
@@ -1281,6 +1283,7 @@ export class RoutineScheduler implements RoutineDueSource {
       () =>
         Effect.sync(() => {
           this.#deletionAgents.delete(input.agentId);
+          this.#releaseStarts(live);
           if (this.#mailbox.nextQueued(input.agentId)) this.#hooks.scheduleDrain(input.agentId);
         }),
     );
@@ -1295,14 +1298,22 @@ export class RoutineScheduler implements RoutineDueSource {
       this.#routines.activeRuns(input.agentId, input.routineId).filter((run) => run.id === input.runId),
     );
     if (!live.length) return;
-    const stopped = yield* this.#interruptRunsEffect(input.agentId, live, "stop");
-    yield* routineStep(() => {
-      for (const run of stopped) this.#cancelRun(run);
-      this.#hooks.emitQueue(input.agentId);
-      this.stateChanged(input.agentId);
-      if (this.#mailbox.nextQueued(input.agentId)) this.#hooks.scheduleDrain(input.agentId);
-    });
+    yield* this.#interruptRunsEffect(input.agentId, live, "stop").pipe(
+      Effect.flatMap((stopped) =>
+        routineStep(() => {
+          for (const run of stopped) this.#cancelRun(run);
+          this.#hooks.emitQueue(input.agentId);
+          this.stateChanged(input.agentId);
+          if (this.#mailbox.nextQueued(input.agentId)) this.#hooks.scheduleDrain(input.agentId);
+        }),
+      ),
+      Effect.ensuring(Effect.sync(() => this.#releaseStarts(live))),
+    );
   }, Effect.uninterruptible);
+
+  #releaseStarts(runs: readonly RoutineRun[]): void {
+    this.#hooks.releaseStarts(runs.flatMap(({ deliveryId }) => deliveryId ?? []));
+  }
 
   #runsNotStarted(agentId: string, routineId: string): RoutineRun[] {
     return this.#routines.activeRuns(agentId, routineId).filter((run) => {
@@ -1615,7 +1626,7 @@ export class RoutineScheduler implements RoutineDueSource {
       const agentId = this.#toolAgentId(args, senderAgentId);
       const onlyId = args.routineId === undefined ? null : this.#requireToolRoutine(agentId, routineToolId(args)).id;
       const shown = (routine: { id: string }) => onlyId === null || routine.id === onlyId;
-      const routines = this.list(agentId)
+      const allRoutines = this.list(agentId)
         .filter(shown)
         .map(({ instruction, ...routine }) => ({
           ...routine,
@@ -1623,31 +1634,93 @@ export class RoutineScheduler implements RoutineDueSource {
           ...routineAnswersSentTo(this.answerPlace(routine.id)),
           ...this.#listedRuns(agentId, routine.id, params.turnId),
         }));
-      return openBotToolResult({
+      const answersNote = routineAnswersNote(
+        this.#routines
+          .listRecords(agentId)
+          .filter(shown)
+          .map((routine) => this.answerPlace(routine.id)),
+      );
+      const allWebhooks = this.#routines.listRecords(agentId).flatMap((routine) =>
+        routine.trigger.kind === "webhook" && shown(routine)
+          ? [
+              {
+                ...webhookRoutineSummary({ ...routine, trigger: routine.trigger }),
+                ...(onlyId === null ? {} : { instruction: routine.instruction }),
+                ...routineAnswersSentTo(this.answerPlace(routine.id)),
+                ...this.#listedRuns(agentId, routine.id, params.turnId),
+                lastEvent: this.#lastWebhookEvent(routine.id),
+              },
+            ]
+          : [],
+      );
+      const payloadFor = (
+        routines: typeof allRoutines,
+        webhookRoutines: typeof allWebhooks,
+        omittedRoutines: readonly { id: string; name: string }[],
+        omittedWebhooks: readonly { routineId: string; name: string }[],
+      ) => ({
         routines,
         ...(routines.some((routine) => "instructionLength" in routine)
           ? { omittedInstructions: ROUTINE_LIST_OMITTED_NOTE }
           : {}),
-        ...routineAnswersNote(
-          this.#routines
-            .listRecords(agentId)
-            .filter(shown)
-            .map((routine) => this.answerPlace(routine.id)),
-        ),
-        webhookRoutines: this.#routines.listRecords(agentId).flatMap((routine) =>
-          routine.trigger.kind === "webhook" && shown(routine)
-            ? [
-                {
-                  ...webhookRoutineSummary({ ...routine, trigger: routine.trigger }),
-                  ...(onlyId === null ? {} : { instruction: routine.instruction }),
-                  ...routineAnswersSentTo(this.answerPlace(routine.id)),
-                  ...this.#listedRuns(agentId, routine.id, params.turnId),
-                  lastEvent: this.#lastWebhookEvent(routine.id),
-                },
-              ]
-            : [],
-        ),
+        ...answersNote,
+        ...(onlyId !== null || webhookRoutines.length > 0 ? { webhookRoutines } : {}),
+        ...(omittedRoutines.length > 0 ? { omittedRoutines } : {}),
+        ...(omittedWebhooks.length > 0 ? { omittedWebhookRoutines: omittedWebhooks } : {}),
       });
+      const full = payloadFor(allRoutines, allWebhooks, [], []);
+      if (onlyId !== null || Buffer.byteLength(JSON.stringify(full)) <= ROUTINE_LIST_MAX_BYTES)
+        return openBotToolResult(full);
+      const keptRoutines: typeof allRoutines = [];
+      const keptWebhooks: typeof allWebhooks = [];
+      const omittedOf = (rCount: number, wCount: number) => ({
+        omittedRoutines: allRoutines.slice(rCount).map(({ id, name }) => ({ id, name })),
+        omittedWebhooks: allWebhooks.slice(wCount).map(({ routineId, name }) => ({ routineId, name })),
+      });
+      let rIndex = 0;
+      let wIndex = 0;
+      while (rIndex < allRoutines.length || wIndex < allWebhooks.length) {
+        let added = false;
+        if (rIndex < allRoutines.length) {
+          const next = allRoutines[rIndex];
+          if (next) {
+            keptRoutines.push(next);
+            const { omittedRoutines, omittedWebhooks } = omittedOf(keptRoutines.length, keptWebhooks.length);
+            if (
+              Buffer.byteLength(
+                JSON.stringify(payloadFor(keptRoutines, keptWebhooks, omittedRoutines, omittedWebhooks)),
+              ) <= ROUTINE_LIST_MAX_BYTES
+            ) {
+              rIndex += 1;
+              added = true;
+            } else {
+              keptRoutines.pop();
+              rIndex = allRoutines.length;
+            }
+          }
+        }
+        if (wIndex < allWebhooks.length) {
+          const next = allWebhooks[wIndex];
+          if (next) {
+            keptWebhooks.push(next);
+            const { omittedRoutines, omittedWebhooks } = omittedOf(keptRoutines.length, keptWebhooks.length);
+            if (
+              Buffer.byteLength(
+                JSON.stringify(payloadFor(keptRoutines, keptWebhooks, omittedRoutines, omittedWebhooks)),
+              ) <= ROUTINE_LIST_MAX_BYTES
+            ) {
+              wIndex += 1;
+              added = true;
+            } else {
+              keptWebhooks.pop();
+              wIndex = allWebhooks.length;
+            }
+          }
+        }
+        if (!added) break;
+      }
+      const { omittedRoutines, omittedWebhooks } = omittedOf(keptRoutines.length, keptWebhooks.length);
+      return openBotToolResult(payloadFor(keptRoutines, keptWebhooks, omittedRoutines, omittedWebhooks));
     }
 
     if (params.tool === "create_routine") {
@@ -2998,7 +3071,7 @@ export class RoutineScheduler implements RoutineDueSource {
       .activeRuns(agentId, routineId)
       .find((run) => run.id !== last?.id && (this.#startsNow(run) || this.#liveDelivery(run)));
     return {
-      lastRun: last ? this.#lastRun(last) : null,
+      ...(last ? { lastRun: this.#lastRun(last) } : {}),
       ...(open ? { openRun: this.#openRun(open, callerTurnId) } : {}),
     };
   }

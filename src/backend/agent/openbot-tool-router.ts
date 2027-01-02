@@ -497,7 +497,7 @@ import {
   describedNames,
   discoverTools,
   GROK_DEFERRED_MCP_NOTE,
-  givesBrowserSchemas,
+  givenBrowserToolNames,
   mayNameMcpTool,
   namesInSearch,
   OPENCODE_DEFERRED_MCP_NOTE,
@@ -574,8 +574,10 @@ const AGENT_MEMORY_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 const LISTED_DESCRIPTION_LENGTH = 300;
+const READ_AGENT_MAX_BYTES = 32_000;
 const READ_AGENT_SKILLS = 500;
 const READ_AGENT_SKILL_DESCRIPTIONS = 200;
+const READ_AGENT_SKILL_DESCRIPTION_LENGTH = 120;
 
 const READ_FILE_TIMEOUT_SECONDS = 60;
 
@@ -787,13 +789,93 @@ function mcpSignInCard(config: McpServerConfig) {
   };
 }
 
-function listedDescription(description: string): string {
+function cappedDescription(description: string, limit: number): string {
   const characters = Array.from(description);
-  if (characters.length <= LISTED_DESCRIPTION_LENGTH) return description;
+  if (characters.length <= limit) return description;
   return `${characters
-    .slice(0, LISTED_DESCRIPTION_LENGTH - 1)
+    .slice(0, limit - 1)
     .join("")
     .trimEnd()}…`;
+}
+
+function listedDescription(description: string): string {
+  return cappedDescription(description, LISTED_DESCRIPTION_LENGTH);
+}
+
+interface ReadAgentPayloadBase {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly skills?: readonly { readonly description?: string }[];
+  readonly skillsNotShown?: number;
+  readonly routines: readonly object[];
+  readonly mcpServers: readonly object[];
+}
+
+function fitJsonItems<Item>(items: readonly Item[], baseBytes: number, maxBytes: number): Item[] {
+  const kept: Item[] = [];
+  let usedBytes = baseBytes;
+  for (const item of items) {
+    const itemBytes = Buffer.byteLength(redactText(JSON.stringify(item))) + (kept.length === 0 ? 0 : 1);
+    if (usedBytes + itemBytes > maxBytes) break;
+    kept.push(item);
+    usedBytes += itemBytes;
+  }
+  return kept;
+}
+
+type BoundedReadAgentPayload = ReadAgentPayloadBase & { routinesNotShown?: number; mcpServersNotShown?: number };
+
+function trimReadAgentList<Key extends "skills" | "routines" | "mcpServers">(
+  current: BoundedReadAgentPayload,
+  listKey: Key,
+  notShownKey: "skillsNotShown" | "routinesNotShown" | "mcpServersNotShown",
+  existingOmitted: number,
+): { payload: BoundedReadAgentPayload; text: string } {
+  const allItems = current[listKey];
+  if (!allItems || allItems.length === 0) return { payload: current, text: readAgentText(current) };
+  const withoutItems = { ...current, [listKey]: [], [notShownKey]: existingOmitted + allItems.length };
+  const baseBytes = Buffer.byteLength(readAgentText(withoutItems));
+  const kept = fitJsonItems(allItems, baseBytes, READ_AGENT_MAX_BYTES);
+  const build = () => {
+    const omitted = existingOmitted + (allItems.length - kept.length);
+    const candidate: BoundedReadAgentPayload = {
+      ...current,
+      [listKey]: kept,
+      ...(omitted > 0 ? { [notShownKey]: omitted } : {}),
+    };
+    return { payload: candidate, text: readAgentText(candidate) };
+  };
+  let next = build();
+  while (kept.length > 0 && Buffer.byteLength(next.text) > READ_AGENT_MAX_BYTES) {
+    kept.pop();
+    next = build();
+  }
+  return next;
+}
+
+function boundedReadAgentText<Payload extends ReadAgentPayloadBase>(payload: Payload): string {
+  const fullText = readAgentText(payload);
+  if (Buffer.byteLength(fullText) <= READ_AGENT_MAX_BYTES) return fullText;
+  const compactSkills = payload.skills?.map(({ description: _description, ...rest }) => rest);
+  let current: BoundedReadAgentPayload =
+    compactSkills && payload.skills?.some((skill) => skill.description !== undefined)
+      ? { ...payload, skills: compactSkills }
+      : payload;
+  let text = current === payload ? fullText : readAgentText(current);
+  if (Buffer.byteLength(text) <= READ_AGENT_MAX_BYTES) return text;
+  const steps = [
+    ["skills", "skillsNotShown", payload.skillsNotShown ?? 0],
+    ["routines", "routinesNotShown", 0],
+    ["mcpServers", "mcpServersNotShown", 0],
+  ] as const;
+  for (const [listKey, notShownKey, existingOmitted] of steps) {
+    const trimmed = trimReadAgentList(current, listKey, notShownKey, existingOmitted);
+    current = trimmed.payload;
+    text = trimmed.text;
+    if (Buffer.byteLength(text) <= READ_AGENT_MAX_BYTES) return text;
+  }
+  return text;
 }
 
 function captureFailure(failure: ScreenCaptureFailed) {
@@ -889,6 +971,7 @@ export interface OpenBotToolRouterHooks {
   turnStoppedByAgent(turnId: string): boolean;
   turnUnfinished(turnId: string): boolean;
   requestsBehindSelfStartedTurn(agentId: string, turnId: string): readonly DeliveryContext[];
+  requestsBehindBackgroundWork(agentId: string, turnId: string): readonly DeliveryContext[] | null;
   startedTask(turnId: string): void;
   channelResultMustWait(turnId: string): void;
   toolSucceeded(turnId: string, tool: string, args: unknown): void;
@@ -1154,7 +1237,15 @@ export class OpenBotToolRouter {
   readonly #hooks: OpenBotToolRouterHooks;
   readonly #interruptTool: AgentInterruptTool;
   readonly #teammateQuestions: TeammateQuestionRelay;
-  readonly #browserSchemasGiven = new Set<string>();
+  readonly #browserSchemasGiven = new Map<string, Set<string>>();
+  readonly #deferredMcpNoteGiven = new Map<string, string>();
+  readonly #chromeNoteGiven = new Map<string, string>();
+
+  contextCompacted(threadId: string): void {
+    this.#browserSchemasGiven.delete(threadId);
+    this.#deferredMcpNoteGiven.delete(threadId);
+    this.#chromeNoteGiven.delete(threadId);
+  }
 
   constructor(options: OpenBotToolRouterOptions) {
     this.#history = new HistoryTools({
@@ -1361,10 +1452,13 @@ export class OpenBotToolRouter {
               if (request.signal?.aborted || !client.running) return;
               const missingAppTools = apps?.missing ?? [];
               if (apps?.onlyApps) {
+                const runnerNote = fromSubagent
+                  ? RUNNER_DEFERRED_MCP_NOTE
+                  : this.#deferredMcpNoteOnce(threadId, RUNNER_DEFERRED_MCP_NOTE);
                 client.respond(
                   request.id,
                   openBotToolResult({
-                    mcpTools: RUNNER_DEFERRED_MCP_NOTE,
+                    ...(runnerNote ? { mcpTools: runnerNote } : {}),
                     ...apps.found,
                     ...(missingAppTools.length > 0 ? { notFound: missingAppTools } : {}),
                   }),
@@ -1400,15 +1494,19 @@ export class OpenBotToolRouter {
                 );
                 return;
               }
-              if (givesBrowserSchemas(result))
-                rememberNewest(this.#browserSchemasGiven, params.threadId, REMEMBERED_THREAD_LIMIT);
+              this.#rememberBrowserSchemas(params.threadId, givenBrowserToolNames(result));
               const signIns = yield* this.#searchSignIns(params);
               if (request.signal?.aborted || !client.running) return;
-              const deferredMcp =
-                params.tool === "tool_search" ||
-                ("notFound" in result && Array.isArray(result.notFound) && mayNameMcpTool(result.notFound))
+              const hasMissingMcpName =
+                "notFound" in result && Array.isArray(result.notFound) && mayNameMcpTool(result.notFound);
+              const rawDeferredMcp =
+                params.tool === "tool_search" || hasMissingMcpName
                   ? this.#deferredMcpNote(client, threadId, params.turnId)
                   : null;
+              const deferredMcp =
+                hasMissingMcpName || fromSubagent
+                  ? rawDeferredMcp
+                  : this.#deferredMcpNoteOnce(threadId, rawDeferredMcp);
               const notFound = "notFound" in result && Array.isArray(result.notFound) ? result.notFound : [];
               const found = {
                 ...result,
@@ -1617,6 +1715,7 @@ export class OpenBotToolRouter {
                 this.#openedChromeTabs,
                 turn.fromApp,
                 turn.chrome,
+                turn.selfStarted,
               ).pipe(
                 Effect.flatMap((chromeResult) =>
                   toolRequest.params.tool === "screenshot"
@@ -1626,7 +1725,10 @@ export class OpenBotToolRouter {
                 Effect.raceFirst(requestAborted(signal)),
               );
               if (signal?.aborted || !client.running) return;
-              client.respond(toolRequest.id, this.#withBrowserPrimer(toolRequest.params.threadId, result));
+              client.respond(
+                toolRequest.id,
+                this.#withBrowserPrimer(toolRequest.params.threadId, toolRequest.params.tool, result),
+              );
               return;
             }
             if (this.#vaultItems && VAULT_ITEM_TOOLS.has(toolRequest.params.tool)) yield* this.#vaultItems.reload();
@@ -1710,7 +1812,14 @@ export class OpenBotToolRouter {
                       (yield* readsOnlyText(client, toolRequest.params.threadId)),
                   });
                   if (params.tool === "list_tabs")
-                    return this.#withChromeTabs(result, agentId, params.turnId, params.threadId);
+                    return this.#withChromeTabs(
+                      result,
+                      agentId,
+                      params.turnId,
+                      params.threadId,
+                      toolRequest.params.threadId,
+                      toolRequest.subagent,
+                    );
                   if (params.tool !== "screenshot") return result;
                   const workspacePath = () => this.#conversation.requireKnownAgent(agentId).workspacePath;
                   return yield* saveBrowserScreenshot(workspacePath, params.arguments, result);
@@ -1724,7 +1833,10 @@ export class OpenBotToolRouter {
               Effect.onInterrupt(() => Effect.sync(() => this.#browser.endControl(params.threadId, params.turnId))),
             );
             if (signal?.aborted || !client.running) return;
-            client.respond(toolRequest.id, this.#withBrowserPrimer(toolRequest.params.threadId, result));
+            client.respond(
+              toolRequest.id,
+              this.#withBrowserPrimer(toolRequest.params.threadId, toolRequest.params.tool, result),
+            );
             return;
           }
           if (toolRequest.params.namespace === "openbot") {
@@ -1942,6 +2054,12 @@ export class OpenBotToolRouter {
     if (!this.#tasks.isMcpTaskThread(publicThreadId)) return Effect.succeed(false);
     const agent = this.#store.get(agentId);
     return agent ? this.#mcpTaskAppsAllowed(agent, publicThreadId) : Effect.succeed(false);
+  }
+
+  #deferredMcpNoteOnce(threadId: string, note: string | null): string | null {
+    if (note === null || this.#deferredMcpNoteGiven.get(threadId) === note) return null;
+    rememberNewestEntry(this.#deferredMcpNoteGiven, threadId, note, REMEMBERED_THREAD_LIMIT);
+    return note;
   }
 
   #deferredMcpNote(client: AgentClient, threadId: string, turnId: string, called?: string): string | null {
@@ -3291,9 +3409,7 @@ export class OpenBotToolRouter {
       computerUseReady && agentId === senderAgentId
         ? yield* this.#hooks.computerUseArrival(agentId, executionThreadId, externalThreadId)
         : null;
-    let skills: unknown[] | undefined;
     let skillsNotShown = 0;
-    let skillsError: string | undefined;
     const loaded = yield* Effect.result(
       Effect.gen({ self: this }, function* () {
         const tools = yield* toolStep(() => {
@@ -3312,10 +3428,12 @@ export class OpenBotToolRouter {
           return {
             skillId: skill.skillId,
             name: skill.name,
-            ...(skill.description && index < READ_AGENT_SKILL_DESCRIPTIONS ? { description: skill.description } : {}),
+            ...(skill.description && index < READ_AGENT_SKILL_DESCRIPTIONS
+              ? { description: cappedDescription(redactText(skill.description), READ_AGENT_SKILL_DESCRIPTION_LENGTH) }
+              : {}),
             origin: skill.origin ?? "marketplace",
-            enabled: skill.enabled !== false,
-            state: skill.state,
+            ...(skill.enabled === false ? { enabled: false } : {}),
+            ...(skill.state !== "installed" ? { state: skill.state } : {}),
             installedVersion: skill.installedVersion,
             ...(skill.problem ? { problem: skill.problem } : {}),
             ...(file ? { instructionsFile: file } : {}),
@@ -3323,11 +3441,12 @@ export class OpenBotToolRouter {
         });
       }),
     );
-    if (Result.isSuccess(loaded)) skills = loaded.success;
-    else {
-      const error = loaded.failure.cause;
-      skillsError = error instanceof Error ? error.message : String(error);
-    }
+    const skills = Result.isSuccess(loaded) ? loaded.success : undefined;
+    const skillsError = Result.isSuccess(loaded)
+      ? undefined
+      : loaded.failure.cause instanceof Error
+        ? loaded.failure.cause.message
+        : String(loaded.failure.cause);
     const access = workspaceAccessEnforced(agent) ? "workspace" : "full";
     const permissions = this.#permissionLevel(agent);
     return {
@@ -4034,7 +4153,7 @@ export class OpenBotToolRouter {
         params.threadId,
         !client.onRunner && !this.#inMcpTask(params.threadId),
       );
-      return { success: true, contentItems: [{ type: "inputText", text: readAgentText(payload) }] };
+      return { success: true, contentItems: [{ type: "inputText", text: boundedReadAgentText(payload) }] };
     }
 
     if (params.tool === "create_agent")
@@ -4486,10 +4605,11 @@ export class OpenBotToolRouter {
             app: args.app,
             next: X_MARKETPLACE_APP_NEXT,
           });
+        const available = appIds.filter((appId) => !this.#marketplaceAppNeedsMac(appId));
         return openBotToolResult({
           status: "not_found",
           app: args.app,
-          apps: appIds.filter((appId) => !this.#marketplaceAppNeedsMac(appId)),
+          apps: topMatchingMarketplaceApps(args.app, available),
           next: "Marketplace has no app with this name. Call this again only with a listed name for the same service, such as brave-search for Brave. Otherwise say that Marketplace has no app for it, and do not mention a card or an install.",
         });
       }
@@ -5599,15 +5719,24 @@ export class OpenBotToolRouter {
       : "agent_thread";
   }
 
-  #withBrowserPrimer(threadId: string, result: DynamicToolResult): DynamicToolResult {
-    if (this.#browserSchemasGiven.has(threadId)) return result;
-    rememberNewest(this.#browserSchemasGiven, threadId, REMEMBERED_THREAD_LIMIT);
+  #rememberBrowserSchemas(threadId: string, names: readonly string[]): void {
+    if (names.length === 0) return;
+    const given = this.#browserSchemasGiven.get(threadId) ?? new Set<string>();
+    for (const name of names) given.add(name);
+    rememberNewestEntry(this.#browserSchemasGiven, threadId, given, REMEMBERED_THREAD_LIMIT);
+  }
+
+  #withBrowserPrimer(threadId: string, tool: string, result: DynamicToolResult): DynamicToolResult {
+    if (tool === "list_logins") return result;
+    const primer = browserToolsPrimer(this.#browserSchemasGiven.get(threadId));
+    if (!primer) return result;
+    this.#rememberBrowserSchemas(
+      threadId,
+      primer.tools.map((entry) => entry.name),
+    );
     return {
       ...result,
-      contentItems: [
-        ...result.contentItems,
-        { type: "inputText", text: JSON.stringify({ browserTools: browserToolsPrimer() }) },
-      ],
+      contentItems: [...result.contentItems, { type: "inputText", text: JSON.stringify({ browserTools: primer }) }],
     };
   }
 
@@ -5715,17 +5844,27 @@ export class OpenBotToolRouter {
   }
 
   #chromeTurn(agentId: string, turnId: string, threadId: string): ChromeTurn {
-    return this.#chromeTurnOf(agentId, threadId, this.#mailbox.findDeliveriesByTurn(agentId, turnId));
+    const requests = this.#hooks.requestsBehindBackgroundWork(agentId, turnId);
+    return requests
+      ? this.#chromeTurnOf(agentId, threadId, requests, true)
+      : this.#chromeTurnOf(agentId, threadId, this.#mailbox.findDeliveriesByTurn(agentId, turnId));
   }
 
-  #chromeTurnOf(agentId: string, threadId: string, deliveries: readonly DeliveryContext[]): ChromeTurn {
-    const chrome = deliveries.map(({ delivery }) => this.#fromChrome(delivery.id)).findLast((key) => key !== null);
-    if (chrome)
+  #chromeTurnOf(
+    agentId: string,
+    threadId: string,
+    deliveries: readonly DeliveryContext[],
+    selfStarted = false,
+  ): ChromeTurn {
+    const chrome =
+      deliveries.map(({ delivery }) => this.#fromChrome(delivery.id)).findLast((key) => key !== null) ?? null;
+    if (chrome && !selfStarted)
       return {
         requesters: this.#requestersOf(deliveries, this.#channelPeople),
         chrome,
         fromApp: false,
         answersOthers: false,
+        selfStarted,
       };
     const work = deliveries.filter(({ delivery }) => !this.#mailbox.isReminderDelivery(delivery.id));
     const requesters = this.#isPersonChat(agentId, threadId) ? this.#requestersOf(work) : [];
@@ -5734,16 +5873,37 @@ export class OpenBotToolRouter {
       requester !== undefined &&
       !others.length &&
       !work.every(({ delivery }) => this.#mailbox.answersOnlyPerson(delivery.id, requester));
-    return { requesters, chrome: null, fromApp: true, answersOthers };
+    return { requesters, chrome, fromApp: true, answersOthers, selfStarted };
   }
 
-  #withChromeTabs(result: DynamicToolResult, agentId: string, turnId: string, threadId: string): DynamicToolResult {
-    const { requesters, chrome, fromApp, answersOthers } = this.#chromeTurn(agentId, turnId, threadId);
-    if (!fromApp) return withClientTabs(result, this.#clientBrowser, requesters, chrome);
+  #withChromeTabs(
+    result: DynamicToolResult,
+    agentId: string,
+    turnId: string,
+    threadId: string,
+    noteThreadId: string,
+    fromSubagent = false,
+  ): DynamicToolResult {
+    const { requesters, chrome, fromApp, answersOthers, selfStarted } = this.#chromeTurn(agentId, turnId, threadId);
+    const includeNote = (note: string) => {
+      if (fromSubagent) return true;
+      if (this.#chromeNoteGiven.get(noteThreadId) === note) return false;
+      rememberNewestEntry(this.#chromeNoteGiven, noteThreadId, note, REMEMBERED_THREAD_LIMIT);
+      return true;
+    };
+    if (!fromApp) return withClientTabs(result, this.#clientBrowser, requesters, chrome, includeNote);
     const [requester, ...others] = requesters;
     return requester === undefined || others.length || answersOthers
       ? result
-      : withOpenedTabs(result, this.#clientBrowser, requester, agentId, this.#openedChromeTabs);
+      : withOpenedTabs(
+          result,
+          this.#clientBrowser,
+          requester,
+          agentId,
+          this.#openedChromeTabs,
+          selfStarted,
+          includeNote,
+        );
   }
 
   #turnRequestContext(agentId: string, turnId: string, threadId: string) {
@@ -6052,6 +6212,11 @@ export class OpenBotToolRouter {
       eventType: "response.attachments-added",
       detail: () => ({ turnId: params.turnId, messageId, attachmentCount: 1 }),
     });
+    const fitted = this.#fitImage?.(image.png);
+    const imageUrl =
+      fitted && typeof fitted === "object"
+        ? fitted.dataUrl
+        : `data:image/png;base64,${Buffer.from(image.png).toString("base64")}`;
     const result: DynamicToolResult = {
       success: true,
       contentItems: [
@@ -6065,7 +6230,7 @@ export class OpenBotToolRouter {
             height: image.height,
           }),
         },
-        { type: "inputImage", imageUrl: `data:image/png;base64,${Buffer.from(image.png).toString("base64")}` },
+        { type: "inputImage", imageUrl },
       ],
     };
     return result;
@@ -7076,4 +7241,32 @@ function sentDelivery(
       note: providerWaitNote(providerWait),
     };
   return { ...delivery, outcome: "queued", ...(steer ? { queuedBecause: steer } : {}) };
+}
+
+const MAX_MARKETPLACE_SUGGESTIONS = 8;
+
+function topMatchingMarketplaceApps(
+  query: string,
+  appIds: readonly string[],
+  limit = MAX_MARKETPLACE_SUGGESTIONS,
+): string[] {
+  if (appIds.length <= limit) return [...appIds];
+  const normalized = query.trim().toLowerCase();
+  const queryTokens = normalized.split(/[^a-z0-9]+/u).filter(Boolean);
+  const scored = appIds.map((appId, index) => {
+    const lower = appId.toLowerCase();
+    const appTokens = lower.split(/[^a-z0-9]+/u).filter(Boolean);
+    let score = 0;
+    if (normalized && lower === normalized) score += 6;
+    for (const token of queryTokens) {
+      if (appTokens.includes(token)) score += 3;
+    }
+    return { appId, index, score };
+  });
+  const matching = scored.filter((entry) => entry.score >= 3);
+  if (matching.length === 0) return [...appIds];
+  return matching
+    .sort((left, right) => right.score - left.score || left.index - right.index)
+    .slice(0, limit)
+    .map((entry) => entry.appId);
 }

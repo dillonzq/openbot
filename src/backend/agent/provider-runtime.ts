@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -75,14 +75,17 @@ import {
   chooseInstalledFirst,
   cliPathEnvironment,
   cliSpawnTarget,
+  configuredCliPath,
   forgetLoginPath,
   forgetWindowsLookups,
   isCompleteCodex,
   isWindowsBlockedCopy,
   loginShellUnread,
+  markCodexWithoutToolHost,
   noteManagedStartFailure,
   recoverLoginPath,
   refreshCodexProxyExceptions,
+  setCodexWithoutToolHost,
 } from "./../cli";
 import { forgetCursorUsageCache, readCursorUsage } from "./../cursor-usage";
 import { CUSTOM_AGENT_MODELS_LISTED } from "./../custom-acp-agents-client";
@@ -769,6 +772,7 @@ export class ProviderRuntime implements ProviderPort {
     provider: AgentProvider,
     installed: boolean,
   ) => Effect.Effect<void, ProviderOperationFailed>;
+  readonly #saveCodexWithoutToolHost: (identities: readonly string[]) => Effect.Effect<void, ProviderOperationFailed>;
   readonly #providerAccounts: ProviderAccounts | null;
 
   constructor(options: {
@@ -779,6 +783,8 @@ export class ProviderRuntime implements ProviderPort {
       provider: AgentProvider,
       installed: boolean,
     ) => Effect.Effect<void, ProviderOperationFailed>;
+    codexWithoutToolHost?: readonly string[];
+    saveCodexWithoutToolHost?: (identities: readonly string[]) => Effect.Effect<void, ProviderOperationFailed>;
     conversation: ConversationRuntime;
     hooks: ProviderHooks;
     emit: (event: AgentEvent) => void;
@@ -809,6 +815,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#saveProviderUse = options.saveProviderUse ?? (() => Effect.void);
     this.#installedChosen = new Set(options.installedCliProviders);
     this.#saveInstalledChoice = options.saveInstalledCliChoice ?? (() => Effect.void);
+    this.#saveCodexWithoutToolHost = options.saveCodexWithoutToolHost ?? (() => Effect.void);
     this.#conversation = options.conversation;
     this.#reportComputerUseFailure = options.reportComputerUseFailure;
     this.#conversation.onThreadBound((threadId) => {
@@ -829,6 +836,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#preferredReasoningEffort = options.preferredReasoningEffort;
     this.#clientFactory = options.clientFactory;
     this.#bundledExecutables = { ...options.bundledExecutables };
+    if (options.codexWithoutToolHost && this.#codexCopyOnDisk()) setCodexWithoutToolHost(options.codexWithoutToolHost);
     this.#credentials = options.credentials;
     this.#mcpHandoff = options.mcpHandoff ?? new McpHandoffLog();
     this.#redactMcp = options.redactMcp;
@@ -898,6 +906,7 @@ export class ProviderRuntime implements ProviderPort {
     });
     this.#providerAccounts = options.accounts
       ? new ProviderAccounts(options.accounts, {
+          failedCheckRetryMaxMs: this.#unreachableRetryMs,
           scope: () => this.#scope,
           cli: (provider) =>
             this.#clients.has(provider) || this.#released.has(provider) ? this.#cli.get(provider) : undefined,
@@ -1293,6 +1302,38 @@ export class ProviderRuntime implements ProviderPort {
     };
   }
 
+  #codexCopyOnDisk(): boolean {
+    const copy = this.#bundledExecutables.codex;
+    return Boolean(copy && existsSync(copy));
+  }
+
+  checkInstalledCodexAgain(): void {
+    if (!this.#codexCopyOnDisk()) setCodexWithoutToolHost([]);
+  }
+
+  noteCodexToolHostMissing(client: AgentClient): boolean {
+    const cli = this.#cli.get("codex");
+    if (client.provider !== "codex" || client.onRunner || cli?.source !== "system") return false;
+    if (cli.incomplete || cli.executable === configuredCliPath("codex")) return true;
+    const marked = markCodexWithoutToolHost(cli);
+    const incomplete: AgentCliInfo = { ...cli, incomplete: true };
+    this.#cli.set("codex", incomplete);
+    this.#cliSources.set("codex", incomplete);
+    const save = this.#saveCodexWithoutToolHost(marked).pipe(
+      Effect.catch(() => Effect.sync(() => logger.warn("The incomplete Codex was not saved."))),
+    );
+    const copyOnDisk = this.#codexCopyOnDisk();
+    const { installedChosen } = this.#cliChoice("codex", true);
+    const unusedCopy = this.#unusedCopyVersions.get("codex");
+    if (copyOnDisk && installedChosen && unusedCopy)
+      this.#passedOverClis.set("codex", { source: "managed", version: unusedCopy });
+    const useCopy =
+      copyOnDisk && !installedChosen ? this.restartProviderWhenIdle("codex").pipe(Effect.ignore) : Effect.void;
+    Effect.runFork(Effect.forkIn(save.pipe(Effect.andThen(useCopy)), this.#scope));
+    this.#setStatus({});
+    return true;
+  }
+
   readonly #readyWakeCli = Effect.fn("ProviderRuntime.readyWakeCli")(function* (
     this: ProviderRuntime,
     provider: AgentProvider,
@@ -1620,6 +1661,19 @@ export class ProviderRuntime implements ProviderPort {
 
   readonly refreshModels = Effect.fn("ProviderRuntime.refreshModels")(function* (this: ProviderRuntime) {
     return yield* this.#refreshModelCatalog().pipe(Effect.tap(() => Effect.sync(() => this.#setStatus({}))));
+  }).bind(this);
+
+  readonly confirmSavedModels = Effect.fn("ProviderRuntime.confirmSavedModels")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+  ) {
+    const client = this.#clients.get(provider);
+    const refresh = client?.savedModelsRefresh?.();
+    if (!client || !refresh) return true;
+    if (!(yield* refresh) || this.#clients.get(provider) !== client) return false;
+    const listed = yield* this.#modelCatalog.relist(provider, { quiet: true });
+    if (listed) this.#setStatus({});
+    return listed;
   }).bind(this);
 
   readonly listProviderModels = Effect.fn("ProviderRuntime.listProviderModels")(function* (
@@ -2735,7 +2789,11 @@ export class ProviderRuntime implements ProviderPort {
           ? this.#clientFactory(provider, cli)
           : requireProviderDriver(provider).createClient(cli, this.#requestTimeoutMs, this.#credentials),
       ),
-      (client) => providerStep(() => client.start()).pipe(Effect.andThen(use(client))),
+      (client) =>
+        (client.prepareStart?.() ?? Effect.void).pipe(
+          Effect.andThen(providerStep(() => client.start())),
+          Effect.andThen(use(client)),
+        ),
       (client) => client.stop().pipe(Effect.ignore),
     );
   }
@@ -3812,6 +3870,10 @@ export class ProviderRuntime implements ProviderPort {
   listedAccountModels(provider: AgentProvider, accountId: string | undefined): AgentModelOption[] | null {
     if (this.#off.has(provider)) return [];
     return this.#providerAccounts?.listedModels(provider, accountId) ?? [];
+  }
+
+  accountWaitsForSavedList(accountId: string): boolean {
+    return this.#providerAccounts?.waitsForSavedList(accountId) ?? false;
   }
 
   agentListedAccountModels(accountId: string): boolean {
@@ -5181,6 +5243,10 @@ export class ProviderRuntime implements ProviderPort {
     if (installed) this.#copyChosen.delete(provider);
     else if (provider === "opencode") this.#copyChosen.add(provider);
     if (installed !== this.#installedChosen.has(provider)) {
+      if (installed && provider === "codex") {
+        yield* this.#saveCodexWithoutToolHost([]);
+        setCodexWithoutToolHost([]);
+      }
       yield* this.#saveInstalledChoice(provider, installed);
       if (installed) this.#installedChosen.add(provider);
       else this.#installedChosen.delete(provider);
@@ -5661,6 +5727,7 @@ export class ProviderRuntime implements ProviderPort {
         ),
         (client) =>
           Effect.gen({ self: this }, function* () {
+            yield* client.prepareStart?.() ?? Effect.void;
             yield* providerStep(() => {
               this.#bindClient(client);
               client.start();
@@ -6361,6 +6428,7 @@ export class ProviderRuntime implements ProviderPort {
               : driver.createClient(resolvedCli, this.#requestTimeoutMs, this.#credentials),
           );
           client = candidate;
+          yield* candidate.prepareStart?.() ?? Effect.void;
           yield* providerStep(() => {
             this.#bindClient(candidate);
             candidate.start();
@@ -7557,9 +7625,16 @@ export class ProviderRuntime implements ProviderPort {
     if (!mayRead()) return false;
     const program = this.#programOnDisk(provider);
     const result = yield* Effect.result(
-      this.#withShortLivedClient(provider, cli, (client) =>
-        this.#modelCatalog.read(client, requireProviderDriver(provider).catalog, this.#requestTimeoutMs),
-      ),
+      this.#withShortLivedClient(provider, cli, (client) => {
+        const read = this.#modelCatalog.read(client, requireProviderDriver(provider).catalog, this.#requestTimeoutMs);
+        return read.pipe(
+          Effect.flatMap((first) => {
+            const refresh = client.savedModelsRefresh?.();
+            if (!refresh) return Effect.succeed(first);
+            return refresh.pipe(Effect.flatMap((refreshed) => (refreshed ? read : Effect.succeed(first))));
+          }),
+        );
+      }),
     );
     if (Result.isFailure(result)) logger.warn("A stopped provider did not list its models.", { provider });
     if (Result.isFailure(result) || !result.success.listed || !mayRead()) return false;

@@ -55,6 +55,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import { USER_ERROR_MESSAGE_LIMIT } from "@openbot/user-errors";
 import { Deferred, Effect, Exit, Fiber, Option, Result, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
+import { shownFailureDetail } from "./acp-flavor";
 import { UsageReadFailed } from "./agent/account-usage";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
 import { CREDIT_MEDIA_TOOL_NAMES } from "./agent/credit-media-tools";
@@ -178,6 +179,7 @@ import {
   claudeRemembersSignIn,
   findClaudeConfigFolderProblem,
   readClaudeSavedKeySignIn,
+  readClaudeSavedModelsFile,
   readClaudeStoredSignIn,
 } from "./claude-stored-sign-in";
 import { ClaudeTaskNoticeFilter, withoutClaudeTaskNotices } from "./claude-task-notice";
@@ -249,6 +251,7 @@ import {
   CLAUDE_API_KEY_ACCOUNT_TYPE,
   CLAUDE_CLI_API_KEY_ACCOUNT_TYPE,
   type CredentialRefusal,
+  calledToolArguments,
   calledToolName,
   type DynamicToolCallParams,
   decodeRequestedTurnId,
@@ -399,6 +402,8 @@ const CLAUDE_GATEWAY_LIST_MS = 3_000;
 const CLAUDE_GATEWAY_LIST_MAX_MS = 60_000;
 const CLAUDE_GATEWAY_LIST_SAVE_MS = 500;
 const CLAUDE_LATE_LIST_KEEP_MS = 60_000;
+const CLAUDE_SAVED_MODELS_REFRESH_MS = 10_000;
+const CLAUDE_SAVED_MODELS_CHECK_MS = 250;
 export const CLAUDE_MODELS_LISTED = "openbot/claudeModels/listed";
 
 function claudeGatewayListWaitMs(environment: DynamicRecord): number {
@@ -1272,6 +1277,17 @@ export const readClaudeSettingsFile = Effect.fn("readClaudeSettingsFile")(functi
   return record;
 });
 
+const decodeClaudeSavedModels = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ staleAt: Schema.Finite })),
+);
+
+const readClaudeSavedModelsAge = Effect.fn("readClaudeSavedModelsAge")(function* (file: string) {
+  const text = yield* Effect.tryPromise(() => readFile(file, "utf8")).pipe(Effect.option);
+  const saved = Option.flatMap(text, decodeClaudeSavedModels);
+  if (Option.isNone(saved)) return null;
+  return saved.value.staleAt <= Date.now() ? "old" : "fresh";
+});
+
 interface ClaudeHomeSetup {
   readonly hooks: DynamicRecord | null;
   readonly plugins: SdkPluginConfig[];
@@ -1465,6 +1481,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #modelSdkValues: ReadonlyMap<string, string> = new Map();
   #lateModels: { models: unknown[]; listedAt: number } | null = null;
   #lateModelsWaitMs = 0;
+  #savedModelsRefresh: Deferred.Deferred<boolean> | null = null;
+  #savedModelsRefreshFailed = false;
+  #refreshedModels: { models: unknown[]; listedAt: number } | null = null;
   readonly #restrictedModels = new WeakMap<ThreadRuntime, Set<string>>();
   readonly #turnContext: TurnContext;
   readonly #threadResumes = new Map<string, Deferred.Deferred<void, ProviderClientOperationError>>();
@@ -1656,6 +1675,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const cause = this.#running ? "clientStopped" : "exit";
     this.#running = false;
     this.#lateModels = null;
+    this.#refreshedModels = null;
+    this.#savedModelsRefreshFailed = false;
     for (const threadId of this.#lostWork.keys()) this.#keepUntoldLostWork(threadId);
     this.#lostWork.clear();
     this.#lostWorkWakes.clear();
@@ -2505,6 +2526,56 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return this.#lateModelsWaitMs;
   }
 
+  savedModelsRefresh(): Effect.Effect<boolean> | null {
+    if (this.#savedModelsRefresh) return Deferred.await(this.#savedModelsRefresh);
+    return this.#savedModelsRefreshFailed ? Effect.succeed(false) : null;
+  }
+
+  #followSavedModels(shown: unknown[], file: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const refresh = Deferred.makeUnsafe<boolean>();
+      this.#savedModelsRefresh = refresh;
+      return this.#readRefreshedModels(shown, file).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            queryLogger.warn("Claude did not list its models again after a refresh.", { error: error.cause });
+            return false;
+          }),
+        ),
+        Effect.onExit((exit) =>
+          Effect.suspend(() => {
+            const refreshed = Exit.isSuccess(exit) && exit.value;
+            this.#savedModelsRefresh = null;
+            this.#savedModelsRefreshFailed = !refreshed;
+            return Deferred.succeed(refresh, refreshed);
+          }),
+        ),
+        Effect.asVoid,
+      );
+    });
+  }
+
+  readonly #readRefreshedModels = Effect.fn("ClaudeAgentClient.readRefreshedModels")(function* (
+    this: ClaudeAgentClient,
+    shown: unknown[],
+    file: string,
+  ): Effect.fn.Return<boolean, ProviderClientOperationError> {
+    let waitedMs = 0;
+    while ((yield* readClaudeSavedModelsAge(file)) !== "fresh") {
+      if (waitedMs >= CLAUDE_SAVED_MODELS_REFRESH_MS) return false;
+      yield* Effect.sleep(CLAUDE_SAVED_MODELS_CHECK_MS);
+      waitedMs += CLAUDE_SAVED_MODELS_CHECK_MS;
+    }
+    const { models } = yield* this.#readModelsEffect(this.#requestTimeoutMs, true).pipe(Effect.scoped);
+    if (models.length === 0) return false;
+    const listedAt = Date.now();
+    this.#refreshedModels = { models, listedAt };
+    if (isDeepStrictEqual(models, shown)) return true;
+    this.#lateModels = { models, listedAt };
+    this.emit("notification", { method: CLAUDE_MODELS_LISTED, params: {} });
+    return true;
+  });
+
   readonly #gatewayListWaitMs = Effect.fn("ClaudeAgentClient.gatewayListWaitMs")(function* (
     this: ClaudeAgentClient,
     environment: Options["env"],
@@ -2533,6 +2604,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #readModelsEffect = Effect.fn("ClaudeAgentClient.readModels")(function* (
     this: ClaudeAgentClient,
     timeoutMs: number | undefined,
+    afterRefresh = false,
   ): Effect.fn.Return<
     { models: unknown[]; late: Effect.Effect<void> | null },
     ProviderClientOperationError,
@@ -2540,6 +2612,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   > {
     const stderr = new ClaudeStderrTail(this.#sdkLaunch.throughWrapper);
     const options = yield* this.#probeOptionsEffect(stderr);
+    const startedAt = Date.now();
+    const savedModelsFile =
+      afterRefresh || this.onRunner ? null : yield* readClaudeSavedModelsFile(options.env ?? process.env);
+    const savedModelsAge = savedModelsFile ? yield* readClaudeSavedModelsAge(savedModelsFile) : null;
     const input = new AsyncMessageQueue();
     const claudeQuery = yield* Effect.acquireRelease(
       providerSync(() =>
@@ -2601,6 +2677,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ...(model.supportsFastMode ? { serviceTiers: [{ id: CLAUDE_FAST_SERVICE_TIER, name: "Fast" }] } : {}),
         };
       });
+      const refreshed = this.#refreshedModels;
+      if (!afterRefresh && refreshed && refreshed.listedAt >= startedAt) return refreshed.models;
       this.#modelEffortCapabilities.clear();
       for (const [id, capability] of effortCapabilities) this.#modelEffortCapabilities.set(id, capability);
       this.#modelSdkValues = sdkValues;
@@ -2610,7 +2688,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const models = yield* read(() => claudeQuery.supportedModels());
     const waitMs = claudeQuery.reinitialize ? yield* this.#gatewayListWaitMs(options.env) : 0;
     this.#lateModelsWaitMs = waitMs;
-    if (waitMs === 0) return { models, late: null };
+    if (waitMs === 0) {
+      if (!savedModelsFile || savedModelsAge !== "old") {
+        if (!afterRefresh) this.#savedModelsRefreshFailed = false;
+        return { models, late: null };
+      }
+      const onPlan = yield* providerCall(() => claudeQuery.initializationResult?.()).pipe(
+        Effect.map(isClaudePlanSignIn),
+        Effect.orElseSucceed(() => false),
+      );
+      const follows = onPlan && !this.#savedModelsRefresh && this.#refreshedModels?.models !== models;
+      return { models, late: follows ? this.#followSavedModels(models, savedModelsFile) : null };
+    }
     const late = Effect.sleep(waitMs).pipe(
       Effect.andThen(read(async () => (await claudeQuery.reinitialize?.())?.models ?? [])),
       Effect.flatMap((listed) =>
@@ -4563,9 +4652,24 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         promptSuggestions: _promptSuggestions,
         includePartialMessages: _includePartialMessages,
         extraArgs,
+        env,
         ...options
       } = live;
       const { "mcp-config": _mcpConfig, ...args } = extraArgs ?? {};
+      const {
+        ENABLE_PROMPT_CACHING_1H: _longCache,
+        CLAUDE_CODE_PROMPT_CACHE_TTL: _cacheTtl,
+        CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL: _subagentCacheTtl,
+        ...copyEnvBase
+      } = env ?? {};
+      const copyEnv =
+        copyEnvBase.DISABLE_PROMPT_CACHING === "1"
+          ? copyEnvBase
+          : {
+              ...copyEnvBase,
+              ...shortPromptCacheEnvironment({}),
+              FORCE_PROMPT_CACHING_5M: "1",
+            };
       const input = new AsyncMessageQueue();
       const canUseTool: CanUseTool = async () => ({
         behavior: "deny",
@@ -4577,6 +4681,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             prompt: input,
             options: {
               ...options,
+              env: copyEnv,
               ...(Object.keys(args).length > 0 ? { extraArgs: args } : {}),
               resume: copyId,
               persistSession: true,
@@ -5252,6 +5357,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       this.#turnContext.resend(runtime.id);
       const turn = runtime.activeTurn;
       if (turn && message.trigger === "clear" && clearsOwnPrompt(turn, message)) turn.clearedConversation = true;
+      this.emit("notification", { method: "openbot/turn-context-reset", params: { threadId: runtime.id } });
       return;
     }
     if (message.type === "system" && message.subtype === "compact_boundary") {
@@ -5829,7 +5935,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!turn || isShowMessageCall(name)) return;
     const bridged =
       name === "mcp__openbot__tool_call" && isRecord(input) && calledToolName(input) === "openbot.send_message";
-    const message = name === "mcp__openbot__send_message" ? input : bridged ? input.arguments : undefined;
+    const message = name === "mcp__openbot__send_message" ? input : bridged ? calledToolArguments(input) : undefined;
     const recipients =
       isRecord(message) && Array.isArray(message.recipientAgentIds)
         ? { recipientAgentIds: message.recipientAgentIds }
@@ -6373,7 +6479,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #idleReleaseMs(runtime: ThreadRuntime): number {
     if (runtime.awaitsResultTurn || runtime.unreadSteers.size > 0) return CLAUDE_THREAD_IDLE_RELEASE_MS;
     const cacheTtl = this.promptCacheTtlMs(runtime.id);
-    return cacheTtl !== null && cacheTtl >= CLAUDE_ONE_HOUR_CACHE_TTL_MS
+    if (cacheTtl !== null)
+      return cacheTtl >= CLAUDE_ONE_HOUR_CACHE_TTL_MS
+        ? CLAUDE_ONE_HOUR_CACHE_IDLE_RELEASE_MS
+        : CLAUDE_THREAD_IDLE_RELEASE_MS;
+    return runtime.config.promptCache &&
+      (runtime.queryOptions.env?.ENABLE_PROMPT_CACHING_1H === "1" ||
+        runtime.flagEnvironment.ENABLE_PROMPT_CACHING_1H === "1")
       ? CLAUDE_ONE_HOUR_CACHE_IDLE_RELEASE_MS
       : CLAUDE_THREAD_IDLE_RELEASE_MS;
   }
@@ -6992,6 +7104,9 @@ const CLAUDE_NOT_LOGGED_IN = /\bnot logged in\b\s*·\s*please run \/login\b/iu;
 const CLAUDE_ACCESS_DENIED = /\bAPI Error: 403\b/u;
 const CLAUDE_EXTERNAL_KEY_REFUSED = /\binvalid api key\b\s*·\s*fix external api key\b/iu;
 
+const CLAUDE_CONNECTION_NOT_OPENED =
+  /^API Error: (?:Unable to connect to API|Connection refused|Can't reach the API server|Couldn't connect through your proxy)\b[^\n(]*\((?:E(?!RR_|PROTO\b)[A-Z_]+|ConnectionRefused|ConnectionClosed|FailedToOpenSocket|ERR_PROXY_TUNNEL)\)(?: — [^\n.]+)?\.?\s*$/u;
+
 const CLAUDE_CLOUDFLARE_BLOCK =
   /\b403\b[\s\S]*(?:attention required!? \| cloudflare|sorry, you have been blocked|cf-browser-verification|__cf_chl|cdn-cgi\/challenge-platform)/iu;
 
@@ -7033,6 +7148,11 @@ function claudeTurnError(
   if (CLAUDE_CLOUDFLARE_BLOCK.test(text)) return sourceText("error.provider.claudeServiceBlocked");
   if (!apiKey && (CLAUDE_NOT_LOGGED_IN.test(text) || (claudeAccount && signInRefused)))
     return sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") });
+  if (CLAUDE_CONNECTION_NOT_OPENED.test(text))
+    return sourceText("error.provider.serviceUnreachableCheckComputer", {
+      provider: agentProviderName("claude"),
+      detail: shownFailureDetail(redactText(text)),
+    });
   return CLAUDE_SANDBOX_UNAVAILABLE.test(text) ? sourceText("error.agent.claudeNoSandbox") : text;
 }
 
@@ -7257,6 +7377,14 @@ function claudeSignedInEmail(initialization: unknown): string | undefined {
   if (!isDynamicRecord(initialization) || !isDynamicRecord(initialization.account)) return undefined;
   const { email } = initialization.account;
   return isString(email) && email.length > 0 ? email : undefined;
+}
+
+function isClaudePlanSignIn(initialization: unknown): boolean {
+  return (
+    isDynamicRecord(initialization) &&
+    isDynamicRecord(initialization.account) &&
+    isString(initialization.account.subscriptionType)
+  );
 }
 
 function isClaudePlanWithOpus(initialization: unknown): boolean {
@@ -7570,7 +7698,7 @@ function readDirectTools(params: unknown): DirectToolCapabilities {
   return {
     ...(value.memories === false ? { memories: false } : {}),
     ...(value.reaction === false ? { reaction: false } : {}),
-    ...(value.routineNoUpdate === false ? { routineNoUpdate: false } : {}),
+    ...(typeof value.routineNoUpdate === "boolean" ? { routineNoUpdate: value.routineNoUpdate } : {}),
     ...(value.savedLogins === false ? { savedLogins: false } : {}),
   };
 }
@@ -7584,6 +7712,9 @@ function readWriteAreas(params: unknown): string[] | null {
 function threadConfigKey({ writeAreas: _, ...config }: ThreadConfig, withModel: boolean): string {
   const fields = {
     ...config,
+    additionalDirectories: [...config.additionalDirectories].sort(),
+    excludedFolders: [...config.excludedFolders].sort(),
+    excludedInstructionFiles: [...config.excludedInstructionFiles].sort(),
     model: withModel ? (config.model ?? null) : null,
     effort: withModel ? (config.effort ?? null) : null,
   };
@@ -7742,8 +7873,8 @@ function claudeCacheWriteTtlMs(message: unknown): number | null {
     const value = written?.[key];
     return typeof value === "number" && Number.isFinite(value) ? value : 0;
   };
-  if (tokens("ephemeral_5m_input_tokens") > 0) return CLAUDE_CACHE_TTL_MS.short;
   if (tokens("ephemeral_1h_input_tokens") > 0) return CLAUDE_CACHE_TTL_MS.long;
+  if (tokens("ephemeral_5m_input_tokens") > 0) return CLAUDE_CACHE_TTL_MS.short;
   return null;
 }
 

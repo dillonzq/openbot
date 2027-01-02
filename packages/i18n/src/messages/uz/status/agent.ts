@@ -160,6 +160,22 @@ export const messages = {
     "Saqlangan {card} kartasi bilan {site} saytiga {amount} toʻlash: {item}. Tasdiqlaganingizdan soʻng agentlar karta limitlari doirasida ushbu saytda bu kartadan foydalana oladi. Saytni Server sozlamalari > Ombor boʻlimidan oʻchirishingiz mumkin.",
   "status.agent.vaultCardFillNoAmount":
     "{site} saytida saqlangan {card} kartasini kiritish. Sahifada summa koʻrsatilmagan. Tasdiqlaganingizdan soʻng agentlar karta limitlari doirasida ushbu saytda bu kartadan foydalana oladi. Saytni Server sozlamalari > Ombor boʻlimidan oʻchirishingiz mumkin.",
+  "status.agent.vaultCardPaymentAsk":
+    "{site} saytiga saqlangan {card} kartasi bilan {amount} toʻlash: {item}.\n{reason}\n{detail}",
+  "status.agent.vaultCardFillAsk":
+    "{site} saytida saqlangan {card} kartasini kiritish. Sahifada summa koʻrsatilmagan.\n{reason}\n{detail}",
+  "status.agent.vaultCardSites": "Tasdiqlangan saytlarni Server sozlamalari > Ombor boʻlimidan oʻchirishingiz mumkin.",
+  "status.agent.vaultCardNewSite":
+    "Bu sayt ushbu karta uchun hali tasdiqlanmagan. Tasdiqlaganingizdan soʻng karta limitlari doirasidagi toʻlovlar bu yerda soʻralmaydi.",
+  "status.agent.vaultCardNewSiteOverLimit":
+    "Bu sayt ushbu karta uchun hali tasdiqlanmagan va toʻlov karta limitidan oshadi. Tasdiqlaganingizdan soʻng limitlar doirasidagi toʻlovlar bu yerda soʻralmaydi.",
+  "status.agent.vaultCardNewForm":
+    "Bu saytdagi toʻlov shakli ushbu karta uchun hali tasdiqlanmagan. Tasdiqlaganingizdan soʻng karta limitlari doirasidagi toʻlovlar bu yerda soʻralmaydi.",
+  "status.agent.vaultCardNewFormOverLimit":
+    "Bu saytdagi toʻlov shakli ushbu karta uchun hali tasdiqlanmagan va toʻlov karta limitidan oshadi. Tasdiqlaganingizdan soʻng limitlar doirasidagi toʻlovlar bu yerda soʻralmaydi.",
+  "status.agent.vaultCardNoAmount": "OpenBot summasiz karta limitlarini tekshira olmaydi.",
+  "status.agent.vaultCardOverPayment": "Bu kartaning bitta toʻlov limitidan oshadi.",
+  "status.agent.vaultCardOverDay": "Bu toʻlov bilan karta kunlik limitidan oshadi.",
   "status.agent.vaultCardUsed": "{site} saytida {amount} uchun {card} kartasi kiritildi: {item}",
   "status.agent.solveSecurityCheck":
     "Ushbu agentga {site} saytining xavfsizlik tekshiruvlarini (CAPTCHA) yechishga ruxsat bering. Ruxsat berganingizdan soʻng u buni keyingi vazifalar va muntazam vazifalarda ham bajaradi. Toʻxtatish uchun agent sozlamalarida {site} xotirasini oʻchiring. Tekshiruvni oʻzingiz yechish uchun rad eting.",
@@ -296,6 +312,8 @@ export const messages = {
   "status.agent.meetJoining": "Google Meetga {guest} sifatida qoʻshilmoqda. Bekor qilish uchun /meet leave yuboring.",
   "status.agent.meetStepCamera": "Avatar kamerasi tayyorlanmoqda.",
   "status.agent.meetStepOpen": "Uchrashuv ochilmoqda.",
+  "status.agent.meetStepComputer":
+    "Google Meet mehmonni rad etgani uchun aʼzoning kompyuteri orqali qayta urinilmoqda.",
   "status.agent.meetStepName": "Mehmon nomi {guest} kiritilmoqda.",
   "status.agent.meetStepRequest": "Google Meetga {guest} sifatida kirish soʻralmoqda.",
   "status.agent.meetStepAdmit": "Qoʻshilish soʻraldi. Google Meetda {guest} ni qabul qiling.",

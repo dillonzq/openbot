@@ -34,6 +34,12 @@ PACKAGE_REPAIR_STAMP=/run/openbot-package-repair.failed
 PACKAGE_REPAIR_INTERVAL_MINUTES=60
 PACKAGE_REPAIR_LOCK_SECONDS=10
 APT_LOCK_SECONDS=600
+CURL_WRITE_ERROR=23
+CURL_RANGE_ERROR=33
+DOWNLOAD_ATTEMPTS=3
+DOWNLOAD_RETRY_SECONDS=5
+DOWNLOAD_STALL_SECONDS=60
+DOWNLOAD_PROGRESS_BYTES=$((1024 * 1024))
 APT_LOCKS=(/var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock)
 RELEASE_FILES=(packages.txt optional-packages.txt openbot-hosted.apparmor openbot-boat-pre-stop "${HOSTED_FILES[@]}" "${UNITS[@]}")
 
@@ -362,12 +368,42 @@ set_state() {
   mv -f "$STATE.new" "$STATE"
 }
 
+size_of() {
+  stat -c %s "$1" 2>/dev/null || echo 0
+}
+
+fetch_resumed() {
+  local url=$1 file=$2 size=$3 best=0 attempts=0 status bytes
+  while true; do
+    status=0
+    fetch --retry 0 --speed-limit 1024 --speed-time "$DOWNLOAD_STALL_SECONDS" \
+      --continue-at - --output "$file" "$url" || status=$?
+    [ "$status" -ne 0 ] || return 0
+    bytes=$(size_of "$file")
+    [ "$bytes" != "$size" ] || return 0
+    if ((bytes >= best + DOWNLOAD_PROGRESS_BYTES)); then
+      best=$bytes
+      attempts=0
+    else
+      attempts=$((attempts + 1))
+    fi
+    if [ "$attempts" -ge "$DOWNLOAD_ATTEMPTS" ] || [ "$status" -eq "$CURL_WRITE_ERROR" ]; then return "$status"; fi
+    if [ "$status" -eq "$CURL_RANGE_ERROR" ]; then
+      rm -f "$file"
+      echo "The server cannot continue the download. It starts again." >&2
+    else
+      echo "The download stopped at $bytes bytes. It continues." >&2
+    fi
+    sleep "$DOWNLOAD_RETRY_SECONDS"
+  done
+}
+
 download() {
   local pid bytes percent
-  fetch --output "$2" "$1" &
+  fetch_resumed "$1" "$2" "$3" &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
-    bytes=$(stat -c %s "$2" 2>/dev/null || echo 0)
+    bytes=$(size_of "$2")
     percent=0
     if [[ $3 =~ ^[1-9][0-9]{0,11}$ && $bytes =~ ^[0-9]+$ ]]; then percent=$((bytes * 100 / $3)); fi
     set_state downloading "$((percent > 100 ? 100 : percent))"
@@ -445,6 +481,7 @@ install_hosting() {
   install_pre_stop "$source" || echo "The boat pre-stop hook is not installed." >&2
   install_boat_ignore || echo "The boat ignore file is not installed." >&2
   remove_lazy_harnesses || echo "The install-on-first-run agent commands of boat are not removed." >&2
+  remove_dbus_x11 || echo "dbus-x11 is not removed." >&2
 }
 
 self_hosted() {
@@ -593,6 +630,13 @@ remove_lazy_harnesses() {
   done
 }
 
+remove_dbus_x11() {
+  if self_hosted || restoring || ! installed_package dbus-x11 || ! installed_package dbus-user-session || apt_busy; then
+    return 0
+  fi
+  dpkg --remove dbus-x11 >/dev/null 2>&1
+}
+
 stage() {
   local requested=0 architecture manifest version path sha512 size staging current id
   if [ "${1:-}" = --requested ]; then requested=1; fi
@@ -724,6 +768,7 @@ trigger() {
     allow_sandbox_capabilities || echo "The AppArmor rule for the Claude sandbox is not installed." >&2
   fi
   (repair_packages "$source") || echo "The missing packages that OpenBot needs are not installed." >&2
+  remove_dbus_x11 || echo "dbus-x11 is not removed." >&2
   [ -e "$UNIT_DIRECTORY/openbot-update-request.path" ] || return 0
   systemctl restart --no-block openbot-update-request.path
 }

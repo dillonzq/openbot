@@ -506,6 +506,8 @@ Swiggy (#43589; Instamart, Food and Dineout) is in the same list: it registers t
 Base44 (#44975) is in the list too: it registers the hosted address with 201, and its sign-in page
 then answers `Redirect URI not allowed for this client`. It also refuses an `https` address that a
 client document lists, so the document does not help there.
+PicPay (#47309) is in the list too: it registers the hosted address with 201, and its sign-in page
+then answers `does not match allowed patterns`.
 
 GoDaddy (#22921) lists its tools with no sign-in, but lets only the apps that it knows sign in. It
 answers OpenBot's registration with 401 and refuses the client document with `client_id`. For the
@@ -528,6 +530,12 @@ sign-in, has no registration endpoint and lists support for client documents, bu
 sign-in "works only with AI clients that MongoDB registers in advance". Its page answers
 `This authorization request is invalid` and does not send the browser back. Remove the entry when
 MongoDB registers OpenBot's document.
+
+Shopify (#47094, `https://setup.shopify.com/mcp`) is in the same list. It lists its tools with no
+sign-in, as GoDaddy does, has no registration endpoint and lists support for client documents, but
+accepts the documents of known apps only. Its page answers `{"error":"unauthorized_client"}` to
+OpenBot's document and does not send the browser back. Remove the entry when
+`https://setup.shopify.com/oauth/authorize` accepts OpenBot's document.
 
 The list is in [`known-apps-only-mcp.ts`](../../packages/contracts/src/known-apps-only-mcp.ts),
 because the settings page of the desktop and the web client reads it too. For a listed address, the
@@ -1331,11 +1339,14 @@ A member can share tabs of the member's own Chrome with the agents of a server, 
 Chrome extension (`client-browser-v1`, `packages/contracts/src/team-protocol/client-browser-v1.ts`).
 The extension is a remote client, so no new data channel is necessary:
 
-- **Presence.** The extension sends `POST /v1/client-browser/presence` (`{ sharing, tabs }`, at most 50
-  tabs) when sharing starts or changes, and every 30 s. `ClientBrowserHub` (`src/main/client-browser-hub.ts`)
-  keeps it per member and logical session. It ends at `sharing: false`, when the last event connection
-  of the session closes (`team-api-server.ts`) and does not come back in 15 s, or after 75 s with no presence. The newest session of a
-  member that started to share gets the commands.
+- **Presence.** The extension sends `POST /v1/client-browser/presence` (`{ sharing, tabs }`, at most 50 tabs, and
+  `sidePanelMs`, how long the side panel is open, from an open side panel) when sharing starts or changes, and every
+  30 s. `ClientBrowserHub` (`src/main/client-browser-hub.ts`) keeps it per member and logical session. It ends at
+  `sharing: false`, when the last event connection of the session closes (`team-api-server.ts`) and does not come back
+  in 15 s, or after 75 s with no presence. The session whose side panel opened last is the first of a member, then the
+  newest session that started to share (#47281). The host calculates the opening time from `sidePanelMs`, so a
+  presence repeat or a lost connection does not change which panel is the newest. An older extension does not send
+  `sidePanelMs`, and an older host ignores it.
 - **Commands.** The hub sends each command as the `client-browser-command` event to the event
   connections of that session that read the capability, and to no other member. The extension answers
   with `POST /v1/client-browser/result`. The hub accepts the answer only from the same member and
@@ -1363,7 +1374,7 @@ The extension is a remote client, so no new data channel is necessary:
   person who requested it (`#turnRequesters`), the Chrome that sent the message first. `open` with
   `browser: "chrome"` opens a tab, and shows its approval card, in that same Chrome (#44802). The newest message decides
   when a turn has messages from two Chromes. When that Chrome is gone, or the message came from the app, the Chrome
-  that connected last gets the tab.
+  whose side panel opened last gets the tab, else the Chrome that connected last.
 - **Turns from the app.** A message that the person sends in a direct chat or thread from the desktop
   app, the web app or the phone can open pages in that person's Chrome while the extension shares tabs
   with this host (#17281). `#chromeTurnOf` in `openbot-tool-router.ts` decides it: the turn has a
@@ -1390,6 +1401,14 @@ The extension is a remote client, so no new data channel is necessary:
   tools use the same check (`#chromeTurnOf`). The approvals in the extension are the same
   for each kind of turn. There is no protocol change, so a released extension works with it. A person
   with no connected extension gets the text of #16239, which does not name an extension.
+- **Turns after background work.** When background work ends, the provider can start a turn with no message (#47089).
+  `#chromeTurn` then uses the requests that started the work (`requestsBehindBackgroundWork`), with the same checks as
+  a turn from the app: one person, a person chat, and an answer that goes only to that person. Such a turn uses only
+  the tabs that the agent opened, also when the request came from the side panel, because the person can be away.
+  `open` prefers the Chrome that sent the request. The provider must name the turn that started the work
+  (`continues`). Today only Claude does this at the start of a turn in a chat, and OpenBot keeps it in memory. With no
+  known request, for example with another provider or after a restart of the host, Chrome is refused, and the text
+  says that the turn started by itself.
 - **Local addresses.** `localhost`, `127.0.0.1` and `::1` mean the computer that the person's Chrome runs on, which can
   be a different computer than the host. When `open`, `navigate` or a script ends on a local address and the snapshot
   shows Chrome's error page (`URL: chrome-error://…`) with a code that says that no server answered, such as

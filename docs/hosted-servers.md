@@ -681,6 +681,8 @@ On a server, root runs `openbot-hosted-update`:
    when it needs a removal, or when its download or install fails. `stage` runs the installed
    script with the list of the new release, so a package that conflicts with a host package must
    not be in `packages.txt`: an older script would remove the host package or stop.
+   When the connection stops or is silent for 60 seconds during the download, `stage` continues
+   from the last byte. It stops after three attempts in sequence with less than 1 MiB of progress.
    `staged.ready` comes after the last file. OpenBot keeps running. The download and unpack use
    idle CPU and disk priority.
 2. `apply` copies `staged` to `app`, and then installs the scripts, AppArmor profile and units of
@@ -1557,6 +1559,21 @@ more, and one message when a run is good again. When a signal stops the moves, i
 once. The daily `sync` stays on the computer of an operator.
 The two can run at the same time: `move_started_at` lets only one of them move a server.
 
+`moves --apply` moves at most 3 servers at the same time, each in its own process (`--server=<server ID>`).
+Each line that such a process writes starts with the first 8 characters of the server ID. The order is:
+
+1. A move that started before and did not end.
+2. A move that the customer requested, with the oldest request first.
+3. A server that nobody asked to move. These use at most 2 of the 3 places, and do not start in the first
+   2 minutes of a requested move, so that the requested move takes its machine first.
+
+While a move runs, the run reads the queue again when a move ends and at least each 2 minutes, so a new
+request does not wait for the end of a long copy. It tries a server again 2 minutes after a try that ended,
+but only while the first try of another server runs. A move takes its machine with one update of
+`assign_token_hash`, so two moves cannot take the same machine. It takes only a machine that reported after
+its last offer, so it does not take one that another move is still offering again. `sync`, `moves` without `--apply`, and
+`moves --server=<server ID>` handle the servers one after the other.
+
 The user `pool-operator` has root access to each pool machine, because its public key is in the operator
 list. It has no root access to the core server, which also runs customer containers:
 
@@ -1607,8 +1624,8 @@ that it had.
 | 🚚 Moved | The server runs on the new machine, and the old machine is erased. It gives the offline time. |
 | ⚠️ Move failed | The move stopped. It tells whether the server runs again on the old machine, stays there, or can be offline. |
 | ⚠️ Move check | The server is on the new machine, but a person must examine something, such as an old machine that is not erased. |
-| ⏳ Move waits | A move that the customer requested cannot start: no ready machine, or data that the move does not copy. |
-| 🔴 Move crashed | A signal stopped the pool operator during its run. |
+| ⏳ Move waits | A move that the customer requested cannot start: no ready machine, ready machines that the move cannot use (with the reason for each one), or data that the move does not copy. |
+| 🔴 Move crashed | A signal stopped the move of one server (the message has its ID and its old machine; the other moves continue), or the full run of the pool operator. |
 | 🔴 Move not started, Move not finished | From the Worker, 15 minutes after the request, or at the limit of the move (`move_due_at`, at the earliest 60 minutes after the start). `Move not finished` tells how long after the limit it is and whether the server still runs. It covers a computer that died. |
 
 Each message except `Moved` tags the backend team role, as the message of a new custom server does.
@@ -1666,19 +1683,25 @@ server, and a Contabo machine that is not paid.
 | 🟠 Not read | A machine list, the server list or the connected servers of a Signal home did not come for 15 runs in a row (about 30 minutes). It comes one time and tags the backend team. |
 | 🟢 or 🔴 Daily server status | The status of the day, after 09:00 in Warsaw, with no tag. It is a Discord embed, green when all is OK and red when an issue is open. It gives how many are up in each group (hosted servers, custom and internal servers, free pool machines, Signal homes), the number of connected hosted servers on each OpenBot version, the change of the server list, the open issues, and the issues that were fixed since the last status with their duration. |
 | 🔴 Server watch | The watch itself failed 3 times in a row. It tags the backend team and comes again after 720 more failed runs (about one day). |
+| 🔴 Server watch silent | The watch had no good run for 10 minutes, for example because the core server is down. The Worker sends it from its 5-minute cron, tags the backend team, and sends it again each hour until the next good run. |
 
 A server or a watch that works again sends no message. The next daily status shows the server under the
 fixed issues.
 
 The messages go to `HOSTED_POOL_ALERT_WEBHOOK_URL`. They have the start of the server ID and the machine,
-and no email address. The watch cannot report that the core server itself is down: then no status comes
-after 09:00. It does not check the customer containers on the core server.
+and no email address. The watch does not check the customer containers on the core server.
+
+The watch cannot report that the core server itself is down, so the Worker does. Each good run saves its
+time in `operator_runs` of the main D1 database, and `apps/auth-api/src/server/server-watch-alert.ts` reads
+it. A run that cannot save its time still sends its own alerts. The Worker sends no alert before the first
+saved run.
 
 All Signal homes must run a release with the route and have the same `REMOTE_FLEET_TOKEN` before the watch
 starts. `scripts/pool-operator/setup.sh` installs the units and the checkout. Then run
 `systemctl enable --now openbot-fleet-watch.timer`, and read `journalctl -u openbot-fleet-watch`. To see the
 status without a message, run `bun scripts/hosting/fleet-watch.ts --dry-run` with the production settings.
-`bun run test:fleet-watch` checks the messages, and `bun run test:pool-operator` checks the runner.
+`bun run test:fleet-watch` checks the messages, `bun run test:pool-operator` checks the runner, and
+`bun run test:hosted-operator-pool` checks the alert of the Worker.
 
 #### Leaseweb references
 
@@ -2570,7 +2593,10 @@ computer that runs the move stops during a move, the next run tries the move aga
 so examine the server by hand before that. Then,
 before the downtime, it takes the first ready VPS of the plan (`#moveCandidates`) and withdraws its
 offer, so the Worker gives it to no other server. It copies the operator's `scripts/hosting` to that VPS.
-When the VPS has an older OpenBot than the old VPS, it runs `move-from-boat.sh update` there. It checks
+When the VPS has an older OpenBot than the old VPS, it runs `move-from-boat.sh update --requested` there.
+This installs the newest release also when the [staged rollout](RELEASING.md#staged-rollout) does not
+include the VPS, but not a paused release. Without it, a server that has the release of a 10% stage found
+no usable VPS on 2027-01-01 and its move did not start. It checks
 that the new VPS has no data, OpenBot disabled, the same user IDs, an ed25519 host key, and free space
 for two times the data and 4 GB. The old VPS makes a one-time key in `/root/openbot-move-direct` with
 the pinned host key of the new VPS. The new VPS accepts that key only for

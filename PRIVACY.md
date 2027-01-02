@@ -228,7 +228,9 @@ that first visit when the account has one.
 In an agent’s main chat, a Google Meet link by itself starts a guest join request.
 You can also send `/meet` before the link or a short join request in English or Polish before or after it.
 On a joined server, only the owner and administrators can start a call.
-The host opens a private tab without your Google sign-in. Google receives the meeting code, the agent’s display name, and a video of the agent’s avatar.
+The host opens a private tab without your Google sign-in. If Google refuses this guest and "Browse through my computer" is on, the host tries one more time through that computer.
+Then Google sees the address of that computer, and the audio and video of the call go through it.
+Google receives the meeting code, the agent’s display name, and a video of the agent’s avatar.
 Participants can see this name and picture. The picture includes a custom avatar if you set one.
 Other messages with meeting links can go to the chat model. Older hosts without Meet support can also send the invitation to the model.
 The avatar stays in place. Its ring brightens with speech and shows when the agent prepares a reply.
@@ -697,7 +699,8 @@ The local host also records how the agents are used:
   starts in 30 minutes, and at most one is sent in 6 hours.
 - **Window crash.** When the process of an OpenBot window stops without a clean exit, the host sends
   one event, at most once per app start: the kind of stop from a fixed list (such as `crashed` or
-  `oom`) and whether this computer is a server. It holds no address, path, text or crash dump.
+  `oom`), its exit number, the kind of window from a fixed list (such as `app` or `connection`) and
+  whether this computer is a server. It holds no address, path, text or crash dump.
 - **Startup time.** Once per start, the host sends how long the start took, rounded: until the
   app code was loaded and set up, with the time to read the system certificates; until the
   window could show, until the services were ready, and until the workspace loaded; the name of the
@@ -2227,10 +2230,14 @@ An agent sees and uses the tabs that you opened only for a message that you send
 For a message that you send in your chat with the agent in the OpenBot app, the web app or the phone
 app, an agent uses its own browser. When you ask for your own Chrome in such a message, the agent can
 open a new tab there, with your sign-ins, and use only the tabs that it opened; OpenBot does not show it
-the titles or addresses of your other tabs. A routine, a message from another agent, a message from a chat app
+the titles or addresses of your other tabs. When work that an agent started in the background for your message
+ends, the agent can continue by itself, also while you are away. It can then open tabs in your Chrome and use the
+tabs that it opened there, but not the tabs that you opened. This applies to a message from the side panel and to
+a message in your chat, and only while the extension shares tabs. A routine, a message from another agent, a message from a chat app
 such as WhatsApp, and a channel message from the app do not reach your Chrome. The extension tells
 your server the address, title and active state of your open web tabs (at most 50, the tab that you
-look at first), through the same encrypted connection, when they change and every 30 seconds. A tab
+look at first), and how long its side panel is open, through the same encrypted connection, when they
+change and every 30 seconds. A tab
 that an agent opens is in a Chrome tab group named "OpenBot" while the agent works in it. Your own tabs do not join the group. When an agent acts on a site for the
 first time, the side panel asks you (Allow once, Always for this site, Deny); the sites that you allow
 always stay in the browser's extension storage until you remove them in the side panel's Settings. The extension
@@ -2366,7 +2373,8 @@ Network traffic can also occur when:
   TinyASR, Parakeet TDT, Parakeet Unified EN, Underdog Bark 3.0 Plus, Whisper turbo, Cohere
   Transcribe, Cohere Transcribe 2 Nano or Lomasub-open, from `huggingface.co`, checks its size and
   SHA-256, and keeps it in `runtimes` in the application data folder. For TinyASR, OpenBot downloads
-  English and the chosen app or preferred language packs automatically in the background unless the
+  English and the packs of the app language, the languages in the language list of the computer (up
+  to three in total) or the preferred languages automatically in the background unless the
   user cancels or removes TinyASR, chooses another model, or uses a voice server for dictation.
   When a member dictates in the Chrome extension or the web app through a server that uses TinyASR,
   the server gets up to three languages of the browser with the recording, and downloads the packs of

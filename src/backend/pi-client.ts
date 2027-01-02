@@ -195,6 +195,8 @@ const PI_WORK_HOLD_MAX_MS = 4 * 60 * 60_000;
 
 const PI_LONG_CACHE_TTL_MS = 60 * 60_000;
 
+const PI_LONG_CACHE_IDLE_RELEASE_MS = 55 * 60_000;
+
 const PI_START_TIMEOUT_MS = 120_000;
 
 const PI_START_TIMEOUT_FACTOR = PI_START_TIMEOUT_MS / PI_REQUEST_TIMEOUT_MS;
@@ -828,12 +830,19 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       yield* this.#releaseIdle(candidate);
   });
 
+  #idleReleaseMs(thread: PiThread): number {
+    const cacheTtl = this.promptCacheTtlMs(thread.id);
+    return cacheTtl !== null && cacheTtl >= PI_LONG_CACHE_TTL_MS
+      ? PI_LONG_CACHE_IDLE_RELEASE_MS
+      : PI_THREAD_IDLE_RELEASE_MS;
+  }
+
   #armIdle(thread: PiThread): void {
     this.#disarmIdle(thread);
     thread.idleRelease = setTimeout(() => {
       thread.idleRelease = null;
       this.#background(this.#releaseIdle(thread));
-    }, PI_THREAD_IDLE_RELEASE_MS);
+    }, this.#idleReleaseMs(thread));
     thread.idleRelease.unref?.();
   }
 
@@ -1948,7 +1957,10 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       thread.heldRecords.push(record);
       return;
     }
-    if (record.type === "compaction_end") this.#turnContext.noteCompaction(thread.id);
+    if (record.type === "compaction_end") {
+      this.#turnContext.noteCompaction(thread.id);
+      this.#notify("openbot/turn-context-reset", thread, {});
+    }
     if (record.type === "agent_start" && !this.options.profileGeneration && this.#threads.get(thread.id) === thread) {
       if (thread.turn?.finishing) {
         thread.heldRecords = [record];

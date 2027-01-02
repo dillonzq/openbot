@@ -31,6 +31,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} did not load OpenBot's tools, so this agent cannot use them or reach its teammates. A {provider} team policy can block local MCP servers. Ask your team admin to allow them, then try again.",
   "error.provider.acpToolsNotLoaded":
     "{provider} ran this message without OpenBot's tools, so the agent could not reach its teammates, use the browser or attach files. Try again.",
+  "error.provider.acpToolsNotLoadedBeforeStart":
+    "{provider} could not load OpenBot's tools, so this message did not start and no work was done. Wait a moment, then try again.",
   "error.provider.acpToolsMissingInChat":
     "{provider} did not load OpenBot's tools in this chat, so the agent cannot reach its teammates, use the browser or attach files here. Start a new chat to load them again.",
   "error.provider.acpRefusesOpenBotTools":
@@ -186,6 +188,12 @@ export const messages = defineMessages("error.provider", {
   "error.provider.codexManagedNotStarted":
     "ChatGPT was downloaded but could not be started. Download it again in OpenBot.",
   "error.provider.codexMissing": "ChatGPT is not downloaded. Download it in OpenBot to continue.",
+  "error.provider.codexToolHostMissing":
+    "Codex is missing a part that it needs to run commands. In Server settings > Providers > ChatGPT, use OpenBot's version, or install Codex again. Then send the message again. On a server, an owner or admin does this.",
+  "error.provider.codexToolHostSilent":
+    "Codex could not start the part that runs commands. Restart OpenBot on the computer that runs this agent, then send the message again.",
+  "error.provider.codexToolHostSilentMac":
+    "Codex could not start the part that runs commands. macOS may show a message that waits for an answer on the computer that runs this agent. If you see one, answer it. If not, restart OpenBot there. Then send the message again.",
   "error.provider.claudeOutdated": "Claude Code {version} is too old. OpenBot requires 2.1.232 or newer.",
   "error.provider.claudeNotStarted": "Claude CLI was found but could not be started.",
   "error.provider.claudeNotStartedHint":
@@ -230,6 +238,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} cannot connect to its service. Check your internet connection, then refresh the providers.",
   "error.provider.serviceUnreachableTryAgain":
     "{provider} cannot connect to its service. Check your internet connection, then try again.",
+  "error.provider.serviceUnreachableCheckComputer":
+    "{provider} cannot connect to its service. Check the internet connection of the computer that runs this agent, and any VPN, proxy or firewall on it. Then try again.\n{detail}",
   "error.provider.acpStartTimedOut": "{provider} did not finish starting within {seconds} s. The computer may be busy.",
   "error.provider.acpModelsTimedOut":
     "{provider} did not list its models within {seconds} s. The computer may be busy.",
