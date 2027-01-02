@@ -106,7 +106,7 @@ export const messages = {
   "server.connection.offlineMemberStep": "如果一直離線，請聯絡它的所有者啟動它。",
   "server.connection.lastOnline": "上次線上：{time}",
   "server.connection.computerOffline":
-    "{name} 已離線。請確認它的電腦已開機並開啟了 OpenBot，且已在伺服器選項 > 成員管理中開啟「發布此伺服器」。",
+    "{name} 已離線。請確認它的電腦已開機並開啟了 OpenBot，且已在伺服器設定 > 成員管理中開啟「發布此伺服器」。",
   "server.connection.conversationFailed": "無法載入對話。請重試。",
   "server.connection.panelsFailed": "部分工作區面板無法載入。請重試。",
   "server.connection.retry": "再試一次",
@@ -323,7 +323,7 @@ export const messages = {
   "server.rail.notificationsMuted": "通知靜音中",
   "server.rail.actions": "伺服器相關操作",
   "server.rail.notificationSettings": "通知選項",
-  "server.rail.settings": "伺服器選項",
+  "server.rail.settings": "伺服器設定",
   "server.rail.remove": "從清單移除伺服器",
   "server.rail.restart": "重新啟動伺服器",
   "server.rail.leave": "離開伺服器",
@@ -650,11 +650,11 @@ export const messages = {
   "server.settings.removeDescription": "從帳號服務中為所有成員移除此伺服器。當它所在的電腦不再可用時使用。",
   "server.settings.removeConfirmTitle": "要移除 {name} 嗎？",
   "server.settings.removeConfirmDescription":
-    "這會在你的所有裝置上為所有成員從你的帳號中移除該伺服器，並結束遠端訪問。其所在電腦上的檔案和對話保持不變。要再次使用，請在那台電腦的 OpenBot 應用中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。其他成員需要新的邀請。",
+    "這會在你的所有裝置上為所有成員從你的帳號中移除該伺服器，並結束遠端訪問。其所在電腦上的檔案和對話保持不變。要再次使用，請在那台電腦的 OpenBot 應用中開啟伺服器設定 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。其他成員需要新的邀請。",
   "server.settings.removing": "移除中…",
   "server.settings.removedTitle": "{name} 已移除",
   "server.settings.removedDescription":
-    "要再次使用，請在其所在電腦的 OpenBot 應用中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。",
+    "要再次使用，請在其所在電腦的 OpenBot 應用中開啟伺服器設定 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。",
   "server.settings.leaveTitle": "離開伺服器",
   "server.settings.leaveDescription": "把此伺服器從你的伺服器清單中移除。伺服器及其他成員不受影響。",
   "server.settings.leaveConfirmTitle": "離開 {name}？",

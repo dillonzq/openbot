@@ -29,7 +29,7 @@ export const messages = {
   "extension.connection.updateExtension": "請更新 OpenBot 擴充功能以使用 {server}。",
   "extension.connection.updateServer": "{server} 需要更新才能與該擴充功能配合使用。",
   "extension.connection.noServers":
-    "請在你的電腦上用該帳號開啟 OpenBot，並在「伺服器選項 → 成員管理」中開啟「發布此伺服器」。或者在 OpenBot 應用中加入一個伺服器。",
+    "請在你的電腦上用該帳號開啟 OpenBot，並在「伺服器設定 → 成員管理」中開啟「發布此伺服器」。或者在 OpenBot 應用中加入一個伺服器。",
   "extension.connection.noServersTitle": "沒有可用的伺服器",
   "extension.connection.servers": "伺服器",
   "extension.connection.remote": "遠端",

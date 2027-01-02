@@ -42,7 +42,7 @@ export const messages = {
     "建立託管伺服器，即可在此瀏覽器中與助手對話。你也可以在自己的電腦上執行 OpenBot，或透過邀請加入伺服器。",
   "webClient.connect.stepInstall": "在電腦上安裝並開啟 OpenBot。",
   "webClient.connect.stepSignIn": "使用電子郵件登入。",
-  "webClient.connect.stepRemote": "在 OpenBot 中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。",
+  "webClient.connect.stepRemote": "在 OpenBot 中開啟伺服器設定 > 成員管理，然後開啟「發布此伺服器」。",
   "webClient.notice.download": "取得 OpenBot",
   "webClient.notice.createServer": "建立託管伺服器",
   "webClient.notice.join": "透過邀請加入",
@@ -61,9 +61,9 @@ export const messages = {
   "webClient.error.usageOffline": "連線到你的伺服器後才能檢視用量。",
   "webClient.error.desktopOnly": "此操作僅在桌面應用中可用。",
   "webClient.voice.notSetUp":
-    "此伺服器尚未設定語音識別。伺服器所有者或管理員可以在 伺服器選項 → 助手 → 語音識別 中選擇模型。",
+    "此伺服器尚未設定語音識別。伺服器所有者或管理員可以在 伺服器設定 → 助手 → 語音識別 中選擇模型。",
   "webClient.voice.notUnderstood":
-    "OpenBot 沒能聽懂這段錄音。請再說一次。如果反覆出現，該伺服器的所有者或管理員可以在 伺服器選項 → 助手 → 語音識別 中選擇其他模型。",
+    "OpenBot 沒能聽懂這段錄音。請再說一次。如果反覆出現，該伺服器的所有者或管理員可以在 伺服器設定 → 助手 → 語音識別 中選擇其他模型。",
   "webClient.voice.liveTimedOut": "GPT 即時語音未能及時啟動。檢查網路連線後重試。",
   "webClient.voice.liveUnavailable":
     "OpenAI 無法啟動即時語音。原因可能是此伺服器的 ChatGPT 帳號，也可能是 OpenAI 一方的問題。請稍後重試，或在此伺服器上改用其他 ChatGPT 帳號。",

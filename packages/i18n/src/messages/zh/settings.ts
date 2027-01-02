@@ -723,7 +723,7 @@ export const messages = {
   },
   "settings.profile.deletion.sharedServers": {
     other:
-      "你拥有 {count} 台其他人正在使用的服务器。请在每台服务器的服务器选项 > 成员管理中移除其他人。如果那里显示“转移所有权”，你也可以改为将该服务器转让给新的所有者。",
+      "你拥有 {count} 台其他人正在使用的服务器。请在每台服务器的服务器设置 > 成员管理中移除其他人。如果那里显示“转移所有权”，你也可以改为将该服务器转让给新的所有者。",
   },
   "settings.profile.deletion.openBilling": "打开账单",
   "settings.profile.deletion.action": "删除账号",
@@ -1221,7 +1221,7 @@ export const messages = {
   "settings.transfer.export.saved": "导出文件已保存",
   "settings.transfer.export.step1": "把文件复制到新服务器所在的电脑",
   "settings.transfer.export.step1Note": "可使用 U 盘、AirDrop 或云端文件夹。",
-  "settings.transfer.export.step2": "打开新服务器的“服务器选项 > 传输”",
+  "settings.transfer.export.step2": "打开新服务器的“服务器设置 > 传输”",
   "settings.transfer.export.step2Note": "选择“导入到此服务器”和该文件。在任何内容改变之前，你都能看到其中有什么。",
   "settings.transfer.export.show": "显示文件",
   "settings.transfer.export.again": "再次导出",

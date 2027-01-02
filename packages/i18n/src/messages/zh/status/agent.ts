@@ -131,12 +131,12 @@ export const messages = {
   "status.agent.screenCaptureRegion":
     "截取位于 {x}, {y}、大小为 {width} × {height} 点的屏幕区域，并把图片发送给该助手的模型。",
   "status.agent.vaultCardPayment":
-    "使用已保存的银行卡 {card} 向 {site} 支付 {amount}：{item}。你批准后，助手可以在此卡的限额内在此网站上使用此卡。可在“服务器选项 > 保险库设置”中移除该网站。",
+    "使用已保存的银行卡 {card} 向 {site} 支付 {amount}：{item}。你批准后，助手可以在此卡的限额内在此网站上使用此卡。可在“服务器设置 > 保险库设置”中移除该网站。",
   "status.agent.vaultCardFillNoAmount":
-    "在 {site} 上填写已保存的银行卡 {card}。页面未显示金额。你批准后，助手可以在此卡的限额内在此网站上使用此卡。可在“服务器选项 > 保险库设置”中移除该网站。",
+    "在 {site} 上填写已保存的银行卡 {card}。页面未显示金额。你批准后，助手可以在此卡的限额内在此网站上使用此卡。可在“服务器设置 > 保险库设置”中移除该网站。",
   "status.agent.vaultCardPaymentAsk": "使用已保存的银行卡 {card} 向 {site} 支付 {amount}：{item}。\n{reason}\n{detail}",
   "status.agent.vaultCardFillAsk": "在 {site} 上填写已保存的银行卡 {card}。页面未显示金额。\n{reason}\n{detail}",
-  "status.agent.vaultCardSites": "可在“服务器选项 > 保险库设置”中移除已批准的网站。",
+  "status.agent.vaultCardSites": "可在“服务器设置 > 保险库设置”中移除已批准的网站。",
   "status.agent.vaultCardNewSite": "此网站尚未获准使用此卡。你批准后，在此卡限额内的付款不会再在此网站询问。",
   "status.agent.vaultCardNewSiteOverLimit":
     "此网站尚未获准使用此卡，且这笔付款超出了此卡的限额。你批准后，限额内的付款不会再在此网站询问。",
@@ -249,11 +249,11 @@ export const messages = {
   "status.agent.meetWritingDocument": "我正在撰写文档…",
   "status.agent.meetSearchClarify": "请在你的请求中说出要公开搜索的关键词。",
   "status.agent.meetSearchNotConnected":
-    "我无法搜索网页。通话中的网页搜索需要 ChatGPT。请在“服务器选项 > 提供商”中连接或开启它。",
+    "我无法搜索网页。通话中的网页搜索需要 ChatGPT。请在“服务器设置 > 提供商”中连接或开启它。",
   "status.agent.meetSearchUsageLimit": "我无法搜索网页。ChatGPT 账户已达到使用上限。请在上限重置后再让我搜索。",
   "status.agent.meetSearchBusy": "我无法搜索网页。正在运行的搜索过多。请一分钟后再让我搜索。",
   "status.agent.meetSearchFailed":
-    "网页搜索未完成。请再让我搜索一次。如果仍然失败，请在“服务器选项 > 提供商”中检查 ChatGPT。",
+    "网页搜索未完成。请再让我搜索一次。如果仍然失败，请在“服务器设置 > 提供商”中检查 ChatGPT。",
   "status.agent.meetSources": "关于“{query}”的公开调研\n{text}",
   "status.agent.meetFile": "Google Meet 文件 {id}（{mode}）— {name}",
   "status.agent.meetFileSaved": "我已将 {name} 保存到 OpenBot 会议话题中。",

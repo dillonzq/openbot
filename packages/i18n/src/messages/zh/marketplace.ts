@@ -2373,7 +2373,7 @@ export const messages = {
     "启用任务回复、命名工具及已连接应用。Computer Use 和对等服务器链接保持关闭。",
   "marketplace.notion.ai.publishTitle": "请先发布此服务器",
   "marketplace.notion.ai.publishDescription":
-    "Notion 运行在云端。请在服务器选项 › 成员管理中开启“发布此服务器”，让 Notion 能够访问你的智能体。",
+    "Notion 运行在云端。请在服务器设置 › 成员管理中开启“发布此服务器”，让 Notion 能够访问你的智能体。",
   "marketplace.notion.ai.pickAgent": "请至少选择一个智能体。",
   "marketplace.notion.ai.createFailed": "无法创建 Notion 连接。",
   "marketplace.notion.ai.addTitle": "在 Notion 中添加 OpenBot",

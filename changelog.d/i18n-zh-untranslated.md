@@ -30,6 +30,8 @@
   says that it has higher quality, which the English text does not say.
 - In Simplified and Traditional Chinese, the text about agents that use this computer without your
   message now uses the same word for routines as the rest of the server settings.
-- In Simplified and Traditional Chinese, more messages that send you to a page of the server settings
-  on a computer now name the page as OpenBot shows it on the screen. The Notion message now
-  also says why the server must be published.
+- In Simplified and Traditional Chinese, the Server settings item in the server menu on a computer now
+  has the same name as the page that it opens, the mobile app and the messages that send you there.
+- In Simplified and Traditional Chinese, the storage alert and the Notion message now name the pages
+  of the server settings as OpenBot shows them on the screen. The Notion message now also says why
+  the server must be published.
