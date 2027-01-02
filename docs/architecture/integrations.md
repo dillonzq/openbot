@@ -44,8 +44,8 @@ stays:
 | New token set | Replaced | Kept | Kept | Signed in |
 | `invalid_grant` | Dropped | Kept | Kept | Sign-in needed (`lostAt`) |
 | `invalid_client`, `unauthorized_client` | Dropped | Dropped | Kept | Sign-in needed (`lostAt`) |
-| No connection to the sign-in server | Kept | Kept | Kept | No change |
-| A server error, a rate limit, an answer that never comes | Kept | Kept | Kept | Sign-in needed (`renewalFailedAt`) until a renewal works |
+| No connection to the sign-in server, a server error, a rate limit, a 403 page that is not JSON, an answer that never comes | Kept | Kept | Kept | No change |
+| A different 4xx answer with no OAuth error code, an answer that OpenBot cannot read | Kept | Kept | Kept | Sign-in needed (`renewalFailedAt`) until a renewal works |
 | OpenBot Google app: the host ticket or Signal is not available, a rate limit, a server error, an answer that never comes | Kept | Kept | Kept | No change |
 
 The OpenBot Google app renews through a host ticket of the account service and Signal. A temporary
@@ -163,7 +163,7 @@ probe are not changed.
 
 | Part | Rule |
 | --- | --- |
-| Address | `http://127.0.0.1:<port>/mcp/<route>/<agent>`. The route is a digest of the row id and its URL, so a changed URL is a new route. The agent segment is a digest of the agent id (`mcpOAuthProxyAgentKey`). Each digest has 16 hex characters: Claude Code takes a hex segment of 24 or more characters for a secret and then gives the agent `ProtocolError dialing …` instead of the reason that the proxy sends (#42009). An address with the 32-character digests of older versions stays valid with its own bearer. `/mcp/<route>` with no agent segment stays valid: Codex sessions from before the segment hold it. |
+| Address | `http://127.0.0.1:<port>/mcp/<route>/<agent>`. The route is a digest of the row id and its URL, so a changed URL is a new route. The agent segment is a digest of the agent id (`mcpOAuthProxyAgentKey`). Each digest has 16 hex characters: Claude Code takes a hex segment of 24 or more characters for a secret and then gives the agent `ProtocolError dialing …` instead of the reason that the proxy sends (#42009). An address with the 32-character digests of older versions stays valid with its own bearer. `/mcp/<route>` with no agent segment stays valid: Codex sessions from before the segment hold it. After a failed start, the next address ends with `/attempt-<number>`, because OpenCode connects again only to a changed address. The number is not a query: Claude Code hides the reason of the proxy for each address that has a query (#47589). An address with the `?attempt=<number>` of older versions stays valid. |
 | Bearer | An HMAC of the route and the agent segment with the proxy secret. A bearer opens one route for one agent only. It is compared with `timingSafeEqual` and registered for redaction. The bearer of the 32-character address of the same row and agent is registered at the same time, before a session uses it. |
 | Identity | The `clientInfo` of each `initialize` becomes `{ name: "openbot", title: "<agent name> (OpenBot)", version, websiteUrl }`; the name is read at each `initialize`, so a rename shows in the next session. With no known agent the title is `OpenBot`. `User-Agent` is `OpenBot/<version>` unless the row sets one. A body that is not JSON, is a batch, or is larger than 64 KiB goes through unchanged. |
 | Approval forms | For an agent whose provider is OpenCode, the proxy removes `elicitation` from the `capabilities` of `initialize` and from the `io.modelcontextprotocol/clientCapabilities` of each request's `_meta`, also in a batch. OpenCode up to 2.5.1 and its dev builds of 2026-12-14 offer forms but keep a server's form away from OpenBot (the form gets the session `"global"`), so a call that needs approval (Google Calendar `delete_event`) waited until the turn stopped (#30817, anomalyco/opencode#66682). Without the offer the server refuses at once. A refusal for approval in the answer to a tool call (a JSON-RPC error whose `data.requiredCapabilities` has `elicitation`, or an error result with Google's "requires user confirmation" or `CONFIRMATION_REQUIRED` text) becomes `error.backend.mcpApprovalUnavailable`, in a JSON or an event-stream answer. The provider and the OpenCode version are read at each request. Typed text on a field with fixed choices selects the choice with that label (`mcpAnswersWithinChoices`). Other text cancels the form and goes to the agent as a message, without private answers. In a chat with no late answers, such as a channel or a routine, the form stays open. |
@@ -506,6 +506,8 @@ Swiggy (#43589; Instamart, Food and Dineout) is in the same list: it registers t
 Base44 (#44975) is in the list too: it registers the hosted address with 201, and its sign-in page
 then answers `Redirect URI not allowed for this client`. It also refuses an `https` address that a
 client document lists, so the document does not help there.
+PicPay (#47309) is in the list too: it registers the hosted address with 201, and its sign-in page
+then answers `does not match allowed patterns`.
 
 GoDaddy (#22921) lists its tools with no sign-in, but lets only the apps that it knows sign in. It
 answers OpenBot's registration with 401 and refuses the client document with `client_id`. For the
@@ -1337,11 +1339,14 @@ A member can share tabs of the member's own Chrome with the agents of a server, 
 Chrome extension (`client-browser-v1`, `packages/contracts/src/team-protocol/client-browser-v1.ts`).
 The extension is a remote client, so no new data channel is necessary:
 
-- **Presence.** The extension sends `POST /v1/client-browser/presence` (`{ sharing, tabs }`, at most 50
-  tabs) when sharing starts or changes, and every 30 s. `ClientBrowserHub` (`src/main/client-browser-hub.ts`)
-  keeps it per member and logical session. It ends at `sharing: false`, when the last event connection
-  of the session closes (`team-api-server.ts`) and does not come back in 15 s, or after 75 s with no presence. The newest session of a
-  member that started to share gets the commands.
+- **Presence.** The extension sends `POST /v1/client-browser/presence` (`{ sharing, tabs }`, at most 50 tabs, and
+  `sidePanelMs`, how long the side panel is open, from an open side panel) when sharing starts or changes, and every
+  30 s. `ClientBrowserHub` (`src/main/client-browser-hub.ts`) keeps it per member and logical session. It ends at
+  `sharing: false`, when the last event connection of the session closes (`team-api-server.ts`) and does not come back
+  in 15 s, or after 75 s with no presence. The session whose side panel opened last is the first of a member, then the
+  newest session that started to share (#47281). The host calculates the opening time from `sidePanelMs`, so a
+  presence repeat or a lost connection does not change which panel is the newest. An older extension does not send
+  `sidePanelMs`, and an older host ignores it.
 - **Commands.** The hub sends each command as the `client-browser-command` event to the event
   connections of that session that read the capability, and to no other member. The extension answers
   with `POST /v1/client-browser/result`. The hub accepts the answer only from the same member and
@@ -1369,7 +1374,7 @@ The extension is a remote client, so no new data channel is necessary:
   person who requested it (`#turnRequesters`), the Chrome that sent the message first. `open` with
   `browser: "chrome"` opens a tab, and shows its approval card, in that same Chrome (#44802). The newest message decides
   when a turn has messages from two Chromes. When that Chrome is gone, or the message came from the app, the Chrome
-  that connected last gets the tab.
+  whose side panel opened last gets the tab, else the Chrome that connected last.
 - **Turns from the app.** A message that the person sends in a direct chat or thread from the desktop
   app, the web app or the phone can open pages in that person's Chrome while the extension shares tabs
   with this host (#17281). `#chromeTurnOf` in `openbot-tool-router.ts` decides it: the turn has a
@@ -1754,7 +1759,9 @@ data channel is necessary. The model is the same as for the member's Chrome (abo
   the screen or start a session are refused with no question. When Computer Use stops on the desktop,
   all sessions end. A `get_window_state` picture is at most 1568 px on its long side and comes
   back as a JPEG. The host waits 90 s for a `computer_use` command. The session ends after 5 minutes
-  with no call, or when sharing stops. After it sends the tool list, the desktop sends one
+  with no call, or when sharing stops. A session with an approved connection to the person's Chrome
+  stays for 1 hour after the last call
+  ([details](computer-use.md#an-approved-chrome-connection-on-a-shared-computer)). After it sends the tool list, the desktop sends one
   `list_windows` call to the driver in the background and discards the answer. The first full
   `list_windows` of a driver process takes about 0.5 s, so the agent's first call then takes about
   40 ms. It does not take a screenshot. The turn note names the tool `openbot.user_computer` and says

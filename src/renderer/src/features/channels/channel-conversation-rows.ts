@@ -11,6 +11,7 @@ import {
   channelRoutineRequest,
   channelRoutingConversationEvent,
   isChannelHandoff,
+  withoutReplacedChannelTasks,
 } from "@openbot/contracts/ipc";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
@@ -49,6 +50,10 @@ function channelConversationMessage(entry: ChannelMessage): AgentMessage {
 
 function foldedEntry(entry: ChannelMessage): boolean {
   return entry.message.author === "assistant" && entry.message.itemType === "commentary";
+}
+
+export function channelMessageHasRow(entry: ChannelMessage): boolean {
+  return channelMessageHasContent(entry) && !foldedEntry(entry);
 }
 
 function channelRoutineRow(row: AgentMessage, entry: ChannelMessage, tasks: readonly ChannelTask[]): AgentMessage {
@@ -191,7 +196,7 @@ export function channelWorkers(
   });
 }
 
-export function withRootHandoffs(page: ChannelPage, tasks: readonly ChannelTask[]): ChannelTask[] {
+function withRootHandoffs(page: ChannelPage, tasks: readonly ChannelTask[]): ChannelTask[] {
   const roots = new Map(page.tasks.map((task) => [task.id, task]));
   return tasks.map((task) => ({
     ...task,
@@ -202,7 +207,7 @@ export function withRootHandoffs(page: ChannelPage, tasks: readonly ChannelTask[
 export function stoppedChannelTasks(page: ChannelPage): ChannelTask[] {
   if (page.channel.archived) return [];
   const roots = new Map<string, ChannelTask>();
-  for (const task of page.tasks) {
+  for (const task of withoutReplacedChannelTasks(page.tasks)) {
     if (!((task.state === "paused" || task.state === "failed") && task.error)) continue;
     const known = roots.get(task.rootTaskId);
     if (!known || task.id === task.rootTaskId) roots.set(task.rootTaskId, task);
@@ -281,6 +286,16 @@ function channelOwnsRequest(
   if (threads)
     return threads.some((thread) => thread.agentId === request.agentId && thread.threadId === request.threadId);
   return page.tasks.some((task) => task.ownerAgentId === request.agentId && task.state === "running");
+}
+
+export function channelAskingAgents(
+  page: ChannelPage,
+  threads: readonly ChannelThread[] | undefined,
+  requests: readonly (readonly { agentId: string; threadId: string }[])[],
+): string[] {
+  return requests.flatMap((list) =>
+    list.flatMap((request) => (channelOwnsRequest(page, threads, request) ? [request.agentId] : [])),
+  );
 }
 
 export function channelApproval(

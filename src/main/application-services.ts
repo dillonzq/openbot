@@ -37,6 +37,7 @@ import {
   DEFAULT_MEET_MODEL_ID,
   decodeChannel,
   defaultPreferredLanguages,
+  defaultTinyAsrLanguages,
   defaultVoiceSettings,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
   type HostVoiceLanguageInput,
@@ -97,7 +98,7 @@ import { agentEventRequestThread } from "@openbot/team-client/agent-notification
 import { installRemoteSyncProfileSink } from "@openbot/team-client/sync-profile";
 import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot/telemetry";
 import { fileReportStorage } from "@openbot/telemetry/node";
-import { Effect, Fiber, ManagedRuntime, Schema } from "effect";
+import { Cause, Effect, Exit, Fiber, ManagedRuntime, Schema, Scope } from "effect";
 import {
   app,
   autoUpdater,
@@ -972,6 +973,7 @@ const TEARDOWN_ORDER = {
   openbotMcp: 107.75,
   automation: 108,
   agentAvatarRenderer: 108.5,
+  attachmentDeduplication: 108.8,
   storageUsage: 109,
   service: 110,
   managedSkills: 110.1,
@@ -3411,10 +3413,11 @@ export async function createApplicationServices({
   const remoteComputerUse = new RemoteComputerUse({
     listAddress: () => (cuaDriver.mcpServerForProviders() ? cuaDriver.tapAddress() : null),
     addressFor: (tapId) => cuaDriver.computerUseAddress(tapId),
-    turnStarted: (tapId, threadId) => cuaDriver.agentTurnStarted(tapId, threadId),
+    turnStarted: (tapId, threadId) => cuaDriver.agentTurnStarted(tapId, threadId, false),
     turnEnded: (tapId, threadId) => cuaDriver.agentTurnEnded(tapId, threadId),
     stopAgent: (tapId) => cuaDriver.stopAgentComputerUse(tapId),
     releaseAgent: (tapId) => cuaDriver.releaseComputerUseAgent(tapId),
+    refreshSession: (connectionId, label) => cuaDriver.refreshComputerUseSession(connectionId, label),
     encodeImage: encodeComputerUseImage,
   });
   const computerUseHighlightLabel = (agentId: string): { agent?: ComputerUseHighlightAgent } => {
@@ -3612,6 +3615,29 @@ export async function createApplicationServices({
   };
   const storageUsage = new StorageUsageService(new StorageUsageScanner(storageSources), storageSources);
   teardown.push(TEARDOWN_ORDER.storageUsage, "storage scans", () => Effect.runPromise(storageUsage.dispose()));
+  const duplicateConsolidationScope = Scope.makeUnsafe();
+  void Effect.runPromise(
+    Effect.sleep("5 seconds").pipe(
+      Effect.andThen(mailbox.consolidateDuplicateFiles()),
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          if (result.consolidatedFiles === 0) return;
+          storageUsage.invalidate();
+          logger.info("Consolidated duplicate stored attachments.", result);
+        }),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          if (Cause.hasInterruptsOnly(cause)) return;
+          logger.warn("Duplicate attachment consolidation stopped early.", toLogValue(Cause.squash(cause)));
+        }),
+      ),
+      Effect.forkIn(duplicateConsolidationScope),
+    ),
+  );
+  teardown.push(TEARDOWN_ORDER.attachmentDeduplication, "attachment deduplication", () =>
+    Effect.runPromise(Scope.close(duplicateConsolidationScope, Exit.void)),
+  );
   const libraryFoldersService = new LibraryFoldersService({
     store: libraryFolders,
     storage: storageUsage,
@@ -4664,6 +4690,7 @@ export async function createApplicationServices({
       Effect.exit,
     ),
   );
+  cuaDriver.setComputerUseSubagentCheck((agentId) => service.hasRunningSubagents(agentId));
   agentEventHandlers.push((event) => {
     if (event.type === "turn-started") {
       cuaDriver.agentTurnStarted(event.agentId, event.threadId);
@@ -4673,6 +4700,14 @@ export async function createApplicationServices({
       computerUseDisplayAwake.turnEnded();
       cuaDriver.agentTurnEnded(event.agentId, event.threadId);
     }
+    if (event.type === "runtime-snapshot") {
+      for (const agent of service.listAgents()) {
+        cuaDriver.setComputerUseSubagentActive(agent.id, service.hasRunningSubagents(agent.id));
+      }
+    }
+  });
+  service.on("contextCompaction", (report) => {
+    if (report.status === "completed") cuaDriver.resetComputerUseFoldState(report.agentId);
   });
   if (!setupState.completed || service.enabledMcpServers().length > 0)
     Effect.runFork(providerRuntimes.ensureToolRuntimes());
@@ -6407,7 +6442,8 @@ export async function createApplicationServices({
     remoteServers.on("changed", clientComputerClient.reconcile);
     remoteServers.on("clientComputerCommand", clientComputerClient.receive);
     const stopComputerUseReconcile = cuaDriver.onMcpServerChanged(() => {
-      if (!remoteComputerUse.available()) remoteComputerUse.endAll();
+      if (remoteComputerUse.available()) remoteComputerUse.endChromeSessions();
+      else remoteComputerUse.endAll();
       clientComputerClient.reconcile();
     });
     clientComputerClient.reconcile();
@@ -6506,6 +6542,7 @@ export async function createApplicationServices({
       Effect.runFork(localServers.accountChanged());
     });
     remoteServers?.setThisComputerMembersListener((serverId) => localServers.sendMembers(serverId));
+    remoteServers?.setThisComputerRegistrations(localServers);
     await Effect.runPromise(localServers.load());
   }
   if (remoteServers) await runCauseEffect(remoteServers.initialize());
@@ -6709,6 +6746,8 @@ export async function createApplicationServices({
     spawnHost: () => spawnVoiceHost("voice-transcription-host.js", "OpenBot voice transcription"),
     openStreamSocket: openScribeSocket,
     defaultLanguages: () => [voiceLocale()],
+    computerLanguages: () =>
+      defaultTinyAsrLanguages(voiceLocale(), [app.getLocale(), ...app.getPreferredSystemLanguages()]),
     autoInstall: {
       enabled: () => !runsAsServer && voiceServerPreferences.get().server?.routes.dictation !== true,
       suppressedPath: join(userDataPath, "tinyasr-auto-install-disabled"),
@@ -6851,8 +6890,13 @@ export async function createApplicationServices({
         isGlideActive: () => screenAsk?.glideRendererId !== undefined,
         isPasteKeyHeld: desktop.isPasteKeyHeld,
         getMainWindow: windows.getMainWindow,
-        createWindow: (bounds) => createWisperWindow(bounds, language.translate),
+        createWindow: (bounds) => {
+          const window = createWisperWindow(bounds, language.translate);
+          topmost?.keep(window);
+          return window;
+        },
         loadWindow: loadWisperRenderer,
+        raiseWindow: (window) => topmost?.raise(window),
         pasteText: (input) =>
           desktop.pasteIntoActiveApp({
             ...input,

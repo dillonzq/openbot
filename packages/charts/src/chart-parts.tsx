@@ -1,4 +1,5 @@
 import { Button } from "@openbot/ui/button";
+import { RollingNumber } from "@openbot/ui/rolling-number";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createContext, createMemo, For, Match, type ParentProps, Show, Switch, useContext } from "solid-js";
@@ -13,6 +14,7 @@ const TOOLTIP_OFFSET = 16;
 const TOOLTIP_GAP = 6;
 const FLIP_FROM = 0.6;
 const MASK_BLEED = 4;
+export const GRID_FADE = 0.04;
 const CATEGORY_LABEL_SPACING = 8;
 const X_LABEL_OFFSET = 10;
 const SKELETON_GRID = [0.5, 13.5, 26.5, 39.5];
@@ -37,7 +39,9 @@ export type TooltipState = Readonly<{
   notes?: readonly TooltipNote[];
 }>;
 
-type LegendKey = Readonly<{ key: string; label: string; color: string }>;
+type TooltipOpening = Readonly<{ visible: boolean; still: boolean }>;
+
+type LegendKey = Readonly<{ key: string; label: string; color: string; mark?: "tick" | "dash" }>;
 
 export type LegendKeys = Readonly<{
   items: readonly LegendKey[];
@@ -48,6 +52,11 @@ export type LegendKeys = Readonly<{
 export function seriesColor(series: ChartSeries, index: number): string {
   if (series.color) return series.color;
   return index < PALETTE_SIZE ? `var(--chart-${index + 1})` : "var(--chart-other)";
+}
+
+export function paletteIndex(palette: readonly string[] | undefined, label: string, index: number): number {
+  const original = palette?.indexOf(label.trim()) ?? -1;
+  return original < 0 ? index : original;
 }
 
 export function ariaFlag(value: boolean): "true" | "false" {
@@ -109,6 +118,16 @@ export function createRowTitle(props: Pick<ChartFrameProps, "data" | "x" | "form
   const { titleFormat } = useChartFormat();
   const fallback = createMemo(() => titleFormat(props.data.map((row) => xCell(row, props.x) ?? "")), { lazy: true });
   return (row) => (props.formatX ?? fallback())(xCell(row, props.x) ?? "");
+}
+
+export function createRowTick(props: Pick<ChartFrameProps, "data" | "x" | "formatX">): (row: ChartRow) => string {
+  const { formatXTick } = useChartFormat();
+  const title = createRowTitle(props);
+  return (row) => {
+    const value = xCell(row, props.x);
+    if (props.formatX || props.data.length === 1 || typeof value !== "string") return title(row);
+    return formatXTick(value);
+  };
 }
 
 export function ChartHeader(props: {
@@ -183,7 +202,13 @@ function ChartKeyLegend(props: { keys: LegendKeys }) {
               onFocus={() => props.keys.focus(entry().key)}
               onBlur={() => props.keys.focus(null)}
             >
-              <span class="openbot-chart-swatch" style={{ "--chart-swatch": entry().color }} />
+              <span
+                class={[
+                  "openbot-chart-swatch",
+                  { "is-tick": entry().mark === "tick", "is-dash": entry().mark === "dash" },
+                ]}
+                style={{ "--chart-swatch": entry().color }}
+              />
               {entry().label}
             </button>
           </li>
@@ -237,13 +262,20 @@ export function ChartSkeleton(props: { kind: ChartSkeletonKind }) {
 }
 
 export function ChartTooltip(props: { state: TooltipState }) {
+  const opening = createMemo((previous: TooltipOpening | undefined): TooltipOpening => {
+    const visible = props.state.visible;
+    return { visible, still: !visible || previous?.visible !== true };
+  });
+  const still = () => opening().still;
   return (
     <div
       class={["openbot-chart-tooltip", { "is-visible": props.state.visible }]}
       style={{ transform: tooltipTransform(props.state) }}
       aria-hidden="true"
     >
-      <div class="openbot-chart-tooltip-title">{props.state.title}</div>
+      <div class="openbot-chart-tooltip-title">
+        <RollingNumber value={props.state.title} still={still()} />
+      </div>
       <div class="openbot-chart-tooltip-rows">
         <For each={props.state.rows} keyed={false}>
           {(row) => (
@@ -252,7 +284,9 @@ export function ChartTooltip(props: { state: TooltipState }) {
                 {(color) => <span class="openbot-chart-swatch" style={{ background: color() }} />}
               </Show>
               <span class="openbot-chart-tooltip-label">{row().label}</span>
-              <span class="openbot-chart-tooltip-value">{row().value}</span>
+              <span class="openbot-chart-tooltip-value">
+                <RollingNumber value={row().value} still={still()} />
+              </span>
             </>
           )}
         </For>
@@ -327,6 +361,30 @@ export function ChartDataTable(props: ChartDataTableProps) {
         </table>
       </div>
     </ChartTableFallback>
+  );
+}
+
+export function GridLines(props: {
+  lines: readonly Readonly<{ x1: number; x2: number; y1: number; y2: number }>[];
+  id: string;
+  x: number;
+  width: number;
+  height: number;
+  fades: boolean;
+}) {
+  return (
+    <>
+      <defs>
+        <FadeMask id={props.id} x={props.x} width={props.width} height={props.height} fade={GRID_FADE} />
+      </defs>
+      <g mask={props.fades ? `url(#${props.id})` : undefined}>
+        <For each={props.lines} keyed={false}>
+          {(line) => (
+            <line class="openbot-chart-grid-line" x1={line().x1} x2={line().x2} y1={line().y1} y2={line().y2} />
+          )}
+        </For>
+      </g>
+    </>
   );
 }
 

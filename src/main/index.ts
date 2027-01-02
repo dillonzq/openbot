@@ -2558,17 +2558,25 @@ if (!hasSingleInstanceLock) {
       host.on("remoteControlStarted", announceRemoteControl);
       const showComputerUse = (sessions: readonly ComputerUseAgentSession[]) => {
         const names = new Map(service.listAgents().map((agent) => [agent.id, agent.name]));
+        const agentIds = new Set([
+          ...sessions.map(({ agentId }) => agentId),
+          ...built.remoteComputerUse.chromeAgents(),
+        ]);
         tray.setComputerUse(
-          sessions.flatMap(({ agentId }) => {
+          [...agentIds].flatMap((agentId) => {
             const name = names.get(agentId) ?? built.remoteComputerUse.label(agentId)?.name;
             return name === undefined ? [] : [{ agentId, name }];
           }),
         );
       };
       const unsubscribeComputerUse = built.cuaDriver.onComputerUseSessionsChanged(showComputerUse);
+      const unsubscribeKeptChrome = built.remoteComputerUse.onChanged(() =>
+        showComputerUse(built.cuaDriver.computerUseSessions()),
+      );
       teardown.push(0, "background tray", () => {
         unsubscribeScreenShortcut?.();
         unsubscribeComputerUse();
+        unsubscribeKeptChrome();
         unsubscribeBackgroundTray();
         host.off("remoteControlChanged", showRemoteControl);
         host.off("remoteControlStarted", announceRemoteControl);
@@ -2667,6 +2675,10 @@ if (!hasSingleInstanceLock) {
       screen.on("display-added", reconcileAgentDock);
       screen.on("display-removed", reconcileAgentDock);
       screen.on("display-metrics-changed", reconcileAgentDock);
+      const placeWisper = () => built.wisper?.displaysChanged();
+      screen.on("display-added", placeWisper);
+      screen.on("display-removed", placeWisper);
+      screen.on("display-metrics-changed", placeWisper);
       overlayWorkAreas?.onChange(reconcileDynamicIsland);
       overlayWorkAreas?.onChange(reconcileAgentDock);
       if (overlayWorkAreas) {

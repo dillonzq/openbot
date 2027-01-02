@@ -51,9 +51,10 @@ export function isDataTool(tool: string): boolean {
 
 export function dataToolErrorMessage(tool: string, error: unknown): string {
   const fields = Object.keys(DATA_TOOL_DEFINITIONS.find((definition) => definition.name === tool)?.shape ?? {});
-  return profileToolErrorMessage(
-    error,
-    () => `Remove the fields that ${tool} does not take. It takes: ${fields.join(", ")}.`,
+  return profileToolErrorMessage(error, () =>
+    fields.length === 0
+      ? `Remove the fields that ${tool} does not take. ${tool} takes no arguments.`
+      : `Remove the fields that ${tool} does not take. It takes: ${fields.join(", ")}.`,
   );
 }
 
@@ -69,14 +70,16 @@ export const handleDataTool = Effect.fn("DataTools.handle")(function* (
   switch (tool) {
     case "list_tables": {
       const listed = yield* tables.list().pipe(Effect.mapError((cause) => new ToolOperationFailed({ cause })));
-      return listed.ok ? tableListResult(listed.value) : openBotToolFailure(listed.message);
+      return listed.ok ? tableListResult(listed.value) : openBotToolFailure(redactSecrets(listed.message));
     }
     case "delete_table": {
       const input = yield* toolStep(() => tableNameSchema.parse(args));
       const removed = yield* tables
         .remove(agentId, input.name)
         .pipe(Effect.mapError((cause) => new ToolOperationFailed({ cause })));
-      return removed.ok ? openBotToolResult({ deleted: removed.value }) : openBotToolFailure(removed.message);
+      return removed.ok
+        ? openBotToolResult({ deleted: removed.value })
+        : openBotToolFailure(redactSecrets(removed.message));
     }
     default: {
       const statement = yield* toolStep(() => dataStatementSchema.parse(args));
@@ -86,7 +89,7 @@ export const handleDataTool = Effect.fn("DataTools.handle")(function* (
         const written = yield* tables
           .execute(agentId, statement.sql, parameters.value)
           .pipe(Effect.mapError((cause) => new ToolOperationFailed({ cause })));
-        return written.ok ? openBotToolResult(written.value) : openBotToolFailure(written.message);
+        return written.ok ? openBotToolResult(written.value) : openBotToolFailure(redactSecrets(written.message));
       }
       const rows = yield* tables
         .query(statement.sql, parameters.value, QUERY_RESULT_BYTES)
@@ -138,10 +141,22 @@ function readResult(result: AgentDatabaseQueryResult) {
     const masked = row.map((cell) => (typeof cell === "string" ? redactSecrets(cell) : cell));
     bytes += Buffer.byteLength(JSON.stringify(masked)) + (rows.length === 0 ? 0 : 1);
     if (bytes > QUERY_RESULT_BYTES) {
-      if (!rows.length)
+      if (!rows.length) {
+        let largestIndex = 0;
+        let largestBytes = 0;
+        for (let index = 0; index < masked.length; index += 1) {
+          const cellBytes = Buffer.byteLength(JSON.stringify(masked[index]));
+          if (cellBytes > largestBytes) {
+            largestBytes = cellBytes;
+            largestIndex = index;
+          }
+        }
+        const largestColumn = columns[largestIndex];
+        const detail = largestColumn ? ` (largest column: "${largestColumn}", ${largestBytes} bytes)` : "";
         return openBotToolFailure(
-          "The first row exceeds the page size. Select fewer columns or read long text in parts with substr().",
+          `The first row exceeds the page size${detail}. Select fewer columns or read long text in parts with substr().`,
         );
+      }
       break;
     }
     rows.push(masked);

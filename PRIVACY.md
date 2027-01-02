@@ -23,10 +23,21 @@ your account. The files stay on this computer for the other account.
 
 The optional browser client at `/app` connects to the computer that runs OpenBot. Conversation
 and attachment data travel through the existing encrypted host connection, not through the
-account Worker. The browser keeps chat pages, drafts, search results, and file previews in memory;
-it does not create a persistent offline chat cache. Files that the user downloads are saved by
-their browser. The host must stay online. An owner or admin can manage members and invitations from
-the browser; these requests go to the account Worker, as they do from the desktop app. A signed-in
+account Worker. The browser keeps chat pages, search results, and file previews in memory;
+it does not create a persistent offline chat cache. It keeps the text of messages that you typed but
+did not send in its `localStorage`, without encryption, so that a reload does not delete it. When
+you put a file in this text, for example with paste, the name of the file is part of the saved text.
+The browser does not keep other details or the content of that file, and it does not keep files that
+are only attached to the text. It removes the text when you send or clear it, sign out, change to another server, or lose access to the server, and when your session
+ends. The `localStorage` also keeps, without encryption, messages that wait to be sent or that failed,
+and the edit of a queued message together with the draft that the edit replaced. These include the
+names, sizes, and types of attached files, and can include a very small blurred preview of a picture,
+but not the files. The browser removes a waiting or failed message when it is sent or you delete it,
+and an edit when you save or cancel it. It keeps both when you change to another server. It removes
+both when you sign out or lose access to the server, and when your session ends. If the app is closed
+when one of these things occurs, it removes the data when you open the app again. Files that the user
+downloads are saved by their browser. The host must stay online. An owner or admin can manage
+members and invitations from the browser; these requests go to the account Worker, as they do from the desktop app. A signed-in
 user can also change the display name and avatar and disconnect account sessions from the browser;
 these requests and the avatar image go to the same account Worker as from the desktop app. Host
 settings, such as MCP servers and the server's hosted sites, travel through the encrypted host
@@ -1585,7 +1596,8 @@ locally. OpenBot does not send drafts to recipients.
 In Settings > Proactivity > Primary agent, you can select one agent per server. This is optional.
 The server shows the model before you save. There is no default daily token limit.
 You can set a spending limit for this agent. The server checks an estimate
-before each request. The final charge can be higher. A server owner can also set a shared
+before each check and suggestion. If a limit is set or the plan reserve is reached, a message of this
+agent about due work has only the date and title, and uses no model. The final charge can be higher. A server owner can also set a shared
 limit for a provider account. This limit applies to Proactivity reviews by all agents that
 use that account on the server. The server counts reported costs even when there is
 no spending limit. The owner can see the total cost. An older app can still show a
@@ -1650,7 +1662,8 @@ snooze them. The agent's model provider then receives the items. The primary age
 all your agents on that server. Another agent gets only its own items. The tool does not work in a
 shared chat or when Proactivity is off.
 
-For standard checks, an agent can write to you in a main chat that only you can see.
+For a saved plan, an agent can write to you in a main chat that only you can see. This includes the
+primary agent when its messages are on.
 The queue stores a reference to your reminders without the plan text or drafts. OpenBot
 checks access again before it sends the check-in request to the model.
 For plans from that chat, OpenBot sends the agent's model provider the redacted titles,
@@ -2015,7 +2028,9 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   They contain no command text, output, messages or agent, chat or turn IDs. OpenBot keeps two
   log files of about 1 MB each on the host. It does not send these measurement lines to analytics.
   The same file holds the redacted reason when a Codex live voice call cannot start, stops with an error
-  or cannot say an answer.
+  or cannot say an answer. It also holds why OpenBot could not renew or end the sign-in of an MCP app:
+  the address of the app or its sign-in service, the status and the OAuth error code, never a token or
+  the text of the service.
 - OpenBot keeps crash dumps of its own processes in the `Crashpad` folder of its user data
   (`%APPDATA%\OpenBot\Crashpad` on Windows). A dump holds part of the memory of the process that
   crashed, which can include conversation text, tokens or other secrets, and cannot be redacted.
@@ -2236,7 +2251,8 @@ tabs that it opened there, but not the tabs that you opened. This applies to a m
 a message in your chat, and only while the extension shares tabs. A routine, a message from another agent, a message from a chat app
 such as WhatsApp, and a channel message from the app do not reach your Chrome. The extension tells
 your server the address, title and active state of your open web tabs (at most 50, the tab that you
-look at first), through the same encrypted connection, when they change and every 30 seconds. A tab
+look at first), and how long its side panel is open, through the same encrypted connection, when they
+change and every 30 seconds. A tab
 that an agent opens is in a Chrome tab group named "OpenBot" while the agent works in it. Your own tabs do not join the group. When an agent acts on a site for the
 first time, the side panel asks you (Allow once, Always for this site, Deny); the sites that you allow
 always stay in the browser's extension storage until you remove them in the side panel's Settings. The extension
@@ -2372,14 +2388,16 @@ Network traffic can also occur when:
   TinyASR, Parakeet TDT, Parakeet Unified EN, Underdog Bark 3.0 Plus, Whisper turbo, Cohere
   Transcribe, Cohere Transcribe 2 Nano or Lomasub-open, from `huggingface.co`, checks its size and
   SHA-256, and keeps it in `runtimes` in the application data folder. For TinyASR, OpenBot downloads
-  English and the chosen app or preferred language packs automatically in the background unless the
+  English and the packs of the app language, the languages in the language list of the computer (up
+  to three in total) or the preferred languages automatically in the background unless the
   user cancels or removes TinyASR, chooses another model, or uses a voice server for dictation.
   When a member dictates in the Chrome extension or the web app through a server that uses TinyASR,
   the server gets up to three languages of the browser with the recording, and downloads the packs of
   these languages that it does not have.
   When a new version of OpenBot pins newer files of Parakeet TDT, OpenBot downloads them in the
-  background the next time it recognizes speech, and uses the files that it has until then. The
-  request carries no user data.
+  background the next time it recognizes speech, and uses the files that it has until then. OpenBot
+  does the same for the English pack of TinyASR, at the next start or the next time it recognizes
+  speech. The request carries no user data.
   Dictation audio from these models stays on the computer, and the chosen model and language are
   saved in `voice-preference.json` in the same folder;
 - the user selects ElevenLabs Scribe v2 Realtime in **Settings → Voice** and dictates or talks in

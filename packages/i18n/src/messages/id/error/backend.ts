@@ -436,6 +436,8 @@ export const messages = {
   "error.backend.mcpSignInRequired": "Server ini meminta Anda masuk. Pilih Masuk untuk melanjutkan di browser.",
   "error.backend.mcpSignInOnHost":
     "Server ini meminta Anda masuk. Masuk ke server ini melalui OpenBot di komputer host.",
+  "error.backend.mcpSignInRenewalError":
+    "OpenBot tidak dapat memperbarui sesi masuk ke server ini sekarang karena layanan masuknya mengembalikan kesalahan. Anda masih masuk. Coba lagi dalam beberapa menit.",
   "error.backend.mcpSignInRenewalUnreached":
     "OpenBot tidak dapat memperbarui sesi masuk ke server ini sekarang karena layanan masuknya tidak menjawab. Anda masih masuk. Coba lagi dalam beberapa menit.",
   "error.backend.mcpSignInNeedsHttps":
@@ -623,6 +625,8 @@ export const messages = {
   "error.backend.dashboardTabGone": "Tab tidak ada atau sudah dihapus.",
   "error.backend.dashboardTabAccess":
     "Tab ini berisi kartu dari agen yang tidak dapat Anda gunakan. Minta admin untuk mengubahnya.",
+  "error.backend.dashboardFilterLimit": "Dasbor hanya dapat memuat {limit} filter.",
+  "error.backend.dashboardFilterGone": "Filter tidak ada atau sudah dihapus.",
   "error.backend.dashboardPageLimit": "Dasbor hanya dapat memuat {limit} halaman.",
   "error.backend.dashboardPageGone": "Halaman tidak ada atau sudah dihapus.",
   "error.backend.dashboardPagePublishUnavailable": "Masuk ke OpenBot untuk memublikasikan halaman.",
@@ -630,6 +634,8 @@ export const messages = {
     "Judul atau teks halaman kosong atau terlalu panjang, atau sumber atau rutinitasnya tidak valid.",
   "error.backend.dashboardPageMasked":
     "OpenBot menyembunyikan rahasia saat menampilkan halaman. Sebagian teks {field} di baris {line}, karakter {column} akan disembunyikan. Kata sandi, PIN, atau kunci tersimpan mungkin merupakan bagian dari kata atau warna di sana. Mungkin juga ada kolom dengan nama rahasia seperti key. Ubah bagian itu, lalu tulis ulang halaman.",
+  "error.backend.dashboardPageMaskedLabel":
+    "OpenBot menyembunyikan rahasia saat menampilkan halaman. Kata setelah “{label}” dalam teks {field} di baris {line}, karakter {column} akan disembunyikan. OpenBot menyembunyikan kata berikutnya setelah setiap label yang berisi token, secret, cookie, password, credential, atau authorization dan titik dua. Jika kata itu rahasia sungguhan, hapus kata itu. Jika itu teks biasa, tulis tanpa titik dua atau gunakan label lain, juga di tempat lain yang serupa. Lalu tulis ulang halaman.",
   "error.backend.workflowFolderLimit": "Satu server dapat memiliki hingga {limit} folder alur kerja.",
   "error.backend.workflowFolderPlacementLimit": "Terlalu banyak alur kerja di dalam folder.",
   "error.backend.sectionNameDuplicate": "Nama bagian harus unik.",

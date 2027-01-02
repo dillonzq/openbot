@@ -51,6 +51,7 @@ import { type IdleLimit, isNoAnswerInTime, NoAnswerInTime, unansweredResponse, w
 import type { McpScopeRefusal } from "./mcp-oauth-provider";
 import { RequestEdges, refuseLargeRequest } from "./mcp-request-body";
 import {
+  asksForInitialize,
   asksForToolsList,
   boundedAnswerRewriter,
   CLAUDE_RESULT_FILES_HEADER,
@@ -63,6 +64,7 @@ import {
   pageReadRequest,
   tooLargeMcpResult,
   toolCallOverflowTarget,
+  withBoundedInitialize,
   withBoundedTools,
 } from "./mcp-result-pages";
 import { withResultAsText } from "./mcp-result-text";
@@ -89,7 +91,8 @@ const MAX_INITIALIZE_BYTES = 64 * 1024;
 const MAX_AGENT_NAME_LENGTH = 80;
 const ADDRESS_ID_LENGTH = 16;
 const RELEASED_ADDRESS_ID_LENGTH = 32;
-const PROXY_ADDRESS = /^\/mcp\/([0-9a-f]{16}|[0-9a-f]{32})(?:\/([0-9a-f]{16}|[0-9a-f]{32}))?(?:\?[^#]*)?$/u;
+const PROXY_ADDRESS =
+  /^\/mcp\/([0-9a-f]{16}|[0-9a-f]{32})(?:\/([0-9a-f]{16}|[0-9a-f]{32}))?(?:\/attempt-\d+)?(?:\?[^#]*)?$/u;
 
 const FORWARDED_REQUEST_HEADERS = [
   "accept",
@@ -204,7 +207,7 @@ export class McpOAuthProxy {
     if (releasedBearer !== null) registerSecretValue(releasedBearer);
     let attempt = this.#attempts.get(path) ?? 0;
     if (this.#failedStarts.delete(path)) this.#attempts.set(path, ++attempt);
-    const url = `http://127.0.0.1:${port}/mcp/${path}${attempt > 0 ? `?attempt=${attempt}` : ""}`;
+    const url = `http://127.0.0.1:${port}/mcp/${path}${attempt > 0 ? `/attempt-${attempt}` : ""}`;
     return { url, bearer, releasedBearer };
   });
 
@@ -518,6 +521,7 @@ export class McpOAuthProxy {
     }
     const refusedCallId =
       googleServer(target.url) && answersInBody(upstream.status) ? singleToolCallId(held.body) : null;
+    const initializes = method === "GET" || (method === "POST" && asksForInitialize(held.body));
     const listsTools = scope !== null && method === "POST" && asksForToolsList(held.body);
     const firstToolsPages = listsTools ? firstToolsListIds(held.body) : null;
     const callsTool = scope !== null && (method === "GET" || toolCallNames(held.body).length > 0);
@@ -534,14 +538,18 @@ export class McpOAuthProxy {
         )
       : null;
     const resultRewriter =
-      scope !== null && (listsTools || callsTool)
+      (scope !== null && (listsTools || callsTool)) || initializes
         ? boundedAnswerRewriter(
             upstream.headers.get("content-type"),
             (message) => {
+              const initialized = initializes ? withBoundedInitialize(message) : message;
               const listed = listsTools
-                ? withBoundedTools(message, firstToolsPages !== null && hasFirstToolsListId(message, firstToolsPages))
-                : message;
-              return callsTool ? this.#pages.boundMessage(listed, scope, true, claudeFiles) : listed;
+                ? withBoundedTools(
+                    initialized,
+                    firstToolsPages !== null && hasFirstToolsListId(initialized, firstToolsPages),
+                  )
+                : initialized;
+              return callsTool && scope !== null ? this.#pages.boundMessage(listed, scope, true, claudeFiles) : listed;
             },
             overflow,
             claudeFiles ? MAX_CLAUDE_RESULT_FILE_BYTES : MAX_PENDING_MCP_RESULT_BYTES,

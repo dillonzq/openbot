@@ -108,6 +108,16 @@ const SHOWN_TASK_REPORT_PREFIX = "task-report:";
 
 const OPEN_THREADS_IN_TURN_NOTE = 12;
 
+const MESSAGE_THREAD_PAGE = 100;
+
+export interface MessageThread {
+  taskId: string;
+  title: string;
+  state: OpenThreadNote["state"];
+  archived: boolean;
+  updatedAt: string;
+}
+
 const OPEN_THREAD_STATE: Record<AgentTaskOutcome, OpenThreadNote["state"]> = {
   completed: "done",
   failed: "failed",
@@ -717,6 +727,41 @@ export class AgentTasks implements TaskLanes {
       });
     }
     return threads;
+  }
+
+  messageThreads(agentId: string, query: string, offset: number, limit: number): MessageThread[] {
+    const wanted = query.toLowerCase();
+    const work = this.#mailbox.taskWork(agentId);
+    const threads: MessageThread[] = [];
+    let last: AgentThreadRecord | undefined;
+    while (threads.length < offset + limit) {
+      const page = this.#store.recent(agentId, null, MESSAGE_THREAD_PAGE, last);
+      for (const task of page) {
+        if (!this.#takesMessages(task)) continue;
+        const thread = this.#messageThread(task, work);
+        if (thread.title.toLowerCase().includes(wanted)) threads.push(thread);
+      }
+      if (page.length < MESSAGE_THREAD_PAGE) break;
+      last = page.at(-1);
+    }
+    return threads.slice(offset, offset + limit);
+  }
+
+  messageThread(agentId: string, taskId: string): MessageThread | null {
+    const task = this.#store.task(taskId);
+    return task?.agentId === agentId && this.#takesMessages(task)
+      ? this.#messageThread(task, this.#mailbox.taskWork(agentId))
+      : null;
+  }
+
+  #messageThread(task: AgentThreadRecord, work: ReturnType<MailboxStore["taskWork"]>): MessageThread {
+    return {
+      taskId: task.taskId,
+      title: redactText(task.title),
+      state: this.#openThreadState(task, this.#publicTask(task, work, []).hold),
+      archived: task.closedAt !== null,
+      updatedAt: task.updatedAt,
+    };
   }
 
   openedByUser(taskId: string): boolean {
@@ -2383,7 +2428,7 @@ function branchTitle(sourceTitle: string, titles: readonly string[]): string {
 }
 
 const ROUTINE_TASK_REPORT_NOTE =
-  "OpenBot wakes you with a task report to continue this routine. The user does not get the answer of the task from OpenBot, so give the result in your answer to the report.";
+  "OpenBot wakes you with a task report to continue this routine; the user does not see it, so include the result in your reply.";
 
 function startedTaskResult(
   task: AgentThreadRecord,
@@ -2395,9 +2440,9 @@ function startedTaskResult(
 ): OpenBotToolResponse {
   const start =
     hold === null
-      ? "The task runs in its own conversation beside this chat, and the user can follow it in its tab."
-      : `The task is queued and does not run yet: it ${TASK_HOLD_REASON[hold]}.${hold === "task-limit" ? ` This agent can run ${limit} at the same time.` : ""} OpenBot starts it by itself, in its own conversation beside this chat, so do not start it again. Tell the user that it waits and why.`;
-  const note = `${start} When its turn ends, ${inRoutineRun ? ROUTINE_TASK_REPORT_NOTE : "OpenBot shows its final answer to the user in your main chat and wakes you with a task report."} When you start more than one task in a turn, their answers come back to you only as task reports. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.`;
+      ? "Runs in its own thread (visible to the user in its tab)."
+      : `Queued (${TASK_HOLD_REASON[hold]}${hold === "task-limit" ? `; limit ${limit}` : ""}). Starts by itself—do not start it again; tell the user why it waits.`;
+  const note = `${start} When done, ${inRoutineRun ? ROUTINE_TASK_REPORT_NOTE : "OpenBot shows its final answer to the user and wakes you with a task report."} Multiple tasks return only as task reports. Start any other independent tasks now, finish quick work, tell the user in 1 sentence what runs, and end your turn—do not wait or poll it.`;
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,
@@ -2406,7 +2451,7 @@ function startedTaskResult(
     note:
       waiting.length === 0
         ? note
-        : `${note} ${waiting.join(", ")} still wait for the result of their request: OpenBot sends them your answer to the task report as your reply. Do not send them a status or a result now.`,
+        : `${note} ${waiting.join(", ")} wait for this result: OpenBot sends them your reply to the task report—do not message them status or results now.`,
   });
 }
 
@@ -2428,8 +2473,8 @@ function messagedTaskResult(
     note: !expectsReply
       ? "Information sent. No reply is required."
       : inRoutineRun
-        ? `The task answers in its own conversation. When its turn ends, ${ROUTINE_TASK_REPORT_NOTE} Continue with other work or end your turn.`
-        : "The task answers in its own conversation, and OpenBot shows that answer to the user in your main chat and wakes you with a task report. Continue with other work or end your turn.",
+        ? `Answers in its own thread. When done, ${ROUTINE_TASK_REPORT_NOTE} Continue other work or end your turn.`
+        : "Answers in its own thread; OpenBot shows its answer to the user and wakes you with a task report. Continue other work or end your turn.",
   });
 }
 

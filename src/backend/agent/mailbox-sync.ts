@@ -105,6 +105,8 @@ export class MailboxSync {
     const status = context.continuesAnswered ? "completed" : context.delivery.status;
     if (shownAt === undefined && returnsToQueue(nextMessage, status))
       nextMessage.createdAt = context.delivery.createdAt;
+    if (nextMessage.createdAt !== message.createdAt) delete nextMessage.sentAt;
+    else if (nextMessage.sentAt !== undefined && shownAt !== undefined) nextMessage.sentAt = shownAt;
     nextMessage.delivery = {
       id: context.delivery.id,
       status,
@@ -192,6 +194,16 @@ export class MailboxSync {
         }),
       },
     };
+  }
+
+  showEndedDeliveries(messages: ConversationMessage[]): void {
+    for (const [index, message] of messages.entries()) {
+      if (!message.delivery || !OPEN_STATUSES.has(message.delivery.status)) continue;
+      const current = this.#mailbox.getDelivery(message.delivery.id)?.delivery;
+      if (!current || OPEN_STATUSES.has(current.status)) continue;
+      const { id, status, position } = current;
+      messages[index] = { ...message, delivery: { id, status, position } };
+    }
   }
 
   #emitThreadRequests(): void {
@@ -449,7 +461,9 @@ function keepPlacedTime(placed: ConversationMessage, mailboxMessage: Conversatio
   const returnedToQueue =
     (placed.steered === true && mailboxMessage.steered !== true) ||
     (mailboxMessage.turnId === undefined && returnsToQueue(placed, mailboxMessage.delivery?.status));
-  return movesBack && !returnedToQueue ? { ...mailboxMessage, createdAt: placed.createdAt } : mailboxMessage;
+  if (!movesBack || returnedToQueue) return mailboxMessage;
+  const sentAt = placed.sentAt === undefined ? {} : { sentAt: mailboxMessage.createdAt };
+  return { ...mailboxMessage, createdAt: placed.createdAt, ...sentAt };
 }
 
 function returnsToQueue(placed: ConversationMessage, status: string | undefined): boolean {

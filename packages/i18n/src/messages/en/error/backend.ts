@@ -419,6 +419,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpSignInNotWebPage": "The sign-in address is not a web page.",
   "error.backend.mcpSignInRequired": "This server asks you to sign in. Choose Sign in to continue in your browser.",
   "error.backend.mcpSignInOnHost": "This server asks for a sign-in. Sign in to it in OpenBot on the host computer.",
+  "error.backend.mcpSignInRenewalError":
+    "OpenBot could not renew the sign-in to this server now, because its sign-in service gave an error. You are still signed in. Try again in a few minutes.",
   "error.backend.mcpSignInRenewalUnreached":
     "OpenBot could not renew the sign-in to this server now, because its sign-in service did not answer. You are still signed in. Try again in a few minutes.",
   "error.backend.mcpSignInNeedsHttps":
@@ -615,6 +617,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.dashboardTabLimit": "The Dashboard can hold only {limit} tabs.",
   "error.backend.dashboardTabGone": "The tab does not exist or is already deleted.",
   "error.backend.dashboardTabAccess": "This tab has cards of agents that you cannot use. Ask an admin to change it.",
+  "error.backend.dashboardFilterLimit": "The Dashboard can hold only {limit} filters.",
+  "error.backend.dashboardFilterGone": "The filter does not exist or is already removed.",
   "error.backend.dashboardPageLimit": "The Dashboard can hold only {limit} pages.",
   "error.backend.dashboardPageGone": "The page does not exist or is already removed.",
   "error.backend.dashboardPagePublishUnavailable": "Sign in to OpenBot to publish a page.",
@@ -622,6 +626,8 @@ export const messages = defineMessages("error.backend", {
     "The page title or text is empty or too long, or its sources or routine are not valid.",
   "error.backend.dashboardPageMasked":
     "OpenBot hides secrets when it shows a page, and it would hide part of the {field} text at line {line}, character {column}. A saved password, PIN or key can be part of a word or a colour there, or a field there can have a secret name such as key. Change that part, then write the page again.",
+  "error.backend.dashboardPageMaskedLabel":
+    "OpenBot hides secrets when it shows a page, and it would hide the word after “{label}” in the {field} text at line {line}, character {column}. It hides the next word after each label with token, secret, cookie, password, credential or authorization and a colon. If that word is a real secret, leave it out. If it is ordinary text, write it without the colon or use another label, also in the other places like this. Then write the page again.",
   "error.backend.workflowFolderLimit": "A server can have up to {limit} workflow folders.",
   "error.backend.workflowFolderPlacementLimit": "Too many workflows are in folders.",
   "error.backend.sectionNameDuplicate": "Section names must be unique.",

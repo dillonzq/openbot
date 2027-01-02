@@ -433,6 +433,8 @@ export const messages = {
   "error.backend.mcpSignInRequired":
     "Ten serwer wymaga zalogowania. Wybierz „Zaloguj się”, aby kontynuować w przeglądarce.",
   "error.backend.mcpSignInOnHost": "Ten serwer wymaga zalogowania. Zaloguj się do niego w OpenBot na komputerze hosta.",
+  "error.backend.mcpSignInRenewalError":
+    "OpenBot nie mógł teraz odnowić logowania do tego serwera, ponieważ jego usługa logowania zwróciła błąd. Nadal jesteś zalogowany. Spróbuj ponownie za kilka minut.",
   "error.backend.mcpSignInRenewalUnreached":
     "OpenBot nie mógł teraz odnowić logowania do tego serwera, ponieważ jego usługa logowania nie odpowiedziała. Nadal jesteś zalogowany. Spróbuj ponownie za kilka minut.",
   "error.backend.mcpSignInNeedsHttps":
@@ -599,6 +601,8 @@ export const messages = {
   "error.backend.dashboardTabGone": "Zakładka nie istnieje lub została już usunięta.",
   "error.backend.dashboardTabAccess":
     "Ta zakładka ma karty agentów, których nie możesz używać. Poproś administratora o jej zmianę.",
+  "error.backend.dashboardFilterLimit": "Pulpit może mieć najwyżej {limit} filtrów.",
+  "error.backend.dashboardFilterGone": "Filtr nie istnieje lub został już usunięty.",
   "error.backend.dashboardPageLimit": "Pulpit może mieć tylko {limit} stron.",
   "error.backend.dashboardPageGone": "Strona nie istnieje lub została już usunięta.",
   "error.backend.dashboardPagePublishUnavailable": "Zaloguj się do OpenBot, aby opublikować stronę.",
@@ -606,6 +610,8 @@ export const messages = {
     "Tytuł lub tekst strony jest pusty albo za długi, albo jej źródła lub rutyna są nieprawidłowe.",
   "error.backend.dashboardPageMasked":
     "OpenBot ukrywa sekrety, gdy pokazuje stronę, i ukryłby część tekstu {field} w wierszu {line}, znak {column}. W tym miejscu zapisane hasło, PIN lub klucz może być częścią słowa lub koloru albo pole może mieć tajną nazwę, na przykład key. Zmień ten fragment, a potem zapisz stronę ponownie.",
+  "error.backend.dashboardPageMaskedLabel":
+    "OpenBot ukrywa sekrety, gdy pokazuje stronę, i ukryłby słowo po „{label}” w tekście {field} w wierszu {line}, znak {column}. Ukrywa następne słowo po każdej etykiecie, która zawiera token, secret, cookie, password, credential lub authorization i dwukropek. Jeśli to słowo jest prawdziwym sekretem, usuń je. Jeśli to zwykły tekst, napisz go bez dwukropka lub użyj innej etykiety, także w innych podobnych miejscach. Potem zapisz stronę ponownie.",
   "error.backend.workflowFolderLimit": "Serwer może mieć maksymalnie {limit} folderów przepływów pracy.",
   "error.backend.workflowFolderPlacementLimit": "W folderach jest za dużo przepływów pracy.",
   "error.backend.sectionNameDuplicate": "Nazwy sekcji muszą być unikalne.",

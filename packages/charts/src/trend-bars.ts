@@ -3,10 +3,11 @@ import { lerp } from "./chart-motion";
 import type { ShownSeries } from "./chart-series";
 import type { ChartRow } from "./chart-types";
 
-const BAR_RADIUS = 8;
+const BAR_RADIUS = 6;
 const GROUP_GAP = 4;
-const GROUPED_BAR_MAX = 28;
-export const SINGLE_BAR_MAX = 40;
+const STANDING_BAR_MAX = 72;
+const LYING_BAR_MAX = 36;
+const GROUPED_BAR_MAX = 36;
 
 type Span = Readonly<{ from: number; to: number }>;
 
@@ -35,12 +36,17 @@ export type BarGeometry = Readonly<{
 
 export type BarShape = Readonly<{ bars: readonly BarGeometry[] }>;
 
+export function barMax(horizontal: boolean) {
+  return horizontal ? LYING_BAR_MAX : STANDING_BAR_MAX;
+}
+
 export function barGroup(
   bandwidth: number,
   count: number,
+  horizontal = false,
 ): Readonly<{ thickness: number; gap: number; width: number }> {
   if (count <= 1) {
-    const thickness = Math.min(bandwidth, SINGLE_BAR_MAX);
+    const thickness = Math.min(bandwidth, barMax(horizontal));
     return { thickness, gap: 0, width: thickness };
   }
   const equalShare = bandwidth / (count * 2 - 1);
@@ -105,20 +111,35 @@ export function stackSegments(rows: readonly ChartRow[], series: readonly ShownS
 }
 
 export function mixBars(from: BarShape, to: BarShape, progress: number): BarShape {
-  return {
-    bars: to.bars.map((target) => {
-      const source = from.bars.find((bar) => bar.id === target.id);
-      const start = source ?? { ...target, to: target.from };
-      return {
-        ...target,
-        crossStart: lerp(start.crossStart, target.crossStart, progress),
-        thickness: lerp(start.thickness, target.thickness, progress),
-        from: lerp(start.from, target.from, progress),
-        to: lerp(start.to, target.to, progress),
-        growth: lerp(start.growth, target.growth, progress),
-      };
-    }),
-  };
+  const fromById = new Map(from.bars.map((bar) => [bar.id, bar]));
+  const toIds = new Set(to.bars.map((bar) => bar.id));
+  const active = to.bars.map((target) => {
+    const source = fromById.get(target.id);
+    const start = source ?? { ...target, to: target.from, growth: 0 };
+    return {
+      ...target,
+      crossStart: lerp(start.crossStart, target.crossStart, progress),
+      thickness: lerp(start.thickness, target.thickness, progress),
+      from: lerp(start.from, target.from, progress),
+      to: lerp(start.to, target.to, progress),
+      growth: lerp(start.growth, target.growth, progress),
+    };
+  });
+  if (progress >= 1) return { bars: active };
+  const exiting = from.bars.flatMap((source, index) => {
+    if (toIds.has(source.id)) return [];
+    const nextTo = lerp(source.to, source.from, progress);
+    if (Math.abs(nextTo - source.from) < 0.5) return [];
+    return [
+      {
+        ...source,
+        band: -2 - index,
+        to: nextTo,
+        growth: lerp(source.growth, 0, progress),
+      },
+    ];
+  });
+  return { bars: [...exiting, ...active] };
 }
 
 export function stackSpans(bars: readonly BarGeometry[]): Span[] {

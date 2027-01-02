@@ -32,9 +32,10 @@ export type ChartFrameProps = Readonly<{
   valueAxis?: boolean | undefined;
   formatValue?: ChartValueFormat | undefined;
   formatX?: ChartXFormat | undefined;
+  focusRow?: number | undefined;
 }>;
 
-export type ChartEndMarker = "dot" | "value";
+export type ChartEndMarker = "dot" | "value" | "live";
 
 export type RowWindow = Readonly<{ start: number; end: number }>;
 
@@ -48,7 +49,7 @@ export type ChartReferenceArea =
 
 export type ChartMarker = Readonly<{ x: ChartX; label: string; detail?: string | undefined }>;
 
-export type ChartForecast = Readonly<{ from: ChartX; label?: string }>;
+export type ChartForecast = Readonly<{ from: ChartX; label?: string; all?: true }>;
 
 export type ChartTrendLine = boolean | readonly string[];
 

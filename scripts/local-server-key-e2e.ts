@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import { followHostKeyHandovers } from "@openbot/team-client/host-key-handover";
-import { rotateHostKey } from "@openbot/team-client/team-admin-requests";
+import { rotateHostKey, updateHostIdentity } from "@openbot/team-client/team-admin-requests";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -207,6 +207,11 @@ async function check() {
   });
   const registryPath = join(root, LOCAL_SERVERS_FILE);
   const registrations: string[] = [];
+  const registeredNames: string[] = [];
+  let failedRegistrations = 0;
+  let removedFromAccount = false;
+  let refusedAutomatic = 0;
+  let heldRegistration: Promise<void> | null = null;
   const handovers: HostKeyHandover[] = [];
   let mode: "accept" | "refuse" | "lose-reply" = "accept";
   let accountId: string | null = "owner";
@@ -220,7 +225,7 @@ async function check() {
     cipher,
     remoteServers: {
       setThisComputerServers: (ids) => manager.setThisComputerServers(ids),
-      setRegisteredThisComputerServers: (ids) => manager.setRegisteredThisComputerServers(ids),
+      setRegisteredThisComputerServers: (ids, removedIds) => manager.setRegisteredThisComputerServers(ids, removedIds),
       detachLocalServer: manager.detachLocalServer,
       attachLocalServer: (input) => {
         attachments.push(input);
@@ -238,11 +243,26 @@ async function check() {
     account: {
       accountId: () => accountId,
       accountPending: () => false,
-      register: ({ devicePublicKey }) =>
-        Effect.sync(() => {
-          registrations.push(devicePublicKey);
+      register: ({ devicePublicKey, name, automatic }) =>
+        Effect.suspend(() => {
+          if (failedRegistrations > 0) {
+            failedRegistrations--;
+            return Effect.fail(new RemoteWorkflowError({ cause: new Error("The account service is not available.") }));
+          }
+          if (removedFromAccount && automatic) {
+            refusedAutomatic++;
+            const cause = Object.assign(new Error("The owner removed this host."), { code: "host_removed" });
+            return Effect.fail(new RemoteWorkflowError({ cause }));
+          }
+          const held = heldRegistration;
+          return Effect.promise(async () => {
+            await held;
+            removedFromAccount = false;
+            registrations.push(devicePublicKey);
+            registeredNames.push(name);
+          });
         }),
-      registerRetryAfterMs: () => null,
+      registerRetryAfterMs: () => 0,
       credential: () => "test-machine-token",
       listMembers: () => Effect.succeed([]),
       remove: unused,
@@ -289,8 +309,48 @@ async function check() {
           runCauseEffect(manager.request(server.id, path, decode, { method, body })),
         ),
       );
+    const rename = (serverName: string) =>
+      runCauseEffect(
+        updateHostIdentity(
+          (method, path, decode, body) => runCauseEffect(manager.request(server.id, path, decode, { method, body })),
+          { serverName },
+        ),
+      );
+    async function registeredAs(name: string, publicKey: string) {
+      const deadline = Date.now() + 15000;
+      while (registeredNames.at(-1) !== name || registrations.at(-1) !== publicKey) {
+        assert.ok(Date.now() < deadline, `The account has the name "${registeredNames.at(-1)}", not "${name}".`);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      assert.equal(locals.list().servers[0]?.name, name);
+    }
     await published();
     const original = await pin();
+    await rename("New name");
+    assert.deepEqual(registeredNames, ["Local key check", "New name"]);
+    await rename("New name");
+    assert.equal(registeredNames.length, 2);
+    failedRegistrations = 1;
+    await rename("Name after a failure");
+    assert.equal(failedRegistrations, 0);
+    await registeredAs("Name after a failure", original);
+    const slowAccount = Promise.withResolvers<void>();
+    heldRegistration = slowAccount.promise;
+    const renamedAt = Date.now();
+    await rename("Name during a slow answer");
+    assert.ok(Date.now() - renamedAt < 10000, "The rename waited too long for the account.");
+    assert.equal(registeredNames.length, 3);
+    heldRegistration = null;
+    slowAccount.resolve();
+    await registeredAs("Name during a slow answer", original);
+    accountId = null;
+    await runCauseEffect(locals.accountChanged());
+    await rename("Signed out name");
+    assert.equal(registeredNames.length, 4);
+    accountId = "owner";
+    await runCauseEffect(locals.accountChanged());
+    await published();
+    await registeredAs("Signed out name", original);
     assert.equal(registrations[0], original);
     writeFileSync(join(root, "fault"), "wrong-signature");
     await assert.rejects(rotate());
@@ -373,6 +433,7 @@ async function check() {
     await assert.rejects(rotate());
     const accepted = handovers.at(-1)?.publicKey;
     assert.ok(accepted && accepted !== previous);
+    await rename("Name during a key change");
     mode = "accept";
     const deadline = Date.now() + 15000;
     while ((await pin()) !== accepted) {
@@ -381,7 +442,54 @@ async function check() {
     }
     assert.equal(handovers.length, count + 1);
     assert.equal(starts, runningStarts);
+    await registeredAs("Name during a key change", accepted);
     await runCauseEffect(manager.refreshIdentity(server.id));
+    const shown = () => {
+      const summary = manager.list().find(({ id }) => id === server.id);
+      assert.ok(summary);
+      return { removed: summary.removedFromAccount === true, state: summary.state };
+    };
+    const staysRemoved = async (refusals: number) => {
+      const deadline = Date.now() + 30000;
+      while (refusedAutomatic < refusals || existsSync(join(root, "published")) || !shown().removed) {
+        assert.ok(Date.now() < deadline, "The removed server still shows as published.");
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      assert.equal(locals.list().servers[0]?.published, false);
+      assert.deepEqual(shown(), { removed: true, state: "online" });
+    };
+    const beforeStaleList = registrations.length;
+    locals.accountListed(new Set());
+    while (registrations.length === beforeStaleList) await new Promise((resolve) => setTimeout(resolve, 30));
+    await published();
+    assert.equal(shown().removed, false);
+    failedRegistrations = 1;
+    removedFromAccount = true;
+    locals.accountListed(new Set());
+    await staysRemoved(1);
+    assert.equal(failedRegistrations, 0);
+    await runCauseEffect(locals.restart(server.id));
+    await staysRemoved(2);
+    accountId = null;
+    await runCauseEffect(locals.accountChanged());
+    assert.equal(shown().removed, false);
+    await assert.rejects(runCauseEffect(locals.publish(server.id)));
+    accountId = "owner";
+    await runCauseEffect(locals.accountChanged());
+    await staysRemoved(3);
+    failedRegistrations = 1;
+    await assert.rejects(runCauseEffect(locals.publish(server.id)), /not available/u);
+    await staysRemoved(3);
+    await runCauseEffect(locals.publish(server.id));
+    await published();
+    assert.deepEqual(shown(), { removed: false, state: "online" });
+    removedFromAccount = true;
+    locals.accountListed(new Set());
+    await staysRemoved(4);
+    removedFromAccount = false;
+    locals.accountListed(new Set([server.id]));
+    await published();
+    assert.deepEqual(shown(), { removed: false, state: "online" });
     const report = {
       passed: true,
       checks: [
@@ -396,6 +504,9 @@ async function check() {
         "account switch during recovery",
         "verified handovers",
         "sign out and back in",
+        "rename reaches the account before the answer",
+        "a server that the owner removed stays removed until the user publishes it again",
+        "rename after an account failure, during a slow answer, while signed out and during a key change",
       ],
       registrations: registrations.length,
     };

@@ -31,6 +31,7 @@ export function DashboardChart(props: {
   fit: ChatChartFit;
   showTable: boolean;
   inCard?: boolean;
+  takeArrival?: (() => boolean) | undefined;
 }) {
   const { t } = useText();
   const view = useChatChartView();
@@ -45,10 +46,6 @@ export function DashboardChart(props: {
     });
     return stop;
   });
-  const chart = () => {
-    const spec = props.spec;
-    return spec && view ? { spec, view } : null;
-  };
   const scrolls = () => props.inCard && (props.spec?.type === "heatmap" || props.spec?.type === "gantt");
   const table = () => props.showTable && props.spec;
   const chartFit = createMemo(() => ({
@@ -63,22 +60,38 @@ export function DashboardChart(props: {
         when={seen()}
         fallback={<div ref={placeholder} style={{ height: `${props.fit.height}px` }} aria-busy="true" />}
       >
-        <Show
-          when={chart()}
-          fallback={<p class="dashboard-card-unavailable">{t("dashboard.card.chartUnavailable")}</p>}
-        >
-          {(ready) => {
-            const draw = () => (
-              <Dynamic component={ready().view} spec={ready().spec} title={props.title} fit={chartFit()} />
-            );
-            return (
-              <Show when={scrolls()} fallback={draw()}>
-                <section class="dashboard-card-scroll" tabindex="0" aria-label={props.title}>
-                  {draw()}
-                </section>
-              </Show>
-            );
-          }}
+        <Show when={view} fallback={<p class="dashboard-card-unavailable">{t("dashboard.card.chartUnavailable")}</p>}>
+          {(ChartComponent) => (
+            <Show
+              when={props.spec}
+              fallback={<p class="dashboard-card-unavailable">{t("dashboard.card.chartUnavailable")}</p>}
+            >
+              {(spec) => (
+                <Show
+                  when={scrolls()}
+                  fallback={
+                    <Dynamic
+                      component={ChartComponent()}
+                      spec={spec()}
+                      title={props.title}
+                      fit={chartFit()}
+                      takeArrival={props.takeArrival}
+                    />
+                  }
+                >
+                  <section class="dashboard-card-scroll" tabindex="0" aria-label={props.title}>
+                    <Dynamic
+                      component={ChartComponent()}
+                      spec={spec()}
+                      title={props.title}
+                      fit={chartFit()}
+                      takeArrival={props.takeArrival}
+                    />
+                  </section>
+                </Show>
+              )}
+            </Show>
+          )}
         </Show>
       </Show>
       <Show when={table()}>{(spec) => <ChartSpecTable spec={spec()} surface="dashboard" />}</Show>

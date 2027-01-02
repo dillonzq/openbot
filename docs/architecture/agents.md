@@ -119,6 +119,13 @@ again. The timer wakes at least once a minute, so a restart is not necessary. A 
 than 2 minutes old follows the missed run setting of the routine, the same as at a start. Both checks also
 remove the false record of a paused routine, so it does not block a run after the routine is on again.
 
+A message keeps the time of the clock that was ahead. To stay at the end of the chat, each new message gets a
+`createdAt` just after the newest saved time (`keepNewMessagesAfterStored` in
+`src/backend/database/thread-message-order.ts`). When this moves the time by 1 minute or more, the message also gets
+its real time in `sentAt`. `createdAt` is for the order only; the apps, the pins, the file search and the history
+tools show `sentAt`. When the clock is before the year 2027, in which this rule was written, the clock is behind, and
+the message gets no `sentAt`. A message that was saved with a wrong time before this version keeps it.
+
 ## How a routine can finish without a message
 
 A scheduled, script or webhook run of an agent routine can end without news, in two ways. No person
@@ -422,7 +429,8 @@ it is missing (`restoreRunPermission`); when it cannot, the start fails and wake
 workspace-only agent's script runs in the same macOS sandbox as its
 provider (`confineSpawnTarget`), so the script has the agent's access, not the host's. When the last
 non-empty output line is the JSON object `{"wakeAgent": false}`, `RoutineScheduler` marks the run
-`succeeded` with no delivery, no model turn and no chat message. Any other output, an exit code other
+`succeeded` with no delivery, no model turn and no chat message. Such a run wakes no open wait, and the result of
+`await_event` says so when a routine that can wake the wait has a check script (#47571). Any other output, an exit code other
 than 0, a time-out, a missing file, or an agent that cannot be confined wakes the agent as before.
 Manual, Test, script and webhook runs never run the check script. When the script wakes the agent with
 non-empty output, OpenBot redacts secrets (`redactForAgent` / `redactSecrets`, keeping emails and large
@@ -711,7 +719,13 @@ get a private alert with no reminder text. The host also uses a private alert if
 provider or account has changed since it reviewed the plan.
 
 The host groups reminders by agent. If all the reminders in a group came from that agent's
-main chat, the host starts a turn there. The mailbox message has `reminder: true` and the
+main chat, the host starts a turn there. The primary agent does the same. The host cannot
+estimate the cost of this turn. If a daily budget applies to the primary agent, or its plan reserve is
+reached, the host posts the date and title and makes no model request. If this changes while the
+message waits in the queue, the turn does not start and the private alert comes. The saved reason can be from an
+earlier day, so the host never posts it as the message (#47448). Only a checked reply keeps its exact
+text. A plan in the same message then shows its date and title. If the agent waits for a usage limit,
+the host sends the private alert at once and queues no turn. The mailbox message has `reminder: true` and the
 `agent_welcome` item type. The chat, queue lists, search, history and Team API hide it.
 It does not count as a message from a person. The queue holds a reference to the member,
 chat, alert day and reminder versions. It holds no plan text or drafts. The host builds
@@ -2513,6 +2527,12 @@ not cover a changed file, a sent message or a passed test. After an earlier chec
 the earlier notes: at the end of the prompt, `gpt-6-luna` did not follow it. A native web search shows its query and
 the titles and addresses that it found. `scripts/finish-check-bench.ts` has these cases, and
 `scripts/codex-code-mode-mcp-e2e.ts` checks the outputs of a new and a resumed chat with the installed CLI.
+Codex reports a subagent as `subAgentActivity`, which only updates the card in the chat and is no tool step. The check
+then said that no subagent ran, asked for the finished review again and stopped the request (#47583). The check now
+gets the name and status of each subagent from the cards of the request, for all providers. It does not get their
+reports: with the cut reports, `gpt-6-luna` argued with their text and rejected a correct answer in 3 of 21 runs.
+The line above the list says that OpenBot recorded them and what each status means: a text that only said that they can
+be missing from the tool steps made the check ask for proof.
 After an instruction change, the check decides whether a promised action is due now or
 describes the new rule for future requests. It also checks a reply that gives a result and
 then says what the agent will do, unless the agent clearly names an immediate step. It can
@@ -2806,6 +2826,8 @@ teammate are not in the note and `message_task` refuses them. A turn in a thread
 chat only when it serves a `message_task` that expects a reply (`MailboxStore.turnServesTaskFollowUp`). A turn
 that the agent started itself follows the last request in the thread, so the answers to the user's own messages
 stay in the thread. A thread of the user counts as work of the main chat only while it serves such a message.
+A linked server of the same owner can send work to the same threads: see
+[Server links](openbot-mcp.md#connection-paths).
 
 An agent can start a side thread in a teammate: `openbot.send_message` with `newThreadTitle` and one
 recipient (#7559). `AgentTasks.startForTeammate` creates the thread in the recipient's task list, with the
@@ -2822,9 +2844,17 @@ thread and opens it again when it is archived. The sender's outgoing `exchange` 
 such a thread, its running and waiting requests end and do not move to the owner's main chat. The sender
 gets a note for each one, which says that it must not send the request again unless the user asks. A
 follow-up has the same limits as a new thread; when it is refused, it does not go to the main chat. A
-completed turn of the thread stays read, as delegated work in the main chat does. The waiting list above the composer shows one row for each thread
-with its title, progress and Stop (`src/renderer/src/awaiting-replies.ts`). A row opens its thread in the
-side panel, beside the sender's chat ([Side panel](side-panel.md)).
+completed turn of the thread stays read, as delegated work in the main chat does.
+
+On desktop and in the web client, the requests of one turn to other agents show in one card below the
+first request (`src/renderer/src/agent-task-cards.ts`, `AgentTaskCards`). It is the card that a channel uses
+(`TaskCard`). Each row shows the picture of the agent, the thread title or the request, and one line: the
+progress, the reply, or why the agent waits. A row opens the thread in the side panel, beside the sender's
+chat ([Side panel](side-panel.md)), or the chat of the agent. Requests to channels, and replies whose request
+is not loaded, show in a card of their own. While the work runs and the card is out of view, the bar at the
+top of the chat shows the same header. The bar also stays while a question of an agent has no answer, until
+the user writes the next message in that chat; running work shows before it. A card with one task has no
+header: the card and the bar show only the row. A thread shows the cards of its own requests.
 
 A question or a card leaves its turn after 10 minutes (`USER_ANSWER_LIMIT_MS`), or just before the
 provider stops the call, and stays open in the chat. A later answer reaches the agent as a new message.
@@ -2919,6 +2949,14 @@ refuses it from other threads and tasks. A request from a routine run waits unti
 is in the main chat before the new chat starts. It then follows the same rules as a teammate's request:
 it does not stop a turn in the main chat, and a queued message that runs first ends it (#36173). When
 the user stops the run, the request ends. A teammate's request replaces it.
+
+The agent does not see the size of its chat, so OpenBot tells it (#47422). When "Agent starts new chats"
+is on, the next turn in the agent's main chat carries one `<openbot_long_chat>` note when the chat
+reaches half of its compaction point (`LONG_CHAT_SHARE` in `context-compaction.ts`), and one after each
+completed compaction. The note asks the agent to save notes and call `openbot.start_new_chat` in the turn
+that completes the current job. The agent chooses the moment; OpenBot never starts the new chat itself.
+Side threads, channel tasks, chat apps, routine threads and slash commands get no note. The state is saved
+with the context size of the session, so a restart does not send the note again. A failed turn sends it again.
 
 An answer to a request that went to two or more teammates waits in the requester's queue while
 another teammate's copy of that request is queued, starting or running (`MailboxStore.nextQueued`).
@@ -3200,7 +3238,11 @@ end the turn (#20454). The message of a person who shares a computer with the se
 holds a report or an answer from an agent, because `user_computer` refuses a turn with such a message (#46227).
 It goes before the reports that wait directly in front of it, so it waits for one turn only.
 For the same reason, a message from an agent stays out of the turn of a person who shares a computer.
-A manual Steer on the queued message still takes it into that turn. The desktop
+A manual Steer on the queued message still takes it into that turn.
+A message from an agent also waits for its own turn while Codex writes its final answer (`writesFinalAnswer`,
+#47447). Codex drops an answer that a steer interrupts and writes a new one, so the chat kept a cut answer and a
+full one. Progress notes and tool steps still take the message at once. A message from a person still interrupts
+the answer. `scripts/codex-lost-steer-e2e.ts` checks this. The desktop
 shows "Not steered" and the reason for its own agents. A turn that reads an answer for a passed-on request counts as
 such a request: the queue lists that running delivery with `expectsReply: true` (`#listedDelivery`). The Team API does not send the mark in the main
 chat queue, so each client of a joined server finds the reason from the delivery that runs in the active turn
@@ -3374,6 +3416,12 @@ turn ends after `ACP_QUIET_RUN_SETTLE_MS` (20 s) with no reply step. This is bef
 any other turn. No wake is planned and the chat shows no waiting row, so a report that the CLI writes after the
 command is not shown. A later turn with an answer in the agent's own chat plans the wake for it. The held command
 does not hold the next run in that session: a turn with no command of its own ends at its reply.
+
+An accepted `channel_result` tells an agent with `quietAnswerMarker` to answer only `[[no-update]]`, as
+`routine_no_update` does, and each other agent to write no more text. Before, the CLI refused the empty
+answer, and the model wrote a filler such as "Done.", which stayed in the channel history as a work note
+(#47585). `ChannelService` does not show a marker of a turn that posted its result, also in a routine run that
+shows a marker from its instructions.
 
 An accepted `channel_result` is the complete result of a channel task. So the turn that posted it also ends while
 its command runs (`channelResultPosted`, #44434): 3 s after the `usage_update` of the next response, also when that
@@ -3775,7 +3823,10 @@ connected provider with no reading is in `notReported`. A turn that a member who
 channel turn, gets no money amounts and no account labels, and only the accounts that the agents in
 reach use (`agent-account-use.ts`, the rule of `member-account-usage-v1`). A turn that no person asked for,
 such as a routine or an agent message, gets the same limits when such a member can see an agent of the
-host: only the accounts of those agents and of the calling agent. The tool is off in external chats.
+host: only the accounts of those agents and of the calling agent. When this removes accounts, the answer of such a
+turn has `accountsNote`: it says why, and where the user sees each account. It gives no count, no names and no
+providers. A turn that such a member asked for, a channel turn, and a turn that the provider started itself get no
+note, but a turn that continues a routine gets it. The tool is off in external chats.
 When a person asked for the turn in their own chat with the agent, the reading also shows as a card
 (`usage-reading` item, `usage-reading-events.ts`): one card for each turn, and a second read in the turn
 updates it. A routine, an agent message and a channel turn post no card. The card has no money amounts and
@@ -3806,6 +3857,8 @@ runs. OpenBot finds the caller's model in the models of the caller's account, so
 second account serves is inherited too (#31175). A request that names the caller's own model, with
 no provider or with the caller's provider, also gets the caller's account. For every other named model, the account choice is the
 same as before: the provider's own sign-in, or an account of its pool.
+When the saved account of the caller is gone, the caller runs on the provider's own sign-in, and so does
+the new agent (#47375).
 A request can name the account with `providerAccountId`, an id from `list_models` of the named provider,
 or of the caller's provider when it names none (#15933). The first task then runs on that account.
 With only an account, the new agent gets the caller's model and effort. OpenBot refuses an account that

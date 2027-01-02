@@ -3,6 +3,7 @@ import type {
   AgentContextState,
   AgentEvent,
   AgentFailedModel,
+  AgentLimitWait,
   AgentModelChoice,
   AgentRuntimeChannelTurn,
   AgentRuntimeSilentTurn,
@@ -18,7 +19,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import type { AgentActiveQueues } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
-import { AGENT_WAITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-waits-events-v1";
+import { hostSendsAgentWaitsEvents } from "@openbot/contracts/team-protocol/agent-waits-events-v1";
 import { approvalIsCut, withWholeApproval } from "@openbot/team-client/runtime-attention";
 import {
   createWholeApprovalReads,
@@ -71,9 +72,7 @@ const Turns = createSimpleContext({
     });
     const waitsLiveSynced = createMemo(() => {
       const server = activeServer();
-      return (
-        server?.kind !== "remote" || server.compatibility?.capabilities.includes(AGENT_WAITS_EVENTS_CAPABILITY) === true
-      );
+      return server?.kind !== "remote" || hostSendsAgentWaitsEvents(server.compatibility?.capabilities);
     });
 
     const scopeServerId = untrack(activeServerId);
@@ -128,6 +127,7 @@ const Turns = createSimpleContext({
     const [contextStates, setContextStates] = createSignal<Record<string, AgentContextState>>({});
     const [threadContextStates, setThreadContextStates] = createSignal<Record<string, AgentContextState>>({});
     const [usageLimits, setUsageLimits] = createSignal<Record<string, number | null>>({});
+    const [limitWaits, setLimitWaits] = createSignal<AgentLimitWait[] | undefined>();
     const [silentTurns, setSilentTurns] = createSignal<Record<string, AgentRuntimeSilentTurn> | undefined>();
     const [subagentTurns, setSubagentTurns] = createSignal<Record<string, string>>({});
     const [channelTurns, setChannelTurns] = createSignal<Record<string, AgentRuntimeChannelTurn[]>>({});
@@ -798,6 +798,8 @@ const Turns = createSimpleContext({
       setThreadContextStates,
       usageLimits,
       setUsageLimits,
+      limitWaits,
+      setLimitWaits,
       silentTurns,
       setSilentTurns,
       subagentTurns,

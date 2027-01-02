@@ -54,7 +54,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database-rows";
-import { withTransaction } from "./sqlite-transaction";
+import { registerTransactionCallbacks, withTransaction } from "./sqlite-transaction";
 import { storedMessageId, storedMessageIds } from "./stored-message-ids";
 import { COLLAPSE_WHITESPACE_FUNCTION, LOWERCASE_FUNCTION } from "./text-functions";
 
@@ -144,9 +144,12 @@ export class ConversationQueries {
          ON CONFLICT(id) DO UPDATE SET backfilled = excluded.backfilled, after_rowid = excluded.after_rowid`,
       )
       .run(backfilled ? 1 : 0, afterRowid);
-    this.#messageSearchBackfilled = backfilled;
-    this.#backfillAfterRowid = afterRowid;
-    this.#searchStateLoaded = true;
+    const apply = () => {
+      this.#messageSearchBackfilled = backfilled;
+      this.#backfillAfterRowid = afterRowid;
+      this.#searchStateLoaded = true;
+    };
+    if (!registerTransactionCallbacks(this.#core.connection, { onCommit: apply })) apply();
   }
 
   isMessageSearchReady(): boolean {
@@ -1039,7 +1042,7 @@ export class ConversationQueries {
        ORDER BY attachment.created_at DESC, attachment.attachment_id DESC`,
     );
     const verifyMessage = this.#core.statement(
-      `SELECT 1 AS found FROM projection_thread_messages
+      `SELECT json_extract(message_json, '$.sentAt') AS sent_at FROM projection_thread_messages
        WHERE thread_id = ? AND message_id = ?
          AND COALESCE(json_extract(message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')`,
     );
@@ -1053,7 +1056,8 @@ export class ConversationQueries {
         if (!row) continue;
         const rowThreadId = requiredStringColumn(row, "thread_id");
         const rowMessageId = requiredStringColumn(row, "message_id");
-        if (!verifyMessage.get(rowThreadId, rowMessageId)) continue;
+        const message = databaseRow(verifyMessage.get(rowThreadId, rowMessageId));
+        if (!message) continue;
         matched += 1;
         if (matched <= offset) continue;
         if (matched > offset + limit) {
@@ -1065,7 +1069,7 @@ export class ConversationQueries {
         results.push({
           agentId: requiredStringColumn(row, "agent_id"),
           messageId: shortMessageId(rowMessageId),
-          createdAt: requiredStringColumn(row, "created_at"),
+          createdAt: optionalStringColumn(message, "sent_at") ?? requiredStringColumn(row, "created_at"),
           attachment,
         });
       }

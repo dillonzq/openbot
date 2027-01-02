@@ -173,6 +173,7 @@ import {
   answerFixAsk,
   answerProblemNames,
   modelAnswerAsk,
+  modelAnswerFixAsk,
   readAnswer,
   readableAnswerInputs,
   readGivenAnswer,
@@ -276,6 +277,7 @@ interface WorkflowTextRequest {
   provider: AgentProvider | null;
   model: string | null;
   effort: AgentReasoningEffort | null;
+  light?: boolean;
   prompt: string;
   images: readonly string[];
   outputSchema?: DynamicRecord;
@@ -932,10 +934,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   fillWorkflowTemplate(fieldText(node, "prompt"), values),
                   step.input,
                 );
+            const explicitModel = fieldText(node, "model") || null;
             const request: WorkflowTextRequest = {
               provider: isAgentProvider(node.fields.provider) ? node.fields.provider : null,
-              model: fieldText(node, "model") || null,
+              model: explicitModel,
               effort: isWorkflowReasoningEffort(node.fields.effort) ? node.fields.effort : null,
+              ...(condition && explicitModel === null ? { light: true } : {}),
               prompt: fields.length > 0 ? `${prompt}\n\n${modelAnswerAsk(fields)}` : prompt,
               images: images.success,
               ...(fields.length > 0 ? { outputSchema: workflowAnswerJsonSchema(fields) } : {}),
@@ -943,7 +947,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             const chosen = Effect.gen(function* () {
               if (!dependencies.chooseTextModel) return request;
               const choice = yield* dependencies.chooseTextModel(request);
-              runs.recordUsedSettings(step.id, { ...choice });
+              runs.recordUsedSettings(step.id, { ...choice }, now());
               return { ...request, ...choice };
             });
             const ready = yield* chosen.pipe(Effect.result);
@@ -960,7 +964,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 "output" in first
                   ? Result.succeed(first)
                   : yield* generated(
-                      `${request.prompt}\n\n--- your answer ---\n${result.success}\n\n${answerFixAsk(fields, first.problems)}`,
+                      `${request.prompt}\n\n--- your answer ---\n${result.success}\n\n${modelAnswerFixAsk(first.problems)}`,
                     ).pipe(
                       Effect.map((text) => readAnswer(fields, text)),
                       Effect.result,
@@ -1029,7 +1033,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             }
             const specs = workflowMediaSpecs(node.fields, kind, model);
             if (model && !empty && generateMedia)
-              runs.recordUsedSettings(step.id, usedMediaSettings(kind, model, specs));
+              runs.recordUsedSettings(step.id, usedMediaSettings(kind, model, specs), now());
             const recorded = runs.step(step.id) ?? step;
             const earlier =
               model?.provider === "openbot"
@@ -1350,11 +1354,16 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             let change = plan.change;
             if (plan.choose.labels || plan.choose.person) {
               const options = yield* api.options(change.repository);
+              const missingLabels = plan.choose.labels && options.labels.length === 0;
+              const missingPerson = plan.choose.person && options.people.length === 0;
+              if (missingLabels || missingPerson)
+                return yield* Effect.fail({ message: sourceText("error.workflow.githubChoseNothing") });
               const answer = yield* generationLock.withPermit(
                 dependencies.generateText({
                   provider: null,
                   model: null,
                   effort: null,
+                  light: true,
                   prompt: githubChoicePrompt(step.input, options, plan.choose),
                   images: [],
                 }),
@@ -1542,6 +1551,14 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                       }
                     : { status: "failed", error: sourceText("error.workflow.checkInvalid") },
                 );
+                return;
+              }
+              if (!fieldText(node, "rule").trim()) {
+                settle(step, {
+                  status: "done",
+                  output: step.input,
+                  branch: step.input.trim().length > 0 ? "yes" : "no",
+                });
                 return;
               }
               yield* startGeneration(step, node, run);

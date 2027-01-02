@@ -12,6 +12,7 @@ import type { ComposerAgent } from "@openbot/ui/data";
 import type { AgentPickerAgent } from "@openbot/ui/features/agents/AgentPicker";
 import {
   type DashboardCardTabsControl,
+  type DashboardFiltersControl,
   type DashboardModelPicker,
   DashboardView,
 } from "@openbot/ui/features/dashboard/DashboardView";
@@ -32,6 +33,7 @@ import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { serverHasDashboard, serverHasDashboardPages } from "./dashboard-access";
+import { takeDashboardChartArrival } from "./dashboard-chart-arrivals";
 import { createDashboardHtmlPageSource } from "./dashboard-html-page";
 import { dashboardModelPicker } from "./dashboard-model-picker";
 import { createDashboardPagesStore } from "./dashboard-pages-store";
@@ -122,6 +124,14 @@ export function DashboardScreen(props: {
     },
   };
   const cardTabs = () => (store.hasTabs() ? tabControl : undefined);
+  const filterControl: DashboardFiltersControl = {
+    get filters() {
+      return store.filters();
+    },
+    onSet: (filterId, value) => store.change({ type: "set-filter", filterId, value }),
+    onClear: (tabId) => store.change({ type: "clear-filters", tabId }),
+  };
+  const filters = () => (store.hasFilters() ? filterControl : undefined);
   let openSearch: (() => void) | undefined;
   const tabs = createDashboardTabs({
     serverId: () => props.serverId,
@@ -216,6 +226,8 @@ export function DashboardScreen(props: {
           modelPicker={(agentId) => (access(agentId) === "manage" ? props.modelPicker?.(agentId) : undefined)}
           tabs={tabs}
           cardTabs={cardTabs()}
+          filters={filters()}
+          takeChartArrival={(cardId) => takeDashboardChartArrival(props.serverId, cardId)}
           registerSearch={(open) => {
             openSearch = open;
           }}

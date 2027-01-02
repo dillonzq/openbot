@@ -78,6 +78,7 @@ import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
   ANTIGRAVITY_UPDATE_ENV,
+  antigravityHasUsageCommand,
   antigravityTakesStateFolders,
   claudeCommandEnvironment,
   cliPathEnvironment,
@@ -278,6 +279,7 @@ export interface ProviderHomeAccountSupport {
   };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
+  readonly pollsIdleUsage?: (cli: AgentCliInfo) => boolean;
   readonly modelHasOwnUsageWindow?: (model: string) => boolean;
   readonly readIdleUsage?: (
     cli: AgentCliInfo,
@@ -803,7 +805,7 @@ export interface BuiltInProviderDriver {
   signIn: ProviderSignIn;
   signInFiles?(): readonly string[];
   modelFiles?(environment: NodeJS.ProcessEnv): readonly string[];
-  storedSignIns?(environment: NodeJS.ProcessEnv): () => string;
+  storedSignIns?(environment: NodeJS.ProcessEnv): Effect.Effect<string>;
   rechecksFirstSignInFailure?: boolean;
   retriesUsageAfterRecovery?: boolean;
   retriesUsageAfterWake?: boolean;
@@ -1470,6 +1472,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       keyAccount: { variable: "GEMINI_API_KEY", checkKey: checkGeminiApiKey },
       supports: (cli) => antigravityTakesStateFolders(cli.version),
       usageLeavesSession: true,
+      pollsIdleUsage: (cli) => antigravityHasUsageCommand(cli.version),
       readIdleUsage: readAntigravityPlanUsage,
       readOwnEmail: () =>
         prepareOwnAntigravityAppData(process.env).pipe(
@@ -1964,7 +1967,7 @@ function customAgentClient(
   const children = new Set<AcpAgentClient>();
   return new CustomAcpAgentsClient(
     () => savedCustomAgents(context),
-    (config, executable, folder, history, launchPath) => {
+    (config, executable, folder, history, launchPath, stopUnanswered) => {
       for (const ended of children) if (!ended.running) children.delete(ended);
       const child: AcpAgentClient = customAgentChild(
         config,
@@ -1980,6 +1983,7 @@ function customAgentClient(
           ),
         history,
         launchPath,
+        stopUnanswered,
       );
       children.add(child);
       return child;
@@ -2001,6 +2005,7 @@ function customAgentChild(
   siblingsWork: () => boolean,
   history?: AcpHistoryPersistence,
   launchPath?: string | null,
+  stopUnanswered?: () => void,
 ): AcpAgentClient {
   const entries = new Map<string, string>();
   if (launchPath) entries.set("PATH", launchPath);
@@ -2035,6 +2040,7 @@ function customAgentChild(
     signInMessage: sourceText("error.provider.customAgentSignIn"),
     servesModel: () => savedCustomAgents(context).some((saved) => saved.id === config.id),
     siblingsWork,
+    stopUnanswered,
     steer: steerAcpSession,
     steers: acpSessionSteers,
     ...(profileGeneration

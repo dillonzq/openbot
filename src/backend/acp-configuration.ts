@@ -42,6 +42,10 @@ const CONFIG_CONFLICT_RETRIES = 2;
 
 const CONFIG_CONFLICT_RETRY_MS = 250;
 
+const EDIT_APPROVAL_BUSY_RETRIES = 10;
+
+const EDIT_APPROVAL_BUSY_RETRY_MS = 1_000;
+
 const MODEL_LOAD_WAIT_MS = 45_000;
 
 export interface AcpModel {
@@ -66,6 +70,13 @@ export interface AcpConfigurationState {
   unlistedOverrides?: Map<string, string>;
   transport?: AcpConnection | null;
 }
+export interface AcpEditApproval {
+  readonly configId: string;
+  readonly asks: string;
+  readonly unasked: string;
+  readonly busy: RegExp;
+  readonly notice: RegExp;
+}
 export interface AcpConfigurationOptions {
   connection(): ClientSideConnection;
   scope(): Scope.Scope;
@@ -85,6 +96,7 @@ export interface AcpConfigurationOptions {
   modelConfigId?: string | undefined;
   configSetUnsaved?: ((error: RequestError) => boolean) | undefined;
   configConflict?: ((error: unknown) => boolean) | undefined;
+  editApproval?: AcpEditApproval | undefined;
   keepProbeSession?: () => boolean;
   probeCloseDelayMs?: number | undefined;
   effortCategories?: readonly string[] | undefined;
@@ -108,6 +120,7 @@ export class AcpConfiguration {
   #modelSetsOverlapped = false;
   #modelSetTimedOut: ClientSideConnection | null = null;
   readonly #unconfirmedSets = new WeakMap<AcpConfigurationState, Set<string>>();
+  readonly #appliedModelEffort = new WeakMap<AcpConfigurationState, string>();
   readonly #modelConfigMissing = new WeakSet<ClientSideConnection>();
   #probe: { connection: ClientSideConnection; sessionId: string } | null = null;
   readonly #probeLock = Semaphore.makeUnsafe(1);
@@ -128,6 +141,10 @@ export class AcpConfiguration {
 
   sessionSettings(options: SessionConfigOption[]): AgentSessionSettingsSnapshot {
     return sessionSettingsSnapshot(options, this.#effortCategories);
+  }
+
+  resetThread(thread: AcpConfigurationState): void {
+    this.#appliedModelEffort.delete(thread);
   }
   readonly discoverModels = Effect.fn("AcpConfiguration.discoverModels")(function* (
     this: AcpConfiguration,
@@ -393,6 +410,7 @@ export class AcpConfiguration {
     effort: string | null,
     models: AcpModel[],
     requireModel = false,
+    force = false,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     thread.requestedEffort = effort;
     for (const [category, value] of [
@@ -405,13 +423,19 @@ export class AcpConfiguration {
         if (currentModel && currentModel.usesModelReasoningEffort !== null) {
           const effort = listedEffort(value, (level) => currentModel.supportedReasoningEfforts.includes(level));
           if (currentModel.usesModelReasoningEffort && effort) {
-            yield* this.#timed("session/set_model", () =>
-              this.#connection(thread).request("session/set_model", {
-                sessionId: thread.id,
-                modelId: thread.currentModelId,
-                _meta: { reasoningEffort: currentModel.reasoningEffortWireValues.get(effort) ?? effort },
-              }),
-            );
+            const wireValue = currentModel.reasoningEffortWireValues.get(effort) ?? effort;
+            const key = `${thread.currentModelId}\0${wireValue}`;
+            if (force || this.#appliedModelEffort.get(thread) !== key) {
+              this.#appliedModelEffort.delete(thread);
+              yield* this.#timed("session/set_model", () =>
+                this.#connection(thread).request("session/set_model", {
+                  sessionId: thread.id,
+                  modelId: thread.currentModelId,
+                  _meta: { reasoningEffort: wireValue },
+                }),
+              );
+              this.#appliedModelEffort.set(thread, key);
+            }
           }
           continue;
         }
@@ -441,6 +465,7 @@ export class AcpConfiguration {
       if (modelConfigId) {
         const configId = option?.id ?? modelConfigId;
         if ((option?.currentValue ?? thread.currentModelId) !== value) {
+          this.#appliedModelEffort.delete(thread);
           const connection = yield* providerSync(() => this.#connection(thread));
           const response = this.#modelConfigMissing.has(connection)
             ? null
@@ -458,6 +483,7 @@ export class AcpConfiguration {
             yield* this.#setModel(thread, value, models);
           }
         }
+        if (thread.currentModelId !== value) this.#appliedModelEffort.delete(thread);
         thread.currentModelId = value;
         continue;
       }
@@ -485,13 +511,19 @@ export class AcpConfiguration {
         return yield* this.#modelNotOffered(value, models);
       const selected = offered ?? (notListed ? value : undefined);
       if (!selected) continue;
+      const processWide = category === "model" && this.options.processWideModel === true;
       if (
+        !force &&
+        !processWide &&
         this.options.setsConfigOnlyOnChange &&
         (listed || confirmsUnlisted) &&
         option.currentValue === selected &&
         !this.#unconfirmedSets.get(thread)?.has(option.id)
       ) {
-        if (category === "model") thread.currentModelId = selected;
+        if (category === "model") {
+          if (thread.currentModelId !== selected) this.#appliedModelEffort.delete(thread);
+          thread.currentModelId = selected;
+        }
         continue;
       }
       for (const [configId, configValue] of listed ? [] : Object.entries(unlisted?.config ?? {})) {
@@ -505,13 +537,15 @@ export class AcpConfiguration {
         thread.configOptions = response.configOptions;
       }
       const connection = yield* providerSync(() => this.#connection(thread));
-      const processWide = category === "model" && this.options.processWideModel === true;
       if (processWide) {
         if (this.#processModel?.connection === connection && this.#processModel.value === selected) {
+          if (thread.currentModelId !== selected) this.#appliedModelEffort.delete(thread);
           thread.currentModelId = selected;
-          thread.configOptions = thread.configOptions.map((entry) =>
-            entry === option ? { ...option, currentValue: selected } : entry,
-          );
+          if (option.currentValue !== selected) {
+            thread.configOptions = thread.configOptions.map((entry) =>
+              entry === option ? { ...option, currentValue: selected } : entry,
+            );
+          }
           continue;
         }
         this.#processModel = null;
@@ -566,7 +600,10 @@ export class AcpConfiguration {
         listsValue(response.configOptions, option.id, selected) ||
         (confirmsUnlisted === true && selectsValue(response.configOptions, option.id, selected));
       if (notListed && !confirmed) return yield* this.#modelNotOffered(value, models);
-      if (category === "model") thread.currentModelId = selected;
+      if (category === "model") {
+        thread.currentModelId = selected;
+        this.#appliedModelEffort.delete(thread);
+      }
     }
     this.learnSessionEfforts(thread);
   });
@@ -593,6 +630,59 @@ export class AcpConfiguration {
     );
     thread.configOptions = response.configOptions;
     return this.sessionSettings(thread.configOptions);
+  });
+
+  #editApprovalOption(thread: AcpConfigurationState) {
+    const option = thread.configOptions.find((entry) => entry.id === this.options.editApproval?.configId);
+    return option?.type === "select" ? option : undefined;
+  }
+
+  editsUnasked(thread: AcpConfigurationState): boolean {
+    const { editApproval } = this.options;
+    return !!editApproval && this.#editApprovalOption(thread)?.currentValue === editApproval.unasked;
+  }
+
+  readonly setEditApproval = Effect.fn("AcpConfiguration.setEditApproval")(function* (
+    this: AcpConfiguration,
+    thread: AcpConfigurationState,
+    unasked: boolean,
+  ): Effect.fn.Return<void, ProviderClientOperationError> {
+    const { editApproval, provider } = this.options;
+    const option = this.#editApprovalOption(thread);
+    if (!editApproval || !option) return;
+    const value = unasked ? editApproval.unasked : editApproval.asks;
+    const unconfirmed = this.#unconfirmedSets.get(thread)?.has(option.id) === true;
+    if (!unconfirmed && this.editsUnasked(thread) === unasked) return;
+    if (!selectValues(option).some((entry) => entry.value === value)) return;
+    const set = this.#confirmingSet(
+      thread,
+      option.id,
+      this.#setConfigOption(thread, option.id, value, () =>
+        this.#connection(thread).setSessionConfigOption({ sessionId: thread.id, configId: option.id, value }),
+      ),
+    ).pipe(
+      Effect.tap((response) =>
+        Effect.sync(() => {
+          thread.configOptions = response.configOptions;
+        }),
+      ),
+      Effect.asVoid,
+    );
+    yield* unasked
+      ? set.pipe(
+          Effect.catch(() =>
+            Effect.sync(() =>
+              logger.warn("An agent did not turn off its edit approvals. It asks for each edit.", { provider }),
+            ),
+          ),
+        )
+      : set.pipe(
+          Effect.retry({
+            times: EDIT_APPROVAL_BUSY_RETRIES,
+            while: ({ cause }) => cause instanceof RequestError && editApproval.busy.test(cause.message),
+            schedule: Schedule.spaced(EDIT_APPROVAL_BUSY_RETRY_MS),
+          }),
+        );
   });
 
   #repeatWhileLoading<T>(
@@ -643,6 +733,7 @@ export class AcpConfiguration {
     models: readonly AcpModel[],
   ): Effect.Effect<void, ProviderClientOperationError> {
     this.#processModel = null;
+    this.#appliedModelEffort.delete(thread);
     return this.#timed("session/set_model", () =>
       this.#connection(thread).request("session/set_model", {
         sessionId: thread.id,
@@ -664,7 +755,6 @@ export class AcpConfiguration {
   }
 
   #confirmingSet<A, E>(thread: AcpConfigurationState, configId: string, set: Effect.Effect<A, E>): Effect.Effect<A, E> {
-    if (!this.options.setsConfigOnlyOnChange) return set;
     return set.pipe(
       Effect.onExit((exit) =>
         Effect.sync(() => {

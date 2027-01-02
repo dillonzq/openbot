@@ -283,6 +283,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import { type AvatarStyle, sharedAvatarStyle } from "@openbot/ui/bloub-avatar";
 import type { GlobalSearchRoutine } from "@openbot/ui/components/GlobalSearch";
+import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import type { AgentMessage, AgentProfile, ComposerThreadMessageMatch } from "@openbot/ui/data";
 import { accountUsageProviderRows } from "@openbot/ui/features/account/account-usage-view";
 import { computeAgentAvatarMoods } from "@openbot/ui/features/agents/agent-avatar-mood";
@@ -295,6 +296,7 @@ import { BillingDialog } from "@openbot/ui/features/billing/BillingDialog";
 import { createBillingStore } from "@openbot/ui/features/billing/billing-store";
 import { LicenseSection } from "@openbot/ui/features/billing/LicenseSection";
 import { createLicenseStore } from "@openbot/ui/features/billing/license-store";
+import { AppShortcutContext } from "@openbot/ui/features/conversation/app-shortcut";
 import { unloadedHistory } from "@openbot/ui/features/conversation/ChatScrollRail";
 import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
@@ -359,6 +361,7 @@ import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { createHostCreationDefault } from "../agents/host-creation-default";
 import { serverAttachmentLimit } from "../conversation/attachment-limit";
 import { backgroundWorkKey } from "../conversation/background-work-key";
+import { isChatVisualAppShortcut } from "../conversation/chat-visual-shortcuts";
 import { dashboardModelPicker } from "../dashboard/dashboard-model-picker";
 import { createFollowUps } from "../follow-ups/FollowUps";
 import { createAppStudioSwitch } from "../game-studio/app-studio-switch";
@@ -437,6 +440,7 @@ import { listAgentsWithAccounts, withHostAccountUsage, withHostProfileAccount } 
 import { showMcpStartFailureToast } from "../agents/mcp-start-failure-toast";
 import { showModelSwitchErrorToast } from "../agents/model-switch-error-toast";
 import { agentWithAdminSettings, createRemoteAgentAdmin, updateRemoteAgent } from "../agents/remote-agent-admin";
+import { sidebarLimits } from "../agents/sidebar-limits";
 import { PaymentDueBanner } from "../billing/PaymentDueBanner";
 import { createPaymentDue } from "../billing/payment-due";
 import type { ServerBrowserProfilesOptions } from "../browser/ServerBrowserProfilesPanel";
@@ -462,6 +466,7 @@ import { hostMessagingApi } from "../connectors/host-messaging-port";
 import { hostWhatsAppAgentPort, hostWhatsAppPort } from "../connectors/whatsapp-connector";
 import { Conversation, createConversationController } from "../conversation/Conversation";
 import { clearStoredQueueEdit } from "../conversation/composer-draft";
+import { readStoredComposerDrafts } from "../conversation/composer-draft-storage";
 import { ConversationControllerProvider } from "../conversation/conversation-controller-context";
 import { composerDraftKey } from "../conversation/conversation-keys";
 import type {
@@ -807,7 +812,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   function setTyping(agentId: string, typing: boolean): void {
     workspace.runtime.setTyping(typing ? agentId : null, typing);
   }
-  const controller = createConversationController({ onTypingChange: setTyping });
+  const savedDrafts = readStoredComposerDrafts(false);
+  const controller = createConversationController(
+    { onTypingChange: setTyping },
+    "text",
+    savedDrafts.accountId === props.accountId
+      ? savedDrafts
+      : { accountId: props.accountId, agents: {}, channels: {}, threads: {} },
+  );
   async function signOut() {
     const agentId = controller.editingAgentId();
     const deliveryId = controller.editingDeliveryId();
@@ -854,12 +866,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       const draftsOfOtherHosts = <Draft,>(drafts: Record<string, Draft>): Record<string, Draft> =>
         revoked
           ? {}
-          : Object.fromEntries(Object.entries(drafts).filter(([key]) => !leftHost || !key.startsWith(`${leftHost}:`)));
+          : !leftHost || leftHost === host
+            ? drafts
+            : Object.fromEntries(Object.entries(drafts).filter(([key]) => !key.startsWith(`${leftHost}:`)));
       controller.setComposerErrors({});
       controller.forgetKeptVoiceRecordings();
       controller.setConversationErrors({});
       errorBanners.forgetErrors();
-      controller.setChannelDrafts({});
+      controller.setChannelDrafts(draftsOfOtherHosts);
       controller.setThreadDrafts(draftsOfOtherHosts);
       controller.setTasksPageDrafts(() => ({}));
       if (revoked) controller.clearTypedPromptAnswers();
@@ -1056,6 +1070,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           keep: workspace.state.hostsListed ? workspace.state.hosts.map((host) => host.hostId) : null,
         }
       : null,
+  );
+  createEffect(
+    () =>
+      workspace.state.hostsListed && !workspace.state.hostsError
+        ? workspace.state.hosts.map((host) => `${host.hostId}:`)
+        : null,
+    (listed) => {
+      if (!listed) return;
+      const draftsOfListedHosts = <Draft,>(drafts: Record<string, Draft>): Record<string, Draft> => {
+        const kept = Object.entries(drafts).filter(([key]) => listed.some((prefix) => key.startsWith(prefix)));
+        return kept.length === Object.keys(drafts).length ? drafts : Object.fromEntries(kept);
+      };
+      untrack(() => controller.closeServerQueueEdits((serverId) => !listed.includes(`${serverId}:`)));
+      controller.setDrafts(draftsOfListedHosts);
+      controller.setChannelDrafts(draftsOfListedHosts);
+      controller.setThreadDrafts(draftsOfListedHosts);
+    },
   );
   const agentHost = createMemo((): FirstAgentHost | undefined => {
     const active = server();
@@ -3370,6 +3401,26 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const agentId = workspace.state.selectedId;
     return channelWorkFor(agentId ? workspace.state.channelTurns[agentId] : undefined, channels.state.channels);
   });
+  const hostUsageLimits = createMemo(() => {
+    const hostId = workspace.state.host?.hostId;
+    if (!hostId) return undefined;
+    const root = untrack(() =>
+      createRoot((dispose) => ({
+        dispose,
+        limits: createWebUsageLimits({ workspace, hostId, request: () => hostRequest(hostId) }),
+      })),
+    );
+    onCleanup(root.dispose);
+    return root.limits;
+  });
+  const waitingLimits = createMemo(() =>
+    sidebarLimits({
+      waits: hostUsageLimits()?.limitWaits() ?? [],
+      olderHost: { usageLimits: {}, agents: [] },
+      modelName: (provider, model) =>
+        findModelOption(models(), providerAdmin.status().providers, provider, model)?.name,
+    }),
+  );
   const sidebarActivity = createMemo(() => {
     const agentThreads = new Map(
       [...workspace.state.agents, ...workspace.state.studioProjects].map((agent) => [agent.id, agent.threadId]),
@@ -3412,7 +3463,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return previous ? keepEqualRecord(previous, next) : next;
   });
   const agentWaits = createMemo((previous?: ReturnType<typeof sidebarAgentWaits>) => {
-    const next = sidebarAgentWaits(sidebarActivity());
+    const next = sidebarAgentWaits({ ...sidebarActivity(), limits: waitingLimits() });
     return previous ? keepEqualRecord(previous, next) : next;
   });
   const agentTakeoverTabs = createMemo(() => agentTakeoverTabIds(workspace.state.agents, workspace.state.takeovers));
@@ -3719,6 +3770,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const activity = sidebarActivity();
     const next = computeSidebarAgentStates({
       ...activity,
+      limits: waitingLimits(),
       threadRoutineRuns:
         workspace.state.status === "online"
           ? threadRoutineRuns(agentThreads()?.tasks, activity.agentIds, activity.activeTurns)
@@ -3756,21 +3808,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       tasks,
       tabs,
       waits: threadWaits(),
-      canChat: canChatWithAgent,
       threads: (agentId) => threadsOf(workspace.profiles().find((agent) => agent.id === agentId)),
     });
-  });
-  const hostUsageLimits = createMemo(() => {
-    const hostId = workspace.state.host?.hostId;
-    if (!hostId) return undefined;
-    const root = untrack(() =>
-      createRoot((dispose) => ({
-        dispose,
-        limits: createWebUsageLimits({ workspace, hostId, request: () => hostRequest(hostId) }),
-      })),
-    );
-    onCleanup(root.dispose);
-    return root.limits;
   });
   const usageLimitsShown = () => workspace.state.capabilities.includes(AGENT_USAGE_LIMIT_CAPABILITY);
   const usageLimited = (choice: AgentModelChoice) => hostUsageLimits()?.usageLimited(choice) === true;
@@ -5114,6 +5153,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       layoutMutable={
                         workspace.state.status === "online" && workspace.state.capabilities.includes("sidebar-layout")
                       }
+                      canMoveAgent={(agentId) => !chatRefused(agentId)}
                       foldersSupported={
                         workspace.state.status === "online" &&
                         workspace.state.capabilities.includes("sidebar-folders-v1")
@@ -5637,6 +5677,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       hostName={target().name}
                       onBack={closeHostPage}
                       ownChatColor={account().chatColor ?? undefined}
+                      isOwnSender={isOwnAgentChatSender}
                       source={tasksSource}
                       failureText={(text) => agentErrorForServer(text, server())}
                       responseStyle={responseStyle()}
@@ -5991,6 +6032,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     void select(id);
                   }}
                   agentWaits={agentWaits()}
+                  queueOf={(agentId) => workspace.state.queues[agentId]}
                   teammateThreads={shownTeammateThreads()}
                   agentTakeoverTabIds={agentTakeoverTabs()}
                   takeoverTabIds={workspace.state.takeovers.map((request) => request.tabId)}
@@ -6123,5 +6165,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       </ChannelsControllerProvider>
     </ConversationControllerProvider>
   );
-  return <RemoteChatContentProvider value={remoteChatContent}>{workspaceView()}</RemoteChatContentProvider>;
+  return (
+    <RemoteChatContentProvider value={remoteChatContent}>
+      <AppShortcutContext value={isChatVisualAppShortcut}>{workspaceView()}</AppShortcutContext>
+    </RemoteChatContentProvider>
+  );
 }

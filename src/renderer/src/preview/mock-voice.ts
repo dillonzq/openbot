@@ -26,7 +26,12 @@ import {
   type VoiceSettings,
   type VoiceStreamTranscript,
 } from "@openbot/contracts/ipc";
-import { TINYASR_DEFAULT_PACK_ID, tinyAsrPacksForLanguages } from "@openbot/contracts/tinyasr-models";
+import {
+  TINYASR_DETECTOR_ID,
+  tinyAsrNeedsLid,
+  tinyAsrPackRemovable,
+  tinyAsrPacksForLanguages,
+} from "@openbot/contracts/tinyasr-models";
 import { sourceText } from "@openbot/i18n/source";
 import { clone, type Listener, type MockRuntime } from "./mock-support";
 
@@ -71,7 +76,8 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
       ...(settings.preferredLanguages ?? []),
       ...(settings.language !== AUTOMATIC_VOICE_LANGUAGE ? [settings.language] : []),
     ];
-    return tinyAsrPacksForLanguages(languages).map((pack) => pack.id);
+    const packIds = tinyAsrPacksForLanguages(languages).map((pack) => pack.id);
+    return tinyAsrNeedsLid(languages, settings.language) ? [...packIds, TINYASR_DETECTOR_ID] : packIds;
   };
   const tinyAsrPacks = new Set<string>(ready.has("tinyasr") ? requiredTinyAsrPackIds() : []);
   const syncTinyAsrPacks = () => {
@@ -233,7 +239,7 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
     },
     getTinyAsrPacks: async () => [...tinyAsrPacks],
     removeTinyAsrPack: async ({ packId }) => {
-      if (packId !== TINYASR_DEFAULT_PACK_ID) tinyAsrPacks.delete(packId);
+      if (tinyAsrPackRemovable(packId, [...tinyAsrPacks])) tinyAsrPacks.delete(packId);
       return [...tinyAsrPacks];
     },
     getSettings: async () => ({ ...clone(settings), saved }),

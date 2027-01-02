@@ -49,11 +49,14 @@ export function buildXAxis(
   format?: ChartXFormat,
   window?: RowWindow,
 ): CategoryAxis {
-  const labelFor = format ?? chartFormat.formatX;
+  const labelFor = format ?? chartFormat.formatXTick;
   const values = rows.map((row) => xCell(row, key));
   const tickCount = Math.max(2, Math.floor(width / X_TICK_SPACING));
   if (rows.length === 1) {
-    return { positions: [width / 2], ticks: [{ position: width / 2, label: labelFor(values[0] ?? "") }] };
+    return {
+      positions: [width / 2],
+      ticks: [{ position: width / 2, label: (format ?? chartFormat.formatX)(values[0] ?? "") }],
+    };
   }
   const first = Math.max(0, window?.start ?? 0);
   const last = Math.min(rows.length - 1, window?.end ?? rows.length - 1);
@@ -100,6 +103,7 @@ export function buildValueAxis(
   values: readonly number[],
   range: readonly [number, number],
   includeZero: boolean,
+  roundsEnds = true,
 ): ValueAxis {
   const tickCount = Math.min(6, Math.max(2, Math.floor(Math.abs(range[0] - range[1]) / Y_TICK_SPACING)));
   const [low = 0, high = 1] = extent(values);
@@ -107,8 +111,8 @@ export function buildValueAxis(
   const domainHigh = includeZero ? Math.max(0, high) : high;
   const scale = scaleLinear()
     .domain(domainLow === domainHigh ? [domainLow - 1, domainHigh + 1] : [domainLow, domainHigh])
-    .nice(tickCount)
     .range([range[0], range[1]]);
+  if (roundsEnds) scale.nice(tickCount);
   return { scale, ticks: scale.ticks(tickCount) };
 }
 

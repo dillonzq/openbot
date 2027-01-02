@@ -5,7 +5,7 @@ import { moveReadCursorsBeforePostponed } from "./deleted-thread-messages";
 import { cachedStatement } from "./statement-cache";
 import { storedMessageId } from "./stored-message-ids";
 
-export const ROLE_RANK_SQL = `CASE
+const ROLE_RANK_SQL = `CASE
       WHEN author = 'user' THEN 0
       WHEN author = 'assistant' THEN CASE WHEN item_type IN ('commentary', 'plan') THEN 1 ELSE 3 END
       WHEN json_extract(message_json, '$.exchange.direction') = 'incoming' THEN 0
@@ -14,6 +14,9 @@ export const ROLE_RANK_SQL = `CASE
     END`;
 
 export const STEERED_SQL = "json_extract(message_json, '$.steered') IS 1";
+const QUESTION_SQL = "item_type IS 'question_prompt'";
+const OUTGOING_SQL = "json_extract(message_json, '$.exchange.direction') IS 'outgoing'";
+export const ORDER_INPUTS_SQL = `created_at || char(31) || ordinal || char(31) || (${ROLE_RANK_SQL}) || char(31) || (${STEERED_SQL}) || char(31) || (${QUESTION_SQL}) || char(31) || (${OUTGOING_SQL})`;
 
 function messageRoleRank(message: ConversationMessage) {
   if (message.author === "user") return 0;
@@ -28,7 +31,7 @@ function messageRoleRank(message: ConversationMessage) {
 export function messageOrderInputs(message: ConversationMessage, ordinal: number, keyed: boolean): MessageOrderInputs {
   return {
     turn: message.turnId ? message.turnId : null,
-    inputs: `${message.createdAt}\0${ordinal}\0${messageRoleRank(message)}\0${message.steered === true ? 1 : 0}`,
+    inputs: `${message.createdAt}\x1f${ordinal}\x1f${messageRoleRank(message)}\x1f${message.steered === true ? 1 : 0}\x1f${message.itemType === "question_prompt" ? 1 : 0}\x1f${message.exchange?.direction === "outgoing" ? 1 : 0}`,
     createdAt: message.createdAt,
     keyed,
   };
@@ -91,7 +94,7 @@ export function readOrderInputs(
   const read = cachedStatement(
     db,
     `SELECT NULLIF(turn_id, '') AS turn,
-       created_at || char(0) || ordinal || char(0) || (${ROLE_RANK_SQL}) || char(0) || (${STEERED_SQL}) AS inputs,
+       ${ORDER_INPUTS_SQL} AS inputs,
        created_at, group_id IS NOT NULL AS keyed
      FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?`,
   );
@@ -147,6 +150,14 @@ const NEWEST_STORED_TIME_SQL = `SELECT MAX(created_at) AS created_at FROM projec
     WHERE thread_id = $thread AND group_start IS NOT NULL ORDER BY group_start DESC LIMIT 1
   )`;
 
+const CLOCK_CORRECTION_MS = 60_000;
+const EARLIEST_CORRECT_CLOCK_MS = Date.UTC(2027, 0, 1);
+
+function withOrderTime(message: ConversationMessage, createdAt: string, sentAt: string | undefined) {
+  const { sentAt: _sentAt, ...rest } = message;
+  return { ...rest, createdAt, ...(sentAt === undefined ? {} : { sentAt }) };
+}
+
 export function keepNewMessagesAfterStored(
   db: DatabaseSync,
   threadId: string,
@@ -157,7 +168,8 @@ export function keepNewMessagesAfterStored(
   if (!(floor > Date.now())) return false;
   const storedTime = cachedStatement(
     db,
-    "SELECT created_at FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?",
+    `SELECT created_at, json_extract(message_json, '$.sentAt') AS sent_at
+     FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?`,
   );
   let changed = false;
   const unstored: Array<{ index: number; message: ConversationMessage; createdAt: number }> = [];
@@ -168,7 +180,7 @@ export function keepNewMessagesAfterStored(
     if (stored) {
       const storedAt = requiredStringColumn(stored, "created_at");
       if (Date.parse(storedAt) > Date.parse(message.createdAt)) {
-        messages[index] = { ...message, createdAt: storedAt };
+        messages[index] = withOrderTime(message, storedAt, optionalStringColumn(stored, "sent_at") ?? undefined);
         changed = true;
       }
       continue;
@@ -177,13 +189,16 @@ export function keepNewMessagesAfterStored(
     if (Number.isFinite(createdAt)) unstored.push({ index, message, createdAt });
   }
   unstored.sort((left, right) => left.createdAt - right.createdAt);
+  const clockIsBehind = Date.now() < EARLIEST_CORRECT_CLOCK_MS;
   for (const { index, message, createdAt } of unstored) {
     if (createdAt > floor) {
       floor = createdAt;
       continue;
     }
     floor += 1;
-    messages[index] = { ...message, createdAt: new Date(floor).toISOString() };
+    const corrected = !clockIsBehind && floor - createdAt >= CLOCK_CORRECTION_MS;
+    const sentAt = message.sentAt ?? (corrected ? message.createdAt : undefined);
+    messages[index] = withOrderTime(message, new Date(floor).toISOString(), sentAt);
     changed = true;
   }
   return changed;

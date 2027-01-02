@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { lstat, mkdir, readFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { playableMediaKind } from "@openbot/contracts/attachment-files";
 import { rewriteAttachmentReferences } from "@openbot/contracts/attachment-references";
 import type { ImageSize } from "@openbot/contracts/image-size";
@@ -40,7 +40,7 @@ import { type DynamicRecord, isNumber, isOneOf, isString } from "@openbot/contra
 import { QueueEditRejectedError } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema, Semaphore } from "effect";
 import { onlyAcknowledgesRequest } from "./agent/plan-continuation";
 import { answerTurnIds, earlierRunTurnIds } from "./agent/routine-run-answer";
 import { isRoutineRunOutcome, type RoutineRunOutcome } from "./agent/routine-run-outcome";
@@ -48,11 +48,14 @@ import {
   AttachmentFiles,
   type ExportedAttachmentFile,
   type GeneratedAttachmentSource,
+  type ManagedFileSnapshot,
+  type ManagedTransferIndex,
   type StoredAttachment,
   type StoredDraft,
   type StoredGeneratedAttachment,
   toAttachmentSummary,
 } from "./attachment-files";
+import { yieldToEventLoop } from "./effect-boundary";
 import { StoredStateFailure, storedIO, storedSync, toStoredStateFailure } from "./stored-state-effects";
 
 export type { ExportedAttachmentFile, GeneratedAttachmentSource } from "./attachment-files";
@@ -61,7 +64,7 @@ import type { AgentThreadOrigin } from "./agent-threads/agent-thread-store";
 import { isEmptyStoredFile, parseStoredJson } from "./atomic-json-file";
 import { routineNameInLimit } from "./database/legacy-conversation-message";
 import { type MailboxRowLookup, mailboxReactionRowKey } from "./database/mailbox-projection";
-import { withTransaction } from "./database/sqlite-transaction";
+import { registerTransactionCallbacks, withTransaction } from "./database/sqlite-transaction";
 import { type DeliveryTurnStarts, turnStartedAt } from "./delivery-turn-start";
 import { MailboxDeliveryGate } from "./mailbox-delivery-gate";
 import { runIdOrigins } from "./message-run-ids";
@@ -217,6 +220,7 @@ interface StoredMessage {
   reminderRef?: ReminderReference;
   takeoverAnswer?: true;
   fromScript?: true;
+  joinsThread?: true;
   workflowRunReport?: WorkflowRunReport;
   createdAt: string;
 }
@@ -508,6 +512,7 @@ interface EnqueueInput {
   reminder?: { ref?: ReminderReference; current(): boolean };
   takeoverAnswer?: boolean;
   fromScript?: boolean;
+  joinsThread?: boolean;
   workflowRunReport?: WorkflowRunReport;
   draftIds?: string[];
   voiceRecordingDraftId?: string;
@@ -517,7 +522,14 @@ interface EnqueueInput {
 
 interface FileIndex {
   byId: Map<string, IndexedFile[]>;
+  byDigest: Map<string, StoredAttachment[]>;
+  sizes: Set<number>;
   count: number;
+}
+
+export interface DuplicateConsolidationResult {
+  consolidatedFiles: number;
+  reclaimedBytes: number;
 }
 
 interface IndexedFile {
@@ -676,6 +688,7 @@ export class MailboxStore {
       }
     | undefined;
   #initialized = false;
+  readonly #fileDeletionGate = Semaphore.makeUnsafe(1);
   readonly #requestRevisions = new Map<string, Map<string, number>>();
   readonly #changes = {
     messageIds: new Set<string>(),
@@ -689,7 +702,11 @@ export class MailboxStore {
 
   constructor(userDataPath: string, sharedRoot: string, database: OpenBotDatabase) {
     this.#statePath = join(userDataPath, "mailbox.json");
-    this.#files = new AttachmentFiles({ userDataPath, sharedRoot });
+    this.#files = new AttachmentFiles({
+      userDataPath,
+      sharedRoot,
+      existingTransfers: this.#existingTransferIndex(),
+    });
     this.#database = database;
   }
 
@@ -1041,13 +1058,13 @@ export class MailboxStore {
       this.#keptThreadSenders,
       this.#state.messages,
       () => new Map(),
-      (threads, { taskId: threadTaskId, sender, senderMember }) => {
+      (threads, { taskId: threadTaskId, sender, senderMember, joinsThread }) => {
         if (!threadTaskId) return;
         const senders = threads.get(threadTaskId) ?? {
           starterAgentId: sender.kind === "agent" ? sender.agentId : null,
           memberIds: new Set(),
         };
-        if (senderMember) senders.memberIds.add(senderMember.id);
+        if (senderMember && !joinsThread) senders.memberIds.add(senderMember.id);
         threads.set(threadTaskId, senders);
       },
     );
@@ -1293,6 +1310,7 @@ export class MailboxStore {
           : {}),
         ...(input.takeoverAnswer ? { takeoverAnswer: true as const } : {}),
         ...(input.fromScript ? { fromScript: true as const } : {}),
+        ...(input.joinsThread ? { joinsThread: true as const } : {}),
         ...(input.workflowRunReport ? { workflowRunReport: input.workflowRunReport } : {}),
         createdAt,
       };
@@ -1316,28 +1334,38 @@ export class MailboxStore {
       this.#changes.messageIds.add(messageId);
       for (const delivery of deliveries) this.#changes.deliveryIds.add(delivery.id);
       for (const draft of usedDrafts) this.#changes.draftIds.add(draft.id);
+      let committed = false;
       try {
         const thread = input.unsavedThread;
         if (thread) {
           withTransaction(this.#database.connection, () => {
+            registerTransactionCallbacks(this.#database.connection, {
+              onCommit: () => {
+                committed = true;
+              },
+            });
             thread.save();
             this.#persist();
           });
-          this.#clearChanges();
-        } else this.#persist();
+        } else {
+          this.#persist();
+          committed = true;
+        }
       } catch (error) {
-        const deliveryIds = new Set(deliveries.map((delivery) => delivery.id));
-        this.#state.messages = this.#state.messages.filter((candidate) => candidate.id !== messageId);
-        this.#state.deliveries = this.#state.deliveries.filter((candidate) => !deliveryIds.has(candidate.id));
-        if (input.idempotencyKey && this.#state.idempotency[input.idempotencyKey] === messageId) {
-          this.forgetIdempotencyKey(input.idempotencyKey);
-        }
-        for (const draft of usedDrafts) {
-          if (!this.#state.drafts.some((candidate) => candidate.id === draft.id)) {
-            this.#state.drafts.push(draft);
+        if (!committed) {
+          const deliveryIds = new Set(deliveries.map((delivery) => delivery.id));
+          this.#state.messages = this.#state.messages.filter((candidate) => candidate.id !== messageId);
+          this.#state.deliveries = this.#state.deliveries.filter((candidate) => !deliveryIds.has(candidate.id));
+          if (input.idempotencyKey && this.#state.idempotency[input.idempotencyKey] === messageId) {
+            this.forgetIdempotencyKey(input.idempotencyKey);
           }
+          for (const draft of usedDrafts) {
+            if (!this.#state.drafts.some((candidate) => candidate.id === draft.id)) {
+              this.#state.drafts.push(draft);
+            }
+          }
+          yield* removeTransfers;
         }
-        yield* removeTransfers;
         throw error;
       }
       input.unsavedThread?.saved();
@@ -2802,19 +2830,29 @@ export class MailboxStore {
       this.#state.reactions = this.#state.reactions.filter((reaction) => !removedReactions.has(reaction));
       for (const reaction of reactions)
         this.#changes.reactionKeys.add(mailboxReactionRowKey(reaction.agentId, reaction.messageId, reaction.actor));
+      let committed = false;
       let publish: (() => void) | undefined;
       try {
         const persist = () => this.#persist("mailbox.message-deleted", `${commandPrefix}:${randomUUID()}`, deletions);
         if (writeDeletion) {
           publish = withTransaction(this.#database.connection, () => {
+            registerTransactionCallbacks(this.#database.connection, {
+              onCommit: () => {
+                committed = true;
+              },
+            });
             persist();
             return writeDeletion();
           });
-          this.#clearChanges();
-        } else persist();
+        } else {
+          persist();
+          committed = true;
+        }
       } catch (error) {
-        this.#state = previous;
-        this.#restoreChanges(previousChanges);
+        if (!committed) {
+          this.#state = previous;
+          this.#restoreChanges(previousChanges);
+        }
         throw error;
       }
       publish?.();
@@ -6334,8 +6372,32 @@ export class MailboxStore {
     return yield* this.#files.openWorkingCopy(attachment).pipe(toStoredStateFailure);
   }, Effect.uninterruptible).bind(this);
 
-  #storedFile(id: string, includeDeleted = false): IndexedFile | undefined {
-    const matches = (file: IndexedFile) => includeDeleted || !file.attachment.deletedAt;
+  openWorkingCopyForPath = Effect.fn("MailboxStore.openWorkingCopyForPath")(function* (
+    this: MailboxStore,
+    path: string,
+  ): Effect.fn.Return<string | null, StoredStateFailure> {
+    const managed = yield* this.#files.managedTransferFile(path).pipe(toStoredStateFailure);
+    if (!managed) return null;
+    const targetName = basename(managed);
+    const liveRecords = this.#fileRecords();
+    let record = liveRecords.find(
+      (candidate) => !candidate.deletedAt && (candidate.path === path || candidate.path === managed),
+    );
+    if (!record) {
+      for (const candidate of liveRecords) {
+        if (candidate.deletedAt || basename(candidate.path) !== targetName) continue;
+        const candidateManaged = yield* this.#files.managedTransferFile(candidate.path).pipe(toStoredStateFailure);
+        if (candidateManaged === managed) {
+          record = candidate;
+          break;
+        }
+      }
+    }
+    if (!record) return null;
+    return yield* this.#files.openWorkingCopy(record).pipe(toStoredStateFailure);
+  }, Effect.uninterruptible).bind(this);
+
+  #messageFilesIndex(): FileIndex {
     this.#keptMessageFiles = extendKeptIndex(
       this.#keptMessageFiles,
       this.#state.messages,
@@ -6344,15 +6406,50 @@ export class MailboxStore {
         for (const attachment of messageFiles(message)) indexFile(index, attachment, message);
       },
     );
-    const sent = this.#keptMessageFiles.index.byId.get(id)?.find(matches);
-    if (sent) return sent;
+    return this.#keptMessageFiles.index;
+  }
+
+  #generatedFilesIndex(): FileIndex {
     this.#keptGeneratedFiles = extendKeptIndex(
       this.#keptGeneratedFiles,
       this.#state.generatedAttachments,
       createFileIndex,
       (index, attachment) => indexFile(index, attachment, null),
     );
-    return this.#keptGeneratedFiles.index.byId.get(id)?.find(matches);
+    return this.#keptGeneratedFiles.index;
+  }
+
+  #existingTransferIndex(): ManagedTransferIndex {
+    return {
+      hasSize: (size) => {
+        if (this.#messageFilesIndex().sizes.has(size) || this.#generatedFilesIndex().sizes.has(size)) return true;
+        for (const staged of this.#stagedGeneratedAttachments.values()) {
+          if (staged.size === size) return true;
+        }
+        return false;
+      },
+      candidates: (size, sha256) => {
+        const key = digestKey(size, sha256);
+        const matches: StoredAttachment[] = [];
+        for (const candidate of this.#messageFilesIndex().byDigest.get(key) ?? []) {
+          if (!candidate.deletedAt) matches.push(candidate);
+        }
+        for (const candidate of this.#generatedFilesIndex().byDigest.get(key) ?? []) {
+          if (!candidate.deletedAt) matches.push(candidate);
+        }
+        for (const staged of this.#stagedGeneratedAttachments.values()) {
+          if (!staged.deletedAt && staged.size === size && staged.sha256 === sha256) matches.push(staged);
+        }
+        return matches;
+      },
+    };
+  }
+
+  #storedFile(id: string, includeDeleted = false): IndexedFile | undefined {
+    const matches = (file: IndexedFile) => includeDeleted || !file.attachment.deletedAt;
+    const sent = this.#messageFilesIndex().byId.get(id)?.find(matches);
+    if (sent) return sent;
+    return this.#generatedFilesIndex().byId.get(id)?.find(matches);
   }
 
   storedFileIds(): Set<string> {
@@ -6534,6 +6631,8 @@ export class MailboxStore {
       if (!attachment) throw new Error(`Staged generated attachment is missing: ${id}`);
       return attachment;
     });
+    const previousState = this.#state;
+    const previousChanges = this.#snapshotChanges();
     const nextState: StoredState = {
       ...this.#state,
       generatedAttachments: [...this.#state.generatedAttachments, ...staged],
@@ -6541,19 +6640,24 @@ export class MailboxStore {
     const changedMessages = snapshot.messages.filter((message) =>
       message.attachments?.some((attachment) => attachmentIds.includes(attachment.id)),
     );
+    const ownsTransaction = !this.#database.connection.isTransaction;
     for (const attachment of staged) this.#changes.generatedAttachmentIds.add(attachment.id);
-    const persisted = this.#database.persistConversationChangesAndMailbox(
-      snapshot,
-      changedMessages,
-      eventType,
-      detail,
-      nextState,
-      this.#changes,
-      "attachment.generated-batch",
-    );
-    this.#state = nextState;
-    this.#clearChanges();
-    for (const id of attachmentIds) this.#stagedGeneratedAttachments.delete(id);
+    let persisted: ConversationSnapshot;
+    try {
+      persisted = this.#database.persistConversationChangesAndMailbox(
+        snapshot,
+        changedMessages,
+        eventType,
+        detail,
+        nextState,
+        this.#changes,
+        "attachment.generated-batch",
+      );
+    } catch (error) {
+      this.#restoreChanges(previousChanges);
+      throw error;
+    }
+    this.#commitStagedGenerated(previousState, previousChanges, nextState, attachmentIds, ownsTransaction);
     return persisted;
   }
 
@@ -6564,22 +6668,71 @@ export class MailboxStore {
       if (!attachment) throw new Error(`Staged generated attachment is missing: ${id}`);
       return attachment;
     });
+    const previousState = this.#state;
+    const previousChanges = this.#snapshotChanges();
     const nextState: StoredState = {
       ...this.#state,
       generatedAttachments: [...this.#state.generatedAttachments, ...staged],
     };
+    const ownsTransaction = !this.#database.connection.isTransaction;
     for (const attachment of staged) this.#changes.generatedAttachmentIds.add(attachment.id);
+    let committed = false;
     let result: T;
     try {
-      result = this.#database.persistMailboxChangesWith(nextState, this.#changes, eventType, write);
+      result = this.#database.persistMailboxChangesWith(nextState, this.#changes, eventType, () => {
+        if (ownsTransaction) {
+          registerTransactionCallbacks(this.#database.connection, {
+            onCommit: () => {
+              committed = true;
+              this.#state = nextState;
+              this.#clearChanges();
+              for (const id of attachmentIds) this.#stagedGeneratedAttachments.delete(id);
+            },
+          });
+        }
+        return write();
+      });
     } catch (error) {
-      for (const attachment of staged) this.#changes.generatedAttachmentIds.delete(attachment.id);
+      if (!committed) this.#restoreChanges(previousChanges);
       throw error;
     }
-    this.#state = nextState;
-    this.#clearChanges();
-    for (const id of attachmentIds) this.#stagedGeneratedAttachments.delete(id);
+    if (!committed) {
+      this.#commitStagedGenerated(previousState, previousChanges, nextState, attachmentIds, ownsTransaction);
+    }
     return result;
+  }
+
+  #commitStagedGenerated(
+    previousState: StoredState,
+    previousChanges: MailboxChangesSnapshot,
+    nextState: StoredState,
+    attachmentIds: readonly string[],
+    ownsTransaction: boolean,
+  ): void {
+    this.#state = nextState;
+    if (ownsTransaction) {
+      this.#clearChanges();
+      for (const id of attachmentIds) this.#stagedGeneratedAttachments.delete(id);
+      return;
+    }
+    this.#stateGeneration += 1;
+    this.#keptConversationIndex = undefined;
+    const finalized = registerTransactionCallbacks(this.#database.connection, {
+      onRollback: () => {
+        this.#state = previousState;
+        this.#restoreChanges(previousChanges);
+        this.#stateGeneration += 1;
+        this.#keptConversationIndex = undefined;
+      },
+      onCommit: () => {
+        this.#clearChanges();
+        for (const id of attachmentIds) this.#stagedGeneratedAttachments.delete(id);
+      },
+    });
+    if (!finalized) {
+      this.#clearChanges();
+      for (const id of attachmentIds) this.#stagedGeneratedAttachments.delete(id);
+    }
   }
 
   discardStagedGeneratedAttachments = Effect.fn("MailboxStore.discardStagedGeneratedAttachments")(function* (
@@ -6669,10 +6822,15 @@ export class MailboxStore {
 
   stageGenerated = Effect.fn("MailboxStore.stageGenerated")(function* (
     this: MailboxStore,
-    input: { name: string; mimeType: string } & (
-      | { bytes: Uint8Array; ownerAgentId?: string; ownerThreadId?: string | null }
-      | { sourcePath: string; ownerAgentId: string; ownerThreadId: string }
-    ),
+    input: {
+      sourcePath?: string;
+      bytes?: Uint8Array;
+      kind?: "image" | "video";
+      name?: string;
+      mimeType?: string;
+      ownerAgentId?: string;
+      ownerThreadId?: string | null;
+    },
   ): Effect.fn.Return<AttachmentSummary, StoredStateFailure> {
     const attachment = yield* this.#files.storeGenerated(input).pipe(toStoredStateFailure);
     this.#stagedGeneratedAttachments.set(attachment.id, attachment);
@@ -6975,8 +7133,12 @@ export class MailboxStore {
           eventType,
           fileDeletions,
         );
-    if (!wrote || !ownsTransaction) return;
-    this.#clearChanges();
+    if (!wrote) return;
+    if (ownsTransaction) {
+      this.#clearChanges();
+      return;
+    }
+    registerTransactionCallbacks(this.#database.connection, { onCommit: () => this.#clearChanges() });
   }
 
   readonly #rowLookup: MailboxRowLookup = {
@@ -7029,27 +7191,161 @@ export class MailboxStore {
     this.#idempotencyRevision = snapshot.idempotencyRevision;
   }
 
-  #drainFileDeletionOutboxEffect = Effect.fn("MailboxStore.drainFileDeletionOutbox")(function* (this: MailboxStore) {
-    const pending = yield* storedSync(() => this.#database.pendingFileDeletions());
-    if (pending.length === 0) return;
+  consolidateDuplicateFiles = Effect.fn("MailboxStore.consolidateDuplicateFiles")(function* (
+    this: MailboxStore,
+    options: { allowUnsettled?: boolean } = {},
+  ): Effect.fn.Return<DuplicateConsolidationResult, StoredStateFailure> {
+    if (process.platform === "win32") return { consolidatedFiles: 0, reclaimedBytes: 0 };
+    const liveRecords = this.#fileRecords().filter((record) => !record.deletedAt && record.size > 0 && record.sha256);
+    const hardLinksSupported = yield* this.#files.supportsHardLinks();
+    yield* this.#files.cleanLeftoverDedupFiles(liveRecords.map((record) => dirname(record.path)));
+    if (!hardLinksSupported) return { consolidatedFiles: 0, reclaimedBytes: 0 };
+
+    const groups = new Map<string, Map<string, StoredAttachment>>();
+    for (const record of liveRecords) {
+      const key = digestKey(record.size, record.sha256);
+      let byPath = groups.get(key);
+      if (!byPath) {
+        byPath = new Map();
+        groups.set(key, byPath);
+      }
+      if (!byPath.has(record.path)) byPath.set(record.path, record);
+    }
+
+    const multiFileGroups = [...groups.values()].filter((byPath) => byPath.size >= 2);
+    if (multiFileGroups.length === 0) return { consolidatedFiles: 0, reclaimedBytes: 0 };
+
+    const recordsToStat = multiFileGroups.flatMap((byPath) => [...byPath.values()]);
+    const statByPath = new Map<string, { dev: bigint; ino: bigint; nlink: bigint }>();
     yield* Effect.forEach(
-      pending,
-      (item) =>
-        Effect.gen({ self: this }, function* () {
-          const removed = yield* Effect.result(
-            Effect.gen({ self: this }, function* () {
-              yield* this.#files.removeWithWorkingCopy(item.path).pipe(toStoredStateFailure);
-              yield* storedSync(() => this.#database.completeFileDeletion(item.id));
+      recordsToStat,
+      (record) =>
+        storedIO(() => lstat(record.path, { bigint: true })).pipe(
+          Effect.tap((info) =>
+            Effect.sync(() => {
+              if (info.isFile() && info.size === BigInt(record.size)) {
+                statByPath.set(record.path, { dev: info.dev, ino: info.ino, nlink: info.nlink });
+              }
             }),
-          );
-          if (Result.isFailure(removed)) {
-            const error = removed.failure.cause;
-            yield* storedSync(() =>
-              this.#database.failFileDeletion(item.id, error instanceof Error ? error.message : String(error)),
+          ),
+          Effect.asVoid,
+          Effect.catch(() => Effect.void),
+        ),
+      { concurrency: 32, discard: true },
+    );
+
+    let consolidatedFiles = 0;
+    let reclaimedBytes = 0;
+    for (const byPath of multiFileGroups) {
+      const records = [...byPath.values()];
+      const inodeCounts = new Map<string, { nlink: bigint; records: StoredAttachment[] }>();
+      for (const record of records) {
+        const info = statByPath.get(record.path);
+        if (!info) continue;
+        const inodeKey = `${info.dev}:${info.ino}`;
+        const bucket = inodeCounts.get(inodeKey);
+        if (bucket) bucket.records.push(record);
+        else inodeCounts.set(inodeKey, { nlink: info.nlink, records: [record] });
+      }
+      if (inodeCounts.size < 2) continue;
+
+      const buckets = [...inodeCounts.values()].sort((left, right) => {
+        if (right.nlink !== left.nlink) return right.nlink > left.nlink ? 1 : -1;
+        return right.records.length - left.records.length;
+      });
+      let canonical: { record: StoredAttachment; snapshot: ManagedFileSnapshot } | null = null;
+      for (const bucket of buckets) {
+        const first = bucket.records[0];
+        if (!first) continue;
+        if (!canonical) {
+          const snapshot = yield* this.#files.inspectManagedFile(first, options).pipe(toStoredStateFailure);
+          if (snapshot) canonical = { record: first, snapshot };
+          continue;
+        }
+        let replacedInBucket = 0;
+        let bucketTotal = 0;
+        for (const duplicateRecord of bucket.records) {
+          const duplicateSnapshot = yield* this.#files
+            .inspectManagedFile(duplicateRecord, options)
+            .pipe(toStoredStateFailure);
+          if (!duplicateSnapshot) continue;
+          bucketTotal += 1;
+          const attemptReplace = (target: { record: StoredAttachment; snapshot: ManagedFileSnapshot }) =>
+            this.#fileDeletionGate.withPermit(
+              Effect.gen({ self: this }, function* () {
+                const liveCanonical = this.#storedFile(target.record.id);
+                const liveDuplicate = this.#storedFile(duplicateRecord.id);
+                if (!liveCanonical) return { outcome: "canonical-gone" } as const;
+                if (!liveDuplicate) return { outcome: "skip" } as const;
+                return yield* this.#files
+                  .replaceWithHardLink(target.snapshot, duplicateSnapshot)
+                  .pipe(toStoredStateFailure);
+              }).pipe(Effect.uninterruptible),
             );
+          const targetCanonical: { record: StoredAttachment; snapshot: ManagedFileSnapshot } = canonical;
+          let result = yield* attemptReplace(targetCanonical);
+          if (result.outcome === "skip") {
+            const refreshed = yield* this.#files
+              .inspectManagedFile(targetCanonical.record, { allowUnsettled: true })
+              .pipe(toStoredStateFailure);
+            if (
+              refreshed &&
+              refreshed.dev === targetCanonical.snapshot.dev &&
+              refreshed.ino === targetCanonical.snapshot.ino &&
+              refreshed.mtimeNs === targetCanonical.snapshot.mtimeNs &&
+              refreshed.ctimeNs !== targetCanonical.snapshot.ctimeNs
+            ) {
+              const updatedCanonical = { record: targetCanonical.record, snapshot: refreshed };
+              canonical = updatedCanonical;
+              result = yield* attemptReplace(updatedCanonical);
+            }
           }
-        }),
-      { concurrency: 8, discard: true },
+          if (result.outcome === "unsupported") return { consolidatedFiles, reclaimedBytes };
+          if (result.outcome === "canonical-gone" || result.outcome === "emlink") {
+            canonical = { record: duplicateRecord, snapshot: duplicateSnapshot };
+            break;
+          }
+          if (result.outcome === "linked") {
+            canonical = { record: targetCanonical.record, snapshot: result.canonical };
+            consolidatedFiles += 1;
+            replacedInBucket += 1;
+          }
+          yield* yieldToEventLoop;
+        }
+        if (bucketTotal > 0 && replacedInBucket === bucket.records.length && bucket.nlink <= BigInt(replacedInBucket)) {
+          reclaimedBytes += first.size;
+        }
+      }
+      yield* yieldToEventLoop;
+    }
+    return { consolidatedFiles, reclaimedBytes };
+  }).bind(this);
+
+  #drainFileDeletionOutboxEffect = Effect.fn("MailboxStore.drainFileDeletionOutbox")(function* (this: MailboxStore) {
+    yield* this.#fileDeletionGate.withPermit(
+      Effect.gen({ self: this }, function* () {
+        const pending = yield* storedSync(() => this.#database.pendingFileDeletions());
+        if (pending.length === 0) return;
+        yield* Effect.forEach(
+          pending,
+          (item) =>
+            Effect.gen({ self: this }, function* () {
+              const removed = yield* Effect.result(
+                Effect.gen({ self: this }, function* () {
+                  yield* this.#files.removeWithWorkingCopy(item.path).pipe(toStoredStateFailure);
+                  yield* storedSync(() => this.#database.completeFileDeletion(item.id));
+                }),
+              );
+              if (Result.isFailure(removed)) {
+                const error = removed.failure.cause;
+                yield* storedSync(() =>
+                  this.#database.failFileDeletion(item.id, error instanceof Error ? error.message : String(error)),
+                );
+              }
+            }),
+          { concurrency: 8, discard: true },
+        );
+      }),
     );
   }, Effect.uninterruptible);
 }
@@ -7689,8 +7985,12 @@ function heardVoiceRecording(message: StoredMessage): message is StoredMessage &
   );
 }
 
+function digestKey(size: number, sha256: string): string {
+  return `${size}:${sha256}`;
+}
+
 function createFileIndex(): FileIndex {
-  return { byId: new Map(), count: 0 };
+  return { byId: new Map(), byDigest: new Map(), sizes: new Set(), count: 0 };
 }
 
 function indexFile(index: FileIndex, attachment: StoredGeneratedAttachment, message: StoredMessage | null): void {
@@ -7698,6 +7998,11 @@ function indexFile(index: FileIndex, attachment: StoredGeneratedAttachment, mess
   const existing = index.byId.get(attachment.id);
   if (existing) existing.push(file);
   else index.byId.set(attachment.id, [file]);
+  index.sizes.add(attachment.size);
+  const key = digestKey(attachment.size, attachment.sha256);
+  const sameDigest = index.byDigest.get(key);
+  if (sameDigest) sameDigest.push(attachment);
+  else index.byDigest.set(key, [attachment]);
 }
 
 function isDirectMessageFrom(message: StoredMessage | undefined, agentId: string): boolean {
@@ -7837,6 +8142,7 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.reminderRef === undefined || (value.reminder === true && isReminderReference(value.reminderRef))) &&
     (value.takeoverAnswer === undefined || value.takeoverAnswer === true) &&
     (value.fromScript === undefined || value.fromScript === true) &&
+    (value.joinsThread === undefined || value.joinsThread === true) &&
     (value.workflowRunReport === undefined || isWorkflowRunReport(value.workflowRunReport)) &&
     isString(value.createdAt)
   );

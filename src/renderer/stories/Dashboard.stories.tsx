@@ -9,9 +9,10 @@ import {
   type DashboardSnapshot,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { Button } from "@openbot/ui";
 import { DashboardView } from "@openbot/ui/features/dashboard/DashboardView";
 import { currentText } from "@openbot/ui/text";
-import { type ComponentProps, createSignal, onCleanup } from "solid-js";
+import { type ComponentProps, createSignal, onCleanup, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ChatChartProvider } from "../src/features/conversation/chat-chart";
 import { LEFT_PANEL_COLLAPSED_STORAGE_KEY } from "../src/layout-constants";
@@ -19,6 +20,7 @@ import {
   MOCK_DASHBOARD,
   MOCK_DASHBOARD_ALL_CHARTS,
   MOCK_DASHBOARD_BUTTONS,
+  MOCK_DASHBOARD_FILTERS,
   MOCK_DASHBOARD_MANY_TABS,
   MOCK_DASHBOARD_NUMBER_FORMS,
   MOCK_DASHBOARD_SPARKLINES,
@@ -89,7 +91,12 @@ function withIcon(page: DashboardPageView, icon: DashboardPageIcon | null): Dash
   return icon === null ? rest : { ...rest, icon };
 }
 
-function DashboardStory(props: { seed: DashboardSnapshot; pages?: DashboardPageView[]; pageId?: string }) {
+function DashboardStory(props: {
+  seed: DashboardSnapshot;
+  pages?: DashboardPageView[];
+  pageId?: string;
+  newCharts?: boolean;
+}) {
   const [snapshot, setSnapshot] = createSignal(structuredClone(props.seed));
   const [pages, setPages] = createSignal(props.pages ?? []);
   const [selectedPageId, setSelectedPageId] = createSignal<string | null>(props.pageId ?? null);
@@ -107,12 +114,21 @@ function DashboardStory(props: { seed: DashboardSnapshot; pages?: DashboardPageV
     setPages((current) => current.map((entry) => (entry.id === pageId ? setPublicUrl(entry, password) : entry)));
   const change = (action: DashboardChange) =>
     setSnapshot((current) => applyDashboardChange(current, action, new Date().toISOString()));
+  const filtersControl = {
+    get filters() {
+      return snapshot().filters ?? [];
+    },
+    onSet: (filterId: string, value: string | null) => change({ type: "set-filter", filterId, value }),
+    onClear: (tabId: string | null) => change({ type: "clear-filters", tabId }),
+  };
   return (
     <ChatChartProvider>
       <div style={{ height: "100vh", display: "flex" }}>
         <DashboardView
           cards={snapshot().cards}
           loaded
+          filters={filtersControl}
+          takeChartArrival={() => props.newCharts === true}
           agentName={agentName}
           onMove={(cardId, beforeCardId) => change({ type: "move", cardId, beforeCardId })}
           onResize={(cardId, cols, rows) => change({ type: "resize", cardId, cols, rows })}
@@ -159,6 +175,22 @@ function DashboardStory(props: { seed: DashboardSnapshot; pages?: DashboardPageV
   );
 }
 
+function NewChartCards() {
+  const [round, setRound] = createSignal(1);
+  return (
+    <>
+      <Show when={round()} keyed>
+        <DashboardStory seed={MOCK_DASHBOARD_ALL_CHARTS} newCharts />
+      </Show>
+      <div style={{ position: "fixed", bottom: "16px", right: "16px" }}>
+        <Button variant="secondary" size="sm" onClick={() => setRound((value) => value + 1)}>
+          Replay
+        </Button>
+      </div>
+    </>
+  );
+}
+
 function railButton(label: string): HTMLButtonElement | undefined {
   return [...document.querySelectorAll<HTMLButtonElement>(".window-rail-button")].find(
     (button) => button.getAttribute("aria-label") === label || button.textContent?.trim() === label,
@@ -196,6 +228,7 @@ export const AllCharts: Story = {
   name: "All charts",
   render: () => <DashboardStory seed={MOCK_DASHBOARD_ALL_CHARTS} />,
 };
+export const NewCharts: Story = { name: "New chart cards", render: () => <NewChartCards /> };
 export const CardButtons: Story = {
   name: "Card buttons",
   render: () => (
@@ -247,6 +280,10 @@ export const CardTabs: Story = {
 export const ManyCardTabs: Story = {
   name: "Many card tabs",
   render: () => <DashboardInApp options={{ dashboard: MOCK_DASHBOARD_MANY_TABS }} />,
+};
+export const Filters: Story = {
+  name: "Dashboard filters",
+  render: () => <DashboardInApp options={{ dashboard: MOCK_DASHBOARD_FILTERS, dashboardPages: [] }} />,
 };
 export const ChatLinksInTheApp: Story = {
   name: "Chat links in the app",

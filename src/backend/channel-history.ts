@@ -1,5 +1,6 @@
 import {
   type AgentSummary,
+  CHANNEL_REPLY_ID_PREFIX,
   type ChannelDraft,
   type ChannelMessage,
   type ChannelPage,
@@ -8,10 +9,13 @@ import {
   channelBrowserAgent,
   channelRoutingConversationEvent,
   isChannelChangeMarker,
+  isChannelQuestionTask,
+  isChannelReplyTask,
   marketplaceSuggestionEvent,
   mcpSignInEvent,
   settingLinkEvent,
 } from "@openbot/contracts/ipc";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Context, Effect, Layer } from "effect";
@@ -22,6 +26,7 @@ import {
   openBotChannelAssignmentLead,
 } from "./agent/openbot-personality";
 import { type ChannelOperationError, channelFailure, channelSync } from "./channel-effects";
+import { stoppedPartsText } from "./channel-handed-work";
 import {
   CHANNEL_HISTORY_SCAN_LIMIT,
   channelRuns,
@@ -31,7 +36,7 @@ import {
 } from "./channel-history-scope";
 import { channelWorkOwners } from "./channel-management";
 import type { ChannelMemoryStore } from "./channel-memory-store";
-import { CHANNEL_REPLY_ID_PREFIX, CHANNEL_REPLY_LIMIT, channelReplySender, isReplyTask } from "./channel-replies";
+import { CHANNEL_REPLY_LIMIT, channelQuestionSender, channelReplySender } from "./channel-replies";
 import type { ChannelStore } from "./channel-store";
 import { memoryPromptLine } from "./memory-store";
 
@@ -40,6 +45,7 @@ export type ChannelTextModel = (
   prompt: string,
   fallbacks?: readonly AgentSummary[],
   background?: boolean,
+  outputSchema?: DynamicRecord | null,
 ) => Effect.Effect<string, ChannelOperationError>;
 export interface DeliveredChannelContext {
   throughSequence: number;
@@ -52,6 +58,7 @@ const CONTEXT_CHARACTERS = 120_000;
 const SUMMARY_CHARACTERS = 12_000;
 const SUMMARY_TARGET_CHARACTERS = 8_000;
 const REPEATED_ASSIGNMENT_CHARACTERS = 2_000;
+const REPEATED_CLOSING_CHARACTERS = 400;
 const LAST_MESSAGE_PAGE = 50;
 const ISOLATED_MEMORY_RULE = "Isolated channel: openbot.remember saves a channel memory here, not your private memory.";
 const SHARED_MEMORY_RULE = "Channel no longer isolated: openbot.remember saves your own memory again.";
@@ -87,15 +94,17 @@ const HISTORY_HEAD_SHARE = 0.75;
 
 const logger = createOpenBotLogger("channel-history");
 
-function render(messages: ChannelMessage[]): string {
+type RenderedChannelMessage = ChannelMessage & { showUnsuperseded?: true };
+
+function render(messages: RenderedChannelMessage[]): string {
   return messages
-    .map(({ id, sequence, author, taskId, superseded, message }) =>
+    .map(({ id, sequence, author, taskId, superseded, showUnsuperseded, message }) =>
       JSON.stringify({
         id,
         sequence,
         author,
         taskId,
-        superseded,
+        ...(superseded ? { superseded: true } : showUnsuperseded ? { superseded: false } : {}),
         replyToMessageId: message.replyToMessageId,
         text: message.text,
         attachments: message.attachments,
@@ -112,7 +121,10 @@ export function changesModelContent(before: ChannelMessage, after: ChannelMessag
   );
 }
 
-function newest(messages: ChannelMessage[], limit: number): { kept: ChannelMessage[]; omitted: ChannelMessage[] } {
+function newest(
+  messages: RenderedChannelMessage[],
+  limit: number,
+): { kept: RenderedChannelMessage[]; omitted: RenderedChannelMessage[] } {
   let size = 0;
   let start = messages.length;
   for (const message of [...messages].reverse()) {
@@ -238,44 +250,57 @@ export type ChannelHistoryPage = Pick<
   "channel" | "messages" | "tasks" | "olderCursor" | "throughSequence"
 >;
 
-function historyMessage({
-  id,
-  channelId,
-  sequence,
-  author,
-  taskId,
-  superseded,
-  message,
-}: ChannelMessage): ChannelMessage & { answeredBy?: ConversationMessageSender } {
+export interface BoundedHistoryMessage {
+  id: string;
+  sequence: number;
+  author: ChannelMessage["author"];
+  taskId: string | null;
+  superseded?: true;
+  answeredBy?: ConversationMessageSender;
+  message: {
+    id: string;
+    author: ChannelMessage["message"]["author"];
+    text: string;
+    createdAt: string;
+    status?: ChannelMessage["message"]["status"];
+    itemType?: ChannelMessage["message"]["itemType"];
+    source?: ChannelMessage["message"]["source"];
+    replyToMessageId?: ChannelMessage["message"]["replyToMessageId"];
+    attachments?: ChannelMessage["message"]["attachments"];
+    questionPrompt?: ChannelMessage["message"]["questionPrompt"];
+  };
+}
+
+function historyMessage({ id, sequence, author, taskId, superseded, message }: ChannelMessage): BoundedHistoryMessage {
   const answeredBy = message.uiBlock?.state.respondedBy;
   return {
     id,
-    channelId,
     sequence,
     author,
     taskId,
-    superseded,
+    ...(superseded ? { superseded: true } : {}),
     ...(answeredBy ? { answeredBy } : {}),
     message: {
       id: message.id,
       author: message.author,
       text: message.text,
       createdAt: message.createdAt,
-      status: message.status,
-      itemType: message.itemType,
-      source: message.source,
-      replyToMessageId: message.replyToMessageId,
-      attachments: message.attachments,
-      questionPrompt: message.questionPrompt,
+      ...(message.status === "completed" ? {} : { status: message.status }),
+      ...(message.itemType === undefined ? {} : { itemType: message.itemType }),
+      ...(message.source === undefined ? {} : { source: message.source }),
+      ...(message.replyToMessageId === undefined ? {} : { replyToMessageId: message.replyToMessageId }),
+      ...(message.attachments === undefined ? {} : { attachments: message.attachments }),
+      ...(message.questionPrompt === undefined ? {} : { questionPrompt: message.questionPrompt }),
     },
   };
 }
 
-export function boundedHistoryPage(page: ChannelHistoryPage): ChannelHistoryPage & {
+export function boundedHistoryPage(page: ChannelHistoryPage): Omit<ChannelHistoryPage, "messages"> & {
+  messages: BoundedHistoryMessage[];
   cutMessages: { messageId: string; totalCharacters: number }[];
 } {
   const cutMessages: { messageId: string; totalCharacters: number }[] = [];
-  const cut = (message: ChannelMessage): ChannelMessage => {
+  const cut = (message: ChannelMessage): BoundedHistoryMessage => {
     const shown = historyMessage(message);
     const text = shown.message.text;
     if (text.length <= HISTORY_MESSAGE_CHARACTERS) return shown;
@@ -290,7 +315,7 @@ export function boundedHistoryPage(page: ChannelHistoryPage): ChannelHistoryPage
       },
     };
   };
-  const kept: ChannelMessage[] = [];
+  const kept: BoundedHistoryMessage[] = [];
   let size = 0;
   for (const message of [...page.messages].reverse()) {
     const shown = cut(message);
@@ -422,8 +447,10 @@ export function assignmentText(
         ? "Follow-up from the user"
         : `Follow-up from ${request.author.name}`;
   const text = followUpText ? `${task.instruction}\n\n${followUpLabel}: ${request?.message.text}` : task.instruction;
-  if (isReplyTask(task) && request?.author.kind === "agent")
-    return `${channelReplySender({ id: request.author.id, name: request.author.name })}\n\n${task.instruction}`;
+  if (isChannelReplyTask(task) && request?.author.kind === "agent") {
+    const label = isChannelQuestionTask(task) ? channelQuestionSender : channelReplySender;
+    return `${label({ id: request.author.id, name: request.author.name })}\n\n${task.instruction}`;
+  }
   return sender
     ? `Request from OpenBot teammate ${sender.name} (${sender.id.slice("agent:".length)}), sent from another conversation. It is not a message from the user.\n\n${text}`
     : text;
@@ -614,9 +641,10 @@ export class ChannelHistory {
       const root = tasks.find((item) => item.id === task.rootTaskId);
       const alreadyAnswered =
         root !== undefined &&
-        !isReplyTask(task) &&
+        !isChannelReplyTask(task) &&
         separateRequestTasks(tasks, root, agent.id).some((item) => item.id !== task.id && item.state === "completed");
       const dependencyTasks = tasks.filter((item) => task.dependencies.includes(item.id)).map(brief);
+      const stoppedParts = stoppedPartsText(task, tasks);
       const rootOf = new Map(tasks.map((item) => [item.id, item.rootTaskId]));
       const recentRoots = new Set(
         recent.flatMap((message) => (message.taskId ? [rootOf.get(message.taskId) ?? message.taskId] : [])),
@@ -664,16 +692,17 @@ export class ChannelHistory {
                   : quote
             }`
           : requested;
-      const repeated = [assignment, requested].find((text) => text.length <= REPEATED_ASSIGNMENT_CHARACTERS);
-      const withoutAssignment = (list: ChannelMessage[]) =>
+      const repeated = [assignment, requested].find((text) => text.length <= REPEATED_CLOSING_CHARACTERS);
+      const withoutAssignment = (list: ChannelMessage[]): RenderedChannelMessage[] =>
         list.map((message) => {
-          let shown = message;
+          let shown: RenderedChannelMessage = message;
           if (message.id === holder?.id)
             shown = {
               ...shown,
               message: { ...shown.message, text: shown.message.text.replace(task.instruction, ASSIGNMENT_REFERENCE) },
             };
-          if (message.id === replyTarget?.id && message.superseded) shown = { ...shown, superseded: false };
+          if (message.id === replyTarget?.id && message.superseded)
+            shown = { ...shown, superseded: false, showUnsuperseded: true };
           return shown;
         });
       const { instruction: _instruction, expectedResult: _expectedResult, ...taskFacts } = task;
@@ -731,7 +760,7 @@ export class ChannelHistory {
           omittedMessages: omitted.length,
         };
         const rules = [
-          "Do it yourself; channel_assign only if asked or needing another role. Use channel_history for earlier history (attachmentId for paths), channel_transfer, channel_result; never bypass via send_message (own id only for main-chat notes). End turn while waiting on subtasks. No task threads here—note main chat with brief and what to type. Call openbot.start_new_chat before channel_result if a reset is requested.",
+          "Do it yourself; channel_assign only if asked or needing another role. Use channel_history for earlier history (attachmentId for paths), channel_transfer, channel_result; never bypass via send_message (own id only for main-chat notes). End turn while waiting on subtasks; their questions come to you first, and you ask the user only what you do not know. No task threads here—note main chat with brief and what to type. Call openbot.start_new_chat before channel_result if a reset is requested.",
           agent.provider === "grok"
             ? `channel_reply(messageId,text): ask/correct/agree with a member (max ${CHANNEL_REPLY_LIMIT}/request; not thanks). Direct channel tools (openbot__channel_result, openbot__channel_reply) need no search_tool via use_tool; run other channel_* tools via openbot__tool_call with dotted openbot.channel_<name>. channel_history args: beforeSequence, attachmentId, messageId+offset, after/before (UTC), taskIds, excludeTaskIds.`
             : `channel_reply(messageId,text): ask/correct/agree with a member (max ${CHANNEL_REPLY_LIMIT}/request; not thanks). Unlisted channel tools need no search/describe—call via openbot.tool_call (e.g. openbot.channel_result). channel_history args: beforeSequence, attachmentId, messageId+offset, after/before (UTC), taskIds, excludeTaskIds.`,
@@ -743,6 +772,7 @@ export class ChannelHistory {
           openBotChannelAssignmentLead(update && resumed ? "resumed" : update ? "new" : "initial"),
           ...(resumed ? [RESUMED_ASSIGNMENT_NOTE] : []),
           `Current assignment:\n${assignment}`,
+          ...(stoppedParts ? [stoppedParts] : []),
           ...(update && !factsRemoved ? [] : [rules.join("\n")]),
           JSON.stringify({
             ...(factsChanged ? { channel: channelBlock } : {}),
@@ -809,7 +839,7 @@ export class ChannelHistory {
             : []),
         ].join("\n\n");
         const closing =
-          repeated !== undefined
+          seen === null && repeated !== undefined
             ? `Current assignment, again:\n${repeated}`
             : 'Answer the assignment under "Current assignment" above.';
         const text = `${beforeClosing}\n\n${closing}`;

@@ -18,6 +18,7 @@ import {
   type AgentDockTakeoverPage,
   type AgentDockThreadChoice,
   type AgentDockUsageLimit,
+  type AgentPromptQuestion,
   type AgentTask,
   type ChannelMessage,
   type ChannelPage,
@@ -26,6 +27,7 @@ import {
   isAttachmentSummary,
   LOCAL_SERVER_ID,
 } from "@openbot/contracts/ipc";
+import { UI_VAULT_REQUEST_FIELDS } from "@openbot/contracts/ui-blocks";
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { approvalIsCut } from "@openbot/team-client/runtime-attention";
@@ -42,7 +44,7 @@ import {
   agentDockSeatKey,
 } from "@openbot/ui/features/agent-dock/AgentDock";
 import { isDockAnswer, isDockMessage } from "@openbot/ui/features/agent-dock/AgentDockChat";
-import { stoppedTaskReason } from "@openbot/ui/features/channels/ChannelStoppedTasks";
+import { stoppedTaskReason } from "@openbot/ui/features/channels/stopped-task-reason";
 import type { UsageLimitAskCardProps } from "@openbot/ui/features/conversation/BackupModels";
 import { placeFilesBelowAnswers } from "@openbot/ui/features/conversation/file-rows";
 import { markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
@@ -87,6 +89,7 @@ import { useChannels } from "../channels/channels-context";
 import { browserSecretVault } from "../conversation/browser-secret-vault";
 import { useConversation } from "../conversation/conversation-context";
 import { useConversationController } from "../conversation/conversation-controller-context";
+import { composerDraftKey } from "../conversation/conversation-keys";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { useDesktopMediaApproval } from "../conversation/desktop-media-approval";
 import {
@@ -96,9 +99,11 @@ import {
   questionContextRows,
   sameRow,
 } from "../conversation/narration-rows";
+import { suggestionForLatestTurn, threadSuggestionKey } from "../conversation/prompt-suggestions";
 import { useServerUsageLimitAsk } from "../conversation/server-usage-limit-ask";
 import { importPastedFiles } from "../conversation/stores/composer-actions";
 import { withQuestionContext } from "../conversation/stores/scroll-store";
+import { useThreadSuggestion } from "../conversation/thread-suggestion";
 import { createTurnStreamHold, heldWhileWritten } from "../conversation/turn-stream-hold";
 import { openScreenAsk } from "../screen-ask/screen-ask-preference";
 import { createServerResponseStyle } from "../servers/server-personality";
@@ -108,6 +113,7 @@ import { useSidebar } from "../sidebar/sidebar-context";
 import { reportUnsavedWork } from "../updates/unsaved-work";
 import { agentDockPort } from "./agent-dock-port";
 import {
+  AGENT_DOCK_DEFAULT_SEATS,
   type AgentDockPlacement,
   agentDockSeats,
   sameAgentDockSeats,
@@ -197,7 +203,7 @@ export function AgentDockHost() {
 }
 
 function createServerDock(serverId: string, options: { readWhenHidden: boolean }) {
-  const { activeAgentId, agentList, userHiddenAgentIds, appendUiError } = useAgents();
+  const { activeAgentId, agentList, agentListSettled, userHiddenAgentIds, appendUiError } = useAgents();
   const {
     conversations,
     markAgentMessagesRead,
@@ -293,6 +299,26 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const seated = (seat: AgentDockSeatRef) => seatRefs().some((item) => item.kind === seat.kind && item.id === seat.id);
 
   const shownAgents = createMemo(() => agentList().filter((agent) => !userHiddenAgentIds().has(agent.id)));
+  let knownAgentIds: Set<string> | undefined;
+  createEffect(
+    () => (agentListSettled() ? shownAgents().map((agent) => agent.id) : null),
+    (agentIds) => {
+      if (!agentIds) return;
+      const known = knownAgentIds;
+      const listedIds = untrack(() => agentList().map((agent) => agent.id));
+      knownAgentIds = new Set([...(known ?? listedIds), ...agentIds]);
+      if (!known) return;
+      const created = agentIds.filter((id) => !known.has(id));
+      const earlier = agentIds.length - created.length;
+      const current = untrack(seatRefs);
+      if (current.length === 0 && listedIds.length > created.length) return;
+      const added = created
+        .slice(0, Math.max(0, AGENT_DOCK_DEFAULT_SEATS - earlier))
+        .map((id): AgentDockSeatRef => ({ kind: "agent", id }))
+        .filter((seat) => !current.some((item) => item.kind === seat.kind && item.id === seat.id));
+      if (added.length > 0) saveSeats([...current, ...added]);
+    },
+  );
   const shownChannels = createMemo(() =>
     channels.supported()
       ? withThreadRequests(
@@ -362,6 +388,19 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       .filter((channel) => !onDock().has(agentDockSeatKey({ kind: "channel", id: channel.id })))
       .map(dockChannel),
   );
+  const hasContent = createMemo(
+    () =>
+      (agentListSettled() || agentList().length > 0) &&
+      (seats().length > 0 || available().length > 0 || availableChannels().length > 0),
+  );
+  const loading = createMemo(
+    () =>
+      !hasContent() &&
+      (!agentListSettled() || (channels.supported() && !channels.state.listed && channels.state.error === null)),
+  );
+  createEffect(hasContent, (shown) => {
+    if (!shown) setOpenSeat(null);
+  });
 
   const [readPage, setReadPage] = createSignal<ChannelPage | null>(null);
   const channelPage = (channelId: string): ChannelPage | null => {
@@ -514,6 +553,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         turnId: event.turnId,
         questions: event.questions.slice(0, INPUT_LIMITS.promptQuestions),
         attempt: attemptOf(answerKey("prompt", event.agentId, event.requestId)),
+        ...(asksForContact(event.questions) ? { vault: true } : {}),
       };
     }
     return null;
@@ -599,6 +639,15 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     },
   };
 
+  const { promptSuggestions } = useConversationController();
+  const channelSuggestion = useThreadSuggestion({
+    serverId: () => serverId,
+    threadIds: () =>
+      shownChannels()
+        .find((channel) => channel.id === shownChannelId())
+        ?.threads?.map((thread) => thread.threadId) ?? [],
+    messages: channelMessages,
+  });
   const chat = (seat: AgentDockSeatRef): AgentDockChatModel => {
     if (seat.kind === "channel") {
       const summary = shownChannels().find((channel) => channel.id === seat.id);
@@ -610,6 +659,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         prompt: promptOf(seat),
         takeover: takeoverOf(seat),
         usageLimit: null,
+        suggestion: shownChannelId() === seat.id ? channelSuggestion.text() : null,
       };
     }
     const state = agentStates()[seat.id];
@@ -631,6 +681,14 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       takeover: takeoverOf(seat),
       usageLimit: usageLimitOf(seat),
       loadFailed: !draft && !thread && failedLoads().has(seat.id),
+      suggestion: draft
+        ? null
+        : suggestionForLatestTurn(
+            promptSuggestions[
+              thread ? threadSuggestionKey(serverId, thread.threadId) : composerDraftKey({ agentId: seat.id, serverId })
+            ],
+            thread ? threadMessages(seat.id, thread) : (conversations[seat.id]?.messages ?? []),
+          ),
     };
   };
 
@@ -761,6 +819,8 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
 
   return {
     agents: agentList,
+    hasContent,
+    loading,
     seats,
     available,
     availableChannels,
@@ -936,6 +996,11 @@ function WindowAgentDock(props: { serverId: string }) {
   const media = useDesktopMediaApproval();
   const { wholeApproval } = useTurns();
   const voice = createAgentDockVoice(() => props.serverId);
+  createEffect(dock.hasContent, (shown) => {
+    if (shown) return;
+    setUnsavedDraft(false);
+    untrack(voice.onCancel);
+  });
   const openTakeoverPage = useTakeoverPageOpener((agentId) => dock.mainTabOf(agentId));
   const answers: AgentDockChatAnswers = {
     approval: (approval, decision) => dock.respondToApproval(approval.agentId, approval.requestId, decision),
@@ -952,46 +1017,48 @@ function WindowAgentDock(props: { serverId: string }) {
   };
 
   return (
-    <AgentDock
-      seats={dock.seats()}
-      available={dock.available()}
-      availableChannels={dock.availableChannels()}
-      chat={dock.chat}
-      onOpenChange={dock.openChat}
-      onUnsavedDraftChange={(unsaved) => {
-        setUnsavedDraft(unsaved);
-      }}
-      onAdd={dock.add}
-      onRemove={dock.remove}
-      onMove={dock.move}
-      onSend={(seat, text, attachmentDraftIds) =>
-        seat.kind === "channel"
-          ? dock.sendToChannel(seat.id, text, attachmentDraftIds)
-          : dock.sendToAgent(seat.id, text, attachmentDraftIds)
-      }
-      files={dock.files}
-      onOpenInMain={(seat, threadId) =>
-        seat.kind === "channel"
-          ? void channels.open(dock.channelViewOf(seat.id, threadId))
-          : selectAgent(seat.id, dock.mainTabOf(seat.id, threadId))
-      }
-      onAskScreen={ask()}
-      onOpenWindow={(agentId) => void appPort().openChatWindow({ serverId: props.serverId, agentId })}
-      onOpenThread={(seat, id) => {
-        if (seat.kind === "agent") dock.showThread(seat.id, id);
-      }}
-      onNewThread={(seat) => {
-        if (seat.kind === "agent") dock.newThread(seat.id);
-      }}
-      answers={answers}
-      voice={voice}
-      agents={dock.agents()}
-      onSelectAgent={(agentId) => selectAgent(agentId)}
-      onOpenLink={(url) => void appPort().openUrl(chatLinkAddress(url))}
-      onOpenSettings={() => openAppSettings(null, "agent-dock")}
-      onHide={() => setAgentDockPreference({ shown: false })}
-      results={dock.results()}
-    />
+    <Show when={dock.hasContent()}>
+      <AgentDock
+        seats={dock.seats()}
+        available={dock.available()}
+        availableChannels={dock.availableChannels()}
+        chat={dock.chat}
+        onOpenChange={dock.openChat}
+        onUnsavedDraftChange={(unsaved) => {
+          setUnsavedDraft(unsaved);
+        }}
+        onAdd={dock.add}
+        onRemove={dock.remove}
+        onMove={dock.move}
+        onSend={(seat, text, attachmentDraftIds) =>
+          seat.kind === "channel"
+            ? dock.sendToChannel(seat.id, text, attachmentDraftIds)
+            : dock.sendToAgent(seat.id, text, attachmentDraftIds)
+        }
+        files={dock.files}
+        onOpenInMain={(seat, threadId) =>
+          seat.kind === "channel"
+            ? void channels.open(dock.channelViewOf(seat.id, threadId))
+            : selectAgent(seat.id, dock.mainTabOf(seat.id, threadId))
+        }
+        onAskScreen={ask()}
+        onOpenWindow={(agentId) => void appPort().openChatWindow({ serverId: props.serverId, agentId })}
+        onOpenThread={(seat, id) => {
+          if (seat.kind === "agent") dock.showThread(seat.id, id);
+        }}
+        onNewThread={(seat) => {
+          if (seat.kind === "agent") dock.newThread(seat.id);
+        }}
+        answers={answers}
+        voice={voice}
+        agents={dock.agents()}
+        onSelectAgent={(agentId) => selectAgent(agentId)}
+        onOpenLink={(url) => void appPort().openUrl(chatLinkAddress(url))}
+        onOpenSettings={() => openAppSettings(null, "agent-dock")}
+        onHide={() => setAgentDockPreference({ shown: false })}
+        results={dock.results()}
+      />
+    </Show>
   );
 }
 
@@ -1006,8 +1073,10 @@ function ScreenAgentDock(props: { serverId: string }) {
   const tuckedOverMainWindow = () => appFocused() && preference().display.kind === "window";
   const autoHide = () => preference().autoHide || tuckedOverMainWindow();
 
-  const presentation = createMemo(
-    (): AgentDockPresentation => ({
+  const presentation = createMemo((): AgentDockPresentation | null | undefined => {
+    if (dock.loading()) return undefined;
+    if (!dock.hasContent()) return null;
+    return {
       serverId: props.serverId,
       display: { ...preference().display },
       edge: preference().edge,
@@ -1046,12 +1115,12 @@ function ScreenAgentDock(props: { serverId: string }) {
         dock.filesAccepted,
       ),
       results: dock.results(),
-    }),
-  );
+    };
+  });
 
   let disposed = false;
   let publishing = false;
-  let pending: AgentDockPresentation | null = null;
+  let pending: AgentDockPresentation | null | undefined;
   let lastPublishedAt = Number.NEGATIVE_INFINITY;
   let publishedPresentation: string | undefined;
   let publishTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1060,8 +1129,8 @@ function ScreenAgentDock(props: { serverId: string }) {
     document.visibilityState === "hidden" ? 0 : lastPublishedAt + PUBLISH_INTERVAL_MS - performance.now();
   const drain = (): Promise<void> => {
     const value = pending;
-    pending = null;
-    if (!value || disposed) {
+    pending = undefined;
+    if (value === undefined || disposed) {
       publishing = false;
       return Promise.resolve();
     }
@@ -1078,7 +1147,7 @@ function ScreenAgentDock(props: { serverId: string }) {
         if (publishedPresentation === serialized) publishedPresentation = undefined;
       })
       .then(() => {
-        if (disposed || !pending) {
+        if (disposed || pending === undefined) {
           publishing = false;
           return;
         }
@@ -1091,7 +1160,7 @@ function ScreenAgentDock(props: { serverId: string }) {
         return;
       });
   };
-  const publish = (next: AgentDockPresentation) => {
+  const publish = (next: AgentDockPresentation | null) => {
     pending = next;
     if (publishing) {
       if (publishTimer !== undefined && publishWait() <= 0) {
@@ -1112,7 +1181,9 @@ function ScreenAgentDock(props: { serverId: string }) {
       void drain();
     }, wait);
   };
-  createEffect(presentation, (next) => publish(next));
+  createEffect(presentation, (next) => {
+    if (next !== undefined) publish(next);
+  });
   onCleanup(() => {
     disposed = true;
     clearTimeout(publishTimer);
@@ -1280,6 +1351,7 @@ function openChats(
       usageLimit: model.usageLimit ?? null,
       files: filesAccepted(seat),
       loadFailed: model.loadFailed === true,
+      suggestion: model.suggestion ?? null,
     },
   ];
 }
@@ -1440,6 +1512,10 @@ function stoppedTaskRow(task: ChannelTask, body: string): AgentMessage {
     body,
     time: "",
   };
+}
+
+function asksForContact(questions: readonly AgentPromptQuestion[]): boolean {
+  return UI_VAULT_REQUEST_FIELDS.contact.every((id) => questions.some((question) => question.id === id));
 }
 
 function keepNoteIdentity(

@@ -151,6 +151,7 @@ export class AgentDockWindowController {
       if (isDeepStrictEqual(this.#presentation, presentation)) return Effect.void;
       const previous = this.#presentation;
       this.#presentation = presentation;
+      if (presentation === null) this.#chatOwner = null;
       for (const { window } of this.#liveWindows()) {
         sendToRenderer(window, IPC_ENDPOINTS.agentDock.presentation, presentation);
       }
@@ -254,7 +255,7 @@ export class AgentDockWindowController {
     entry.interactive = input.interactive;
     if (this.#options.windowKind !== "x11") this.#letPointerThrough(entry);
     const keyboard = input.keyboard === true;
-    window.setFocusable(keyboard);
+    if (window.isFocusable() !== keyboard) window.setFocusable(keyboard);
     if (keyboard && !entry.keyboard && !window.isFocused()) {
       window.focus();
       if (this.#options.windowKind === "x11") forceActivateX11Window(window);

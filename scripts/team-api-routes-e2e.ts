@@ -42,6 +42,7 @@ import {
   AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT,
   type AgentAccessLevel,
   type AgentEvent,
+  type AgentLimitWait,
   type AccountModelSpeed,
   type AgentModelOption,
   type AgentPromptResolution,
@@ -174,6 +175,7 @@ import {
   type ThreadModelChoice,
   isAgentTask,
   LIVE_VOICE_APPROVAL_NOTICE,
+  type DashboardFilterDraft,
 } from "@openbot/contracts/ipc";
 import { mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
 import { decodeMcpManagementState, MCP_LINK_CHECK_CAPABILITY } from "@openbot/contracts/openbot-mcp";
@@ -309,6 +311,10 @@ import {
   AGENT_THREAD_FILES_CAPABILITY,
   AGENT_THREAD_FILES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
+import {
+  AGENT_THREAD_BRANCHES_CAPABILITY,
+  AGENT_THREAD_BRANCHES_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-thread-branches-v1";
 import { AGENT_THREAD_NAMING_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-naming-v1";
 import {
   AGENT_THREAD_PAGES_CAPABILITY,
@@ -546,6 +552,7 @@ import {
   teamCapabilityHeaders,
   TEAM_AGENT_ACTIVITY_CAPABILITY,
   AGENT_ERROR_LINK_CAPABILITY,
+  TEAM_TURN_STARTED_AT_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import {
   CUSTOM_AGENTS_CAPABILITY,
@@ -592,6 +599,7 @@ import {
   DASHBOARD_CAPABILITY,
   DASHBOARD_NUMBER_FORMS_CAPABILITY,
   DASHBOARD_CARD_TABS_CAPABILITY,
+  DASHBOARD_FILTERS_CAPABILITY,
   DASHBOARD_REFRESH_CAPABILITY,
   DASHBOARD_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-v1";
@@ -984,6 +992,10 @@ import {
 import { ROUTINE_THREAD_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/routine-thread-turn-v1";
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import {
+  SIDEBAR_FOLDERS_CAPABILITY,
+  SIDEBAR_FOLDERS_ROUTES,
+} from "@openbot/contracts/team-protocol/sidebar-folders-v1";
+import {
   GLIDE_CAPABILITY,
   GLIDE_SPEED_CAPABILITY,
   SCREEN_ASSISTANT_CANCEL_ROUTE,
@@ -1050,7 +1062,7 @@ import {
   TEAM_CAPABILITIES_HEADER,
   TEAM_PROTOCOL_VERSION_HEADER,
 } from "@openbot/contracts/team-protocol/v1";
-import { TEAM_PROTOCOL_V8 } from "@openbot/contracts/team-protocol/v8";
+import { TEAM_OPEN_PROVIDERS_CAPABILITY, TEAM_PROTOCOL_V8 } from "@openbot/contracts/team-protocol/v8";
 import { decodeTeamProtocolV8CurrentHttpResponse } from "@openbot/contracts/team-protocol/v8-adapter";
 import {
   decodeTeamProtocolV8BaseCurrentEvent,
@@ -1946,6 +1958,11 @@ let queueSnapshotChannelRequests: QueueChannelRequest[] | null = null;
 let queueSnapshotNotice: QueueDelivery | null = null;
 
 let groupedUsageLimit: AccountUsageLimit | null = null;
+let waitingAtLimit: AgentLimitWait[] = [
+  { agentId: "agent-ada", provider: "claude", model: "claude-sonnet-4-5", resetsAt: 1_900_000_000 },
+  { agentId: "agent-ada", provider: "pi", model: "anthropic/claude-sonnet-4-5", resetsAt: null },
+  { agentId: "agent-pi", provider: "claude", model: "claude-sonnet-4-5", resetsAt: null },
+];
 let readFailedUsageLimit: AccountUsageLimit | null = null;
 let moneyUsageLimits: AccountUsageLimit[] = [];
 
@@ -2769,6 +2786,7 @@ const fakeAgents: TeamApiAgents = {
       { agentId: "agent-ada", resetsAt: 1_900_000_000 },
       { agentId: "agent-pi", resetsAt: null },
     ],
+    limitWaits: waitingAtLimit,
     usageLimitedModels: [
       { provider: "claude", model: "claude-sonnet-4-5" },
       { provider: "pi", model: "anthropic/claude-sonnet-4-5" },
@@ -3111,6 +3129,7 @@ const fakeAgents: TeamApiAgents = {
                 text: "Reply",
                 createdAt: "2026-11-05T08:00:00.000Z",
                 status: "completed",
+                ...(anchor.messageId === "clock-answer" ? { sentAt: "2026-11-05T07:30:00.000Z" } : {}),
                 ...(anchor.messageId === "skill-question"
                   ? { itemType: "skill-suggestion:create", skillSuggestion: { name: "Weekly report" } }
                   : {}),
@@ -3684,7 +3703,33 @@ const fakeAgentTasks: TeamApiAgentTasks = {
     ];
   },
   markTaskRead: unused("markTaskRead"),
-  branchTask: unused("branchTask"),
+  branchTask: ({ agentId, taskId, messageId }) =>
+    Effect.succeed({
+      id: "task-branch-1",
+      agentId,
+      threadId: "thread-branch-1",
+      origin: "user",
+      title: "Branched",
+      state: "queued",
+      outcome: null,
+      hold: "sign-in",
+      activeTurnId: null,
+      progress: null,
+      error: null,
+      queuedMessages: [],
+      naming: true,
+      errorLink: "https://example.com/branch-err",
+      model: { provider: "codex", model: "gpt-5.4", reasoningEffort: "medium" },
+      branch: {
+        sourceTaskId: taskId,
+        sourceTitle: null,
+        sourceMessageId: messageId,
+        throughMessageId: messageId,
+      },
+      createdAt: "2027-01-01T00:00:00.000Z",
+      updatedAt: "2027-01-01T00:00:00.000Z",
+      closedAt: null,
+    }),
   setTaskModel: ({ taskId, model }) => {
     if (taskId !== "task-model") throw new AgentSettingsRefused(sourceText("error.backend.threadNotFound"));
     threadModel = model;
@@ -18360,43 +18405,43 @@ try {
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
     const before = await call("POST", CLAUDE_USER_SETUP_ROUTES.settings, { ...setup, json: {} });
-    const on = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, { ...setup, json: { enabled: true } });
-    const again = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, { ...setup, json: { enabled: true } });
+    const off = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, { ...setup, json: { enabled: false } });
+    const again = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, { ...setup, json: { enabled: false } });
     const after = await call("POST", CLAUDE_USER_SETUP_ROUTES.settings, { ...setup, json: {} });
     const saved = parseJson(readFileSync(join(root, "claude-user-setup.json"), "utf8"));
     check(
-      "the host advertises claude-user-setup-v1 to protocol 9 only, and an admin reads and turns on the switch, which the host saves and announces once",
+      "the host advertises claude-user-setup-v1 to protocol 9 only, and an admin reads and turns off the switch, which the host saves and announces once",
       list(field(compatibility.body, "capabilities")).includes(CLAUDE_USER_SETUP_CAPABILITY) &&
         !list(field(older.body, "capabilities")).includes(CLAUDE_USER_SETUP_CAPABILITY) &&
-        isDeepStrictEqual(before.body, { enabled: false }) &&
-        isDeepStrictEqual(on.body, { enabled: true }) &&
-        isDeepStrictEqual(again.body, { enabled: true }) &&
-        isDeepStrictEqual(after.body, { enabled: true }) &&
-        CLAUDE_USER_SETUP_CODECS.get(CLAUDE_USER_SETUP_ROUTES.update)?.response(200, on.body) !== undefined &&
-        isDeepStrictEqual(saved, { version: 1, enabled: true }) &&
+        isDeepStrictEqual(before.body, { enabled: true }) &&
+        isDeepStrictEqual(off.body, { enabled: false }) &&
+        isDeepStrictEqual(again.body, { enabled: false }) &&
+        isDeepStrictEqual(after.body, { enabled: false }) &&
+        CLAUDE_USER_SETUP_CODECS.get(CLAUDE_USER_SETUP_ROUTES.update)?.response(200, off.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, enabled: false }) &&
         callsOf("claudeUserSetupChanged").length === 1,
-      [summary(before), summary(on), summary(after)],
+      [summary(before), summary(off), summary(after)],
     );
     const member = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, {
       ...setup,
       token: bobToken,
-      json: { enabled: false },
+      json: { enabled: true },
     });
     const memberRead = await call("POST", CLAUDE_USER_SETUP_ROUTES.settings, { ...setup, token: bobToken, json: {} });
     const noCapability = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, {
       token: adaToken,
       protocol: TEAM_PROTOCOL_V9,
-      json: { enabled: false },
+      json: { enabled: true },
     });
-    const off = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, { ...setup, json: { enabled: false } });
+    const on = await call("POST", CLAUDE_USER_SETUP_ROUTES.update, { ...setup, json: { enabled: true } });
     check(
       "a member cannot read or set the switch (403), a client without claude-user-setup-v1 gets 400, and neither changes it",
       member.status === 403 &&
         memberRead.status === 403 &&
         errorIs(noCapability, 400, sourceText("error.team.claudeUserSetupUnsupported")) &&
-        isDeepStrictEqual(off.body, { enabled: false }) &&
+        isDeepStrictEqual(on.body, { enabled: true }) &&
         callsOf("claudeUserSetupChanged").length === 2,
-      [summary(member), summary(memberRead), summary(noCapability), summary(off)],
+      [summary(member), summary(memberRead), summary(noCapability), summary(on)],
     );
   }
 
@@ -30719,6 +30764,99 @@ try {
       createdAt: "2026-12-24T08:00:00.000Z",
       status,
     });
+    {
+      const sentAt = "2026-12-24T08:00:00.000Z";
+      const corrected = {
+        ...threadMessage("clock-answer", "Clock", "completed"),
+        createdAt: "2043-01-01T16:29:00.001Z",
+        sentAt,
+      };
+      const snapshot = {
+        agentId: "agent-ada",
+        threadId: "thread-clock",
+        activeTurnId: null,
+        revision: 9_001,
+        messages: [corrected],
+      };
+      const delta = {
+        agentId: "agent-ada",
+        threadId: "thread-clock",
+        turnId: "turn-clock",
+        messageId: "clock-delta",
+        delta: "Clock",
+        createdAt: corrected.createdAt,
+        sentAt,
+        revision: 9_002,
+      };
+      threadChats.set("task-idle", snapshot);
+      const peers = [[TEAM_TURN_STARTED_AT_CAPABILITY], []];
+      const shown = await Promise.all(
+        peers.map(async (added) => {
+          const capabilities = [TEAM_OPEN_PROVIDERS_CAPABILITY, AGENT_TASKS_CAPABILITY, ...added];
+          const pagePath = `${TEAM_API_ROUTES.agent.conversationPage("agent-ada")}?around=clock-answer`;
+          const page = await call("GET", pagePath, { token: bobToken, protocol: TEAM_PROTOCOL_V10, capabilities });
+          const task = await call("POST", AGENT_TASKS_ROUTES.read, {
+            token: bobToken,
+            protocol: TEAM_PROTOCOL_V10,
+            capabilities,
+            json: { agentId: "agent-ada", taskId: "task-idle" },
+          });
+          return [page, task].map((answer) => field(list(field(answer.body, "messages"))[0], "sentAt"));
+        }),
+      );
+      check(
+        "a chat page and a side thread give the real time of a message only to a client with turn-started-at-v1",
+        isDeepStrictEqual(shown, [
+          ["2026-11-05T07:30:00.000Z", sentAt],
+          [undefined, undefined],
+        ]),
+        shown,
+      );
+      const sockets = await Promise.all(
+        peers.map((added) =>
+          openDecodedSocket(
+            [TEAM_OPEN_PROVIDERS_CAPABILITY, AGENT_TASKS_CAPABILITY, ...added],
+            (value) => (JSON.stringify(value).includes("thread-clock") ? value : null),
+            { includeConversations: true },
+          ),
+        ),
+      );
+      const types = ["conversation-delta", "agent-task-conversation", "agent-task-conversation-delta"];
+      const times = (events: readonly Json[]) =>
+        types.map((type) => {
+          const event = events.findLast((candidate) => field(candidate, "type") === type);
+          if (event === undefined) return "missing";
+          return field(event, "sentAt") ?? field(list(field(event, "snapshot", "messages"))[0], "sentAt") ?? "none";
+        });
+      const expected = [types.map(() => sentAt), types.map(() => "none")];
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        emitAgentEvent({ type: "conversation-delta", ...delta });
+        emitAgentEvent({ type: "agent-task-conversation", taskId: "task-idle", snapshot: structuredClone(snapshot) });
+        emitAgentEvent({ type: "agent-task-conversation-delta", taskId: "task-idle", ...delta });
+        const all = await Promise.all(
+          sockets.map(({ events, until }, index) =>
+            until(() => isDeepStrictEqual(times(events), expected[index]), 250),
+          ),
+        );
+        if (all.every(Boolean)) break;
+      }
+      const received = sockets.map(({ events }) => times(events));
+      for (const { socket } of sockets) socket.close();
+      check(
+        "chat and side thread events give the real time of a message only to a client with turn-started-at-v1",
+        isDeepStrictEqual(received, expected),
+        received,
+      );
+      const decoded = optionalTeamEvent(
+        { type: "agent-task-conversation-delta", taskId: "task-idle", ...delta },
+        { turnStartedAt: true },
+      );
+      check(
+        "a client reads the real time of a side thread delta",
+        decoded?.type === "agent-task-conversation-delta" && decoded.sentAt === sentAt,
+        decoded,
+      );
+    }
     const longThreads = ["task-idle", "task-queued"];
     for (const taskId of longThreads)
       threadChats.set(taskId, {
@@ -31026,6 +31164,27 @@ try {
         ]),
       [summary(listed)],
     );
+    waitingAtLimit = [];
+    const nothingWaits = await call("POST", AGENT_USAGE_LIMIT_ROUTES.list, {
+      token: bobToken,
+      capabilities,
+      protocol: 6,
+      json: {},
+    });
+    check(
+      "a member reads which agents wait for a limit and on which model, and an empty list when no work waits",
+      isDeepStrictEqual(field(listed.body, "limitWaits"), [
+        { agentId: "agent-ada", provider: "claude", model: "claude-sonnet-4-5", resetsAt: 1_900_000_000 },
+      ]) &&
+        isAgentUsageLimits(nothingWaits.body) &&
+        isDeepStrictEqual(nothingWaits.body.limitWaits, []) &&
+        isDeepStrictEqual(field(nothingWaits.body, "usageLimits"), field(listed.body, "usageLimits")) &&
+        isDeepStrictEqual(
+          AGENT_USAGE_LIMIT_CODECS.get(AGENT_USAGE_LIMIT_ROUTES.list)?.response(200, listed.body),
+          listed.body,
+        ),
+      [summary(listed), summary(nothingWaits)],
+    );
     const withPoolRoom = await call("POST", AGENT_USAGE_LIMIT_ROUTES.list, {
       token: bobToken,
       capabilities: [...capabilities, AGENT_POOL_ROOM_CAPABILITY],
@@ -31065,11 +31224,11 @@ try {
       [summary(listed), summary(withBackupHold)],
     );
     const olderHostAnswer = Object.fromEntries(
-      Object.entries(isDynamicRecord(listed.body) ? listed.body : {}).filter(([key]) => key !== "agentFailedModels"),
+      Object.entries(isDynamicRecord(listed.body) ? listed.body : {}).filter(([key]) => key !== "agentFailedModels" && key !== "limitWaits"),
     );
     const listCodec = AGENT_USAGE_LIMIT_CODECS.get(AGENT_USAGE_LIMIT_ROUTES.list);
     check(
-      "a client reads the usage limits of a host that does not send the models that failed for one agent",
+      "a client reads the usage limits of a host that does not send the models that failed for one agent or the agents that wait",
       isAgentUsageLimits(olderHostAnswer) &&
         isDeepStrictEqual(listCodec?.response(200, olderHostAnswer), olderHostAnswer) &&
         isAgentUsageLimits(listed.body) &&
@@ -32971,6 +33130,53 @@ try {
         isDeepStrictEqual(senderTabIds, ["51", "41"]),
       [summary(adaPanel), summary(sentFromFirstChrome), sender, senderCommand, senderResult, senderListText],
     );
+    const badPanel = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
+      token: adaToken,
+      ...v10,
+      json: { sharing: true, tabs: [{ ...tab, id: "51" }], sidePanelMs: "open" },
+    });
+    const openPanel = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
+      token: adaToken,
+      ...v10,
+      json: { sharing: true, tabs: [{ ...tab, id: "51" }], sidePanelMs: 1000 },
+    });
+    const beforePanelOpen = [adaSocket.events.length, adaChromeSocket.events.length] as const;
+    const openedForPanel = Effect.runPromise(
+      runClientBrowserTool(
+        clientBrowser,
+        [adaId],
+        agent,
+        "open",
+        { url: "https://example.org/", browser: "chrome" },
+        undefined,
+        true,
+      ),
+    );
+    await becomesTrue(
+      () => adaSocket.events.length + adaChromeSocket.events.length > beforePanelOpen[0] + beforePanelOpen[1],
+      5_000,
+    );
+    const panelReceived = adaSocket.events.length > beforePanelOpen[0];
+    await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: panelReceived ? adaToken : adaChrome,
+      ...v10,
+      json: {
+        id: (panelReceived ? adaSocket : adaChromeSocket).events.at(-1)?.id,
+        ok: false,
+        error: "",
+        code: "denied",
+      },
+    });
+    const panelResult = await openedForPanel;
+    check(
+      "a message from the app opens the page in the Chrome whose side panel is open, when the newer Chrome has an extension that does not send sidePanelMs",
+      badPanel.status === 400 &&
+        openPanel.status === 200 &&
+        panelReceived &&
+        adaChromeSocket.events.length === beforePanelOpen[1] &&
+        toolText(panelResult).includes("denied"),
+      [summary(badPanel), summary(openPanel), beforePanelOpen, panelReceived, panelResult],
+    );
     await call("POST", CLIENT_BROWSER_ROUTES.presence, {
       token: adaToken,
       ...v10,
@@ -34436,6 +34642,151 @@ try {
     );
     await actTabs(adaToken, { type: "remove-tab", tabId: "tab-hidden" });
     await actTabs(adaToken, { type: "remove", cardId: "card-hidden" });
+
+    const useFilters = {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [DASHBOARD_CAPABILITY, DASHBOARD_CARD_TABS_CAPABILITY, DASHBOARD_FILTERS_CAPABILITY],
+    };
+    const readFilters = (token: string) => call("POST", DASHBOARD_ROUTES.read, { ...useFilters, token, json: {} });
+    const actFilters = (token: string, json: Json) =>
+      call("POST", DASHBOARD_ROUTES.actions, { ...useFilters, token, json });
+    const filtersIn = (reply: Reply) => field(reply.body, "filters");
+    const filtersAtFirst = await readFilters(bobToken);
+    const filterAddRefused = await actFilters(adaToken, {
+      type: "add-filter",
+      filterId: "filter-member",
+      key: "month",
+      label: "Month",
+      kind: "month",
+      value: "2026-11",
+      tabId: null,
+    });
+    const putFilter = (filter: DashboardFilterDraft) =>
+      Effect.runPromise(dashboardStore.mutate({ type: "put-filter", filter }));
+    await putFilter({ id: "filter-month", key: "month", label: "Month", kind: "month", value: "2026-11" });
+    const filterUpdated = await actFilters(bobToken, {
+      type: "set-filter",
+      filterId: "filter-month",
+      value: "2026-12",
+    });
+    const filterCleared = await actFilters(bobToken, { type: "clear-filters", tabId: null });
+    const filtersForOlder = await readTabs(bobToken);
+    const filterRefusedOlder = await actTabs(bobToken, {
+      type: "set-filter",
+      filterId: "filter-month",
+      value: "2026-12",
+    });
+    const filterUnknown = await actFilters(bobToken, {
+      type: "set-filter",
+      filterId: "filter-missing",
+      value: "2026-12",
+    });
+    const filterRemoveRefused = await actFilters(adaToken, { type: "remove-filter", filterId: "filter-month" });
+    await Effect.runPromise(dashboardStore.mutate({ type: "remove-filter", filterId: "filter-month" }));
+    await putFilter({ id: "filter-week", key: "week", label: "Week", kind: "week", value: null });
+    const setWeek = (value: string) => actFilters(bobToken, { type: "set-filter", filterId: "filter-week", value });
+    const weekUpdated = await setWeek("2026-W53");
+    const weekRefused = await setWeek("2025-W53");
+    const weekAfterRefusal = await readFilters(bobToken);
+    await Effect.runPromise(dashboardStore.mutate({ type: "remove-filter", filterId: "filter-week" }));
+
+    await actTabs(adaToken, { type: "add-tab", tabId: "tab-scoped", name: "Scoped" });
+    await putFilter({
+      id: "filter-tab-year",
+      key: "year",
+      label: "Year",
+      kind: "year",
+      value: "2026",
+      tab: { id: "tab-scoped", name: "Scoped" },
+    });
+    const useFiltersNoTabs = {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [DASHBOARD_CAPABILITY, DASHBOARD_FILTERS_CAPABILITY],
+    };
+    const tabFilterMutatedNoTabs = await call("POST", DASHBOARD_ROUTES.actions, {
+      ...useFiltersNoTabs,
+      token: bobToken,
+      json: { type: "set-filter", filterId: "filter-tab-year", value: "2025" },
+    });
+    const tabFilterHiddenRead = await call("POST", DASHBOARD_ROUTES.read, {
+      ...useFiltersNoTabs,
+      token: bobToken,
+      json: {},
+    });
+    await Effect.runPromise(
+      dashboardStore.mutate({
+        type: "add",
+        card: {
+          id: "card-hidden-filter",
+          agentId: "agent-not-here",
+          title: "Hidden filter card",
+          body: { kind: "stat", value: "1" },
+          tab: { id: "tab-hidden-filter", name: "Secret tab" },
+        },
+      }),
+    );
+    await putFilter({
+      id: "filter-hidden-tab",
+      key: "month",
+      label: "Month",
+      kind: "month",
+      value: "2026-12",
+      tab: { id: "tab-hidden-filter", name: "Secret tab" },
+    });
+    const hiddenFilterRead = await readFilters(bobToken);
+    const hiddenFilterMutate = await actFilters(bobToken, {
+      type: "set-filter",
+      filterId: "filter-hidden-tab",
+      value: "2026-11",
+    });
+    await actTabs(adaToken, { type: "remove-tab", tabId: "tab-hidden-filter" });
+    await actTabs(adaToken, { type: "remove", cardId: "card-hidden-filter" });
+    await actTabs(adaToken, { type: "remove-tab", tabId: "tab-scoped" });
+
+    check(
+      "only an agent adds or removes a Dashboard filter; a member sets and clears it; a client without dashboard-filters-v1 does not receive filters and cannot change them; hidden tab filters and no-tabs clients are gated (#24150)",
+      !list(field(compatibility.body, "capabilities")).includes(DASHBOARD_FILTERS_CAPABILITY) &&
+        isDeepStrictEqual(filtersIn(filtersAtFirst), []) &&
+        filterAddRefused.status === 400 &&
+        filterUpdated.status === 200 &&
+        isDeepStrictEqual(filtersIn(filterUpdated), [
+          { id: "filter-month", key: "month", label: "Month", kind: "month", value: "2026-12" },
+        ]) &&
+        filterCleared.status === 200 &&
+        isDeepStrictEqual(filtersIn(filterCleared), [
+          { id: "filter-month", key: "month", label: "Month", kind: "month", value: null },
+        ]) &&
+        filtersForOlder.status === 200 &&
+        filtersIn(filtersForOlder) === undefined &&
+        errorIs(filterRefusedOlder, 400, sourceText("error.team.dashboardUnsupported")) &&
+        errorIs(filterUnknown, 404, sourceText("error.backend.dashboardFilterGone")) &&
+        filterRemoveRefused.status === 400 &&
+        weekUpdated.status === 200 &&
+        weekRefused.status === 400 &&
+        isDeepStrictEqual(filtersIn(weekAfterRefusal), [
+          { id: "filter-week", key: "week", label: "Week", kind: "week", value: "2026-W53" },
+        ]) &&
+        errorIs(tabFilterMutatedNoTabs, 400, sourceText("error.team.dashboardUnsupported")) &&
+        isDeepStrictEqual(filtersIn(tabFilterHiddenRead), []) &&
+        !JSON.stringify(hiddenFilterRead.body).includes("filter-hidden-tab") &&
+        errorIs(hiddenFilterMutate, 404, sourceText("error.backend.dashboardFilterGone")),
+      [
+        filterAddRefused,
+        filterUpdated,
+        filterCleared,
+        filtersForOlder,
+        filterRefusedOlder,
+        filterUnknown,
+        filterRemoveRefused,
+        weekUpdated,
+        weekRefused,
+        weekAfterRefusal,
+        tabFilterMutatedNoTabs,
+        tabFilterHiddenRead,
+        hiddenFilterRead,
+        hiddenFilterMutate,
+      ].map(summary),
+    );
     await Effect.runPromise(dashboardRefresher.dispose());
 
     const isDashboardChanged = (event: DynamicRecord) =>
@@ -35401,6 +35752,20 @@ try {
       pageId: "page-1",
       markdown: 'Prices\n```json\n[{"price": 1.50, "key": "item-1"}]\n```',
     });
+    const writeMarkdown = (text: string) =>
+      tool("agent-ada", { action: "write", pageId: "page-1", markdown: `# Report\n\n${text}` });
+    const proseAfterLabel = await writeMarkdown("Design tokens: colours now match.");
+    const boldProseLabel = await writeMarkdown("**Cookies:** the banner shows once.");
+    replaceSecretValueGroup("dashboard-page-e2e", [
+      { values: ["moonlight"], allowShort: true },
+      { values: ["blue magpie"], allowShort: true, onlyBeforePublish: true },
+    ]);
+    const secretsAfterLabel = [
+      await writeMarkdown("Design tokens: moonlight now matches."),
+      await writeMarkdown("Design tokens: blue magpie now matches."),
+      await writeMarkdown("Design tokens: sk-ant-e2esample47521 now matches."),
+    ];
+    replaceSecretValueGroup("dashboard-page-e2e", []);
     const afterRefused = dashboardPagesStore.getSnapshot();
     const keptPage = await readPage(bobToken, "page-1");
     const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
@@ -35409,6 +35774,8 @@ try {
     const restoredRead = await readPage(bobToken, "page-1");
     const maskedRefusal = (field: string, line: number, column: number) =>
       sourceText("error.backend.dashboardPageMasked", { field, line, column });
+    const labelRefusal = (label: string, line: number, column: number) =>
+      sourceText("error.backend.dashboardPageMaskedLabel", { field: "markdown", line, column, label });
     check(
       "a write that the read masking would change is refused with the place of the hidden part and keeps the page, and the same items under another field name keep distinct ids",
       !keyedNew.success &&
@@ -35416,7 +35783,7 @@ try {
         !keyedUpdate.success &&
         keyedUpdate.result.error === maskedRefusal("html", 1, 39) &&
         !labeledSecret.success &&
-        labeledSecret.result.error === maskedRefusal("markdown", 1, 17) &&
+        labeledSecret.result.error === labelRefusal("password", 1, 17) &&
         !String(labeledSecret.result.error).includes("sample-value-31804") &&
         !savedValueInColour.success &&
         savedValueInColour.result.error === maskedRefusal("html", 2, 18) &&
@@ -35445,6 +35812,21 @@ try {
         restored,
         summary(restoredRead),
       ],
+    );
+
+    const proseWithoutColon = await writeMarkdown("Design tokens now match the colours.");
+    await tool("agent-ada", { action: "write", pageId: "page-1", markdown });
+    check(
+      "a refused write names the label that hides ordinary words, and not when a saved value, a login that is not used yet or a key follows it",
+      !proseAfterLabel.success &&
+        proseAfterLabel.result.error === labelRefusal("tokens", 3, 16) &&
+        !boldProseLabel.success &&
+        boldProseLabel.result.error === labelRefusal("Cookies", 3, 11) &&
+        secretsAfterLabel.every(
+          (refused) => !refused.success && refused.result.error === maskedRefusal("markdown", 3, 16),
+        ) &&
+        proseWithoutColon.success,
+      [proseAfterLabel, boldProseLabel, ...secretsAfterLabel, proseWithoutColon],
     );
 
     const longRow = '<p class="row">Выручка "выросла" 📈 in this region.</p>\n';
@@ -36513,6 +36895,153 @@ try {
         ]) &&
         old.events.length === 0,
       { events, old: old.events },
+    );
+  }
+
+  {
+    const channels = channelService;
+    const channelPort = channelHost?.port;
+    assert.ok(channels && channelPort, "The channel host does not run.");
+    const onChannels = { base: `http://127.0.0.1:${channelPort}` };
+    const leadChannel = channels.store.create("channel-once-lead-check", {
+      name: "lead-check",
+      title: "",
+      instructions: "",
+      members: [{ agentId: "agent-ada" }],
+      leadAgentId: "agent-ada",
+    });
+    channels.store.update(leadChannel);
+
+    accessLevels = { revision: 900, everyone: { "agent-ada": "view" }, roles: [] };
+    const pinListView = await call("POST", MESSAGE_PINS_ROUTES.list, {
+      token: bobToken,
+      capabilities: [MESSAGE_PINS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: { agentId: "agent-ada" },
+    });
+    const pinThreadView = await call("POST", MESSAGE_PINS_ROUTES.readThread, {
+      token: bobToken,
+      capabilities: [MESSAGE_PINS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: { agentId: "agent-ada", taskId: "task-1", messageId: "message-old", limit: 20 },
+    });
+    const pinSetView = await call("POST", MESSAGE_PINS_ROUTES.set, {
+      token: bobToken,
+      capabilities: [MESSAGE_PINS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: { agentId: "agent-ada", taskId: null, messageId: "message-2", pinned: true },
+    });
+    const onceLeadCreateView = await call("POST", ROUTINES_ONCE_ROUTES.create, {
+      token: bobToken,
+      ...onChannels,
+      capabilities: [ROUTINES_ONCE_CAPABILITY, CHANNEL_CHATS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: {
+        owner: { kind: "channel", id: "channel-once-lead-check" },
+        name: "Lead check",
+        instruction: "run",
+        active: true,
+        timezone: "UTC",
+        schedule: { kind: "once", date: "2027-02-01", time: "10:00" },
+      },
+    });
+    const onceLeadUpdateView = await call("POST", ROUTINES_ONCE_ROUTES.update, {
+      token: bobToken,
+      ...onChannels,
+      capabilities: [ROUTINES_ONCE_CAPABILITY, CHANNEL_CHATS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: {
+        owner: { kind: "channel", id: "channel-once-lead-check" },
+        id: "channel-routine-once",
+        active: true,
+      },
+    });
+    const sidebarFolderView = await call("POST", SIDEBAR_FOLDERS_ROUTES.actions, {
+      token: bobToken,
+      capabilities: [SIDEBAR_FOLDERS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: { type: "move-agent", agentId: "agent-ada", sectionId: null, beforeAgentId: null },
+    });
+
+    accessLevels = { revision: 901, everyone: { "agent-ada": "none" }, roles: [] };
+    const deleteHiddenChannel = await call("POST", MESSAGE_DELETE_ROUTES.channel, {
+      token: bobToken,
+      ...onChannels,
+      capabilities: [MESSAGE_DELETE_CAPABILITY, CHANNEL_CHATS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: { channelId: "channel-once-lead-check", messageId: "message-1" },
+    });
+    accessLevels = { revision: 902, everyone: {}, roles: [] };
+
+    const branchLegacy = await call("POST", AGENT_THREAD_BRANCHES_ROUTES.branch, {
+      token: owner.sessionToken,
+      capabilities: [AGENT_THREAD_BRANCHES_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+      json: { agentId: "agent-ada", taskId: null, messageId: "message-1", requestId: "req-branch-legacy" },
+    });
+    const branchCurrent = await call("POST", AGENT_THREAD_BRANCHES_ROUTES.branch, {
+      token: owner.sessionToken,
+      capabilities: [
+        AGENT_THREAD_BRANCHES_CAPABILITY,
+        QUEUE_HOLD_SIGN_IN_CAPABILITY,
+        AGENT_THREAD_NAMING_CAPABILITY,
+        AGENT_ERROR_LINK_CAPABILITY,
+        THREAD_MODELS_CAPABILITY,
+      ],
+      protocol: TEAM_PROTOCOL_V10,
+      json: { agentId: "agent-ada", taskId: null, messageId: "message-1", requestId: "req-branch-current" },
+    });
+
+    check(
+      "a view-only member reads message pins and pinned threads, is refused on channel once-routine writes for a view-only lead and on sidebar-folder writes, cannot delete messages in a hidden channel, and thread branches shape task fields by client capabilities",
+      pinListView.status === 200 &&
+        pinThreadView.status === 200 &&
+        errorIs(pinSetView, 403, sourceText("error.team.agentViewOnly")) &&
+        errorIs(onceLeadCreateView, 403, sourceText("error.team.agentViewOnly")) &&
+        errorIs(onceLeadUpdateView, 403, sourceText("error.team.agentViewOnly")) &&
+        errorIs(sidebarFolderView, 403, sourceText("error.team.agentViewOnly")) &&
+        errorIs(deleteHiddenChannel, 404, sourceText("error.backend.channelNotFound")) &&
+        branchLegacy.status === 200 &&
+        field(branchLegacy.body, "hold") === "agent-busy" &&
+        field(branchLegacy.body, "naming") === undefined &&
+        field(branchLegacy.body, "errorLink") === undefined &&
+        field(branchLegacy.body, "model") === undefined &&
+        branchCurrent.status === 200 &&
+        field(branchCurrent.body, "hold") === "sign-in" &&
+        field(branchCurrent.body, "naming") === true &&
+        field(branchCurrent.body, "errorLink") === "https://example.com/branch-err" &&
+        field(branchCurrent.body, "model", "model") === "gpt-5.4",
+      [
+        summary(pinListView),
+        summary(pinThreadView),
+        summary(pinSetView),
+        summary(onceLeadCreateView),
+        summary(onceLeadUpdateView),
+        summary(sidebarFolderView),
+        summary(deleteHiddenChannel),
+        summary(branchLegacy),
+        summary(branchCurrent),
+      ],
+    );
+
+    const deletesBefore = callsOf("deleteAgent").length;
+    const updatesBefore = callsOf("updateAgent").length;
+    const delStatusOwner = await call("DELETE", TEAM_API_ROUTES.agents.status, { token: owner.sessionToken });
+    const delStatusMember = await call("DELETE", TEAM_API_ROUTES.agents.status, { token: bobToken });
+    const patchModelsOwner = await call("PATCH", TEAM_API_ROUTES.agents.models, {
+      token: owner.sessionToken,
+      json: { name: "Hijacked" },
+    });
+    const getProfileGen = await call("GET", TEAM_API_ROUTES.agents.generateProfile, { token: bobToken });
+    check(
+      "wrong HTTP methods on static /v1/agents/* routes return 404 without mutating agents",
+      delStatusOwner.status === 404 &&
+        delStatusMember.status === 404 &&
+        patchModelsOwner.status === 404 &&
+        getProfileGen.status === 404 &&
+        callsOf("deleteAgent").length === deletesBefore &&
+        callsOf("updateAgent").length === updatesBefore,
+      [summary(delStatusOwner), summary(delStatusMember), summary(patchModelsOwner), summary(getProfileGen)],
     );
   }
   check(

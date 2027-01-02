@@ -118,6 +118,7 @@ export interface ServerSummary {
   customPlan?: CustomServerPlan;
   keyChangedAt?: number;
   thisComputer?: true;
+  removedFromAccount?: true;
   sharedWithAnotherAccount?: true;
   mobileConnectAvailable?: true;
   hidden?: boolean;
@@ -164,6 +165,7 @@ export interface InvitePreview {
   expiresAt: string;
   emailBound: boolean;
   permanent: boolean;
+  appearance?: ServerAppearance | null;
 }
 
 export interface LoginServerInput {

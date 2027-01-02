@@ -179,7 +179,13 @@ import { ModelCatalog, type ModelRefreshScope } from "./model-catalog";
 import { startMuseDeviceLogin } from "./muse-login";
 import { CHATGPT_FREE_PLAN, type PoolCandidate } from "./provider-account-pool";
 import type { ProviderAccountStore, StoredProviderAccount } from "./provider-account-store";
-import { defaultUsageModel, ownAccountNotice, ProviderAccountFailed, ProviderAccounts } from "./provider-accounts";
+import {
+  defaultUsageModel,
+  ownAccountNotice,
+  ProviderAccountFailed,
+  ProviderAccounts,
+  pollsIdleUsage,
+} from "./provider-accounts";
 import {
   type CodexMcpFailureKind,
   codexMcpFailureKind,
@@ -338,8 +344,8 @@ function filesVersion(paths: readonly string[]): string {
 
 interface WatchedModelFiles {
   readonly paths: readonly string[];
-  readonly signIns: () => string;
-  seen: string;
+  readonly signIns: Effect.Effect<string>;
+  seen: string | null;
   readWhileRunning?: string | undefined;
   pending?: string;
 }
@@ -361,8 +367,9 @@ const readFilesVersion = (paths: readonly string[]) =>
     ),
   ).pipe(Effect.map((versions) => versions.join("|")));
 
-const readModelFilesVersion = (files: WatchedModelFiles) =>
-  readFilesVersion(files.paths).pipe(Effect.map((version) => `${version}|${files.signIns()}`));
+const readModelFilesVersion = Effect.fn("ProviderRuntime.readModelFilesVersion")(function* (files: WatchedModelFiles) {
+  return `${yield* readFilesVersion(files.paths)}|${yield* files.signIns}`;
+});
 
 function fromAnotherDevice(provider: AgentProvider, atHost: boolean): boolean {
   return !(atHost && provider === "antigravity" && process.platform === "win32");
@@ -709,6 +716,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #endedSignInClients = new Map<AgentProvider, AgentClient>();
   readonly #endedSignInStaysListed = new Set<AgentProvider>();
   readonly #kimiSignInRenewal = new KimiSignInRenewal();
+  #kimiHoldsReading = false;
   readonly #usageForgets = new Map<AgentProvider, number>();
   readonly #checkedSignedInEmails = new WeakMap<AgentClient, string>();
   readonly #usageGates = new Map<AgentProvider, UsageReadGate>();
@@ -1824,6 +1832,7 @@ export class ProviderRuntime implements ProviderPort {
         const failure = this.#usageReadFailed.get(provider);
         if (failure?.reason) return readFailedUsageLimit(provider, failure);
         const last = this.#lastUsage.get(provider);
+        if (last && provider === "kimi" && this.#kimiHoldsReading) return last;
         if (last && !usageWindowResetSince(last, this.#usageGate(provider).readAt)) return last;
         return failure ? readFailedUsageLimit(provider, failure) : null;
       };
@@ -1857,6 +1866,10 @@ export class ProviderRuntime implements ProviderPort {
                   (error) => renewsSignIn && foundExpiredSignIn(error),
                   () => this.#renewKimiSignIn(cli).pipe(Effect.andThen(read)),
                 ),
+                Effect.catchIf(
+                  (error) => !asked && foundExpiredSignIn(error) && this.#kimiWindowResetWhileIdle(),
+                  () => this.#readKimiAfterReset(cli, read),
+                ),
                 usageReadDeadline,
               ),
             );
@@ -1878,7 +1891,9 @@ export class ProviderRuntime implements ProviderPort {
               released &&
               (asked ||
                 this.#usageReadFailed.get(provider)?.reason === "accountVerification" ||
-                (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider)))
+                (kept
+                  ? usageWindowHasReset(kept) || pollsIdleUsage(provider, this.#cli.get(provider))
+                  : !this.#usageUnreported.has(provider)))
                 ? this.#idleUsageRead(provider)
                 : undefined;
             if (releasedCli) {
@@ -1997,13 +2012,15 @@ export class ProviderRuntime implements ProviderPort {
                   Effect.forkIn(this.#scope, { startImmediately: true }),
                 );
               }
-              if (hasCachedReading || keptReading(provider) !== null) {
+              const shownMeanwhile = hasCachedReading || keptReading(provider) !== null;
+              if (shownMeanwhile || (provider === "kimi" && this.#lastUsage.has(provider))) {
                 const remaining = inFlight.startedAt + HOST_USAGE_READ_WAIT_MS - performance.now();
-                if (remaining <= 0) limit = keptReading(provider);
-                else {
-                  const waited = yield* Deferred.await(inFlight.done).pipe(Effect.timeoutOption(remaining));
-                  limit = Option.isSome(waited) ? waited.value : keptReading(provider);
-                }
+                const waited =
+                  remaining > 0
+                    ? yield* Deferred.await(inFlight.done).pipe(Effect.timeoutOption(remaining))
+                    : Option.none();
+                limit = Option.isSome(waited) ? waited.value : keptReading(provider);
+                if (!limit && !shownMeanwhile) limit = yield* Deferred.await(inFlight.done);
               } else {
                 limit = yield* Deferred.await(inFlight.done);
               }
@@ -2104,13 +2121,40 @@ export class ProviderRuntime implements ProviderPort {
     };
   }).bind(this);
 
-  #renewKimiSignIn(cli: AgentCliInfo): Effect.Effect<void> {
-    return this.#kimiSignInRenewal.renew.call(this.#kimiSignInRenewal, {
+  #kimiRenewalOptions(cli: AgentCliInfo) {
+    return {
       cli,
       environment: { ...KIMI_ENV, ...this.#credentials.agentEnvironment?.() },
       scope: this.#scope,
       launchProcess: this.#credentials.launchProcess,
-    });
+    };
+  }
+
+  #renewKimiSignIn(cli: AgentCliInfo): Effect.Effect<void> {
+    return this.#kimiSignInRenewal.renew.call(this.#kimiSignInRenewal, this.#kimiRenewalOptions(cli));
+  }
+
+  #kimiWindowResetWhileIdle(): boolean {
+    const last = this.#lastUsage.get("kimi");
+    return (
+      last !== undefined && usageWindowResetSince(last, this.#usageGate("kimi").readAt) && !this.#providerInUse("kimi")
+    );
+  }
+
+  #readKimiAfterReset<A, E>(cli: AgentCliInfo, read: Effect.Effect<A, E>): Effect.Effect<A, E> {
+    return Effect.suspend(() => {
+      const { readAt } = this.#usageGate("kimi");
+      this.#kimiHoldsReading = !this.#kimiSignInRenewal.triedAfterReset(readAt);
+      return this.#kimiSignInRenewal.renewAfterReset
+        .call(this.#kimiSignInRenewal, this.#kimiRenewalOptions(cli), readAt)
+        .pipe(Effect.andThen(read));
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          this.#kimiHoldsReading = false;
+        }),
+      ),
+    );
   }
 
   readonly #readKimiUsageAfterTurn = Effect.fn("ProviderRuntime.readKimiUsageAfterTurn")(function* (
@@ -2668,8 +2712,8 @@ export class ProviderRuntime implements ProviderPort {
     files: WatchedModelFiles,
   ) {
     const cli = this.#cli.get(provider);
-    if (!cli || this.#relisting.has(provider) || !this.#canReadModelFiles(provider) || this.#providerInUse(provider))
-      return;
+    if (!cli || files.seen === null) return;
+    if (this.#relisting.has(provider) || !this.#canReadModelFiles(provider) || this.#providerInUse(provider)) return;
     const version = yield* readModelFilesVersion(files);
     const stable = files.pending === version;
     files.pending = version;
@@ -2694,8 +2738,19 @@ export class ProviderRuntime implements ProviderPort {
     const environment = { ...process.env, ...this.#credentials.agentEnvironment?.() };
     const paths = driver.modelFiles?.(environment);
     if (!paths) return;
-    const signIns = driver.storedSignIns?.(environment) ?? (() => "");
-    this.#modelFiles.set(provider, { paths, signIns, seen: `${filesVersion(paths)}|${signIns()}` });
+    const signIns = driver.storedSignIns?.(environment) ?? Effect.succeed("");
+    const files: WatchedModelFiles = { paths, signIns, seen: null };
+    this.#modelFiles.set(provider, files);
+    Effect.runFork(
+      readModelFilesVersion(files).pipe(
+        Effect.tap((version) =>
+          Effect.sync(() => {
+            files.seen = version;
+          }),
+        ),
+        Effect.forkIn(this.#scope),
+      ),
+    );
   }
 
   #canReadModelFiles(provider: AgentProvider): boolean {

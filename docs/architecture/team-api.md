@@ -146,7 +146,12 @@ and after 5 minutes in all cases (`REMOTE_REQUEST_MAX_WAIT_MILLISECONDS`). A sen
 channel sends no bytes for 60 s (`CHANNEL_STALL_MS`), as on the web and mobile peer
 (`CHANNEL_DRAIN_IDLE_MS`), so a host keeps a slow client. A connection on a TURN relay restarts ICE 60 s, 3 minutes
 and 9 minutes after it found the relay, to find a direct path; these restarts stop while 3 or fewer
-of the 10 restarts are left. The desktop client's WebRTC page does the same for its TURN connections.
+of the 10 restarts are left. The desktop client's WebRTC page does the same for its TURN connections. On an
+`online` event, this page renews its Signal socket. It restarts ICE only when the signed-in link gave no
+new packets 1 s after Signal is ready (`NETWORK_CHANGE_CHECK_MS`), or changed its candidate pair. The
+main process sends an `event-ack` when the socket opens, so an idle link also gives packets. A TURN link
+restarts at once while more than 3 of the 10 restarts are left. The limit stays, because Chromium keeps
+the UDP sockets of earlier ICE generations until the connection closes.
 A failed search keeps the relay, and a direct path that loses packets is not replaced. A failed
 attempt is retried after 0.5, 1.2, 2.7 and 4.8 s, each with
 up to 20 % more, then the recovery waits 15 s before the next 5 attempts (`REMOTE_RETRY_DELAYS_MS`,
@@ -586,6 +591,11 @@ two lists, and a client expands it (`decodeTeamProtocolSupportExpanded`). The de
 web client speak 10. The mobile workspace speaks 10 too, for `server-safe-mode-v1`, and keeps 9 for
 a host of protocols 1-9. The mobile share extension stays on 9. The
 `agent-event-scope` message has no length limit and always sends the full list.
+
+`turn-started-at-v1` covers two optional times of a message: `turnStartedAt` and `sentAt`. The web client sends
+256 names, so `sentAt` has no name of its own, and a released client ignores it. `sentAt` is the real time of a
+message when `createdAt` is later than that time. This occurs after the clock of the host was ahead: `createdAt`
+gives the order, and the apps show `sentAt`. The search of messages in threads sends it to each client.
 
 A message can have 50 files (`INPUT_LIMITS.messageAttachments`), but the released codecs refuse a
 message, and with it the full chat page, when `attachments` has more than 10. So `attachments` stays at

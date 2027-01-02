@@ -210,6 +210,47 @@ const PROMPT_ERRORS = [
   ["internal", false],
 ] as const;
 
+const DROID_LABEL = "Droid";
+const DROID_PLAN_USED_UP = sourceText("error.provider.acpPlanUsedUp", { provider: DROID_LABEL });
+const DROID_FAILURES = [
+  {
+    reason: "model_usage_exhausted",
+    message: "Agent turn ended: model_usage_exhausted",
+    before: "",
+    reply: "",
+    cause: "usage_limit",
+    reportOnly: false,
+    error: DROID_PLAN_USED_UP,
+  },
+  {
+    reason: "model_usage_exhausted",
+    message: "You have used your standard tokens",
+    before: "",
+    reply: "Error: You have used your standard tokens",
+    cause: "usage_limit",
+    reportOnly: true,
+    error: DROID_PLAN_USED_UP,
+  },
+  {
+    reason: "model_usage_exhausted",
+    message: "Agent turn ended: model_usage_exhausted",
+    before: "I changed one file.",
+    reply: "I changed one file.",
+    cause: "usage_limit",
+    reportOnly: false,
+    error: DROID_PLAN_USED_UP,
+  },
+  {
+    reason: "prompt_rejected",
+    message: "Agent turn ended: prompt_rejected",
+    before: "",
+    reply: "Error: Agent turn ended: prompt_rejected",
+    cause: "provider_internal_error",
+    reportOnly: false,
+    error: "RequestError: Internal error: Agent turn ended: prompt_rejected",
+  },
+] as const;
+
 interface PromptCaseResult {
   promptError: string;
   status: string | null;
@@ -629,6 +670,161 @@ async function runHermesLateReply(
   }
 }
 
+interface HermesEditApproval {
+  name: string;
+  steps: string[];
+  replies: string[];
+}
+
+const HERMES_EDIT_APPROVALS: readonly {
+  name: string;
+  provider?: "acp";
+  flavor?: AcpFlavor;
+  env?: Readonly<Record<string, string>>;
+  lostTurn?: true;
+  accepts: readonly (boolean | undefined)[];
+  switchOff?: "idle" | "while the turn opens" | "while the session opens again" | "during the turn";
+  steps: readonly string[];
+  replies?: readonly string[];
+}[] = [
+  ...[
+    { name: "built-in" },
+    { name: "custom", provider: "acp" as const, flavor: customAgentFlavor("hermes") },
+    { name: "wrapper", provider: "acp" as const, flavor: customAgentFlavor("my-agent") },
+  ].map((agent) => ({
+    ...agent,
+    accepts: [false, true, true, undefined, false, false],
+    steps: ["prompt ask", "set session", ...Array(3).fill("prompt session"), "set ask", "prompt ask", "prompt ask"],
+  })),
+  {
+    name: "without the choice",
+    env: { FAKE_EDIT_APPROVAL: "none" },
+    accepts: [true, false],
+    steps: ["prompt ask", "prompt ask"],
+  },
+  {
+    name: "own choice of the user",
+    env: { FAKE_EDIT_POLICY: "workspace_session" },
+    accepts: [false],
+    steps: ["prompt workspace_session"],
+  },
+  {
+    name: "refuses to stop asking",
+    env: { FAKE_REFUSED_POLICY: "session" },
+    accepts: [true],
+    steps: ["refused session", "prompt ask"],
+  },
+  {
+    name: "refuses to ask again",
+    env: { FAKE_EDIT_POLICY: "session", FAKE_REFUSED_POLICY: "ask" },
+    accepts: [false],
+    steps: ["refused ask"],
+    replies: ["The setting was refused."],
+  },
+  {
+    name: "busy with its own turn",
+    env: { FAKE_EDIT_POLICY: "session", FAKE_BUSY_SETS: "2" },
+    accepts: [false],
+    steps: ["refused ask", "refused ask", "set ask", "prompt ask"],
+  },
+  {
+    name: "after a lost turn",
+    env: { FAKE_EDIT_POLICY: "session" },
+    lostTurn: true,
+    accepts: [false],
+    steps: ["refused ask", "set ask", "prompt ask"],
+  },
+  {
+    name: "auto-approve goes off between turns",
+    accepts: [true],
+    switchOff: "idle",
+    steps: ["set session", "prompt session", "set ask"],
+  },
+  {
+    name: "auto-approve goes off while a turn opens",
+    env: { FAKE_SET_MS: "500" },
+    accepts: [true, true],
+    switchOff: "while the turn opens",
+    steps: ["set session", "set ask", "prompt ask", "set session", "prompt session"],
+  },
+  {
+    name: "auto-approve goes off while a session opens again",
+    accepts: [true, true],
+    switchOff: "while the session opens again",
+    steps: ["set session", "prompt session", "load session", "set ask", "prompt ask"],
+  },
+  {
+    name: "auto-approve goes off during a turn",
+    accepts: [true],
+    switchOff: "during the turn",
+    steps: ["set session", "prompt session", "set ask"],
+  },
+];
+
+async function runHermesEditApproval(
+  directory: string,
+  workspace: string,
+  agent: (typeof HERMES_EDIT_APPROVALS)[number],
+): Promise<HermesEditApproval> {
+  const executable = join(directory, "bin", "hermes");
+  const log = join(directory, "log.jsonl");
+  await installFakeAgent(executable, "hermes-edit-approval", {
+    FAKE_LOG: log,
+    ...(agent.lostTurn ? { FAKE_LOST_TURN: join(directory, "discarded") } : {}),
+    ...agent.env,
+  });
+  const client = new AcpAgentClient({ executable, version: "1.1.3", source: "managed" }, 20_000, {
+    provider: agent.provider ?? "hermes",
+    flavor: agent.flavor ?? HERMES_ACP_FLAVOR,
+    argv: ["acp"],
+    env: {},
+    label: HERMES_LABEL,
+    signInMessage: "Sign in to the fake Hermes.",
+  });
+  const entries = () => readJsonl<{ event: string; text: string }>(log);
+  const steps = async () =>
+    (await entries()).filter(({ event }) => event !== "end").map(({ event, text }) => `${event} ${text}`);
+  try {
+    client.start();
+    const thread = await startThread(client, { cwd: workspace });
+    const replies: string[] = [];
+    const switchStep = {
+      idle: null,
+      "while the turn opens": { turn: 0, after: "set session" },
+      "while the session opens again": { turn: 1, after: "load session" },
+      "during the turn": { turn: 0, after: "prompt session" },
+    }[agent.switchOff ?? "idle"];
+    for (const [index, accepts] of agent.accepts.entries()) {
+      let accepted = accepts === true;
+      if (agent.switchOff === "while the session opens again" && index === 1)
+        await runCauseEffect(client.releaseIdleThreads());
+      const turn = runTurn(client, thread, {
+        text: agent.switchOff === "during the turn" ? "HOLD" : "hello",
+        timeoutMs: 15_000,
+        ...(accepts === undefined ? {} : { acceptsEdits: () => accepted }),
+      }).then(
+        ({ reply }) => replies.push(reply),
+        (error: unknown) => replies.push(error instanceof Error ? error.message : String(error)),
+      );
+      if (switchStep?.turn === index) {
+        await waitForProvider("the turn to start", async () => (await steps()).includes(switchStep.after));
+        accepted = false;
+        client.askBeforeEdits(() => true);
+      }
+      await turn;
+    }
+    if (agent.switchOff === "idle") client.askBeforeEdits(() => true);
+    if (agent.switchOff === "idle" || agent.switchOff === "during the turn") {
+      await waitForProvider("Hermes to ask again", async () => (await steps()).includes("set ask"));
+      const order = (await entries()).map(({ event, text }) => `${event} ${text}`);
+      assert.ok(order.indexOf("end session") < order.indexOf("set ask"), `${agent.name}: Hermes ends its turn first.`);
+    }
+    return { name: agent.name, steps: await steps(), replies };
+  } finally {
+    await stopClients([client]);
+  }
+}
+
 const HERMES_DELETE_PREFIXES: Readonly<Record<string, string>> = {
   "built-in": "sessions delete local-",
   custom: "--profile acp sessions delete local-",
@@ -862,6 +1058,7 @@ interface Report {
   cases: CaseResult[];
   fxThreads: { turns: FxThreadCase[]; promptProcesses: number; resumes: number; lostSessionMissing: boolean };
   promptCases: PromptCaseResult[];
+  droidFailures: { reason: string; reply: string; cause: string | null; reportOnly: boolean; error: string | null }[];
   hermesEmptyReply: HermesCase[];
   hermesFailures: { flavor: string; reason: string; cause: string | null }[];
   hermesRefusals: { flavor: string; name: string; start: string; turn: string | null }[];
@@ -879,6 +1076,7 @@ interface Report {
   resentAnswers: { command: string; prompt: string; answers: string[] }[];
   hermesUnlistedModels: HermesUnlistedModel[];
   hermesLateReplies: HermesLateReply[];
+  hermesEditApprovals: HermesEditApproval[];
   hermesHelperSessions: HermesHelperSessions[];
   relayPlanContinuation: RelayPlanContinuation | null;
   cursorPlanContinuation: RelayPlanContinuation | null;
@@ -1279,6 +1477,7 @@ const report: Report = {
   cases: [],
   fxThreads: { turns: [], promptProcesses: 0, resumes: 0, lostSessionMissing: false },
   promptCases: [],
+  droidFailures: [],
   hermesEmptyReply: [],
   hermesFailures: [],
   hermesRefusals: [],
@@ -1289,6 +1488,7 @@ const report: Report = {
   resentAnswers: [],
   hermesUnlistedModels: [],
   hermesLateReplies: [],
+  hermesEditApprovals: [],
   hermesHelperSessions: [],
   noWorkNotices: [],
   relayPlanContinuation: null,
@@ -1507,6 +1707,50 @@ try {
   );
   report.fxThreads.lostSessionMissing = isMissingProviderSessionError(lostSession, "acp");
   assert.equal(report.fxThreads.lostSessionMissing, true, "fx: a lost session on session/resume is a missing session.");
+
+  const droidClient = new AcpAgentClient(
+    { executable: join(root, "bin", "droid"), version: "1.44.1", source: "managed" },
+    20_000,
+    {
+      provider: "acp",
+      flavor: customAgentFlavor("droid"),
+      argv: ["exec", "--output-format", "acp"],
+      env: {},
+      label: DROID_LABEL,
+      signInMessage: "Sign in to the fake Droid.",
+      allowNoModels: true,
+    },
+  );
+  clients.push(droidClient);
+  droidClient.start();
+  const droidThread = await startThread(droidClient, { cwd: workspace });
+  let droidCause: string | null = null;
+  let droidReportOnly = false;
+  droidClient.on("notification", (n) => {
+    if (n.method === "item/completed" && getRecord(n.params, "item")?.failureReport === true) droidReportOnly = true;
+    if (n.method === "error") droidCause = getString(n.params, "causeCode");
+  });
+  for (const { reason, message, before, reply, cause, reportOnly, error } of DROID_FAILURES) {
+    droidCause = null;
+    droidReportOnly = false;
+    const result = await runTurn(droidClient, droidThread, {
+      text: `DROID_FAILURE:${JSON.stringify({ reason, message, before })}`,
+      timeoutMs: 10_000,
+    });
+    report.droidFailures.push({
+      reason,
+      reply: result.reply,
+      cause: droidCause,
+      reportOnly: droidReportOnly,
+      error: result.error,
+    });
+    const name = `Droid, ${reason}, ${before}${message}`;
+    assert.equal(result.status, "failed", `${name}: the turn status.`);
+    assert.equal(result.reply, reply, `${name}: the reply in the chat.`);
+    assert.equal(droidCause, cause, `${name}: the cause.`);
+    assert.equal(droidReportOnly, reportOnly, `${name}: the reply is only a report.`);
+    assert.equal(result.error, error, `${name}: the turn error.`);
+  }
 
   const hermes = join(root, "hermes", "bin", "hermes");
   await installFakeAgent(hermes, "hermes-empty-reply", { FAKE_LOG: join(root, "hermes.jsonl") });
@@ -1729,6 +1973,18 @@ try {
       customAgentFlavor("hermes").sessionDeleteCommand?.argv(argv, "local-1"),
       [...profile, "sessions", "delete", "local-1", "--yes"],
       `hermes ${argv.join(" ")}: the delete uses the profile of the agent.`,
+    );
+
+  report.hermesEditApprovals = await Promise.all(
+    HERMES_EDIT_APPROVALS.map((agent, index) =>
+      runHermesEditApproval(join(root, `hermes-edits-${index}`), workspace, agent),
+    ),
+  );
+  for (const [index, { name, accepts, steps, replies }] of HERMES_EDIT_APPROVALS.entries())
+    assert.deepEqual(
+      report.hermesEditApprovals[index],
+      { name, steps, replies: replies ?? accepts.map(() => "PONG") },
+      `Hermes ${name}: it edits without a question only while OpenBot accepts the edits itself.`,
     );
 
   report.hermesLateReplies = await Promise.all(

@@ -398,8 +398,10 @@ setting card in [Computer for all profiles](#computer-for-all-profiles). When an
 declines and gets the takeover. Full access does not answer this card. An approval is a memory of that
 agent with the `site` field, so later snapshots of the site show it, also in a routine run. When the user
 deletes the memory, the card shows again. The card does not show in a routine run, for an agent with
-OpenBot memory off, or after a try. A decline counts for the current turn. The approval opens no
-permission: it only tells the model what the user decided.
+OpenBot memory off, or after a try. An answer counts for the current turn, also when the approval cannot be
+saved. The approval opens no permission: it only tells the model what the user decided. The answer after it
+tells a model that will not solve the check to call `request_takeover` again at once, and the user gets the
+takeover. The snapshot text does not say this, because then models that solve checks also stop trying.
 `bun scripts/browser-check-approval-e2e.ts` and
 `bun scripts/browser-takeover-deadline-e2e.ts` cover it. The `next` texts tell the agent not to reload
 the check, and the needs-user text also forbids a solver service, so the guidance needs no separate
@@ -1542,6 +1544,8 @@ keeps two limits on a card, in cents: one for each payment and one for each loca
 The host fills with no approval only when the site and the card frames are approved, the card has
 limits, the agent gave an amount, and the amount is in both limits. Each other fill asks the owner in
 the chat. A card with no limits asks for each payment, also on an approved site.
+For a card with limits, the approval text says why it asks: a new site, a new payment form, no amount,
+or a limit. The payment card in the chat reads this reason from the approval text.
 
 - **The amount is what the agent says.** OpenBot does not compare it with the page or with the bank
   record. The limits stop an agent that follows its instructions; they are not a bank control. A

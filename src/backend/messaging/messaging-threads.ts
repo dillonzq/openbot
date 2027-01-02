@@ -34,6 +34,7 @@ import {
   isQuietAnswer,
   type MessagingContextMessage,
   messagingPromptText,
+  QUIET_ANSWER,
   REPLY_CHARACTERS,
 } from "./messaging-prompt";
 import type { MessagingOperationFailed } from "./messaging-service";
@@ -52,6 +53,7 @@ import {
   type InboundFile,
   type MessageTarget,
   type MessagingPlace,
+  type MessagingPlaces,
   type PostChange,
   WhatsAppMissedTags,
   WhatsAppPostNeedsConfirmation,
@@ -182,6 +184,8 @@ export interface MessagingOutbound {
   ): Effect.Effect<
     | {
         posted: true;
+        placeId: string;
+        threadId: string | null;
         messageId: string;
         url?: string;
         skippedFiles?: string[];
@@ -190,6 +194,8 @@ export interface MessagingOutbound {
       }
     | {
         posted: true;
+        placeId: string;
+        threadId: string | null;
         messageId?: string;
         skippedFiles?: string[];
         skippedReasons?: Record<string, string>;
@@ -353,6 +359,7 @@ function historyResult(history: MessagingHistory, scope: "channel" | "conversati
   });
 }
 const FINISHED_TURN_LIMIT = 256;
+const POSTED_IN_ANSWERED_CHAT = `OpenBot also posts your final answer in this same chat. If this post was your whole reply, end with only ${QUIET_ANSWER}. If it was not, such as a progress note, give the reply as your final answer: write only what is new, and do not repeat this post or say that it was sent.`;
 export const MESSAGING_NOT_RUNNING = "This connection does not run now.";
 export const TELEGRAM_LINKED_CHATS =
   "Each Telegram connection is one chat that the user linked in OpenBot. A group where somebody added the bot in Telegram is not linked, and a mention or /start there does not link it. For a Telegram chat that is not here, tell the user to open Marketplace > Apps > Telegram, select Link a chat, then Add to a group or Open a direct chat, and select the chat in Telegram. It then shows as a new connection.";
@@ -677,6 +684,7 @@ export class MessagingThreads {
     const answer =
       call.tool === "messaging_list_places"
         ? yield* outbound.places(record.connectionId).pipe(
+            Effect.map((list) => ("error" in list ? list : boundPlacesResult(list))),
             Effect.timeout(HISTORY_TIMEOUT_MS),
             Effect.catch(() => Effect.succeed({ error: "The platform did not answer. Try again in a minute." })),
           )
@@ -709,17 +717,33 @@ export class MessagingThreads {
         sentIds,
       );
     if ("error" in answer) return openBotToolFailure(answer.error);
-    if (call.tool === "messaging_post" && "posted" in answer)
-      this.#turnOrigins.get(turn.turnId)?.posts.push({
-        connectionId: record.connectionId,
-        platformChannelId: answer.ping?.platformChannelId ?? call.place,
-      });
-    if (!("posted" in answer)) return openBotToolResult(answer);
-    const { ping: _sentPing, ...result } = answer;
-    return openBotToolResult(
-      missedTags.size ? { ...result, notNotified: [...missedTags], notNotifiedReason: MISSED_TAGS_REASON } : result,
-    );
+    if (call.tool !== "messaging_post" || !("posted" in answer)) return openBotToolResult(answer);
+    const { ping: _sentPing, placeId, threadId, ...result } = answer;
+    this.#turnOrigins.get(turn.turnId)?.posts.push({ connectionId: record.connectionId, platformChannelId: placeId });
+    const inAnsweredChat =
+      (call.text !== "" || call.embeds.length > 0) &&
+      this.#answersIn(turn.turnId, record, placeId, [call.replyTo, threadId]);
+    return openBotToolResult({
+      ...result,
+      ...(missedTags.size ? { notNotified: [...missedTags], notNotifiedReason: MISSED_TAGS_REASON } : {}),
+      ...(inAnsweredChat ? { next: POSTED_IN_ANSWERED_CHAT } : {}),
+    });
   });
+
+  #answersIn(
+    turnId: string,
+    record: MessagingConnectionRecord,
+    placeId: string,
+    postedTo: readonly (string | null)[],
+  ): boolean {
+    const origin = this.#turnOrigins.get(turnId)?.origin;
+    const link = origin ? this.store.link(origin.linkId) : null;
+    if (!origin || !link) return false;
+    if (link.connectionId !== record.connectionId || link.platformChannelId !== placeId) return false;
+    const inForum = record.platform === "telegram" && /^t\d+$/u.test(link.threadKey);
+    if (link.isDirect || (record.platform !== "slack" && !inForum)) return true;
+    return postedTo.includes(link.threadKey) || postedTo.includes(origin.platformMessageId);
+  }
 
   #postChangeAskers(
     agentId: string,
@@ -1491,6 +1515,48 @@ export function isAnswer(message: ConversationMessage): boolean {
     message.itemType !== CONVERSATION_SUBAGENTS_ITEM_TYPE &&
     Boolean(message.text.trim())
   );
+}
+
+const PLACES_LIST_MAX_BYTES = 32_000;
+
+export function boundPlacesResult(list: MessagingPlaces): MessagingPlaces & {
+  truncated?: true;
+  omitted?: number;
+  omittedPlaces?: Array<{ id: string; name: string; kind: MessagingPlace["kind"]; readOnly?: true }>;
+} {
+  if (Buffer.byteLength(JSON.stringify(list)) <= PLACES_LIST_MAX_BYTES) return list;
+  const total = list.places.length;
+  const fullBudget = Math.floor(PLACES_LIST_MAX_BYTES * 0.6);
+  let used = Buffer.byteLength(
+    JSON.stringify({ ...list, places: [], truncated: true as const, omitted: total, omittedPlaces: [] }),
+  );
+  let count = 0;
+  for (const place of list.places) {
+    const placeBytes = Buffer.byteLength(JSON.stringify(place)) + (count === 0 ? 0 : 1);
+    if (used + placeBytes > fullBudget) break;
+    used += placeBytes;
+    count += 1;
+  }
+  const omitted = total - count;
+  const keptPlaces = list.places.slice(0, count);
+  const omittedPlaces: Array<{ id: string; name: string; kind: MessagingPlace["kind"]; readOnly?: true }> = [];
+  let totalBytes = Buffer.byteLength(
+    JSON.stringify({ ...list, places: keptPlaces, truncated: true as const, omitted, omittedPlaces }),
+  );
+  for (const { id, name, kind, readOnly } of list.places.slice(count)) {
+    const entry = { id, name, kind, ...(readOnly ? { readOnly } : {}) };
+    const entryBytes = Buffer.byteLength(JSON.stringify(entry)) + (omittedPlaces.length === 0 ? 0 : 1);
+    if (totalBytes + entryBytes > PLACES_LIST_MAX_BYTES) break;
+    totalBytes += entryBytes;
+    omittedPlaces.push(entry);
+  }
+  return {
+    ...list,
+    places: keptPlaces,
+    truncated: true as const,
+    omitted,
+    ...(omittedPlaces.length > 0 ? { omittedPlaces } : {}),
+  };
 }
 
 export class MessagingThreadFailed extends Schema.TaggedError<MessagingThreadFailed>()("MessagingThreadFailed", {

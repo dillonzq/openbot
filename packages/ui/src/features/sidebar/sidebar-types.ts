@@ -69,6 +69,7 @@ export interface SidebarProps {
   agentMoods: Record<string, AvatarMood>;
   layout: SidebarLayoutSnapshot;
   layoutMutable?: boolean | undefined;
+  canMoveAgent?: ((agentId: string) => boolean) | undefined;
   chatOrder?: SidebarChatOrder | undefined;
   onChatOrderChange?: ((order: SidebarChatOrder) => void) | undefined;
   tabIds?: readonly string[] | undefined;
@@ -164,7 +165,12 @@ export type SidebarAgentState =
   | { kind: "responded" }
   | { kind: "unread"; count: number; inThreads?: true }
   | { kind: "routine"; phase: SidebarRoutinePhase; count: number }
-  | { kind: "limited"; resetsAt: number | null };
+  | ({ kind: "limited" } & SidebarLimit);
+
+export interface SidebarLimit {
+  resetsAt: number | null;
+  model?: string;
+}
 
 export type SidebarChannelWait = Extract<SidebarAgentState, { kind: "waiting" }>;
 

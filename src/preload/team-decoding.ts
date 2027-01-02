@@ -50,7 +50,11 @@ import {
   isOneOf,
   isString,
 } from "@openbot/contracts/runtime-values";
-import { type ServerAppearance, serverAppearanceOrNull } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import {
+  optionalServerAppearanceField,
+  type ServerAppearance,
+  serverAppearanceOrNull,
+} from "@openbot/contracts/team-protocol/host-appearance-v1";
 
 const HOST_PHASES = ["unconfigured", "idle", "starting", "online", "stopping", "error"] as const;
 const TEAM_ROLES = ["owner", "admin", "member"] as const;
@@ -99,6 +103,7 @@ export function decodeInvitePreview(value: unknown): InvitePreview {
     expiresAt: requiredString(preview, "expiresAt"),
     emailBound: requiredBoolean(preview, "emailBound"),
     permanent: requiredBoolean(preview, "permanent"),
+    ...optionalServerAppearanceField(preview.appearance),
   };
 }
 
@@ -310,6 +315,7 @@ function server(summary: DynamicRecord): ServerSummary {
     customPlan,
     keyChangedAt,
     thisComputer,
+    removedFromAccount,
     sharedWithAnotherAccount,
     mobileConnectAvailable,
     hidden,
@@ -347,6 +353,7 @@ function server(summary: DynamicRecord): ServerSummary {
   if (mobileConnectAvailable !== undefined && mobileConnectAvailable !== true)
     throw new Error("Invalid mobileConnectAvailable.");
   if (thisComputer !== undefined && thisComputer !== true) throw new Error("Invalid thisComputer.");
+  if (removedFromAccount !== undefined && removedFromAccount !== true) throw new Error("Invalid removedFromAccount.");
   if (sharedWithAnotherAccount !== undefined && sharedWithAnotherAccount !== true)
     throw new Error("Invalid sharedWithAnotherAccount.");
   if (hidden !== undefined && !isBoolean(hidden)) throw new Error("Invalid hidden.");
@@ -402,6 +409,7 @@ function server(summary: DynamicRecord): ServerSummary {
     ...(keyChangedAt === undefined ? {} : { keyChangedAt }),
     ...(mobileConnectAvailable === undefined ? {} : { mobileConnectAvailable }),
     ...(thisComputer === undefined ? {} : { thisComputer }),
+    ...(removedFromAccount === undefined ? {} : { removedFromAccount }),
     ...(sharedWithAnotherAccount === undefined ? {} : { sharedWithAnotherAccount }),
     ...(hidden === undefined ? {} : { hidden }),
   };

@@ -1,5 +1,10 @@
 import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
 import {
+  dashboardChartPeriods,
+  filterDashboardChart,
+  formatDashboardPeriodsIn,
+} from "@openbot/contracts/dashboard-filters";
+import {
   activeDashboardView,
   dashboardActionSubject,
   dashboardTabView,
@@ -10,6 +15,7 @@ import {
   type DashboardButtonPlace,
   type DashboardCard,
   type DashboardChangeDirection,
+  type DashboardFilter,
   type DashboardNumbersBody,
   type DashboardPageIcon,
   type DashboardPageSummary,
@@ -50,6 +56,7 @@ import type { AgentPickerAgent } from "@openbot/ui/features/agents/AgentPicker";
 import { useSparklineView } from "@openbot/ui/features/conversation/chat-chart-view";
 import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { PageHeader } from "@openbot/ui/features/window/PageHeader";
+import { RollingNumber } from "@openbot/ui/rolling-number";
 import { spotlight } from "@openbot/ui/spotlight";
 import { useText } from "@openbot/ui/text";
 import {
@@ -83,6 +90,7 @@ import {
   MoveToTabMenu,
 } from "./DashboardCardTabs";
 import { DashboardChart, DashboardChartToggle } from "./DashboardChart";
+import { DashboardFilterBar, type DashboardFiltersControl } from "./DashboardFilters";
 import {
   createDashboardPageDraft,
   type DashboardChatLinkAgent,
@@ -98,7 +106,7 @@ import { playViewEnter } from "./dashboard-motion";
 import { type DashboardSearchResult, dashboardSearchResults } from "./dashboard-search";
 import { createClock, relativeTime } from "./dashboard-time";
 
-export type { DashboardCardTabsControl, DashboardModelPicker, DashboardPageTabs };
+export type { DashboardCardTabsControl, DashboardFiltersControl, DashboardModelPicker, DashboardPageTabs };
 
 export type DashboardViewProps = Readonly<{
   cards: readonly DashboardCard[];
@@ -139,7 +147,9 @@ export type DashboardViewProps = Readonly<{
   modelPicker?: ((agentId: string) => DashboardModelPicker | undefined) | undefined;
   tabs?: DashboardPageTabs | undefined;
   cardTabs?: DashboardCardTabsControl | undefined;
+  filters?: DashboardFiltersControl | undefined;
   registerSearch?: ((open: () => void) => void) | undefined;
+  takeChartArrival?: ((cardId: string) => boolean) | undefined;
 }>;
 
 type GridSize = { cols: number; rows: number };
@@ -562,7 +572,7 @@ function StatChange(props: { change: DashboardStatChange }) {
     <span class="dashboard-change" data-tone={props.change.tone}>
       <ChangeIcon direction={props.change.direction} />
       <span class="sr-only">{`${t(CHANGE_LABELS[props.change.direction])} `}</span>
-      {props.change.text}
+      <RollingNumber value={props.change.text} />
     </span>
   );
 }
@@ -676,12 +686,16 @@ function StatBody(props: { stat: DashboardStatBody; title: string; selection: Tr
         <div class="dashboard-stat-main">
           <Show when={ring()}>{(progress) => <StatRing progress={progress()} label={props.title} />}</Show>
           <div class="dashboard-stat-figure">
-            <div class="dashboard-stat-value">{reading().value}</div>
+            <div class="dashboard-stat-value">
+              <RollingNumber value={reading().value} />
+            </div>
             <Show when={props.stat.change || props.stat.caption}>
               <div class="dashboard-stat-line" data-historical={reading().historical ? "" : undefined}>
                 <Show when={props.stat.change}>{(change) => <StatChange change={change()} />}</Show>
                 <Show when={props.stat.caption}>
-                  {(caption) => <span class="dashboard-stat-caption">{caption()}</span>}
+                  {(caption) => (
+                    <span class="dashboard-stat-caption">{formatDashboardPeriodsIn(caption(), format)}</span>
+                  )}
                 </Show>
               </div>
             </Show>
@@ -699,6 +713,7 @@ function StatBody(props: { stat: DashboardStatBody; title: string; selection: Tr
 }
 
 function NumbersBody(props: { numbers: DashboardNumbersBody }) {
+  const { format } = useText();
   const chars = () => Math.max(...props.numbers.items.map((item) => valueChars(item.value)));
   return (
     <div
@@ -707,11 +722,13 @@ function NumbersBody(props: { numbers: DashboardNumbersBody }) {
       style={{ "--dashboard-value-chars": chars(), "--dashboard-number-count": props.numbers.items.length }}
     >
       <dl class="dashboard-number-list">
-        <For each={props.numbers.items}>
+        <For each={props.numbers.items} keyed={false}>
           {(item) => (
             <div class="dashboard-number">
-              <dt class="dashboard-number-label">{item.label}</dt>
-              <dd class="dashboard-number-value">{item.value}</dd>
+              <dt class="dashboard-number-label">{formatDashboardPeriodsIn(item().label, format)}</dt>
+              <dd class="dashboard-number-value">
+                <RollingNumber value={item().value} />
+              </dd>
             </div>
           )}
         </For>
@@ -724,12 +741,17 @@ function CardBody(props: {
   card: DashboardCard;
   selection: TrendSelection;
   chart: ChatChartSpec | null;
+  chartEmpty: boolean;
+  palette: readonly string[] | undefined;
+  focus: string | undefined;
+  onResetFilters: (() => void) | undefined;
   showTable: boolean;
   height: number;
   actions: DashboardCardActions | undefined;
   onOpenLink: (url: string) => void;
   chatLinkAgent?: DashboardChatLinkAgent | undefined;
   onOpenSharedFile: DashboardSharedFileOpener | undefined;
+  takeChartArrival: DashboardViewProps["takeChartArrival"];
 }) {
   const { t } = useText();
   const body = () => props.card.body;
@@ -765,17 +787,36 @@ function CardBody(props: {
   return (
     <div class="dashboard-card-body" data-plot={plotAttribute()} data-kind={body().kind}>
       <Show when={body().kind === "chart"}>
-        <DashboardChart
-          inCard
-          spec={props.chart}
-          showTable={props.showTable}
-          title={props.chart?.title ?? props.card.title}
-          fit={{
-            height: props.height,
-            legend: props.card.rows > 1,
-            narrow: props.card.cols === 1,
-          }}
-        />
+        <Show
+          when={!props.chartEmpty}
+          fallback={
+            <div class="dashboard-chart-empty">
+              <p class="dashboard-card-unavailable">{t("dashboard.filters.noData")}</p>
+              <Show when={props.onResetFilters}>
+                {(reset) => (
+                  <Button variant="outline" size="xs" class="dashboard-chart-empty-reset" onClick={() => reset()()}>
+                    {t("dashboard.filters.reset")}
+                  </Button>
+                )}
+              </Show>
+            </div>
+          }
+        >
+          <DashboardChart
+            inCard
+            spec={props.chart}
+            showTable={props.showTable}
+            title={props.chart?.title ?? props.card.title}
+            takeArrival={() => props.takeChartArrival?.(props.card.id) === true}
+            fit={{
+              height: props.height,
+              legend: props.card.rows > 1,
+              narrow: props.card.cols === 1,
+              palette: props.palette,
+              focus: props.focus,
+            }}
+          />
+        </Show>
       </Show>
       <Show when={stat()}>
         {(value) => <StatBody stat={value()} title={props.card.title} selection={props.selection} />}
@@ -829,6 +870,8 @@ function CardDetails(props: {
 function DashboardGridCard(props: {
   canChange: boolean;
   card: DashboardCard;
+  activeFilters: readonly DashboardFilter[];
+  onResetFilters: (() => void) | undefined;
   grid: DashboardGrid;
   agentName: (agentId: string) => string | undefined;
   onRefresh: DashboardViewProps["onRefresh"];
@@ -838,10 +881,14 @@ function DashboardGridCard(props: {
   chatLinkAgent?: DashboardChatLinkAgent | undefined;
   onOpenSharedFile: DashboardSharedFileOpener | undefined;
   moveToTab: MoveCardToTab | undefined;
+  takeChartArrival: DashboardViewProps["takeChartArrival"];
 }) {
   const { t, format } = useText();
   const agent = () => props.agentName(props.card.agentId);
-  const chart = createMemo(() => dashboardCardChart(props.card));
+  const rawChart = createMemo(() => dashboardCardChart(props.card));
+  const filteredChart = createMemo(() => filterDashboardChart(rawChart(), props.activeFilters, { focus: true }));
+  const chart = () => filteredChart().spec;
+  const chartEmpty = () => filteredChart().empty;
   const [index, select] = createSignal<number | null>(null);
   const selection = { index, select };
   const trendLabel = () => {
@@ -849,7 +896,7 @@ function DashboardGridCard(props: {
     return body.kind === "stat" ? dashboardTrendReading(body, index(), format.number).label : undefined;
   };
   const [showTable, setShowTable] = createSignal(false);
-  const title = () => chart()?.title ?? props.card.title;
+  const title = () => rawChart()?.title ?? props.card.title;
   const draggingAttribute = () => (props.grid.dragging() === props.card.id ? "" : undefined);
   const liveSize = () => {
     const size = props.grid.live();
@@ -965,12 +1012,17 @@ function DashboardGridCard(props: {
           card={props.card}
           selection={selection}
           chart={chart()}
+          chartEmpty={chartEmpty()}
+          palette={filteredChart().palette}
+          focus={filteredChart().focus}
+          onResetFilters={props.onResetFilters}
           showTable={showTable()}
           height={height()}
           actions={props.actions}
           onOpenLink={props.onOpenLink}
           chatLinkAgent={props.chatLinkAgent}
           onOpenSharedFile={props.onOpenSharedFile}
+          takeChartArrival={props.takeChartArrival}
         />
         {buttonRow("side")}
         {buttonRow("bottom")}
@@ -1099,7 +1151,15 @@ function DashboardEmpty(props: { pagesEnabled: boolean }) {
 }
 
 function DashboardCards(
-  props: DashboardViewProps & { grid: DashboardGrid; moveToTab: MoveCardToTab | undefined; inTabs: boolean },
+  props: DashboardViewProps & {
+    grid: DashboardGrid;
+    moveToTab: MoveCardToTab | undefined;
+    inTabs: boolean;
+    activeTabId: string | null;
+    activeFilters: readonly DashboardFilter[];
+    canChangeFilters: boolean;
+    knownPeriods: readonly string[];
+  },
 ) {
   const empty = () => props.loaded && props.cards.length === 0;
   const fades = createScrollFades();
@@ -1107,49 +1167,70 @@ function DashboardCards(
   const message = createDashboardCardMessage();
   const actionsFor = (card: DashboardCard) =>
     props.onSendCardMessage && props.canChange?.(card.agentId) !== false ? message.actions : undefined;
+  const resetFilters = () => {
+    const clear = props.filters?.onClear;
+    if (!clear || !props.canChangeFilters) return undefined;
+    const tabId = props.activeTabId;
+    return () => clear(tabId);
+  };
   return (
-    <div class={["dashboard-scroll", fades.classes()]} ref={fades.bind} onScroll={fades.measure}>
-      <Show when={empty()}>
-        <Show when={props.inTabs} fallback={<DashboardEmpty pagesEnabled={props.pagesEnabled !== false} />}>
-          <DashboardTabEmpty />
-        </Show>
-      </Show>
-      <div
-        class="dashboard-grid"
-        ref={(element) => {
-          props.grid.attach(element);
-          fades.watch(element);
-        }}
-      >
-        <For each={props.grid.cards()} keyed={(card) => card.id}>
-          {(card) => (
-            <DashboardGridCard
-              canChange={props.canChange?.(card().agentId) !== false}
-              card={card()}
-              grid={props.grid}
-              agentName={props.agentName}
-              onRefresh={props.onRefresh}
-              onAskUpdate={props.onAskUpdate}
-              actions={actionsFor(card())}
-              onOpenLink={props.onOpenLink}
-              chatLinkAgent={props.chatLinkAgent}
-              onOpenSharedFile={props.onOpenSharedFile}
-              moveToTab={props.moveToTab}
-            />
-          )}
-        </For>
-      </div>
-      <Show when={props.onSendCardMessage}>
-        {(send) => (
-          <DashboardCardMessagePopover
-            message={message}
-            agents={props.agents ?? []}
-            agentName={props.agentName}
-            onSend={(agentId, text) => send()(agentId, text)}
+    <>
+      <Show when={props.filters}>
+        {(control) => (
+          <DashboardFilterBar
+            control={control()}
+            tabId={props.activeTabId}
+            canChange={props.canChangeFilters}
+            periods={props.knownPeriods}
           />
         )}
       </Show>
-    </div>
+      <div class={["dashboard-scroll", fades.classes()]} ref={fades.bind} onScroll={fades.measure}>
+        <Show when={empty()}>
+          <Show when={props.inTabs} fallback={<DashboardEmpty pagesEnabled={props.pagesEnabled !== false} />}>
+            <DashboardTabEmpty />
+          </Show>
+        </Show>
+        <div
+          class="dashboard-grid"
+          ref={(element) => {
+            props.grid.attach(element);
+            fades.watch(element);
+          }}
+        >
+          <For each={props.grid.cards()} keyed={(card) => card.id}>
+            {(card) => (
+              <DashboardGridCard
+                canChange={props.canChange?.(card().agentId) !== false}
+                card={card()}
+                activeFilters={props.activeFilters}
+                onResetFilters={resetFilters()}
+                grid={props.grid}
+                agentName={props.agentName}
+                onRefresh={props.onRefresh}
+                onAskUpdate={props.onAskUpdate}
+                actions={actionsFor(card())}
+                onOpenLink={props.onOpenLink}
+                chatLinkAgent={props.chatLinkAgent}
+                onOpenSharedFile={props.onOpenSharedFile}
+                moveToTab={props.moveToTab}
+                takeChartArrival={props.takeChartArrival}
+              />
+            )}
+          </For>
+        </div>
+        <Show when={props.onSendCardMessage}>
+          {(send) => (
+            <DashboardCardMessagePopover
+              message={message}
+              agents={props.agents ?? []}
+              agentName={props.agentName}
+              onSend={(agentId, text) => send()(agentId, text)}
+            />
+          )}
+        </Show>
+      </div>
+    </>
   );
 }
 
@@ -1275,11 +1356,24 @@ export function DashboardView(props: DashboardViewProps) {
     }),
   );
   const activePage = () => active().pageId;
+  const activeTabId = () => active().tabId;
   const shownCards = createMemo(() => {
     if (!props.cardTabs?.tabs.length) return props.cards;
-    const tabId = active().tabId ?? undefined;
+    const tabId = activeTabId() ?? undefined;
     return props.cards.filter((card) => card.tabId === tabId);
   });
+  const activeFilters = createMemo(() => {
+    const all = props.filters?.filters;
+    if (!all?.length) return [];
+    const scope = activeTabId() ?? undefined;
+    return all.filter((filter) => filter.tabId === scope);
+  });
+  const knownPeriods = createMemo(() => {
+    if (activeFilters().length === 0) return [];
+    const specs = shownCards().flatMap((card) => dashboardCardChart(card) ?? []);
+    return [...new Set(specs.flatMap(dashboardChartPeriods))];
+  });
+  const canChangeFilters = () => shownCards().every((card) => props.canChange?.(card.agentId) !== false);
   const cardProps = merge(props, {
     get cards() {
       return shownCards();
@@ -1436,7 +1530,16 @@ export function DashboardView(props: DashboardViewProps) {
             )}
           </Show>
           <Show when={props.onRetryPages && props.loaded && props.pagesLoaded === false && props.cards.length > 0}>
-            <DashboardCards {...cardProps} grid={grid} moveToTab={moveToTab()} inTabs={inTabs()} />
+            <DashboardCards
+              {...cardProps}
+              grid={grid}
+              moveToTab={moveToTab()}
+              inTabs={inTabs()}
+              activeTabId={activeTabId()}
+              activeFilters={activeFilters()}
+              canChangeFilters={canChangeFilters()}
+              knownPeriods={knownPeriods()}
+            />
           </Show>
           <Show when={settled() && !props.onRetryPages}>
             <Show
@@ -1453,7 +1556,16 @@ export function DashboardView(props: DashboardViewProps) {
                 </Show>
               }
             >
-              <DashboardCards {...cardProps} grid={grid} moveToTab={moveToTab()} inTabs={inTabs()} />
+              <DashboardCards
+                {...cardProps}
+                grid={grid}
+                moveToTab={moveToTab()}
+                inTabs={inTabs()}
+                activeTabId={activeTabId()}
+                activeFilters={activeFilters()}
+                canChangeFilters={canChangeFilters()}
+                knownPeriods={knownPeriods()}
+              />
             </Show>
           </Show>
         </div>

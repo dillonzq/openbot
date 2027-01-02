@@ -123,8 +123,9 @@ Claude Code adds its own system prompt, tools, and skill listing to each Claude 
 `claude-client.ts` turns off the bundled skills that cannot work in an OpenBot agent, lists the
 bundled coding skills by name only, and turns off Remote Control, commit attribution, and the tools and
 agent types made for a Claude Code host (`CLAUDE_HOST_TOOLS`). These flag settings come before the
-user, project and local settings, so the client leaves out a skill override for a user or project skill
-of the same name, and each key that a settings file that the query loads sets. Git instructions and the built-in
+user, project and local settings, so the client leaves out a skill override for any user, project,
+or added-folder skill of the same name, and each key that a settings file that the query loads sets.
+Git instructions and the built-in
 `general-purpose`, `Explore`, `Plan` and `web-fetch` agents stay. `bun run bench:claude-prompt-settings`
 runs real Haiku turns and reports the prompt tokens, tools, and skills of each settings variant in
 `.openbot-build/claude-prompt-settings-bench/report.json`. `bun run smoke:claude-agent` runs one agent
@@ -219,10 +220,12 @@ stays a reply of its own. A CLI before 1.5.28 sends no message ids, so OpenBot c
 no mark, and the Classic style shows the first note. Released clients read the end of the id and show the first note, as before. Other ACP agents
 and Codex do not get this mark.
 
-"Use my Claude Code setup" (`settingSources` in `claude-client.ts`) is off by default, also after an
-upgrade. The user's agents, skills and plugins make each request of each agent larger, and a user
-with many agents pays for that on each turn. Do not turn the default on again.
-`scripts/home-agent-skills-e2e.ts` tests the setup on.
+"Use my Claude Code setup" (`settingSources` in `claude-client.ts`) is on by default, so Claude agents
+load the user's `CLAUDE.md`, skills, hooks, and enabled plugins out of the box (developer decision
+2027-01-02). Users with large `~/.claude` setups who want shorter prompts can turn the switch off in
+Settings > Providers > Claude. For added Claude accounts and local servers whose `CLAUDE_CONFIG_DIR`
+differs from `~/.claude`, `claude-client.ts` also loads `~/.claude/skills` alongside hooks and enabled
+plugins. `scripts/home-agent-skills-e2e.ts` tests the setup on and off.
 
 A `deny` rule in a Claude settings file wins over Full access: Claude refuses the command before it asks
 OpenBot, and its text names no rule. `claude-permission-rule.ts` then gives the agent a note with the rule
@@ -2007,7 +2010,12 @@ key of `auth.json` with no self-hosted `metadata.server` (#16230). OpenCode 1 ke
 there; OpenCode 2 copies it into the `credential` table once. A 401 or 403 tries the next key, and Go
 answers 403 for a key with no Go subscription. The
 database is opened read-only with a 100 ms busy timeout, because Effect cannot interrupt a blocked
-SQLite call. `scripts/opencode-go-usage-e2e.ts` covers it.
+SQLite call. The open itself has no limit: a virus scan or a slow disk can hold it for minutes (#47421).
+So this read and the 2 s sign-in check (`openCodeSignInsReader`) run in a worker
+(`src/backend/opencode-credential-reader.ts`). After 10 s the read fails, and the last usage stays. A
+worker that waits in an open cannot be ended, so OpenBot does not wait for its end and starts no other
+read until it is free. Do not read on the main thread instead. `scripts/opencode-go-usage-e2e.ts`
+covers it.
 The OpenCode Go, Cursor and Kimi usage requests run in the OpenBot process, not in the CLI, and Node's
 `fetch` ignores the proxy variables that the CLI obeys. So behind a proxy chat worked and the usage row
 showed that it could not read usage (#26974). `withUsageFetch` (`src/backend/usage-fetch.ts`) sends them
@@ -2345,6 +2353,9 @@ behind it (#28866). Instead:
 - `session/cancel` does not stop a turn that OpenCode started, but `session/close` does. A stop of such
   a turn sends both, then `session/resume` for the same chat, in at most 10 seconds. If that fails,
   the next message opens the session again. Background shell commands of the session go on.
+- The limit for repeated steps applies to these turns also (#47522). At the limit, OpenBot ends the turn with the
+  same close and resume as a stop. In these turns a step counts as repeated only when its text output is the same
+  also, so an agent that reads a growing log goes on.
 - A close also ends the approval requests of the subagents, so a running subagent waited without end at
   its next command (#44848). Thus a stop first asks with `_session/steering` whether the agent runs a
   turn. The answer can come before the last text of a turn, so OpenBot asks again after 250 ms. If only
@@ -2888,9 +2899,12 @@ ran `/usage` as a billed prompt: OpenBot stops reading usage with that executabl
 `scripts/antigravity-usage-e2e.ts` checks these cases with a fake CLI.
 
 An idle account, and an idle default provider, start no agent process to read their usage
-(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. Then
-`readIdleUsage` runs only the usage command, with the usage gate's pacing, so the ring stays. When a read
-fails, the host does not show a kept reading with a window that reset after that reading was taken. A Gemini account is never in an account pool
+(`usageLeavesSession`). On CLI 1.5.22 and later (`pollsIdleUsage`), `readIdleUsage` runs only the usage
+command at each usage check, with the usage gate's pacing, as for a running account. So quota that
+comes back, or that is used outside OpenBot, shows at the next check (#47533). An older CLI, which runs
+`/usage` as a prompt, keeps the reading of its last process until a window of it resets. When a read
+fails, the last reading stays, but the host does not show a kept reading with a window that reset after
+that reading was taken. A Gemini account is never in an account pool
 (`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
 switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
 and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.
@@ -3422,7 +3436,7 @@ dock keeps the last reading. A completed Kimi turn reads the usage again, at mos
 sends it to the clients only when Kimi gave a quota: an empty usage event clears all readings on the desktop. An account with no Kimi Code plan
 has no reading, so a Kimi limit failure stays a turn error. The dock poll calls `readKimiUsage`
 directly, with the CLI that the last Kimi client ran on, so it does not start or wake the CLI for a
-reading. Before a Kimi client runs, the poll has no reading.
+reading, apart from the renewal after a window reset below. Before a Kimi client runs, the poll has no reading.
 
 **Refresh usage** with an expired token starts `kimi acp` for a moment (`KimiSignInRenewal`,
 `src/backend/kimi-sign-in-renewal.ts`). It sends only `initialize`, waits until the CLI saved a new token, stops the
@@ -3430,9 +3444,16 @@ process and reads the usage. OpenBot never sends the refresh token or writes the
 replaces the refresh token, and the CLI protects it with its own lock, also from a Kimi process that runs. On
 Windows, Kimi Code 2.10.1 has no such lock: a process that comes second reads the new token from the file. The
 refresh waits 20 seconds at most, but the process can stay for 2 minutes: a stop during the CLI's request loses
-the new token and can sign the user out. One process runs at a time, at most once a minute. An older Kimi Code
+the new token and can sign the user out. Reads at the same time share one process. A refresh after those 20 seconds
+starts a new one, at most once a minute, because the CLI does not try again. An older Kimi Code
 (checked: 2.8.1 to 2.9.1) renews only during a turn and the Python CLI 1.x only with a session, so a refresh does
 not start them and says at once that the usage could not be read.
+
+A poll does the same renewal only when the token has expired, a window of the last reading reset after that reading
+was taken, and Kimi is not in use (`renewAfterReset`). Without it, an idle Kimi would lose its reading at each reset.
+The last reading stays during the first try. When the token is not renewed, the usage could not be read, and the next
+try waits 5 minutes, then twice as long each time, 60 minutes at most. A new reading ends the wait, and **Refresh
+usage** does not wait.
 
 No frozen Team API protocol knows `kimi`. The host hides Kimi agents, models, status, and sign-in
 state from peers below protocol 8, and `providers-v8` carries it.
@@ -3699,6 +3720,14 @@ restarts (`refusesUntilRestart`), the next message of that chat gets a new proce
 When that process exits in the middle of an answer, the answer continues one time by itself, as with a
 shared process (`continuesCutSessionProcess`). `scripts/acp-flavor-e2e.ts` and
 `scripts/acp-cut-answer-e2e.ts` check these cases.
+
+A custom agent whose command is `droid` names the cause of a failed turn in `data.reason` of its error, and
+sends the error text as a reply before it. The reason `model_usage_exhausted` is a usage limit, also when
+the text is a sentence of the service. Droid's own text for it ("Error: Agent turn ended: ...") stays out of
+the chat (`planUsedUpChunk`). A sentence of the service that is the full reply does not count as work
+(`failureReport`). So the backup model answers the message again. After other text or a tool call, the
+backup model continues the work. Other reasons keep the general rules. Checked with Droid 1.25.0 on Linux.
+`scripts/acp-flavor-e2e.ts` checks these cases.
 
 `src/main/custom-agent-store.ts` keeps `custom-agents.json`: env names in plain text and all env
 values in one `safeStorage` ciphertext. `list()` returns summaries; only the backend gets the

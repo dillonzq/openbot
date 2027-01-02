@@ -14,6 +14,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import type { Effect } from "effect";
+import type { AcpEditApproval } from "./acp-configuration";
 import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
@@ -165,7 +166,7 @@ export interface AcpFlavor {
   continuesAfterWork?(error: unknown): boolean;
   refusedRequest?(error: unknown, message: string, detail: string): boolean;
   keepsFailureCause?(error: RequestError, textCause: CauseCode): boolean;
-  failureReport?: RegExp;
+  failureReport?(answer: string, error: unknown): boolean;
   failureFromReply?(
     answer: string,
     response: PromptResponse,
@@ -216,6 +217,7 @@ export interface AcpFlavor {
   confirmsUnlistedModel?(model: string): boolean;
   modelConfigId?: string;
   configSetUnsaved?(error: RequestError): boolean;
+  editApproval?: AcpEditApproval;
   closeKeepsSession?: true;
   probeCloseDelayMs?: number;
   sessionFiles?(argv: readonly string[], sessionId: string): readonly string[];
@@ -692,7 +694,7 @@ function grokCompactionNotice(method: string, params: DynamicRecord): AcpCompact
 }
 
 const HERMES_LOST_TURNS: NonNullable<AcpFlavor["lostTurns"]> = {
-  refusal: /\bunknown_execution\b/u,
+  refusal: /\bunknown_execution\b|\bMode changes wait for the lost turn\b/u,
   unsent: /\(nothing was submitted\)/u,
   discard: (sessionId) => ["sessions", "discard", sessionId, "--yes"],
 };
@@ -912,7 +914,17 @@ const HERMES_SESSION_MCP_SINCE = "0.22.3";
 
 const HERMES_TURN_STALL_MS = 12 * 60_000;
 
+const HERMES_EDIT_APPROVAL: AcpEditApproval = {
+  configId: "edit_approval_policy",
+  asks: "ask",
+  unasked: "session",
+  busy: /\bMode changes apply when the session is idle\b/u,
+  notice:
+    /^Mode changes (?:apply when the session is idle; try again after this turn\.|wait for the lost turn: [^\n]*)\s*$/u,
+};
+
 const HERMES_SHARED_FLAVOR: AcpFlavor = {
+  editApproval: HERMES_EDIT_APPROVAL,
   turnStallMs: HERMES_TURN_STALL_MS,
   reopenKeepsPrompts: true,
   lostTurns: HERMES_LOST_TURNS,
@@ -936,7 +948,7 @@ const HERMES_SHARED_FLAVOR: AcpFlavor = {
   refusedStart: HERMES_REFUSED_START,
   setsConfigOnlyOnChange: true,
   resendsAnswer: true,
-  failureReport: HERMES_FAILURE_SUMMARY,
+  failureReport: (answer) => HERMES_FAILURE_SUMMARY.test(answer),
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
   stallMovesToBackup: true,
@@ -1268,6 +1280,7 @@ const OMP_ACP_FLAVOR: AcpFlavor = {
 };
 
 const CUSTOM_ACP_FLAVOR: AcpFlavor = {
+  editApproval: HERMES_EDIT_APPROVAL,
   turnStallMs: SILENT_REASONING_STALL_MS,
   relayStdioMcpServers: "unconfined-working-directory",
   retriesRefusedRequestsTyped: true,
@@ -1341,6 +1354,24 @@ const CUSTOM_HERMES_FLAVOR: AcpFlavor = {
   failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
   failureFromReply: (answer, response, redact) =>
     customReportedFailure(answer, response, redact) ?? hermesReportedFailure(answer, response, redact),
+};
+
+function droidUsageExhausted(error: unknown): error is RequestError {
+  return error instanceof RequestError && isRecord(error.data) && error.data.reason === "model_usage_exhausted";
+}
+
+const CUSTOM_DROID_FLAVOR: AcpFlavor = {
+  ...CUSTOM_ACP_FLAVOR,
+  sessionNotFound: droidSessionNotFound,
+  planUsedUpChunk: /^\s*Error: Agent turn ended: model_usage_exhausted\s*$/u,
+  failureCause: (error) => (droidUsageExhausted(error) ? "usage_limit" : customFailureCause(error)),
+  failureReport: (answer, error) =>
+    droidUsageExhausted(error) && answer.trim() === `Error: ${error.message.replace(/^Internal error: /u, "").trim()}`,
+  turnFailure: (error, detail, redact, _log, model, _endpoint, _savedKey, _providerKeyStored, label) => {
+    if (!droidUsageExhausted(error) || model?.includes("custom:")) return customAgentFailure(error, detail, label);
+    logger.warn("Droid has no usage left.", { message: redact(detail) });
+    return sourceText("error.provider.acpPlanUsedUp", { provider: label });
+  },
 };
 
 const GENERIC_CUSTOM_ACP_FLAVOR: AcpFlavor = {
@@ -1418,7 +1449,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     turnStallMs: DEVIN_TURN_STALL_MS,
     quietAnswerMarker: true,
   },
-  droid: { ...CUSTOM_ACP_FLAVOR, sessionNotFound: droidSessionNotFound },
+  droid: CUSTOM_DROID_FLAVOR,
   dsh: { ...GENERIC_CUSTOM_ACP_FLAVOR, mcpStartupRefusal: dshMcpStartupRefusal },
   fx: FX_ACP_FLAVOR,
   "kiro-cli": KIRO_CLI_FLAVOR,

@@ -52,8 +52,8 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry & { steps?: string }
     title: "Show notes from ACP agents",
     place: `Desktop app: ${APP} > General. ${WEB_PREFS}. On the phone app: Settings > Conversations > Reply details.`,
     about:
-      "Show intermediate notes from Gemini, Grok and other ACP agents as chat messages on this device (may include reasoning).",
-    words: "acp gemini grok intermediate notes reasoning thoughts messages",
+      "Show intermediate notes from Grok and other ACP agents as chat messages on this device (may include reasoning).",
+    words: "acp grok intermediate notes reasoning thoughts messages",
   },
   "general.compact-message-actions": {
     title: "Compact message actions",
@@ -675,7 +675,7 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry & { steps?: string }
   },
   "agent.browser-computer": {
     title: "Browse through my computer",
-    place: `${AGENT} > Browser, and Server settings > Browser profiles. Joined server only. The user turns it on in the OpenBot desktop app on the computer to use; the web and phone apps show it and can turn it off. Only the owner or an admin can change this.`,
+    place: `${AGENT} > Browser, and Server settings > Browser profiles. Joined server only. The user turns it on in the OpenBot desktop app on the computer to use, version 0.99.0 or later: an older desktop app shows neither the switch nor its card, until the user updates that app in its Settings > Updates. The web and phone apps show it and can turn it off. Only the owner or an admin can change this.`,
     about:
       "When on, all agents on the server browse through the internet connection of the computer of the person who turned it on, while OpenBot is open there, and from the server when it is offline. It can help when a site refuses the connection of the server. A browser profile with its own proxy keeps that proxy.",
     words:
@@ -697,7 +697,8 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry & { steps?: string }
   "agent.starts-new-chats": {
     title: "Agent starts new chats",
     place: `${AGENT} > Advanced. On a joined server, only the owner or an admin can change this.`,
-    about: "Let the agent start a new chat by itself when the context is full.",
+    about:
+      "When the main chat gets long, the agent saves notes and starts a new chat after the current job. Other agents can also start one for it. When off, the chat is only compacted.",
     words: "context compaction reset",
   },
   "agent.plan-card": {
@@ -1448,7 +1449,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     title: "Suggest the next message",
     section: PROVIDERS_SECTION,
     place: `On a computer (also in a browser at openbot.run/app): ${SERVER_SETTINGS} > Providers > the provider, such as Claude or ChatGPT > Suggestions > Suggest the next message. On the phone app: Server settings > Providers > the provider > Suggest the next message.`,
-    about: `Only the owner or an admin; a member asks the owner. On, the default: after an agent replies in its main chat, the empty message field can show a suggested next message in gray. Tab puts it in the field on a computer, and a space on the phone. A suggestion does not show after each reply. Each suggestion uses one more short model request. It is one switch for the whole server: the user changes it once, on the page of any of these providers, and it applies to all of them: ${PROMPT_SUGGESTION_PROVIDERS.map(agentProviderName).join(", ")}.`,
+    about: `Only the owner or an admin; a member asks the owner. On, the default: after an agent replies in its main chat, in a thread or in a channel, the empty message field can show a suggested next message in gray. Tab puts it in the field on a computer, and a space on the phone. A suggestion does not show after each reply. Each suggestion uses one more short model request. It is one switch for the whole server: the user changes it once, on the page of any of these providers, and it applies to all of them: ${PROMPT_SUGGESTION_PROVIDERS.map(agentProviderName).join(", ")}.`,
     words: ["suggest reply prompt composer gray grey text tab", ...TYPING_HELP_WORDS].join(" "),
     matchesQuery: asksAboutNextMessage,
     shownBesideOthers: true,
