@@ -2374,7 +2374,8 @@ export const messages = {
   "marketplace.notion.ai.permissionsNote":
     "啟用任務回覆、命名工具及已連線應用。Computer Use 和對等伺服器連結保持關閉。",
   "marketplace.notion.ai.publishTitle": "請先發布此伺服器",
-  "marketplace.notion.ai.publishDescription": "Notion 執行在雲端。請在伺服器設定 › 成員中開啟「發布此伺服器」。",
+  "marketplace.notion.ai.publishDescription":
+    "Notion 執行在雲端。請在伺服器選項 › 成員管理中開啟「發布此伺服器」，讓 Notion 能夠訪問你的智慧體。",
   "marketplace.notion.ai.pickAgent": "請至少選擇一個智慧體。",
   "marketplace.notion.ai.createFailed": "無法建立 Notion 連線。",
   "marketplace.notion.ai.addTitle": "在 Notion 中新增 OpenBot",

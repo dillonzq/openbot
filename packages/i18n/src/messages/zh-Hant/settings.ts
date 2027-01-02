@@ -1222,7 +1222,7 @@ export const messages = {
   "settings.transfer.export.saved": "匯出檔案已儲存",
   "settings.transfer.export.step1": "把檔案複製到新伺服器所在的電腦",
   "settings.transfer.export.step1Note": "可使用 隨身碟、AirDrop 或雲端資料夾。",
-  "settings.transfer.export.step2": "開啟新伺服器的「伺服器設定 > 傳輸」",
+  "settings.transfer.export.step2": "開啟新伺服器的「伺服器選項 > 傳輸」",
   "settings.transfer.export.step2Note": "選擇「匯入到此伺服器」和該檔案。在任何內容改變之前，你都能看到其中有什麼。",
   "settings.transfer.export.show": "顯示檔案",
   "settings.transfer.export.again": "再次匯出",

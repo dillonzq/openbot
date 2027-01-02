@@ -60,9 +60,9 @@ export const messages = {
   "webClient.error.usageOffline": "连接到你的服务器后才能查看用量。",
   "webClient.error.desktopOnly": "此操作仅在桌面应用中可用。",
   "webClient.voice.notSetUp":
-    "此服务器尚未设置语音识别。服务器所有者或管理员可以在 服务器设置 → 助手 → 语音识别 中选择模型。",
+    "此服务器尚未设置语音识别。服务器所有者或管理员可以在 服务器选项 → 助手 → 语音识别 中选择模型。",
   "webClient.voice.notUnderstood":
-    "OpenBot 没能听懂这段录音。请再说一次。如果反复出现，该服务器的所有者或管理员可以在 服务器设置 → 助手 → 语音识别 中选择其他模型。",
+    "OpenBot 没能听懂这段录音。请再说一次。如果反复出现，该服务器的所有者或管理员可以在 服务器选项 → 助手 → 语音识别 中选择其他模型。",
   "webClient.voice.liveTimedOut": "GPT 实时语音未能及时启动。检查网络连接后重试。",
   "webClient.voice.liveUnavailable":
     "OpenAI 无法启动实时语音。原因可能是此服务器的 ChatGPT 账号，也可能是 OpenAI 一方的问题。请稍后重试，或在此服务器上改用其他 ChatGPT 账号。",
